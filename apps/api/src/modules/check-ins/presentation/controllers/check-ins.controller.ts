@@ -114,7 +114,11 @@ export class CheckInsController {
     @Query() query: CheckinHistoryQueryDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.listCheckinHistoryUseCase.execute(gymId, { page: query.page, limit: query.limit }, user);
+    return this.listCheckinHistoryUseCase.execute(
+      gymId,
+      { page: query.page, limit: query.limit, search: query.search, days: query.days },
+      user,
+    );
   }
 
   /**

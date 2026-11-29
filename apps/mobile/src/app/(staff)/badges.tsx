@@ -133,7 +133,7 @@ function AwardModal({
                 {awardMutation.isPending ? (
                   <ActivityIndicator size="small" color={COLORS.onPrimary} />
                 ) : (
-                  <Text style={styles.awardBtnText}>Award Badge</Text>
+                  <Text style={styles.awardBtnText}>Award badge</Text>
                 )}
               </TouchableOpacity>
             </>
@@ -156,7 +156,7 @@ export default function StaffBadgesScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} activeOpacity={0.7}>
           <Ionicons name="arrow-back" size={22} color={COLORS.text} />
         </TouchableOpacity>
-        <Text style={styles.screenTitle}>Award Badges</Text>
+        <Text style={styles.screenTitle}>Award badges</Text>
       </View>
 
       {badgesQ.isLoading ? (
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
   },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: COLORS.border, marginBottom: SPACING.sm },
   modalTitle: { fontSize: 18, color: COLORS.text, ...FONT.bold, marginBottom: SPACING.xs },
-  modalLabel: { fontSize: 12, color: COLORS.textMuted, ...FONT.semibold, textTransform: 'uppercase', marginTop: SPACING.sm },
+  modalLabel: { fontSize: 12, color: COLORS.textMuted, ...FONT.semibold, marginTop: SPACING.sm },
   input: {
     backgroundColor: COLORS.background,
     borderWidth: 1,

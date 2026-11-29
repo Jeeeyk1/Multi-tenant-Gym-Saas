@@ -295,7 +295,7 @@ export default function StaffDashboardScreen() {
 
         {/* Active now list (preview) */}
         <View style={styles.sectionRow}>
-          <Text style={styles.sectionTitle}>CURRENTLY ACTIVE</Text>
+          <Text style={styles.sectionTitle}>Currently active</Text>
           {activeCheckIns.length > 5 && (
             <TouchableOpacity onPress={() => router.navigate('/(staff)/(tabs)/checkins')}>
               <Text style={[styles.seeAll, { color: COLORS.primary }]}>See all →</Text>
@@ -440,8 +440,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: COLORS.textMuted,
     ...FONT.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
   },
   seeAll: { fontSize: 13, color: COLORS.primary, ...FONT.medium },
 

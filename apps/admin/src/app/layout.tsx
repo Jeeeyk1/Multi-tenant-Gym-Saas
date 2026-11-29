@@ -8,7 +8,7 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-body', display: 'swa
 const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono', display: 'swap', weight: ['400', '600'] });
 
 export const metadata: Metadata = {
-  title: { default: 'VerSolutions Console', template: '%s · VerSolutions Console' },
+  title: { default: 'VerSolutions console', template: '%s · VerSolutions console' },
   description: 'VerSolutions internal console for FitOps gyms, billing and support.',
 };
 

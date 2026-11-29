@@ -120,3 +120,36 @@ Default to server components. Only add `'use client'` when the component needs:
 ## 5. Type Sharing
 
 Prefer importing shared types from `@gym-saas/contracts` over redefining them locally. Local interface definitions are fine for component-internal shapes that don't correspond to a backend contract.
+
+---
+
+## 6. UI Text — Sentence Case
+
+All UI text in web, mobile, admin and landing uses sentence case, not title case. This covers buttons, page and
+section titles, form labels, table headers, tabs, option labels, toasts and alerts.
+
+| Wrong | Correct |
+|---|---|
+| `Save Changes` | `Save changes` |
+| `Check In Member` | `Check in member` |
+| `AI Coach` | `AI coach` |
+
+Keep capitals only for:
+- proper nouns and brands: FitOps, VerSolutions, GCash, people's and gyms' names;
+- acronyms: AI, PRs, JPG;
+- the legal document titles **Privacy Policy** and **Terms of Service**.
+
+Feature names such as "AI coach", "AI assistant" and "Community chat" are not proper nouns, so they follow sentence
+case. Names that gyms enter (plans, custom badges, their own exercises) are shown as entered; data we ship (the
+global exercise library, pricing tier features) follows sentence case.
+
+**Start with a capital.** Every label starts with a capital letter, including subtitles under a number
+("Members checked in"). A phrase that continues a number on the same line can stay lowercase ("+3 vs yesterday",
+"420 kcal left"). Each part after a "·" separator starts with a capital ("Strength · Tap to resume").
+
+**No forced capitals.** Don't make labels uppercase with styles (Tailwind `uppercase`, React Native
+`textTransform: 'uppercase'`, `.toUpperCase()`) or by typing them in capitals. Codes are the exception: gym codes,
+hex colours, tokens and initials stay uppercase.
+
+**No raw enum values.** Never show an API value such as `PENDING_PAYMENT` directly. Use a label map, or
+`enumLabel()` (`lib/utils.ts` in web and admin, `lib/enum-label.ts` in mobile), which gives "Pending payment".

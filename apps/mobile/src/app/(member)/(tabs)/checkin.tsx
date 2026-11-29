@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   tick: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   stats: { flexDirection: 'row', borderTopWidth: 1, paddingTop: SPACING.sm + 4, marginTop: SPACING.xs },
-  eyebrow: { fontFamily: fonts.bodyMedium, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase' },
+  eyebrow: { fontFamily: fonts.bodyMedium, fontSize: 11 },
   mono: { ...FONT.mono, fontSize: 13 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   hint: { textAlign: 'center' },

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Image from 'next/image';
 import { approveSubmission, rejectSubmission } from '@/lib/actions/leaderboard';
 import type { PrSubmission } from '@/types/api';
+import { enumLabel } from '@/lib/utils';
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', {
@@ -79,7 +80,7 @@ function SubmissionCard({
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Category</span>
-              <span className="text-foreground">{submission.exercise.category}</span>
+              <span className="text-foreground">{enumLabel(submission.exercise.category)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Weight</span>
@@ -124,7 +125,7 @@ function SubmissionCard({
                   disabled={busy}
                   className="px-4 py-1.5 bg-destructive text-destructive-foreground text-sm font-semibold rounded-md hover:opacity-90 transition disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                 >
-                  {busy ? 'Rejecting…' : 'Confirm Reject'}
+                  {busy ? 'Rejecting…' : 'Confirm reject'}
                 </button>
                 <button
                   onClick={() => { setRejecting(false); setError(null); }}

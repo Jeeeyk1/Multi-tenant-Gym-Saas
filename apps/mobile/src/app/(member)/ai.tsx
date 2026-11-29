@@ -51,7 +51,7 @@ export default function AIScreen() {
         style={styles.header}
       >
         <Ionicons name="flash" size={22} color={theme.onPrimary} />
-        <Text style={styles.headerTitle}>AI Coach</Text>
+        <Text style={styles.headerTitle}>AI coach</Text>
       </LinearGradient>
 
       <View style={styles.tabs}>
@@ -62,7 +62,7 @@ export default function AIScreen() {
             onPress={() => setActiveTab(t)}
           >
             <Text style={[styles.tabText, activeTab === t && styles.tabTextActive, activeTab === t && { color: theme.primary }]}>
-              {t === 'workout' ? 'Workout' : t === 'nutrition' ? 'Meal Plan' : 'Food Diary'}
+              {t === 'workout' ? 'Workout' : t === 'nutrition' ? 'Meal plan' : 'Food diary'}
             </Text>
           </Pressable>
         ))}
@@ -186,7 +186,7 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
         ) : (
           <>
             <Ionicons name="flash-outline" size={16} color={theme.onPrimary} />
-            <Text style={styles.generateBtnText}>{weekPlan ? 'Regenerate Plan' : 'Generate Weekly Plan'}</Text>
+            <Text style={styles.generateBtnText}>{weekPlan ? 'Regenerate plan' : 'Generate weekly plan'}</Text>
           </>
         )}
       </Pressable>
@@ -328,7 +328,7 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
           <View style={[styles.iconCircle, { backgroundColor: theme.primary + '18' }]}>
             <Ionicons name="barbell-outline" size={32} color={theme.primary} />
           </View>
-          <Text style={styles.heroTitle}>Weekly Workout Plan</Text>
+          <Text style={styles.heroTitle}>Weekly workout plan</Text>
           <Text style={styles.heroSub}>
             Generate a full week of personalised sessions based on your goals and how many days you train.
           </Text>
@@ -692,7 +692,7 @@ function WorkoutPlanModal({
               </View>
               <Pressable style={[styles.generateBtn, styles.mealGenerateBtn, { backgroundColor: theme.primary }]} onPress={submit}>
                 <Ionicons name="flash-outline" size={16} color={theme.onPrimary} />
-                <Text style={styles.generateBtnText}>Generate My Plan</Text>
+                <Text style={styles.generateBtnText}>Generate my plan</Text>
               </Pressable>
             </WizardQuestion>
           )}
@@ -893,7 +893,7 @@ function ExerciseDetailModal({
 
             {/* Target muscles */}
             <View style={styles.exSection}>
-              <Text style={styles.exSectionLabel}>Target Muscles</Text>
+              <Text style={styles.exSectionLabel}>Target muscles</Text>
               <View style={styles.muscleRow}>
                 {instructions.targetMuscles.map((m) => (
                   <View key={m} style={[styles.musclePill, { backgroundColor: theme.primary + '18' }]}>
@@ -905,7 +905,7 @@ function ExerciseDetailModal({
 
             {/* Steps */}
             <View style={styles.exSection}>
-              <Text style={styles.exSectionLabel}>How To Do It</Text>
+              <Text style={styles.exSectionLabel}>How to do it</Text>
               {instructions.steps.map((step, i) => (
                 <View key={i} style={styles.stepRow}>
                   <View style={[styles.stepNum, { backgroundColor: theme.primary }]}>
@@ -918,7 +918,7 @@ function ExerciseDetailModal({
 
             {/* Common mistakes */}
             <View style={styles.exSection}>
-              <Text style={styles.exSectionLabel}>Common Mistakes</Text>
+              <Text style={styles.exSectionLabel}>Common mistakes</Text>
               {instructions.commonMistakes.map((m, i) => (
                 <View key={i} style={styles.mistakeRow}>
                   <Ionicons name="close-circle-outline" size={16} color={C.error} />
@@ -1028,7 +1028,7 @@ function NutritionTab({ gymId, memberId, theme }: TabProps) {
         <View style={[styles.iconCircle, { backgroundColor: theme.primary + '18' }]}>
           <Ionicons name="nutrition-outline" size={32} color={theme.primary} />
         </View>
-        <Text style={styles.heroTitle}>Meal Plan</Text>
+        <Text style={styles.heroTitle}>Meal plan</Text>
         <Text style={styles.heroSub}>
           Tell the coach what you need and get a meal plan tailored to your goal and macros.
         </Text>
@@ -1042,7 +1042,7 @@ function NutritionTab({ gymId, memberId, theme }: TabProps) {
           ) : (
             <>
               <Ionicons name="flash-outline" size={16} color={theme.onPrimary} />
-              <Text style={styles.generateBtnText}>{suggestion ? 'New Meal Plan' : 'Create Meal Plan'}</Text>
+              <Text style={styles.generateBtnText}>{suggestion ? 'New meal plan' : 'Create meal plan'}</Text>
             </>
           )}
         </Pressable>
@@ -1199,7 +1199,7 @@ function MealPlanModal({
 
               <Pressable style={[styles.generateBtn, styles.mealGenerateBtn, { backgroundColor: theme.primary }]} onPress={submit}>
                 <Ionicons name="flash-outline" size={16} color={theme.onPrimary} />
-                <Text style={styles.generateBtnText}>Generate Plan</Text>
+                <Text style={styles.generateBtnText}>Generate plan</Text>
               </Pressable>
 
               <Pressable style={styles.retakeBtn} onPress={() => setMode(null)}>
@@ -1362,14 +1362,14 @@ function DiaryTab({ gymId, memberId, theme }: TabProps) {
   return (
     <View style={styles.tabContent}>
       <View style={styles.diaryHeader}>
-        <Text style={styles.diaryTitle}>Today's Food Log</Text>
+        <Text style={styles.diaryTitle}>Today's food log</Text>
         <Pressable
           style={[styles.logBtn, { backgroundColor: theme.primary }]}
           onPress={() => setShowModal(true)}
           disabled={!memberId}
         >
           <Ionicons name="add" size={18} color={theme.onPrimary} />
-          <Text style={styles.logBtnText}>Log Meal</Text>
+          <Text style={styles.logBtnText}>Log meal</Text>
         </Pressable>
       </View>
 
@@ -1381,7 +1381,7 @@ function DiaryTab({ gymId, memberId, theme }: TabProps) {
         <View style={styles.emptyState}>
           <Ionicons name="fast-food-outline" size={48} color={C.textMuted} />
           <Text style={styles.emptyText}>No meals logged yet</Text>
-          <Text style={styles.emptySub}>Tap "Log Meal" to track what you eat</Text>
+          <Text style={styles.emptySub}>Tap "Log meal" to track what you eat</Text>
         </View>
       ) : (
         <ScrollView contentContainerStyle={{ padding: SPACING.md }}>
@@ -1453,7 +1453,7 @@ function LogMealModal({
           // Once denied, iOS won't ask again, so point the member to Settings.
           Alert.alert('Camera access needed', 'Allow camera access in Settings to photograph your meal.', [
             { text: 'Not now', style: 'cancel' },
-            { text: 'Open Settings', onPress: () => Linking.openSettings() },
+            { text: 'Open settings', onPress: () => Linking.openSettings() },
           ]);
           return;
         }
@@ -1537,7 +1537,7 @@ function LogMealModal({
       >
         {/* Header */}
         <View style={styles.modalHeader}>
-          <Text style={styles.modalTitle}>Log a Meal</Text>
+          <Text style={styles.modalTitle}>Log a meal</Text>
           <Pressable onPress={handleClose} disabled={isLoading}>
             <Ionicons name="close" size={24} color={C.text} />
           </Pressable>
@@ -1566,7 +1566,7 @@ function LogMealModal({
                 activeOpacity={0.8}
               >
                 <Ionicons name="camera" size={18} color={theme.onPrimary} />
-                <Text style={styles.photoBtnText}>Take Photo</Text>
+                <Text style={styles.photoBtnText}>Take photo</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -1603,7 +1603,7 @@ function LogMealModal({
               <View style={[styles.analysisCard, { borderColor: theme.primary + '40' }]}>
                 <View style={styles.analysisHeader}>
                   <Ionicons name="sparkles" size={14} color={theme.primary} />
-                  <Text style={[styles.analysisTitle, { color: theme.primary }]}>AI Analysis</Text>
+                  <Text style={[styles.analysisTitle, { color: theme.primary }]}>AI analysis</Text>
                 </View>
                 <Text style={styles.analysisDesc}>{analysis.description}</Text>
                 <View style={styles.macroRow}>
@@ -1638,13 +1638,13 @@ function LogMealModal({
                 {saving ? (
                   <ActivityIndicator color={theme.onPrimary} size="small" />
                 ) : (
-                  <Text style={styles.saveBtnText}>Save to Diary</Text>
+                  <Text style={styles.saveBtnText}>Save to diary</Text>
                 )}
               </Pressable>
 
               <Pressable style={styles.retakeBtn} onPress={reset}>
                 <Ionicons name="camera-outline" size={15} color={C.textMuted} />
-                <Text style={styles.retakeBtnText}>Retake Photo</Text>
+                <Text style={styles.retakeBtnText}>Retake photo</Text>
               </Pressable>
             </>
           )}
@@ -1676,7 +1676,7 @@ function SuggestionCard({
     <View style={styles.suggestionCard}>
       <View style={styles.suggestionCardHeader}>
         <Ionicons name={icon} size={16} color={theme.primary} />
-        <Text style={[styles.suggestionCardLabel, { color: theme.primary }]}>AI Response</Text>
+        <Text style={[styles.suggestionCardLabel, { color: theme.primary }]}>AI response</Text>
         {dateLabel && <Text style={styles.suggestionCardDate}>Generated {dateLabel}</Text>}
       </View>
       <Text style={styles.suggestionText}>{text}</Text>
@@ -1845,8 +1845,6 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
   suggestionCardLabel: {
     fontSize: 12,
     ...FONT.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
   },
   suggestionCardDate: {
     marginLeft: 'auto',
@@ -1996,8 +1994,6 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
   analysisTitle: {
     fontSize: 12,
     ...FONT.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
     marginBottom: SPACING.sm,
   },
   macroRow: {
@@ -2263,8 +2259,6 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     fontSize: 11,
     ...FONT.semibold,
     color: C.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
   },
   muscleRow: {
     flexDirection: 'row',
@@ -2334,8 +2328,6 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     fontSize: 11,
     ...FONT.semibold,
     color: C.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
     marginBottom: 2,
   },
   modText: {
@@ -2443,8 +2435,6 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     fontSize: 13,
     ...FONT.semibold,
     color: C.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
     paddingHorizontal: 2,
   },
   exerciseRow: {

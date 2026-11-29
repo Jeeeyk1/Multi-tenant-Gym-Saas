@@ -38,8 +38,8 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
     <form onSubmit={handleSubmit} className="space-y-5">
       {/* Full name */}
       <div>
-        <label htmlFor="fullName" className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
-          Full Name <span className="text-destructive">*</span>
+        <label htmlFor="fullName" className="block text-xs font-medium text-muted-foreground mb-1.5">
+          Full name <span className="text-destructive">*</span>
         </label>
         <input
           id="fullName"
@@ -55,7 +55,7 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
 
       {/* Email */}
       <div>
-        <label htmlFor="email" className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
+        <label htmlFor="email" className="block text-xs font-medium text-muted-foreground mb-1.5">
           Email <span className="text-destructive">*</span>
         </label>
         <input
@@ -72,7 +72,7 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
 
       {/* Phone */}
       <div>
-        <label htmlFor="phone" className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
+        <label htmlFor="phone" className="block text-xs font-medium text-muted-foreground mb-1.5">
           Phone <span className="text-muted-foreground font-normal normal-case">(optional)</span>
         </label>
         <input
@@ -88,8 +88,8 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
 
       {/* Plan */}
       <div>
-        <label htmlFor="planId" className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
-          Membership Plan
+        <label htmlFor="planId" className="block text-xs font-medium text-muted-foreground mb-1.5">
+          Membership plan
         </label>
         {activePlans.length === 0 ? (
           <p className="text-sm text-muted-foreground">No active plans. You must set an expiry date manually.</p>
@@ -115,8 +115,8 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
       {/* Expiry date — shown only when no plan selected */}
       {!hasPlanSelected && (
         <div>
-          <label htmlFor="expiryDate" className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
-            Expiry Date <span className="text-destructive">*</span>
+          <label htmlFor="expiryDate" className="block text-xs font-medium text-muted-foreground mb-1.5">
+            Expiry date <span className="text-destructive">*</span>
           </label>
           <input
             id="expiryDate"
@@ -149,7 +149,7 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
           disabled={isPending}
           className="flex-1 bg-primary text-primary-foreground font-semibold py-2.5 rounded-md hover:bg-primary-hover transition disabled:bg-disabled disabled:text-disabled-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         >
-          {isPending ? 'Registering…' : 'Register Member'}
+          {isPending ? 'Registering…' : 'Register member'}
         </button>
       </div>
     </form>

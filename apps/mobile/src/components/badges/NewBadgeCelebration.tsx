@@ -88,8 +88,8 @@ export function NewBadgeCelebration() {
     <Modal visible transparent animationType="fade" onRequestClose={close}>
       <View style={styles.backdrop}>
         <View style={[styles.card, { backgroundColor: C.background }]} accessibilityViewIsModal>
-          <Text variant="label" style={{ color: theme.primary, letterSpacing: 1.2 }}>
-            {view.rarity ? `NEW ${RARITY_LABEL[view.rarity].toUpperCase()} BADGE` : 'NEW BADGE'}
+          <Text variant="label" style={{ color: theme.primary }}>
+            {view.rarity ? `New ${RARITY_LABEL[view.rarity].toLowerCase()} badge` : 'New badge'}
           </Text>
           <Animated.View style={{ opacity, transform: [{ scale }, { rotate }] }}>
             <BadgeMedal category={view.category} tier={view.tier} color={view.color} icon={view.icon} size={120} rarity={view.rarity} />
@@ -98,8 +98,8 @@ export function NewBadgeCelebration() {
             <Text variant="h2" style={{ color: C.text, textAlign: 'center' }}>
               {view.name}
             </Text>
-            <Text variant="caption" style={{ color: C.textMuted, letterSpacing: 0.8 }}>
-              {[CATEGORY_LABEL[view.category], view.tier && TIER_LABEL[view.tier]].filter(Boolean).join(' · ').toUpperCase()}
+            <Text variant="caption" style={{ color: C.textMuted }}>
+              {[CATEGORY_LABEL[view.category], view.tier && TIER_LABEL[view.tier]].filter(Boolean).join(' · ')}
             </Text>
             {view.description ? (
               <Text variant="body" style={{ color: C.textSecondary, textAlign: 'center', marginTop: 4 }}>

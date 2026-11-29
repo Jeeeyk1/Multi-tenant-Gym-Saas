@@ -10,7 +10,7 @@ export function TeamPermissions({ settings }: { settings: RoleSetting[] | null }
   return (
     <section className="bg-card border border-border rounded-xl p-6 space-y-4">
       <div>
-        <h2 className="text-sm font-semibold text-foreground uppercase tracking-wider">Team permissions</h2>
+        <h2 className="text-sm font-semibold text-foreground">Team permissions</h2>
         <p className="text-sm text-muted-foreground mt-1">
           Every gym runs differently. Choose what your team can do; changes apply within 15 minutes.
         </p>

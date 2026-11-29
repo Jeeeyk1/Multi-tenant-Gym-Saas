@@ -4,7 +4,7 @@ import { addOutline } from 'ionicons/icons';
 import { Icon, buttonClasses } from '@gym-saas/ui';
 import { useState, useMemo } from 'react';
 import { loadMembers, checkInMember } from '@/lib/actions/checkins';
-import { cn } from '@/lib/utils';
+import { cn, enumLabel } from '@/lib/utils';
 import type { MemberListItem } from '@/types/api';
 
 const STATUS_CLASS: Record<string, string> = {
@@ -67,7 +67,7 @@ export function CheckInDialog({ gymId }: Props) {
 
   async function handleCheckIn(member: MemberListItem) {
     if (member.status !== 'ACTIVE') {
-      setError(`Cannot check in: member status is ${member.status}`);
+      setError(`Cannot check in: member status is ${enumLabel(member.status).toLowerCase()}`);
       return;
     }
     setCheckingInId(member.id);
@@ -108,7 +108,7 @@ export function CheckInDialog({ gymId }: Props) {
           <div className="relative w-full max-w-md bg-surface border border-border rounded-xl shadow-1 flex flex-col max-h-[80vh]">
             {/* Header */}
             <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-border">
-              <h2 className="text-base font-semibold text-foreground">Check In Member</h2>
+              <h2 className="text-base font-semibold text-foreground">Check in member</h2>
               <button
                 onClick={handleClose}
                 className="text-muted-foreground hover:text-foreground transition text-lg leading-none px-1"
@@ -185,7 +185,7 @@ export function CheckInDialog({ gymId }: Props) {
                               statusClass,
                             )}
                           >
-                            {member.status}
+                            {enumLabel(member.status)}
                           </span>
                         )}
                       </div>

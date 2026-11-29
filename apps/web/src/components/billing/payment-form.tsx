@@ -9,7 +9,7 @@ export function PaymentForm({ gymId, invoiceId }: { gymId: string; invoiceId: st
   return (
     <form action={action} className="space-y-4">
       <div>
-        <label htmlFor="reference" className="block text-xs font-medium text-muted-foreground mb-1.5 uppercase tracking-wide">
+        <label htmlFor="reference" className="block text-xs font-medium text-muted-foreground mb-1.5">
           Payment reference
         </label>
         <input
@@ -25,7 +25,7 @@ export function PaymentForm({ gymId, invoiceId }: { gymId: string; invoiceId: st
       </div>
 
       <div>
-        <label htmlFor="method" className="block text-xs font-medium text-muted-foreground mb-1.5 uppercase tracking-wide">
+        <label htmlFor="method" className="block text-xs font-medium text-muted-foreground mb-1.5">
           Payment method (optional)
         </label>
         <input

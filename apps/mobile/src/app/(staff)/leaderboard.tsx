@@ -16,6 +16,7 @@ import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT, STAFF_SURFACE_RAISED } f
 import type { PrSubmission, Exercise } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 import { Permission } from '../../constants/enums';
+import { enumLabel } from '../../lib/enum-label';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -412,7 +413,7 @@ export default function StaffLeaderboardScreen() {
               >
                 {exercisesByCategory.map((group) => (
                   <View key={group.category} style={styles.categorySection}>
-                    <Text style={styles.categoryLabel}>{group.category}</Text>
+                    <Text style={styles.categoryLabel}>{enumLabel(group.category)}</Text>
                     <View style={styles.categoryCard}>
                       {group.items.map((ex, idx) => (
                         <View
@@ -443,7 +444,7 @@ export default function StaffLeaderboardScreen() {
                     {configSaving ? (
                       <ActivityIndicator size="small" color={COLORS.onPrimary} />
                     ) : (
-                      <Text style={styles.saveBtnText}>Save Changes</Text>
+                      <Text style={styles.saveBtnText}>Save changes</Text>
                     )}
                   </TouchableOpacity>
                 </View>
@@ -644,8 +645,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: COLORS.textMuted,
     ...FONT.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
     marginBottom: SPACING.sm,
   },
   categoryCard: {

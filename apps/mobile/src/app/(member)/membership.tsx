@@ -104,8 +104,6 @@ export default function MembershipScreen() {
           color: C.textMuted,
           fontSize: 12,
           ...FONT.semibold,
-          textTransform: 'uppercase',
-          letterSpacing: 0.8,
         },
 
         renewalRow: {

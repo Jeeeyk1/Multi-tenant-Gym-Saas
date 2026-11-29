@@ -4,6 +4,7 @@ import { Text } from './Text';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT } from '../constants/theme';
+import { enumLabel } from '../lib/enum-label';
 
 // Chat bubble is maxWidth 86% of screen; account for the card's horizontal padding + border.
 const TREND_W = Math.round(Dimensions.get('window').width * 0.86) - SPACING.sm * 2 - 2;
@@ -120,7 +121,7 @@ export function InsightsToolResultView({ tool, data }: { tool: string; data: unk
               </View>
               <View style={styles.statusPill}>
                 <View style={[styles.dot, { backgroundColor: STATUS_COLOR[r.status] ?? COLORS.textMuted }]} />
-                <Text style={styles.rowSub}>{r.status}</Text>
+                <Text style={styles.rowSub}>{enumLabel(r.status)}</Text>
               </View>
             </View>
           ))}

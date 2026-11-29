@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
+import { enumLabel } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Organization' };
 
@@ -16,7 +17,7 @@ interface OrgDetail {
 function StatCard({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="bg-surface border border-border rounded-xl p-5">
-      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">{label}</p>
+      <p className="text-xs font-semibold text-muted-foreground mb-2">{label}</p>
       <p className="text-3xl font-heading font-extrabold text-foreground tabular">{value}</p>
     </div>
   );
@@ -45,9 +46,9 @@ export default async function OrgPage() {
       {org && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <StatCard label="Gyms" value={org._count.gyms} />
-          <StatCard label="Status" value={org.status} />
+          <StatCard label="Status" value={enumLabel(org.status)} />
           <StatCard
-            label="Member Since"
+            label="Member since"
             value={new Date(org.createdAt).toLocaleDateString('en-US', {
               month: 'short', day: 'numeric', year: 'numeric',
             })}
@@ -57,8 +58,8 @@ export default async function OrgPage() {
 
       {/* Info */}
       <div className="bg-surface border border-border rounded-xl p-6 space-y-4">
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-          Organization Details
+        <h2 className="text-sm font-semibold text-muted-foreground">
+          Organization details
         </h2>
         {org ? (
           <div className="divide-y divide-border">
@@ -69,7 +70,7 @@ export default async function OrgPage() {
               { label: 'Gyms', value: `${org._count.gyms} gym${org._count.gyms !== 1 ? 's' : ''}` },
             ].map(({ label, value }) => (
               <div key={label} className="flex justify-between py-3">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{label}</p>
+                <p className="text-xs font-semibold text-muted-foreground">{label}</p>
                 <p className="text-sm text-foreground">{value}</p>
               </div>
             ))}

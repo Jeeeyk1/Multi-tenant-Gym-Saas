@@ -69,7 +69,7 @@ export default function PrivacyPolicyPage() {
           rely on their contractual and security commitments to protect your data.
         </p>
         <ul>
-          <li><strong>Anthropic</strong> and <strong>Groq</strong> — process AI Coach, meal-suggestion, and admin-insight requests you or your gym initiate.</li>
+          <li><strong>Anthropic</strong> and <strong>Groq</strong> — process AI coach, meal-suggestion, and admin-insight requests you or your gym initiate.</li>
           <li><strong>Resend</strong> — delivers transactional emails (invites, renewal and trial notices).</li>
           <li><strong>Cloudinary</strong> — stores images you upload, such as profile photos or payment proof.</li>
         </ul>

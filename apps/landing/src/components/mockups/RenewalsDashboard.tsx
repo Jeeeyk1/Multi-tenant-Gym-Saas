@@ -1,7 +1,7 @@
 import clsx from 'clsx';
 import { DEMO_GYM, DEMO_RENEWALS, DEMO_STATS, type RenewalTag } from '@/lib/demo-data';
 
-const NAV_ITEMS = ['Dashboard', 'Renewals', 'Check-ins', 'Members', 'AI Insights'];
+const NAV_ITEMS = ['Dashboard', 'Renewals', 'Check-ins', 'Members', 'AI insights'];
 const ACTIVE_NAV_ITEM = 'Renewals';
 
 const TAG_CLASS: Record<RenewalTag, string> = {
@@ -41,17 +41,17 @@ export function RenewalsDashboard({ className }: { className?: string }) {
 
         <div className="grid grid-cols-2 gap-2.5">
           <div className="rounded-[10px] bg-navy p-3 text-[10px] text-ink-on-navy">
-            DUE THIS WEEK
+            Due this week
             <div className="font-display text-[26px] font-extrabold text-sky">{DEMO_STATS.dueThisWeek}</div>
           </div>
           <div className="rounded-[10px] border border-line bg-white p-3 text-[10px] text-ink-secondary">
-            EXPIRED
+            Expired
             <div className="font-display text-[26px] font-extrabold text-ink">{DEMO_STATS.expired}</div>
           </div>
         </div>
 
         <div className="overflow-hidden rounded-[10px] border border-line bg-white">
-          <div className="px-2.5 py-[9px] text-[10px] font-semibold tracking-eyebrow text-ink-secondary">EXPIRING SOON</div>
+          <div className="px-2.5 py-[9px] text-[10px] font-semibold text-ink-secondary">Expiring soon</div>
           {DEMO_RENEWALS.map((renewal) => (
             <div key={renewal.name} className="flex items-center gap-2.5 border-t border-line px-2.5 py-[9px]">
               <span className="h-[26px] w-[26px] flex-none rounded-full bg-cloud" />

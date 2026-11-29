@@ -27,7 +27,7 @@ export default async function PendingApprovalsPage() {
           ← Leaderboard
         </Link>
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Pending Approvals</h1>
+          <h1 className="text-3xl font-bold text-foreground">Pending approvals</h1>
           <p className="text-sm text-muted-foreground mt-1">
             {submissions.length} submission{submissions.length !== 1 ? 's' : ''} awaiting review
           </p>

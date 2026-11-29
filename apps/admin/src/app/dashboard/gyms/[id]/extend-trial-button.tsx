@@ -52,7 +52,7 @@ export function ExtendTrialButton({ gymId, lapsed }: { gymId: string; lapsed: bo
         disabled={pending}
         className="text-sm font-semibold px-4 py-1.5 rounded-lg transition disabled:opacity-50 bg-primary/10 text-primary hover:bg-primary/20"
       >
-        {pending ? '…' : lapsed ? 'Extend & Reopen Trial' : 'Extend Trial'}
+        {pending ? '…' : lapsed ? 'Extend & reopen trial' : 'Extend trial'}
       </button>
       {error && <p className="text-xs text-destructive">{error}</p>}
     </div>

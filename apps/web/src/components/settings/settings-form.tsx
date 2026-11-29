@@ -141,11 +141,11 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
 
       {/* Branding */}
       <section className="bg-card border border-border rounded-xl p-6 space-y-6">
-        <h2 className="text-sm font-semibold text-foreground uppercase tracking-wider">Branding</h2>
+        <h2 className="text-sm font-semibold text-foreground">Branding</h2>
 
         {/* Logo */}
         <div className="space-y-3">
-          <p className="text-sm text-muted-foreground font-medium">Gym Logo</p>
+          <p className="text-sm text-muted-foreground font-medium">Gym logo</p>
           <div className="flex items-center gap-4">
             <div className="w-16 h-16 rounded-xl border border-border bg-background flex items-center justify-center overflow-hidden flex-shrink-0">
               {currentLogo ? (
@@ -191,7 +191,7 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
 
         {/* Theme colour */}
         <div className="space-y-4">
-          <p className="text-sm text-muted-foreground font-medium">Colour Theme</p>
+          <p className="text-sm text-muted-foreground font-medium">Colour theme</p>
 
           {/* Preset gradient cards */}
           <div className="grid grid-cols-4 gap-2">
@@ -294,7 +294,7 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
               className="rounded-lg px-6 py-3 inline-flex items-center gap-2 text-sm font-semibold"
               style={{ background: `linear-gradient(to right, ${primaryColor}, ${secondaryColor})`, color: onAccent(primaryColor) }}
             >
-              <span>Check In</span>
+              <span>Check in</span>
               <span>⚡</span>
             </div>
           </div>
@@ -303,7 +303,7 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
 
       {/* Contact info */}
       <section className="bg-card border border-border rounded-xl p-6 space-y-4">
-        <h2 className="text-sm font-semibold text-foreground uppercase tracking-wider">Contact Info</h2>
+        <h2 className="text-sm font-semibold text-foreground">Contact info</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <label className="text-xs text-muted-foreground font-medium">Email</label>
@@ -340,7 +340,7 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
 
       {/* Social links */}
       <section className="bg-card border border-border rounded-xl p-6 space-y-4">
-        <h2 className="text-sm font-semibold text-foreground uppercase tracking-wider">Social Links</h2>
+        <h2 className="text-sm font-semibold text-foreground">Social links</h2>
         <div className="space-y-3">
           <div className="space-y-1.5">
             <label className="text-xs text-muted-foreground font-medium">Facebook URL</label>
@@ -373,7 +373,7 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
           disabled={saving}
           className="px-5 py-2.5 text-sm bg-primary text-primary-foreground font-semibold rounded-md hover:bg-primary-hover transition disabled:bg-disabled disabled:text-disabled-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         >
-          {uploadingLogo ? 'Uploading logo…' : saving ? 'Saving…' : 'Save Changes'}
+          {uploadingLogo ? 'Uploading logo…' : saving ? 'Saving…' : 'Save changes'}
         </button>
         {success && <span className="text-sm text-success font-medium">✓ Saved</span>}
         {error && <span className="text-sm text-destructive">{error}</span>}

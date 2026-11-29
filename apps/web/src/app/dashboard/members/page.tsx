@@ -46,7 +46,7 @@ export default async function MembersPage({ searchParams }: Props) {
             className="inline-flex items-center gap-2 bg-primary text-primary-foreground text-sm py-2 font-semibold px-4 rounded-md hover:bg-primary-hover transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
           >
             <span className="text-base leading-none">+</span>
-            Register Member
+            Register member
           </Link>
         </div>
       </div>

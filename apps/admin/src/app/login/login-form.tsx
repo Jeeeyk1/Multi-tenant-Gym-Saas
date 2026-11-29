@@ -11,7 +11,7 @@ export function LoginForm() {
   return (
     <form action={action} className="space-y-4">
       <div>
-        <label className="block text-xs font-medium text-muted-foreground mb-1.5 uppercase tracking-wide">
+        <label className="block text-xs font-medium text-muted-foreground mb-1.5">
           Email
         </label>
         <input
@@ -26,7 +26,7 @@ export function LoginForm() {
       </div>
 
       <div>
-        <label className="block text-xs font-medium text-muted-foreground mb-1.5 uppercase tracking-wide">
+        <label className="block text-xs font-medium text-muted-foreground mb-1.5">
           Password
         </label>
         <input
@@ -49,7 +49,7 @@ export function LoginForm() {
         disabled={pending}
         className="w-full bg-primary text-primary-foreground font-semibold py-2.5 rounded-lg hover:opacity-90 transition disabled:opacity-50"
       >
-        {pending ? 'Signing in…' : 'Sign In'}
+        {pending ? 'Signing in…' : 'Sign in'}
       </button>
     </form>
   );

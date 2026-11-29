@@ -15,6 +15,7 @@ import { formatApiError } from '../../../lib/format-error';
 import type { StaffAnnouncement } from '../../../types';
 import { useAuth } from '../../../context/AuthContext';
 import { Permission } from '../../../constants/enums';
+import { enumLabel } from '../../../lib/enum-label';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -155,7 +156,7 @@ function CreateModal({ visible, onClose, onSubmit, submitting }: CreateModalProp
         <View style={styles.modalSheet}>
           <View style={styles.handle} />
           <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-            <Text style={styles.modalTitle}>New Announcement</Text>
+            <Text style={styles.modalTitle}>New announcement</Text>
 
             {error && (
               <View style={styles.modalError}>
@@ -218,7 +219,7 @@ function CreateModal({ visible, onClose, onSubmit, submitting }: CreateModalProp
 
             {scheduleMode && (
               <>
-                <Text style={styles.fieldLabel}>Publish At</Text>
+                <Text style={styles.fieldLabel}>Publish at</Text>
                 <TextInput
                   style={styles.fieldInput}
                   placeholder={nowPlaceholder}
@@ -233,7 +234,7 @@ function CreateModal({ visible, onClose, onSubmit, submitting }: CreateModalProp
               </>
             )}
 
-            <Text style={styles.fieldLabel}>Expires At (optional)</Text>
+            <Text style={styles.fieldLabel}>Expires at (optional)</Text>
             <TextInput
               style={styles.fieldInput}
               placeholder="e.g. 2026-12-31"
@@ -256,7 +257,7 @@ function CreateModal({ visible, onClose, onSubmit, submitting }: CreateModalProp
                 <ActivityIndicator size="small" color={COLORS.onPrimary} />
               ) : (
                 <Text style={styles.submitBtnText}>
-                  {scheduleMode ? 'Schedule Announcement' : 'Publish Now'}
+                  {scheduleMode ? 'Schedule announcement' : 'Publish now'}
                 </Text>
               )}
             </TouchableOpacity>
@@ -308,7 +309,7 @@ function AnnouncementCard({
           </Text>
         </View>
         <View style={[styles.statusBadge, { borderColor: statusColor }]}>
-          <Text style={[styles.statusText, { color: statusColor }]}>{item.status}</Text>
+          <Text style={[styles.statusText, { color: statusColor }]}>{enumLabel(item.status)}</Text>
         </View>
       </View>
 
@@ -402,7 +403,7 @@ export default function AnnouncementsScreen() {
 
   const handleArchive = (id: string) => {
     Alert.alert(
-      'Archive Announcement',
+      'Archive announcement',
       'This will hide the announcement from members. Continue?',
       [
         { text: 'Cancel', style: 'cancel' },
@@ -623,7 +624,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     flexShrink: 0,
   },
-  statusText: { fontSize: 10, ...FONT.semibold, textTransform: 'uppercase', letterSpacing: 0.4 },
+  statusText: { fontSize: 10, ...FONT.semibold },
 
   cardContent: { fontSize: 13, color: COLORS.textSecondary, ...FONT.regular, lineHeight: 19 },
 

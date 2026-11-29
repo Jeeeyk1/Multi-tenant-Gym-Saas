@@ -31,7 +31,7 @@ export default async function CommunityChatPage() {
     <div className="flex flex-col h-full">
       {/* Header */}
       <div className="px-8 py-5 border-b border-border shrink-0">
-        <h1 className="text-2xl font-bold text-foreground">Community Chat</h1>
+        <h1 className="text-2xl font-bold text-foreground">Community chat</h1>
         <p className="text-sm text-muted-foreground mt-0.5">
           Gym-wide community feed · staff moderation enabled
         </p>

@@ -43,7 +43,7 @@ export class EmailService {
             This link expires in <strong>7 days</strong>.
           </p>
         `,
-        ctaLabel: 'Activate My Account',
+        ctaLabel: 'Activate my account',
         ctaUrl: link,
         footer: `Your gym code is <strong>${escapeHtml(opts.gymCode)}</strong> — you'll need this to sign in.`,
       }),
@@ -68,7 +68,7 @@ export class EmailService {
             If you didn't request this, you can safely ignore this email — your password won't change.
           </p>
         `,
-        ctaLabel: 'Reset Password',
+        ctaLabel: 'Reset password',
         ctaUrl: link,
         footer: 'For security, this link can only be used once.',
       }),
@@ -103,7 +103,7 @@ export class EmailService {
             This link expires in <strong>7 days</strong>.
           </p>
         `,
-        ctaLabel: 'Activate My Membership',
+        ctaLabel: 'Activate my membership',
         ctaUrl: link,
         footer: `Your gym code is <strong>${escapeHtml(opts.gymCode)}</strong>.`,
       }),
@@ -136,7 +136,7 @@ export class EmailService {
             <span style="display:inline-block;background:#f4f4f5;border-radius:10px;padding:10px 24px;font-size:22px;font-weight:700;letter-spacing:3px;color:#111827;">${escapeHtml(opts.gymCode)}</span>
           </p>
         `,
-        ctaLabel: 'Download the App',
+        ctaLabel: 'Download the app',
         ctaUrl: this.landingUrl,
         footer: `Use code <strong>${escapeHtml(opts.gymCode)}</strong> when signing in on the mobile app.`,
       }),
@@ -185,7 +185,7 @@ export class EmailService {
             interruption.
           </p>
         `,
-        ctaLabel: 'Go to Billing',
+        ctaLabel: 'Go to billing',
         ctaUrl: `${this.webUrl}/dashboard/billing`,
         footer: `Already paid? Submit your reference number from the Billing page and we'll verify it shortly.`,
       }),
@@ -210,7 +210,7 @@ export class EmailService {
             Submit your payment reference on the Billing page to reactivate immediately.
           </p>
         `,
-        ctaLabel: 'Go to Billing',
+        ctaLabel: 'Go to billing',
         ctaUrl: `${this.webUrl}/dashboard/billing`,
       }),
     });

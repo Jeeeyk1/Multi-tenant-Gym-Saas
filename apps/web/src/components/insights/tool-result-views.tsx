@@ -1,4 +1,4 @@
-import { cn } from '@/lib/utils';
+import { cn, enumLabel } from '@/lib/utils';
 
 function formatPhp(amount: number): string {
   return `₱${amount.toLocaleString('en-PH', { maximumFractionDigits: 2 })}`;
@@ -127,7 +127,7 @@ function MemberListCard({ rows }: { rows: MemberRow[] }) {
             </div>
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <span className={cn('w-1.5 h-1.5 rounded-full', STATUS_DOT[r.status] ?? 'bg-muted-foreground')} />
-              {r.status}
+              {enumLabel(r.status)}
             </span>
           </li>
         ))}

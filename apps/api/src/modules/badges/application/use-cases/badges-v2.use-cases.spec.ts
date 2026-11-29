@@ -108,16 +108,16 @@ describe('CheckAutoBadgesUseCase', () => {
 describe('CheckMilestoneBadgeUseCase', () => {
   it('awards every rung a heavy lift reaches at once', async () => {
     repo.getMilestoneBadgesForExercise.mockResolvedValue([
-      { id: 'bronze', badgeName: 'Back Squat · Bronze', weightKg: '60' },
-      { id: 'silver', badgeName: 'Back Squat · Silver', weightKg: '80' },
-      { id: 'gold', badgeName: 'Back Squat · Gold', weightKg: '100' },
+      { id: 'bronze', badgeName: 'Back squat · Bronze', weightKg: '60' },
+      { id: 'silver', badgeName: 'Back squat · Silver', weightKg: '80' },
+      { id: 'gold', badgeName: 'Back squat · Gold', weightKg: '100' },
     ] as never);
     repo.awardMilestoneBadge.mockResolvedValue(true);
 
     await new CheckMilestoneBadgeUseCase(repo, notifier).execute('member-1', 'gym-1', 'squat', 85);
 
     expect(repo.awardMilestoneBadge.mock.calls.map((c) => c[2])).toEqual(['bronze', 'silver']);
-    expect(notifier.notify).toHaveBeenCalledWith('member-1', ['Back Squat · Bronze', 'Back Squat · Silver']);
+    expect(notifier.notify).toHaveBeenCalledWith('member-1', ['Back squat · Bronze', 'Back squat · Silver']);
   });
 });
 
@@ -150,7 +150,7 @@ describe('AwardCustomBadgeUseCase', () => {
 
 describe('SaveLadderUseCase', () => {
   beforeEach(() => {
-    repo.findExerciseForGym.mockResolvedValue({ id: 'squat', name: 'Back Squat', category: 'LEGS' } as never);
+    repo.findExerciseForGym.mockResolvedValue({ id: 'squat', name: 'Back squat', category: 'LEGS' } as never);
     repo.isLeaderboardLift.mockResolvedValue(true);
     repo.awardRungForExistingLifts.mockResolvedValue(0);
   });
@@ -212,7 +212,7 @@ describe('GetBadgeCollectionUseCase', () => {
       { id: 'c2', name: 'Getting Serious', description: '10 sessions', icon: 'barbell', color: '#000', category: 'CONSISTENCY', criteriaType: BadgeCriteriaType.SESSION_COUNT, criteriaValue: 10 },
     ] as never);
     repo.listMilestoneBadgesForCollection.mockResolvedValue([
-      { id: 'm1', badgeName: 'Back Squat · Gold', description: null, icon: 'barbell', color: '#000', tier: 'GOLD', weightKg: '100', exercise: { id: 'squat', name: 'Back Squat' } },
+      { id: 'm1', badgeName: 'Back squat · Gold', description: null, icon: 'barbell', color: '#000', tier: 'GOLD', weightKg: '100', exercise: { id: 'squat', name: 'Back squat' } },
     ] as never);
     repo.listCustomBadgesForCollection.mockResolvedValue([]);
     repo.listMemberBadges.mockResolvedValue([
@@ -257,7 +257,7 @@ describe('ListEquippedBadgesUseCase', () => {
       {
         userId: 'user-1',
         badges: [
-          { memberBadgeId: 'mb1', key: 'milestone:gold', category: 'STRENGTH', name: 'Back Squat · Gold', description: null, icon: 'barbell', color: '#000', tier: 'GOLD', rank: null, awardedAt: new Date() },
+          { memberBadgeId: 'mb1', key: 'milestone:gold', category: 'STRENGTH', name: 'Back squat · Gold', description: null, icon: 'barbell', color: '#000', tier: 'GOLD', rank: null, awardedAt: new Date() },
           { memberBadgeId: 'mb2', key: 'catalog:first', category: 'LOYALTY', name: 'First Month', description: null, icon: 'heart', color: '#000', tier: null, rank: null, awardedAt: new Date() },
         ],
       },

@@ -9,7 +9,7 @@ const PLAN_TYPES = [
   { value: 'ANNUAL', label: 'Annual' },
   { value: 'STUDENT', label: 'Student' },
   { value: 'WALK_IN', label: 'Walk-in' },
-  { value: 'DAY_PASS', label: 'Day Pass' },
+  { value: 'DAY_PASS', label: 'Day pass' },
   { value: 'CUSTOM', label: 'Custom' },
 ];
 
@@ -53,7 +53,7 @@ export function PlanModal({ gymId, plan, onClose }: Props) {
         {/* Header */}
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-base font-semibold text-foreground">
-            {isEdit ? 'Edit Plan' : 'New Membership Plan'}
+            {isEdit ? 'Edit plan' : 'New membership plan'}
           </h2>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition text-lg px-1">
             ✕
@@ -68,8 +68,8 @@ export function PlanModal({ gymId, plan, onClose }: Props) {
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* Name */}
             <div>
-              <label className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
-                Plan Name <span className="text-destructive">*</span>
+              <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+                Plan name <span className="text-destructive">*</span>
               </label>
               <input
                 name="name"
@@ -84,7 +84,7 @@ export function PlanModal({ gymId, plan, onClose }: Props) {
 
             {/* Type */}
             <div>
-              <label className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
+              <label className="block text-xs font-medium text-muted-foreground mb-1.5">
                 Type <span className="text-destructive">*</span>
               </label>
               <select
@@ -104,7 +104,7 @@ export function PlanModal({ gymId, plan, onClose }: Props) {
             {/* Price + Duration row */}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
+                <label className="block text-xs font-medium text-muted-foreground mb-1.5">
                   Price (₱) <span className="text-destructive">*</span>
                 </label>
                 <input
@@ -120,7 +120,7 @@ export function PlanModal({ gymId, plan, onClose }: Props) {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
+                <label className="block text-xs font-medium text-muted-foreground mb-1.5">
                   Duration (days) <span className="text-destructive">*</span>
                 </label>
                 <input
@@ -139,7 +139,7 @@ export function PlanModal({ gymId, plan, onClose }: Props) {
 
             {/* Description */}
             <div>
-              <label className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
+              <label className="block text-xs font-medium text-muted-foreground mb-1.5">
                 Description <span className="text-muted-foreground font-normal normal-case">(optional)</span>
               </label>
               <textarea
@@ -172,7 +172,7 @@ export function PlanModal({ gymId, plan, onClose }: Props) {
                 disabled={isPending}
                 className="flex-1 bg-primary text-primary-foreground font-semibold py-2.5 rounded-md hover:bg-primary-hover transition disabled:bg-disabled disabled:text-disabled-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
               >
-                {isPending ? 'Saving…' : isEdit ? 'Save Changes' : 'Create Plan'}
+                {isPending ? 'Saving…' : isEdit ? 'Save changes' : 'Create plan'}
               </button>
             </div>
           </form>

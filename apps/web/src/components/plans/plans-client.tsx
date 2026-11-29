@@ -11,7 +11,7 @@ const TYPE_LABELS: Record<string, string> = {
   ANNUAL: 'Annual',
   STUDENT: 'Student',
   WALK_IN: 'Walk-in',
-  DAY_PASS: 'Day Pass',
+  DAY_PASS: 'Day pass',
   CUSTOM: 'Custom',
 };
 
@@ -49,7 +49,7 @@ export function PlansClient({ gymId, plans }: Props) {
           className="inline-flex items-center gap-2 bg-primary text-primary-foreground text-sm py-2 font-semibold px-4 rounded-md hover:bg-primary-hover transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         >
           <span className="text-base leading-none">+</span>
-          New Plan
+          New plan
         </button>
       </div>
 
@@ -63,7 +63,7 @@ export function PlansClient({ gymId, plans }: Props) {
           {/* Active plans */}
           {active.length > 0 && (
             <section>
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Active</p>
+              <p className="text-xs font-semibold text-muted-foreground mb-3">Active</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {active.map((p) => (
                   <PlanCard
@@ -81,7 +81,7 @@ export function PlansClient({ gymId, plans }: Props) {
           {/* Inactive plans */}
           {inactive.length > 0 && (
             <section>
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Inactive</p>
+              <p className="text-xs font-semibold text-muted-foreground mb-3">Inactive</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {inactive.map((p) => (
                   <PlanCard

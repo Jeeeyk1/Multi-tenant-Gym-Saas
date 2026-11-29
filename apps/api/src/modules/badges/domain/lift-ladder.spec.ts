@@ -2,6 +2,10 @@ import { defaultLadder, isValidLadder, ladderBadgeName } from './lift-ladder';
 
 describe('lift ladders', () => {
   it('uses per-exercise defaults for the global lifts', () => {
+    expect(defaultLadder({ name: 'Dumbbell bench press', category: 'CHEST' })).toEqual({ BRONZE: 30, SILVER: 40, GOLD: 50 });
+  });
+
+  it('matches exercise names regardless of case', () => {
     expect(defaultLadder({ name: 'Dumbbell Bench Press', category: 'CHEST' })).toEqual({ BRONZE: 30, SILVER: 40, GOLD: 50 });
   });
 
@@ -16,6 +20,6 @@ describe('lift ladders', () => {
   });
 
   it('names each rung after the lift and tier', () => {
-    expect(ladderBadgeName('Back Squat', 'GOLD' as never)).toBe('Back Squat · Gold');
+    expect(ladderBadgeName('Back squat', 'GOLD' as never)).toBe('Back squat · Gold');
   });
 });

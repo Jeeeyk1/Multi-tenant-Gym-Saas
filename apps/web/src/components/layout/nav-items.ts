@@ -60,7 +60,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Gym',
     items: [
-      { label: 'AI Assistant', href: '/dashboard/insights', icon: sparklesOutline, permission: 'insights.query', keywords: 'ask insights' },
+      { label: 'AI assistant', href: '/dashboard/insights', icon: sparklesOutline, permission: 'insights.query', keywords: 'ask insights' },
       { label: 'Staff', href: '/dashboard/staff', icon: idCardOutline, permission: 'staff.manage', keywords: 'team roles invite' },
       { label: 'Settings', href: '/dashboard/settings', icon: settingsOutline, permission: 'gym.settings', keywords: 'profile hours branding' },
     ],

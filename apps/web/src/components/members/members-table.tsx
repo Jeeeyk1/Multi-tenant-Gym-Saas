@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { cn } from '@/lib/utils';
+import { cn, enumLabel } from '@/lib/utils';
 import type { MemberListItem } from '@/types/api';
 
 const STATUS_STYLES: Record<string, string> = {
@@ -14,7 +14,7 @@ const STATUS_STYLES: Record<string, string> = {
 function StatusBadge({ status }: { status: string }) {
   return (
     <span className={cn('text-xs font-semibold px-2 py-0.5 rounded-pill border', STATUS_STYLES[status] ?? 'text-muted-foreground border-border')}>
-      {status}
+      {enumLabel(status)}
     </span>
   );
 }
@@ -51,7 +51,7 @@ export function MembersTable({ members }: Props) {
         {/* Table header */}
         <div className="hidden md:grid grid-cols-[1fr_1fr_auto_auto_auto_auto] gap-4 px-5 py-3 border-b border-border">
           {['Member', 'Email', 'Plan', 'Status', 'Expiry', ''].map((h) => (
-            <p key={h} className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            <p key={h} className="text-xs font-semibold text-muted-foreground">
               {h}
             </p>
           ))}

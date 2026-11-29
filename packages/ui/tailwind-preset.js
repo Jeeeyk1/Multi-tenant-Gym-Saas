@@ -95,7 +95,7 @@ module.exports = {
         title: ['22px', { lineHeight: '28px', letterSpacing: '-0.02em', fontWeight: '700' }],
         body: ['16px', { lineHeight: '24px' }],
         label: ['14px', { lineHeight: '20px', fontWeight: '500' }],
-        eyebrow: ['12px', { lineHeight: '16px', letterSpacing: '0.16em', fontWeight: '600' }],
+        eyebrow: ['12px', { lineHeight: '16px', fontWeight: '600' }],
         sm: ['13px', { lineHeight: '1.5' }],
         xs: ['12px', { lineHeight: '1.4' }],
       },

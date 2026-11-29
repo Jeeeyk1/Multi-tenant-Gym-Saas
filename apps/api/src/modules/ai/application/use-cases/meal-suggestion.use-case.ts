@@ -167,7 +167,7 @@ Return ONLY a valid JSON object — no markdown, no extra text, just the JSON.
 Schema:
 {
   "mode": "${params.mode}",
-  "title": "<short title, e.g. 'Full Day Plan' or 'High-Protein Lunch'>",
+  "title": "<short title, e.g. 'Full day plan' or 'High-protein lunch'>",
   "targetCalories": <number>,
   "totalCalories": <sum of meal calories>,
   "totalProteinG": <sum of meal protein>,

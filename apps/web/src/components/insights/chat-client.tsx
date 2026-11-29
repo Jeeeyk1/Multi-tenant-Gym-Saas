@@ -362,7 +362,7 @@ function EmptyState({
 
       <div className="w-full max-w-xl grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">What I can do</p>
+          <p className="text-xs font-semibold text-muted-foreground mb-1.5">What I can do</p>
           <ul className="space-y-1 text-foreground">
             <li>Look up members and who checked in</li>
             <li>Count members, check-ins and renewals</li>
@@ -372,7 +372,7 @@ function EmptyState({
           </ul>
         </div>
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">What I can&apos;t do</p>
+          <p className="text-xs font-semibold text-muted-foreground mb-1.5">What I can&apos;t do</p>
           <ul className="space-y-1 text-muted-foreground">
             {!canAskRevenue && <li>Revenue figures (owner only)</li>}
             <li>Change settings, plans or staff</li>

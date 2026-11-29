@@ -32,9 +32,9 @@ export function BadgeDetailSheet({ badge, onClose }: { badge: CollectionBadge | 
         <>
           <View style={{ alignItems: 'center', gap: 8 }}>
             <BadgeMedal category={badge.category} tier={badge.tier} color={badge.color} icon={badge.icon} size={96} locked={!earned} rarity={earned?.expired ? null : badge.rarity} />
-            <Text variant="caption" style={{ color: C.textMuted, letterSpacing: 0.8 }}>
-              {CATEGORY_LABEL[badge.category].toUpperCase()}
-              {badge.tier ? ` · ${TIER_LABEL[badge.tier].toUpperCase()}` : ''}
+            <Text variant="caption" style={{ color: C.textMuted }}>
+              {CATEGORY_LABEL[badge.category]}
+              {badge.tier ? ` · ${TIER_LABEL[badge.tier]}` : ''}
             </Text>
             <Text variant="h2" style={{ color: C.text, textAlign: 'center' }}>
               {badge.name}

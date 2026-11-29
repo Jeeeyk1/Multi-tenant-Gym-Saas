@@ -101,7 +101,7 @@ export default function DashboardScreen() {
             <StatusRow
               icon="barbell"
               title="Workout in progress"
-              subtitle={`${activeSession.workoutType} · tap to resume`}
+              subtitle={`${activeSession.workoutType} · Tap to resume`}
               onPress={() => router.push('/(member)/workout')}
             />
           )}
@@ -154,7 +154,7 @@ export default function DashboardScreen() {
 
           <LinkRow
             icon="sparkles"
-            title="AI Coach"
+            title="AI coach"
             subtitle="Workouts, meal ideas and form tips"
             onPress={() => router.push('/(member)/ai')}
             accent

@@ -238,7 +238,7 @@ export function AddMealSheet({
           {(recentQ.data ?? []).length > 0 && (
             <>
               <Text variant="label" style={{ color: C.textSecondary, marginTop: 4 }}>
-                EAT IT AGAIN
+                Eat it again
               </Text>
               <View style={styles.chips}>
                 {recentQ.data!.map((log) => (

@@ -7,6 +7,7 @@ import { AppLoader } from '../../components/AppLoader';
 import { useGymPlans } from '../../hooks/staff';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT, STAFF_SURFACE_RAISED } from '../../constants/theme';
 import type { MembershipPlan } from '../../types';
+import { enumLabel } from '../../lib/enum-label';
 
 function formatMoney(n: number): string {
   return `₱${Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -28,7 +29,7 @@ function PlanCard({ item }: { item: MembershipPlan }) {
       </View>
       <View style={styles.metaRow}>
         <View style={styles.typePill}>
-          <Text style={styles.typePillText}>{item.type}</Text>
+          <Text style={styles.typePillText}>{enumLabel(item.type)}</Text>
         </View>
         <Text style={styles.duration}>{formatDuration(item.durationDays)}</Text>
         {inactive && <Text style={styles.inactiveTag}>Inactive</Text>}
@@ -51,7 +52,7 @@ export default function StaffPlansScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} activeOpacity={0.7}>
           <Ionicons name="arrow-back" size={22} color={COLORS.text} />
         </TouchableOpacity>
-        <Text style={styles.screenTitle}>Membership Plans</Text>
+        <Text style={styles.screenTitle}>Membership plans</Text>
       </View>
 
       {plansQ.isLoading ? (

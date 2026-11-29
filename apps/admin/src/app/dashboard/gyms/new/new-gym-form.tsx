@@ -103,7 +103,7 @@ export function NewGymForm({ plans, leadId, lead }: { plans: BillingPlan[]; lead
   return (
     <div className="p-8 max-w-lg">
       <p className="text-[13px] text-muted-foreground">FitOps</p>
-      <h1 className="text-2xl font-bold text-foreground mb-1">Invite Gym Client</h1>
+      <h1 className="text-2xl font-bold text-foreground mb-1">Invite gym client</h1>
       <p className="text-sm text-muted-foreground mb-8">
         Creates the gym, provisions a subscription on the selected plan, and sends the owner an
         activation link to set their password.
@@ -121,13 +121,13 @@ export function NewGymForm({ plans, leadId, lead }: { plans: BillingPlan[]; lead
 
       <form onSubmit={handleSubmit} className="space-y-5 bg-surface border border-border rounded-xl p-6">
         {[
-          { name: 'gymName', label: 'Gym Name', placeholder: 'Iron Paradise Gym', type: 'text', defaultValue: lead?.gymName },
-          { name: 'gymCode', label: 'Gym Code', placeholder: 'IRONPRD (3–12 uppercase)', type: 'text', defaultValue: undefined },
-          { name: 'ownerFullName', label: 'Owner Full Name', placeholder: 'Juan dela Cruz', type: 'text', defaultValue: lead?.ownerName },
-          { name: 'ownerEmail', label: 'Owner Email', placeholder: 'juan@ironparadise.com', type: 'email', defaultValue: lead?.email },
+          { name: 'gymName', label: 'Gym name', placeholder: 'Iron Paradise Gym', type: 'text', defaultValue: lead?.gymName },
+          { name: 'gymCode', label: 'Gym code', placeholder: 'IRONPRD (3–12 uppercase)', type: 'text', defaultValue: undefined },
+          { name: 'ownerFullName', label: 'Owner full name', placeholder: 'Juan dela Cruz', type: 'text', defaultValue: lead?.ownerName },
+          { name: 'ownerEmail', label: 'Owner email', placeholder: 'juan@ironparadise.com', type: 'email', defaultValue: lead?.email },
         ].map((f) => (
           <div key={f.name}>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5 uppercase tracking-wide">
+            <label className="block text-xs font-medium text-muted-foreground mb-1.5">
               {f.label}
             </label>
             <input
@@ -143,7 +143,7 @@ export function NewGymForm({ plans, leadId, lead }: { plans: BillingPlan[]; lead
         ))}
 
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1.5 uppercase tracking-wide">
+          <label className="block text-xs font-medium text-muted-foreground mb-1.5">
             Plan
           </label>
           {plans.length === 0 ? (
@@ -170,7 +170,7 @@ export function NewGymForm({ plans, leadId, lead }: { plans: BillingPlan[]; lead
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1.5 uppercase tracking-wide">
+          <label className="block text-xs font-medium text-muted-foreground mb-1.5">
             Billing cycle
           </label>
           <div className="flex gap-2">
@@ -237,7 +237,7 @@ export function NewGymForm({ plans, leadId, lead }: { plans: BillingPlan[]; lead
             disabled={isPending || plans.length === 0}
             className="flex-1 bg-primary text-primary-foreground font-semibold py-2.5 rounded-lg hover:opacity-90 transition disabled:opacity-50 text-sm"
           >
-            {isPending ? 'Creating…' : 'Create & Get Invite Link'}
+            {isPending ? 'Creating…' : 'Create & get invite link'}
           </button>
         </div>
       </form>

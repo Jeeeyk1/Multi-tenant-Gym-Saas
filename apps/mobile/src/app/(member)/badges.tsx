@@ -105,8 +105,8 @@ export default function BadgesScreen() {
                   !equipped && { borderStyle: 'dashed' },
                 ]}
               >
-                <Text variant="caption" style={{ color: C.textMuted, letterSpacing: 0.6 }}>
-                  {CATEGORY_LABEL[category].toUpperCase()}
+                <Text variant="caption" style={{ color: C.textMuted }}>
+                  {CATEGORY_LABEL[category]}
                 </Text>
                 {equipped ? (
                   <>

@@ -15,7 +15,7 @@ export function HeroSection() {
     <section id="hero" className="bg-hero overflow-hidden pb-20 pt-14 sm:pb-[104px] sm:pt-20">
       <Container className="flex flex-wrap items-center gap-14">
         <div className="flex max-w-full flex-[1_1_440px] flex-col gap-6">
-          <p className="motion-enter font-mono text-[13px] uppercase tracking-eyebrow text-volt" style={motionDelay(0)}>
+          <p className="motion-enter font-mono text-[13px] text-volt" style={motionDelay(0)}>
             Built for gym owners, by gym people</p>
           <h1 className="font-display text-[clamp(42px,6vw,68px)] font-extrabold leading-none tracking-[-0.045em] text-white">
             Keep your members.

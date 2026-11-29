@@ -142,7 +142,7 @@ export default function LoginScreen() {
               {isLoading ? (
                 <ActivityIndicator color={theme.onPrimary} size="small" />
               ) : (
-                <Text style={[styles.buttonText, { color: theme.onPrimary }]}>Sign In</Text>
+                <Text style={[styles.buttonText, { color: theme.onPrimary }]}>Sign in</Text>
               )}
             </LinearGradient>
           </TouchableOpacity>

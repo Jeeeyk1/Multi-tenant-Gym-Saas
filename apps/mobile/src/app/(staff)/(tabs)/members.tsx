@@ -10,6 +10,7 @@ import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT } from '../../../constant
 import type { MemberListItem } from '../../../types';
 import { useAuth } from '../../../context/AuthContext';
 import { Permission } from '../../../constants/enums';
+import { enumLabel } from '../../../lib/enum-label';
 
 const STATUS_COLOR: Record<string, string> = {
   ACTIVE: COLORS.active,
@@ -65,7 +66,7 @@ function MemberRow({ item, showDetails, onPress }: { item: MemberListItem; showD
       </View>
       <View style={styles.rowRight}>
         <View style={[styles.statusBadge, { backgroundColor: statusColor + '1F' }]}>
-          <Text style={[styles.statusText, { color: statusColor }]}>{item.status}</Text>
+          <Text style={[styles.statusText, { color: statusColor }]}>{enumLabel(item.status)}</Text>
         </View>
         {showDetails && <Text style={styles.expiryText}>Exp {formatExpiry(item.expiryDate)}</Text>}
       </View>
@@ -305,7 +306,7 @@ const styles = StyleSheet.create({
   memberSub: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
   rowRight: { alignItems: 'flex-end', gap: 4 },
   statusBadge: { borderRadius: RADIUS.pill, paddingHorizontal: 8, paddingVertical: 3 },
-  statusText: { fontSize: 10, ...FONT.semibold, textTransform: 'uppercase', letterSpacing: 0.4 },
+  statusText: { fontSize: 10, ...FONT.semibold },
   expiryText: { fontSize: 11, color: COLORS.textMuted, ...FONT.regular },
 
   // Empty

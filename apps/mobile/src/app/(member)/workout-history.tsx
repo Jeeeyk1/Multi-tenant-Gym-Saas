@@ -86,8 +86,6 @@ export default function WorkoutHistoryScreen() {
           fontSize: 12,
           color: C.textMuted,
           ...FONT.semibold,
-          textTransform: 'uppercase',
-          letterSpacing: 0.8,
           marginBottom: SPACING.sm,
         },
         groupCard: {
@@ -186,7 +184,7 @@ export default function WorkoutHistoryScreen() {
         <Pressable onPress={() => router.back()} hitSlop={12} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color={C.text} />
         </Pressable>
-        <Text style={styles.headerTitle}>Workout History</Text>
+        <Text style={styles.headerTitle}>Workout history</Text>
         <View style={styles.headerSpacer} />
       </View>
 
@@ -204,7 +202,7 @@ export default function WorkoutHistoryScreen() {
               style={[styles.emptyBtn, { backgroundColor: theme.primary }]}
               onPress={() => router.replace('/(member)/workout')}
             >
-              <Text style={styles.emptyBtnText}>Start Workout</Text>
+              <Text style={styles.emptyBtnText}>Start workout</Text>
             </Pressable>
           </View>
         ) : (

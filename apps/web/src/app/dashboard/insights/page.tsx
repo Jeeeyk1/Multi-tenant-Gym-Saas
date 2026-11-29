@@ -5,7 +5,7 @@ import { InsightsChatClient } from '@/components/insights/chat-client';
 import { getOr } from '@/lib/api';
 import type { AiUsageView } from '@/types/api';
 
-export const metadata: Metadata = { title: 'AI Assistant' };
+export const metadata: Metadata = { title: 'AI assistant' };
 
 export default async function InsightsPage() {
   const user = await getSessionUser();
@@ -21,7 +21,7 @@ export default async function InsightsPage() {
   return (
     <div className="flex flex-col h-full overflow-hidden">
       <div className="border-b border-border px-6 py-4 shrink-0">
-        <h1 className="text-xl font-semibold text-foreground">AI Assistant</h1>
+        <h1 className="text-xl font-semibold text-foreground">AI assistant</h1>
         <p className="text-sm text-muted-foreground mt-0.5">
           Ask questions about your gym: members, attendance{canAskRevenue ? ', revenue' : ''} and trends.
         </p>

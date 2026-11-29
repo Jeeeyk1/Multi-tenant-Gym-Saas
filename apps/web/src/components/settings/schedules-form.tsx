@@ -58,7 +58,7 @@ export function SchedulesForm({ gymId, schedules: initial }: Props) {
   return (
     <section className="bg-card border border-border rounded-xl p-6 space-y-4">
       <div>
-        <h2 className="text-sm font-semibold text-foreground uppercase tracking-wider">Opening Hours</h2>
+        <h2 className="text-sm font-semibold text-foreground">Opening hours</h2>
         <p className="text-xs text-muted-foreground mt-1">Set your gym&apos;s operating hours for each day of the week.</p>
       </div>
 
@@ -120,7 +120,7 @@ export function SchedulesForm({ gymId, schedules: initial }: Props) {
           disabled={saving}
           className="px-5 py-2.5 text-sm bg-primary text-primary-foreground font-semibold rounded-md hover:bg-primary-hover transition disabled:bg-disabled disabled:text-disabled-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         >
-          {saving ? 'Saving…' : 'Save Hours'}
+          {saving ? 'Saving…' : 'Save hours'}
         </button>
         {success && <span className="text-sm text-success font-medium">✓ Saved</span>}
         {error && <span className="text-sm text-destructive">{error}</span>}

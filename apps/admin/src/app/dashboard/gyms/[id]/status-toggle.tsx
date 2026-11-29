@@ -48,7 +48,7 @@ export function GymStatusToggle({ gymId, currentStatus }: { gymId: string; curre
           : 'bg-success/10 text-success hover:bg-success/20'
       }`}
     >
-      {pending ? '…' : isActive ? 'Suspend Gym' : 'Activate Gym'}
+      {pending ? '…' : isActive ? 'Suspend gym' : 'Activate gym'}
     </button>
   );
 }

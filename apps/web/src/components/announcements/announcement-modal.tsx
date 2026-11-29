@@ -54,7 +54,7 @@ export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
         {/* Header */}
         <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-border shrink-0">
           <h2 className="text-base font-semibold text-foreground">
-            {isEdit ? 'Edit Announcement' : 'New Announcement'}
+            {isEdit ? 'Edit announcement' : 'New announcement'}
           </h2>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition text-lg px-1">
             ✕
@@ -69,7 +69,7 @@ export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
           <form onSubmit={handleSubmit} className="overflow-y-auto p-6 space-y-4">
             {/* Title */}
             <div>
-              <label className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
+              <label className="block text-xs font-medium text-muted-foreground mb-1.5">
                 Title <span className="text-destructive">*</span>
               </label>
               <input
@@ -85,7 +85,7 @@ export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
 
             {/* Content */}
             <div>
-              <label className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
+              <label className="block text-xs font-medium text-muted-foreground mb-1.5">
                 Content <span className="text-destructive">*</span>
               </label>
               <textarea
@@ -102,8 +102,8 @@ export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
             {/* Publish at + Expires at */}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
-                  Publish At
+                <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+                  Publish at
                   <span className="text-muted-foreground font-normal normal-case ml-1">(leave blank to publish now)</span>
                 </label>
                 <input
@@ -115,8 +115,8 @@ export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
-                  Expires At
+                <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+                  Expires at
                   <span className="text-muted-foreground font-normal normal-case ml-1">(optional)</span>
                 </label>
                 <input
@@ -166,7 +166,7 @@ export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
                 disabled={isPending}
                 className="flex-1 bg-primary text-primary-foreground font-semibold py-2.5 rounded-md hover:bg-primary-hover transition disabled:bg-disabled disabled:text-disabled-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
               >
-                {isPending ? 'Saving…' : isEdit ? 'Save Changes' : 'Publish'}
+                {isPending ? 'Saving…' : isEdit ? 'Save changes' : 'Publish'}
               </button>
             </div>
           </form>

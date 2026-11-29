@@ -160,7 +160,7 @@ function QrScannerTab({
         <Ionicons name="camera-outline" size={40} color={COLORS.textMuted} />
         <Text style={styles.cameraPermissionText}>Camera access is needed to scan QR codes</Text>
         <TouchableOpacity style={[styles.permissionBtn, { backgroundColor: COLORS.primary }]} onPress={requestPermission}>
-          <Text style={styles.permissionBtnText}>Allow Camera</Text>
+          <Text style={styles.permissionBtnText}>Allow camera</Text>
         </TouchableOpacity>
       </View>
     );
@@ -293,7 +293,7 @@ export default function CheckInsScreen() {
         right={
           <TouchableOpacity style={[styles.checkInFab, { backgroundColor: COLORS.primary }]} onPress={openModal} activeOpacity={0.8}>
             <Ionicons name="person-add-outline" size={18} color={COLORS.onPrimary} />
-            <Text style={styles.checkInFabText}>Check In</Text>
+            <Text style={styles.checkInFabText}>Check in</Text>
           </TouchableOpacity>
         }
       />
@@ -327,7 +327,7 @@ export default function CheckInsScreen() {
             <View style={styles.emptyState}>
               <Ionicons name="checkmark-circle-outline" size={48} color={COLORS.border} />
               <Text style={styles.emptyTitle}>No one checked in</Text>
-              <Text style={styles.emptySub}>Tap "Check In" to add a member</Text>
+              <Text style={styles.emptySub}>Tap "Check in" to add a member</Text>
             </View>
           }
           renderItem={({ item }) => (
@@ -359,7 +359,7 @@ export default function CheckInsScreen() {
 
             {/* Modal header */}
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Check In Member</Text>
+              <Text style={styles.modalTitle}>Check in member</Text>
               <TouchableOpacity onPress={closeModal}>
                 <Ionicons name="close" size={22} color={COLORS.textMuted} />
               </TouchableOpacity>

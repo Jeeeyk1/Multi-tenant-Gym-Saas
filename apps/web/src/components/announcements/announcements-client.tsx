@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { cn } from '@/lib/utils';
+import { cn, enumLabel } from '@/lib/utils';
 import { archiveAnnouncement } from '@/lib/actions/announcements';
 import { AnnouncementModal } from './announcement-modal';
 import type { StaffAnnouncement } from '@/types/api';
@@ -91,7 +91,7 @@ export function AnnouncementsClient({ gymId, announcements }: Props) {
           className="inline-flex items-center gap-2 bg-primary text-primary-foreground text-sm py-2 font-semibold px-4 rounded-md hover:bg-primary-hover transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         >
           <span className="text-base leading-none">+</span>
-          New Announcement
+          New announcement
         </button>
       </div>
 
@@ -123,7 +123,7 @@ export function AnnouncementsClient({ gymId, announcements }: Props) {
                   </div>
                   <div className="flex items-center gap-3 mt-1">
                     <span className={cn('text-xs font-semibold px-2 py-0.5 rounded-pill border', STATUS_STYLES[a.status] ?? 'text-muted-foreground border-border')}>
-                      {a.status}
+                      {enumLabel(a.status)}
                     </span>
                     <span className="text-xs text-muted-foreground">
                       by {a.createdByUser.fullName}

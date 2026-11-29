@@ -178,7 +178,7 @@ export default function StaffChatScreen() {
           <Ionicons name="arrow-back" size={22} color={COLORS.text} />
         </TouchableOpacity>
         <View style={styles.headerTitle}>
-          <Text style={styles.screenTitle}>Community Chat</Text>
+          <Text style={styles.screenTitle}>Community chat</Text>
           <View style={[styles.statusDot, { backgroundColor: isConnected ? COLORS.success : COLORS.textMuted }]} />
         </View>
       </View>

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { api } from '@/lib/api';
-import { formatDate } from '@/lib/utils';
+import { formatDate, enumLabel } from '@/lib/utils';
 import { GymStatusToggle } from './status-toggle';
 import { ResendInviteButton } from './resend-invite-button';
 import { ExtendTrialButton } from './extend-trial-button';
@@ -34,10 +34,10 @@ interface GymDetail {
 }
 
 const SUBSCRIPTION_LABEL: Record<SubscriptionStatus, string> = {
-  PENDING_PAYMENT: 'Pending Payment',
+  PENDING_PAYMENT: 'Pending payment',
   TRIALING: 'Trialing',
   ACTIVE: 'Active',
-  PAST_DUE: 'Past Due',
+  PAST_DUE: 'Past due',
   SUSPENDED: 'Suspended',
   CANCELLED: 'Cancelled',
 };
@@ -89,7 +89,7 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
 
       <div className="bg-surface border border-border rounded-xl p-5 space-y-3 text-sm">
         <Row label="Organization" value={gym.organization.name} />
-        <Row label="Status" value={gym.status} />
+        <Row label="Status" value={enumLabel(gym.status)} />
         <Row label="Location" value={[gym.city, gym.country].filter(Boolean).join(', ') || '—'} />
         <Row label="Timezone" value={gym.timezone} />
         <Row label="Created" value={formatDate(gym.createdAt)} />
@@ -133,7 +133,7 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
       <div className="bg-surface border border-border rounded-xl p-5 space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm font-semibold text-foreground">Owner Account</p>
+            <p className="text-sm font-semibold text-foreground">Owner account</p>
             <p className="text-xs text-muted-foreground mt-0.5">
               {gym.ownerActivated
                 ? 'The owner has activated their account.'

@@ -64,7 +64,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-sm">
               <thead>
-                <tr className="border-b border-border bg-background text-left text-eyebrow uppercase text-muted">
+                <tr className="border-b border-border bg-background text-left text-eyebrow text-muted">
                   <th className="px-4 py-3 font-semibold">User</th>
                   <th className="px-4 py-3 font-semibold">Gyms</th>
                   <th className="px-4 py-3 font-semibold">Role</th>

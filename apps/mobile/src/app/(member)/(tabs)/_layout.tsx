@@ -26,12 +26,12 @@ export default function MemberTabsLayout() {
       <Tabs.Screen
         name="checkin"
         options={{
-          title: 'Check In',
+          title: 'Check in',
           tabBarIcon: icon('enter', 'enter-outline'),
           // Green dot while the member is checked in.
           tabBarBadge: checkedIn ? '' : undefined,
           tabBarBadgeStyle: { backgroundColor: theme.colors.success },
-          tabBarAccessibilityLabel: checkedIn ? 'Check In, checked in now' : 'Check In',
+          tabBarAccessibilityLabel: checkedIn ? 'Check in, checked in now' : 'Check in',
         }}
       />
       <Tabs.Screen name="chat" options={{ title: 'Chat', tabBarIcon: icon('chatbubbles', 'chatbubbles-outline') }} />

@@ -19,6 +19,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { Permission } from '../../../constants/enums';
 import { useEquippedBadgesMap } from '../../../hooks/badges';
 import { BadgeStack } from '../../../components/badges/BadgeStack';
+import { enumLabel } from '../../../lib/enum-label';
 
 const STATUS_COLOR: Record<string, string> = {
   ACTIVE: COLORS.active,
@@ -111,7 +112,7 @@ function RenewModal({ visible, onClose, onSubmit, submitting }: RenewModalProps)
           {/* Handle */}
           <View style={styles.handle} />
 
-          <Text style={styles.modalTitle}>Renew Membership</Text>
+          <Text style={styles.modalTitle}>Renew membership</Text>
 
           {error && (
             <View style={styles.modalError}>
@@ -119,7 +120,7 @@ function RenewModal({ visible, onClose, onSubmit, submitting }: RenewModalProps)
             </View>
           )}
 
-          <Text style={styles.fieldLabel}>Amount Paid *</Text>
+          <Text style={styles.fieldLabel}>Amount paid *</Text>
           <TextInput
             style={styles.fieldInput}
             placeholder="e.g. 1500"
@@ -130,10 +131,10 @@ function RenewModal({ visible, onClose, onSubmit, submitting }: RenewModalProps)
             returnKeyType="next"
           />
 
-          <Text style={styles.fieldLabel}>Payment Method</Text>
+          <Text style={styles.fieldLabel}>Payment method</Text>
           <TextInput
             style={styles.fieldInput}
-            placeholder="Cash, Card, GCash…"
+            placeholder="Cash, card, GCash…"
             placeholderTextColor={COLORS.textMuted}
             value={paymentMethod}
             onChangeText={setPaymentMethod}
@@ -162,7 +163,7 @@ function RenewModal({ visible, onClose, onSubmit, submitting }: RenewModalProps)
             {submitting ? (
               <ActivityIndicator size="small" color={COLORS.onPrimary} />
             ) : (
-              <Text style={styles.submitBtnText}>Confirm Renewal</Text>
+              <Text style={styles.submitBtnText}>Confirm renewal</Text>
             )}
           </TouchableOpacity>
 
@@ -228,9 +229,9 @@ function BasicMemberView({ name, userId, status, statusColor }: { name: string; 
       </View>
       <View style={styles.statusCard}>
         <View style={styles.statusRow}>
-          <Text style={styles.cardLabel}>STATUS</Text>
+          <Text style={styles.cardLabel}>Status</Text>
           <View style={[styles.statusBadge, { borderColor: statusColor }]}>
-            <Text style={[styles.statusBadgeText, { color: statusColor }]}>{status}</Text>
+            <Text style={[styles.statusBadgeText, { color: statusColor }]}>{enumLabel(status)}</Text>
           </View>
         </View>
       </View>
@@ -267,7 +268,7 @@ export default function MemberDetailScreen() {
   const handleSuspend = () => {
     if (!member) return;
     Alert.alert(
-      'Suspend Member',
+      'Suspend member',
       `Suspend ${member.user.fullName}? They will not be able to check in.`,
       [
         { text: 'Cancel', style: 'cancel' },
@@ -306,7 +307,7 @@ export default function MemberDetailScreen() {
       toast.show('Membership renewed');
     } catch (err) {
       // The renewal sheet is still open here and would hide a toast, so this stays an alert.
-      Alert.alert('Renewal Failed', formatApiError(err, 'Could not process renewal'));
+      Alert.alert('Renewal failed', formatApiError(err, 'Could not process renewal'));
       throw err;
     }
   };
@@ -373,10 +374,10 @@ export default function MemberDetailScreen() {
         {/* Status card */}
         <View style={styles.statusCard}>
           <View style={styles.statusRow}>
-            <Text style={styles.cardLabel}>STATUS</Text>
+            <Text style={styles.cardLabel}>Status</Text>
             <View style={[styles.statusBadge, { borderColor: statusColor }]}>
               <Text style={[styles.statusBadgeText, { color: statusColor }]}>
-                {member.status}
+                {enumLabel(member.status)}
               </Text>
             </View>
           </View>
@@ -410,7 +411,7 @@ export default function MemberDetailScreen() {
         </View>
 
         {/* Actions */}
-        {(canRenew || canSuspend || canReactivate) && <Text style={styles.sectionLabel}>ACTIONS</Text>}
+        {(canRenew || canSuspend || canReactivate) && <Text style={styles.sectionLabel}>Actions</Text>}
         {(canRenew || canSuspend || canReactivate) && (
         <View style={styles.actionsCard}>
           {canRenew && (
@@ -423,7 +424,7 @@ export default function MemberDetailScreen() {
               <View style={styles.actionIconWrap}>
                 <Ionicons name="refresh-outline" size={18} color={COLORS.primary} />
               </View>
-              <Text style={styles.actionText}>Renew Membership</Text>
+              <Text style={styles.actionText}>Renew membership</Text>
               <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
             </TouchableOpacity>
           )}
@@ -444,7 +445,7 @@ export default function MemberDetailScreen() {
                   <Ionicons name="pause-circle-outline" size={18} color={COLORS.warning} />
                 )}
               </View>
-              <Text style={[styles.actionText, styles.actionTextWarning]}>Suspend Member</Text>
+              <Text style={[styles.actionText, styles.actionTextWarning]}>Suspend member</Text>
               <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
             </TouchableOpacity>
           )}
@@ -463,7 +464,7 @@ export default function MemberDetailScreen() {
                   <Ionicons name="play-circle-outline" size={18} color={COLORS.primary} />
                 )}
               </View>
-              <Text style={styles.actionText}>Reactivate Member</Text>
+              <Text style={styles.actionText}>Reactivate member</Text>
               <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
             </TouchableOpacity>
           )}
@@ -471,7 +472,7 @@ export default function MemberDetailScreen() {
         )}
 
         {/* Renewal history */}
-        <Text style={styles.sectionLabel}>RENEWAL HISTORY</Text>
+        <Text style={styles.sectionLabel}>Renewal history</Text>
         {renewals.length === 0 ? (
           <View style={styles.emptyCard}>
             <Ionicons name="receipt-outline" size={28} color={COLORS.border} />
@@ -581,8 +582,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: COLORS.textMuted,
     ...FONT.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
   },
   statusBadge: {
     borderWidth: 1,
@@ -590,7 +589,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 3,
   },
-  statusBadgeText: { fontSize: 11, ...FONT.semibold, textTransform: 'uppercase', letterSpacing: 0.4 },
+  statusBadgeText: { fontSize: 11, ...FONT.semibold },
 
   divider: { height: 1, backgroundColor: COLORS.border, marginVertical: SPACING.sm },
 
@@ -610,8 +609,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: COLORS.textMuted,
     ...FONT.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
     marginHorizontal: SPACING.lg,
     marginBottom: SPACING.sm,
   },

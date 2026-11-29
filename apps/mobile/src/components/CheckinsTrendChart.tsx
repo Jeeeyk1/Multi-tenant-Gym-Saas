@@ -99,8 +99,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: COLORS.textMuted,
     ...FONT.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
   },
   toggleRow: {
     flexDirection: 'row',

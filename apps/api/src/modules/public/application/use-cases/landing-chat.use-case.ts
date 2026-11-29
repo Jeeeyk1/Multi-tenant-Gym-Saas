@@ -28,7 +28,7 @@ FitOps runs check-ins, renewals and member engagement for gyms, and gives member
 
 - Renewals: see every membership due and expired, and remind members in one tap
 - Smart check-ins: QR code and manual check-ins, live attendance, duplicate guard
-- AI Insights: owners ask questions about their gym data in plain language
+- AI insights: owners ask questions about their gym data in plain language
 - Analytics: revenue trends, peak hours and retention rates
 - Member management: full profiles, photo ID and membership cards
 - Plans and billing: monthly, annual, student and day passes
@@ -36,7 +36,7 @@ FitOps runs check-ins, renewals and member engagement for gyms, and gives member
 - Community chat, moderated by the gym's staff
 - Leaderboards and badges: weekly and monthly rankings, points from check-ins and activities
 - Branches and roles: several gyms in one organization, with owner, manager and staff access
-- Member app for iOS and Android: check in, membership card and days left, AI Coach (workouts with exercise swaps, meal plans, meal advice), leaderboard and badges
+- Member app for iOS and Android: check in, membership card and days left, AI coach (workouts with exercise swaps, meal plans, meal advice), leaderboard and badges
 - The staff dashboard runs in a web browser on a laptop or tablet
 
 ## Free trial

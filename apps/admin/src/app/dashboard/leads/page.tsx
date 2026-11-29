@@ -23,7 +23,7 @@ export default async function LeadsPage() {
     <div className="p-8">
       <div className="mb-8">
         <p className="text-[13px] text-muted-foreground">FitOps</p>
-        <h1 className="text-2xl font-bold text-foreground mb-1">Signup Requests</h1>
+        <h1 className="text-2xl font-bold text-foreground mb-1">Signup requests</h1>
         <p className="text-sm text-muted-foreground">
           {leads.filter((l) => l.status === 'NEW').length} new · {leads.length} total
         </p>

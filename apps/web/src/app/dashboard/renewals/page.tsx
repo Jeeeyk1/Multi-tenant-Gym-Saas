@@ -18,7 +18,7 @@ function fmtMoney(n: number) {
 const METHOD_LABEL: Record<string, string> = {
   CASH: 'Cash',
   GCASH: 'GCash',
-  BANK_TRANSFER: 'Bank Transfer',
+  BANK_TRANSFER: 'Bank transfer',
   CREDIT_CARD: 'Card',
 };
 
@@ -49,13 +49,13 @@ export default async function RenewalsPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-background">
-                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Member</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Plan</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Amount</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Method</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">New Expiry</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Date</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Renewed By</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground">Member</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground">Plan</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground">Amount</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground">Method</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground">New expiry</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground">Date</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground">Renewed by</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">

@@ -14,7 +14,7 @@ export default async function OrgLayout({ children }: { children: ReactNode }) {
       <header className="h-14 bg-surface border-b border-border flex items-center justify-between px-6">
         <div className="flex items-center gap-2">
           <FitOpsLockup size={20} />
-          <span className="text-xs text-muted-foreground ml-2">Organization Portal</span>
+          <span className="text-xs text-muted-foreground ml-2">Organization portal</span>
         </div>
         <div className="flex items-center gap-4">
           <span className="text-sm text-muted-foreground">{user.email}</span>

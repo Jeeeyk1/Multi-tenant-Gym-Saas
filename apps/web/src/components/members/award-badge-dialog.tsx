@@ -62,14 +62,14 @@ export function AwardBadgeDialog({ gymId, memberId, customBadges }: Props) {
         onClick={() => setOpen(true)}
         className="text-sm font-medium text-primary hover:underline"
       >
-        + Award Badge
+        + Award badge
       </button>
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/60">
           <div className="bg-surface border border-border rounded-xl w-full max-w-sm mx-4 p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold text-foreground">Award Badge</h2>
+              <h2 className="text-base font-semibold text-foreground">Award badge</h2>
               <button
                 onClick={() => setOpen(false)}
                 className="text-muted-foreground hover:text-foreground text-lg leading-none"
@@ -80,7 +80,7 @@ export function AwardBadgeDialog({ gymId, memberId, customBadges }: Props) {
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                <label className="text-xs font-semibold text-muted-foreground">
                   Badge
                 </label>
                 <select
@@ -99,7 +99,7 @@ export function AwardBadgeDialog({ gymId, memberId, customBadges }: Props) {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                <label className="text-xs font-semibold text-muted-foreground">
                   Proof / Notes <span className="font-normal normal-case">(optional)</span>
                 </label>
                 <textarea

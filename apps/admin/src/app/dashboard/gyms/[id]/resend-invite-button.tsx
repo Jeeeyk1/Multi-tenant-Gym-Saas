@@ -50,7 +50,7 @@ export function ResendInviteButton({ gymId }: { gymId: string }) {
         disabled={pending}
         className="text-sm font-semibold px-4 py-2 rounded-lg transition disabled:opacity-50 bg-primary/10 text-primary hover:bg-primary/20"
       >
-        {pending ? '…' : 'Resend Invite Link'}
+        {pending ? '…' : 'Resend invite link'}
       </button>
 
       {error && (
@@ -59,7 +59,7 @@ export function ResendInviteButton({ gymId }: { gymId: string }) {
 
       {token && (
         <div className="mt-3 p-4 bg-surface border border-border rounded-xl space-y-2">
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+          <p className="text-xs font-semibold text-muted-foreground">
             New activation token
           </p>
           <p className="text-xs text-muted-foreground">

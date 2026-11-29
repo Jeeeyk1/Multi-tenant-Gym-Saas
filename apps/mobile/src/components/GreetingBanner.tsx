@@ -19,9 +19,9 @@ type DayPart = { label: string; icon: React.ComponentProps<typeof Ionicons>['nam
 
 function getDayPart(): DayPart {
   const hour = new Date().getHours();
-  if (hour >= 5 && hour < 12) return { label: 'GOOD MORNING', icon: 'sunny', motion: 'spin' };
-  if (hour >= 12 && hour < 17) return { label: 'GOOD AFTERNOON', icon: 'partly-sunny', motion: 'spin' };
-  if (hour >= 17 && hour < 21) return { label: 'GOOD EVENING', icon: 'moon', motion: 'glow' };
+  if (hour >= 5 && hour < 12) return { label: 'Good morning', icon: 'sunny', motion: 'spin' };
+  if (hour >= 12 && hour < 17) return { label: 'Good afternoon', icon: 'partly-sunny', motion: 'spin' };
+  if (hour >= 17 && hour < 21) return { label: 'Good evening', icon: 'moon', motion: 'glow' };
   return { label: 'LATE SESSION?', icon: 'moon', motion: 'glow' };
 }
 
@@ -102,7 +102,7 @@ export function GreetingBanner({ name, streak = 0, lastCheckInToday = false, kca
     },
     textSide: { flex: 1, paddingRight: SPACING.sm, gap: 4 },
     dayPart: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    dayPartLabel: { fontSize: 11, color: C.textSecondary, letterSpacing: 1.2, ...FONT.semibold },
+    dayPartLabel: { fontSize: 11, color: C.textSecondary, ...FONT.semibold },
     name: { fontSize: 28, ...FONT.display, color: C.text, lineHeight: 34 },
     subtitle: { fontSize: 13, color: C.textSecondary, ...FONT.regular, lineHeight: 18 },
     streakChip: {

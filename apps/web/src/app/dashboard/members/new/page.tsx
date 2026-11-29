@@ -35,7 +35,7 @@ export default async function NewMemberPage() {
         >
           ← Members
         </Link>
-        <h1 className="text-3xl font-bold text-foreground tracking-tight">Register Member</h1>
+        <h1 className="text-3xl font-bold text-foreground tracking-tight">Register member</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Fill in the details below — an invite email is sent automatically.
         </p>
@@ -51,8 +51,8 @@ export default async function NewMemberPage() {
         <div className="space-y-4">
           {activePlans.length > 0 && (
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
-                Available Plans
+              <p className="text-xs font-semibold text-muted-foreground mb-3">
+                Available plans
               </p>
               <div className="space-y-2">
                 {activePlans.map((plan) => (
@@ -74,7 +74,7 @@ export default async function NewMemberPage() {
           )}
 
           <div className="bg-surface border border-border rounded-xl p-5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+            <p className="text-xs font-semibold text-muted-foreground mb-3">
               Notes
             </p>
             <ul className="space-y-2.5">

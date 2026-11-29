@@ -38,7 +38,7 @@ export function ResetPasswordForm({ token }: Props) {
       <input type="hidden" name="password" value={password} readOnly />
 
       <div>
-        <label className="block text-xs font-medium text-muted-foreground mb-1.5 uppercase tracking-wide">
+        <label className="block text-xs font-medium text-muted-foreground mb-1.5">
           New password
         </label>
         <input
@@ -54,7 +54,7 @@ export function ResetPasswordForm({ token }: Props) {
       </div>
 
       <div>
-        <label className="block text-xs font-medium text-muted-foreground mb-1.5 uppercase tracking-wide">
+        <label className="block text-xs font-medium text-muted-foreground mb-1.5">
           Confirm password
         </label>
         <input
@@ -77,7 +77,7 @@ export function ResetPasswordForm({ token }: Props) {
         disabled={pending}
         className="w-full bg-primary text-primary-foreground font-semibold py-2.5 rounded-md hover:bg-primary-hover transition disabled:bg-disabled disabled:text-disabled-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
       >
-        {pending ? 'Resetting…' : 'Reset Password'}
+        {pending ? 'Resetting…' : 'Reset password'}
       </button>
     </form>
   );

@@ -81,7 +81,7 @@ function CustomBadgesSection({
     <div>
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 className="text-lg font-semibold text-foreground">Custom Badges</h2>
+          <h2 className="text-lg font-semibold text-foreground">Custom badges</h2>
           <p className="text-sm text-muted-foreground mt-0.5">
             One-off badges you can award manually to members
           </p>
@@ -91,7 +91,7 @@ function CustomBadgesSection({
             onClick={() => setOpen(true)}
             className="px-4 py-2 text-sm bg-primary text-primary-foreground font-semibold rounded-md hover:bg-primary-hover transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
           >
-            + New Badge
+            + New badge
           </button>
         )}
       </div>
@@ -125,7 +125,7 @@ function CustomBadgesSection({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/60">
           <div className="bg-surface border border-border rounded-xl w-full max-w-md mx-4 p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-foreground">New Custom Badge</h3>
+              <h3 className="text-base font-semibold text-foreground">New custom badge</h3>
               <button onClick={() => setOpen(false)} className="text-muted-foreground hover:text-foreground text-lg">×</button>
             </div>
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -196,7 +196,7 @@ function CustomBadgesSection({
               <div className="flex gap-2 pt-1">
                 <button type="button" onClick={() => setOpen(false)} className={cancelBtn}>Cancel</button>
                 <button type="submit" disabled={pending} className={submitBtn}>
-                  {pending ? 'Creating…' : 'Create Badge'}
+                  {pending ? 'Creating…' : 'Create badge'}
                 </button>
               </div>
             </form>
@@ -211,7 +211,7 @@ function LaddersSection({ gymId, ladders }: { gymId: string; ladders: BadgeLadde
   return (
     <div>
       <div className="mb-4">
-        <h2 className="text-lg font-semibold text-foreground">Lift Ladders</h2>
+        <h2 className="text-lg font-semibold text-foreground">Lift ladders</h2>
         <p className="text-sm text-muted-foreground mt-0.5">
           Bronze, silver and gold Strength badges for each leaderboard lift, awarded when an approved PR
           reaches the weight. Members who already lifted it get the badge when you save.
@@ -303,7 +303,7 @@ function LadderRow({ gymId, ladder }: { gymId: string; ladder: BadgeLadder }) {
           <label key={t} className="flex items-center gap-2">
             <BadgeMedal category={BadgeCategory.STRENGTH} tier={t} color={LADDER_COLOR} icon={LADDER_ICON} size={32} />
             <span className="space-y-1">
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="block text-[10px] font-semibold text-muted-foreground">
                 {TIER_LABEL[t]} (kg)
               </span>
               <input
@@ -342,7 +342,7 @@ function OlderMilestonesSection({ badges }: { badges: ExerciseMilestoneBadge[] }
   return (
     <div>
       <div className="mb-4">
-        <h2 className="text-lg font-semibold text-foreground">Older Milestone Badges</h2>
+        <h2 className="text-lg font-semibold text-foreground">Older milestone badges</h2>
         <p className="text-sm text-muted-foreground mt-0.5">
           Single-weight milestones from before lift ladders. They still award; new ones use ladders.
         </p>
@@ -369,7 +369,7 @@ function OlderMilestonesSection({ badges }: { badges: ExerciseMilestoneBadge[] }
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{label}</label>
+      <label className="text-xs font-semibold text-muted-foreground">{label}</label>
       {children}
     </div>
   );

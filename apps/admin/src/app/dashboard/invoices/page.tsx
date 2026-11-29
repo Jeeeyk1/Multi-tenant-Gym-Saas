@@ -3,7 +3,7 @@ import { cloudOfflineOutline, receiptOutline } from 'ionicons/icons';
 import { EmptyState, PageHeader, Pagination } from '@gym-saas/ui';
 import type { Metadata } from 'next';
 import { api } from '@/lib/api';
-import { formatDate } from '@/lib/utils';
+import { formatDate, enumLabel } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Invoices' };
 
@@ -61,7 +61,7 @@ export default async function InvoicesPage({
         <div className="bg-surface border border-border rounded-xl overflow-hidden">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border text-muted-foreground text-xs uppercase tracking-wide">
+              <tr className="border-b border-border text-muted-foreground text-xs">
                 <th className="text-left px-4 py-3">Invoice</th>
                 <th className="text-left px-4 py-3">Organization</th>
                 <th className="text-left px-4 py-3">Amount</th>
@@ -78,7 +78,7 @@ export default async function InvoicesPage({
                   <td className="px-4 py-3 text-foreground">{formatPhp(inv.amount)} <span className="text-muted-foreground text-xs">{inv.currency}</span></td>
                   <td className="px-4 py-3">
                     <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_STYLE[inv.status]}`}>
-                      {inv.status}
+                      {enumLabel(inv.status)}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-muted-foreground text-xs">{inv.dueAt ? formatDate(inv.dueAt) : '—'}</td>

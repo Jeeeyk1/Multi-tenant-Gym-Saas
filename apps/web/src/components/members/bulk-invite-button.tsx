@@ -92,7 +92,7 @@ export function BulkInviteButton() {
         onClick={() => setOpen(true)}
         className="bg-surface inline-flex items-center gap-2 border border-border text-foreground text-sm py-2 font-semibold px-4 rounded-md hover:bg-hover transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
       >
-        Bulk Invite
+        Bulk invite
       </button>
 
       {open && (
@@ -111,7 +111,7 @@ export function BulkInviteButton() {
                 <div className="space-y-4">
                   <p className="text-sm text-muted-foreground">
                     Upload an <strong>.xlsx</strong> or <strong>.csv</strong> file with columns{' '}
-                    <strong>Name</strong>, <strong>Email</strong>, and <strong>Expiry Date</strong>. You&apos;ll
+                    <strong>Name</strong>, <strong>Email</strong>, and <strong>Expiry date</strong>. You&apos;ll
                     review everything before any invites go out. Plans are set later at renewal.
                   </p>
                   <label className="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-border rounded-xl py-10 cursor-pointer hover:border-primary/40 transition">
@@ -138,7 +138,7 @@ export function BulkInviteButton() {
                     <div className="max-h-72 overflow-y-auto">
                       <table className="w-full text-sm">
                         <thead className="sticky top-0 bg-surface border-b border-border">
-                          <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+                          <tr className="text-left text-xs text-muted-foreground">
                             <th className="px-3 py-2">Name</th>
                             <th className="px-3 py-2">Email</th>
                             <th className="px-3 py-2">Expiry</th>

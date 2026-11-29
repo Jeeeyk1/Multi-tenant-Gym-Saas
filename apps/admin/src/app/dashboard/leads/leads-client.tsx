@@ -5,7 +5,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { clientApi } from '@/lib/client-api';
-import { formatDate } from '@/lib/utils';
+import { formatDate, enumLabel } from '@/lib/utils';
 import type { SignupRequest } from './page';
 
 const STATUS_STYLE: Record<SignupRequest['status'], string> = {
@@ -74,7 +74,7 @@ export function LeadsClient({ initialLeads }: { initialLeads: SignupRequest[] })
             <div className="flex items-center gap-2">
               <p className="text-sm font-semibold text-foreground">{lead.gymName}</p>
               <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${STATUS_STYLE[lead.status]}`}>
-                {lead.status}
+                {enumLabel(lead.status)}
               </span>
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">{lead.ownerName} · {lead.email}{lead.phone && ` · ${lead.phone}`}</p>

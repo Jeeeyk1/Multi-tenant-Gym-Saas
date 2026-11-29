@@ -36,7 +36,7 @@ export function StaffClient({ gymId, staff, roles, canGrantOwner }: Props) {
           className="inline-flex items-center gap-2 bg-primary text-primary-foreground text-sm py-2 font-semibold px-4 rounded-md hover:bg-primary-hover transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         >
           <span className="text-base leading-none">+</span>
-          Invite Staff
+          Invite staff
         </button>
       </div>
 
@@ -230,7 +230,7 @@ function InviteModal({ gymId, canGrantOwner, onClose }: { gymId: string; canGran
           <div className="space-y-4">
             <p className="text-sm text-success font-medium">✓ Invitation created successfully!</p>
             <div>
-              <p className="text-xs text-muted-foreground mb-1.5 uppercase tracking-wide font-medium">Activation Token</p>
+              <p className="text-xs text-muted-foreground mb-1.5 font-medium">Activation token</p>
               <p className="text-xs font-mono bg-background border border-border rounded-lg px-3 py-2 break-all text-foreground">
                 {inviteToken}
               </p>
@@ -248,21 +248,21 @@ function InviteModal({ gymId, canGrantOwner, onClose }: { gymId: string; canGran
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
-                Full Name <span className="text-destructive">*</span>
+              <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+                Full name <span className="text-destructive">*</span>
               </label>
               <input name="fullName" type="text" required placeholder="Jane Doe" disabled={isPending}
                 className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
+              <label className="block text-xs font-medium text-muted-foreground mb-1.5">
                 Email <span className="text-destructive">*</span>
               </label>
               <input name="email" type="email" required placeholder="jane@example.com" disabled={isPending}
                 className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition" />
             </div>
             <fieldset>
-              <legend className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
+              <legend className="block text-xs font-medium text-muted-foreground mb-1.5">
                 Role <span className="text-destructive">*</span>
               </legend>
               <div className="space-y-2">
@@ -292,7 +292,7 @@ function InviteModal({ gymId, canGrantOwner, onClose }: { gymId: string; canGran
               </div>
             </fieldset>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
+              <label className="block text-xs font-medium text-muted-foreground mb-1.5">
                 Phone <span className="text-muted-foreground font-normal normal-case">(optional)</span>
               </label>
               <input name="phone" type="tel" placeholder="+63 912 345 6789" disabled={isPending}
@@ -310,7 +310,7 @@ function InviteModal({ gymId, canGrantOwner, onClose }: { gymId: string; canGran
               </button>
               <button type="submit" disabled={isPending}
                 className="flex-1 bg-primary text-primary-foreground font-semibold py-2.5 rounded-md hover:bg-primary-hover transition disabled:bg-disabled disabled:text-disabled-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring">
-                {isPending ? 'Inviting…' : 'Send Invite'}
+                {isPending ? 'Inviting…' : 'Send invite'}
               </button>
             </div>
           </form>

@@ -28,7 +28,7 @@ export default async function LeaderboardConfigPage() {
           ← Leaderboard
         </Link>
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Leaderboard Config</h1>
+          <h1 className="text-3xl font-bold text-foreground">Leaderboard config</h1>
           <p className="text-sm text-muted-foreground mt-1">
             Toggle which exercises appear on the leaderboard
           </p>

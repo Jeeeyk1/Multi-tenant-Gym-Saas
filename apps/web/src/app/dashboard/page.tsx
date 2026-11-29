@@ -117,7 +117,7 @@ export default async function DashboardPage() {
           live
           label="In the gym now"
           value={activeCheckIns ? activeCheckIns.length : '—'}
-          sub={activeCheckIns ? (activeCheckIns.length === 1 ? 'member checked in' : 'members checked in') : "Couldn't load"}
+          sub={activeCheckIns ? (activeCheckIns.length === 1 ? 'Member checked in' : 'Members checked in') : "Couldn't load"}
         />
         {canViewReports && (
           <StatCard
@@ -148,7 +148,7 @@ export default async function DashboardPage() {
         <StatCard
           label="Members"
           value={totalMembers ?? '—'}
-          sub={totalMembers !== null ? 'across all plans' : "Couldn't load"}
+          sub={totalMembers !== null ? 'Across all plans' : "Couldn't load"}
         />
       </div>
 
@@ -156,7 +156,7 @@ export default async function DashboardPage() {
       {canRenew && expiring && expiring.soonest.length > 0 && (
         <section aria-labelledby="renewals-heading">
           <div className="mb-3 flex items-center justify-between">
-            <h2 id="renewals-heading" className="text-eyebrow uppercase text-muted">
+            <h2 id="renewals-heading" className="text-eyebrow text-muted">
               Renewals due
             </h2>
             <span className="text-sm text-muted">
@@ -194,7 +194,7 @@ export default async function DashboardPage() {
       {/* Who's in right now */}
       <section aria-labelledby="active-heading">
         <div className="mb-3 flex items-center justify-between">
-          <h2 id="active-heading" className="text-eyebrow uppercase text-muted">
+          <h2 id="active-heading" className="text-eyebrow text-muted">
             In the gym now
           </h2>
           {activeCheckIns && activeCheckIns.length > 0 ? (

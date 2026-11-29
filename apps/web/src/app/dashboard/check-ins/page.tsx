@@ -79,8 +79,8 @@ export default async function CheckInsPage({ searchParams }: Props) {
 
       {/* Active now */}
       <section>
-        <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-          Currently Active ({active.length})
+        <h2 className="text-xs font-semibold text-muted-foreground mb-3">
+          Currently active ({active.length})
         </h2>
         {active.length === 0 ? (
           <div className="bg-surface border border-border rounded-xl p-8 text-center">
@@ -90,8 +90,8 @@ export default async function CheckInsPage({ searchParams }: Props) {
           <div className="bg-surface border border-border rounded-xl overflow-hidden">
             <div className="hidden sm:grid grid-cols-[auto_1fr_auto_auto_auto_auto] gap-4 px-5 py-3 border-b border-border">
               <div />
-              {['Member', 'Method', 'Checked In', 'Duration', ''].map((h) => (
-                <p key={h} className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{h}</p>
+              {['Member', 'Method', 'Checked in', 'Duration', ''].map((h) => (
+                <p key={h} className="text-xs font-semibold text-muted-foreground">{h}</p>
               ))}
             </div>
             <ul className="divide-y divide-border">
@@ -131,14 +131,14 @@ export default async function CheckInsPage({ searchParams }: Props) {
 
       {/* History */}
       <section>
-        <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+        <h2 className="text-xs font-semibold text-muted-foreground mb-3">
           History
         </h2>
         <div className="bg-surface border border-border rounded-xl overflow-hidden">
           <div className="hidden sm:grid grid-cols-[auto_1fr_auto_auto_auto_auto] gap-4 px-5 py-3 border-b border-border">
             <div />
             {['Member', 'Method', 'Date', 'Duration', 'Status'].map((h) => (
-              <p key={h} className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{h}</p>
+              <p key={h} className="text-xs font-semibold text-muted-foreground">{h}</p>
             ))}
           </div>
 

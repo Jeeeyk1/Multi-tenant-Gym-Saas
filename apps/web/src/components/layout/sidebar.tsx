@@ -100,7 +100,7 @@ export function Sidebar({
             {collapsed ? (
               gi > 0 && <div className="mx-3 mb-3 border-t border-border" aria-hidden />
             ) : (
-              <p className="px-3 pb-1.5 text-eyebrow uppercase text-muted">{group.label}</p>
+              <p className="px-3 pb-1.5 text-eyebrow text-muted">{group.label}</p>
             )}
             <ul className="space-y-0.5">
               {group.items.map((item) => {

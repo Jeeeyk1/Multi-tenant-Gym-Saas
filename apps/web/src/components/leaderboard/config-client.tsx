@@ -104,7 +104,7 @@ export function LeaderboardConfigClient({
             disabled={saving}
             className="px-5 py-2 text-sm bg-primary text-primary-foreground font-semibold rounded-md hover:bg-primary-hover transition disabled:bg-disabled disabled:text-disabled-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
           >
-            {saving ? 'Saving…' : 'Save Changes'}
+            {saving ? 'Saving…' : 'Save changes'}
           </button>
         </div>
       </div>
@@ -112,7 +112,7 @@ export function LeaderboardConfigClient({
       {Object.entries(byCategory).map(([category, items]) => (
         <div key={category} className="bg-surface border border-border rounded-xl overflow-hidden">
           <div className="px-5 py-3 border-b border-border bg-background/40">
-            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            <h3 className="text-xs font-semibold text-muted-foreground">
               {CATEGORY_LABELS[category] ?? category}
             </h3>
           </div>

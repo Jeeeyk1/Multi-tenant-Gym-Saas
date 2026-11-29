@@ -43,7 +43,7 @@ export default function MoreScreen() {
     { label: 'Badges', icon: 'ribbon-outline', route: '/(staff)/badges', permission: Permission.BADGES_AWARD },
     { label: 'Plans', icon: 'pricetags-outline', route: '/(staff)/plans', permission: Permission.PLANS_VIEW },
     { label: 'Leaderboard', icon: 'trophy-outline', route: '/(staff)/leaderboard' },
-    { label: 'AI Assistant', icon: 'sparkles-outline', route: '/(staff)/insights', permission: Permission.INSIGHTS_QUERY },
+    { label: 'AI assistant', icon: 'sparkles-outline', route: '/(staff)/insights', permission: Permission.INSIGHTS_QUERY },
   ];
   const tools = allTools.filter((t) => !t.permission || can(t.permission));
 
@@ -71,7 +71,7 @@ export default function MoreScreen() {
 
       {/* Tools */}
       <View style={styles.section}>
-        <Text style={styles.sectionLabel}>TOOLS</Text>
+        <Text style={styles.sectionLabel}>Tools</Text>
         {tools.map((tool, index) => (
           <TouchableOpacity
             key={tool.route}
@@ -88,7 +88,7 @@ export default function MoreScreen() {
 
       {/* Info row */}
       <View style={styles.section}>
-        <Text style={styles.sectionLabel}>SESSION</Text>
+        <Text style={styles.sectionLabel}>Session</Text>
         <View style={styles.infoRow}>
           <Ionicons name="fitness-outline" size={18} color={COLORS.textMuted} />
           <Text style={styles.infoLabel}>Gym ID</Text>
@@ -103,7 +103,7 @@ export default function MoreScreen() {
 
       {isAlsoMember && (
         <View style={styles.section}>
-          <Text style={styles.sectionLabel}>YOUR MEMBERSHIP</Text>
+          <Text style={styles.sectionLabel}>Your membership</Text>
           <TouchableOpacity
             style={styles.navRow}
             onPress={switchToMemberView}
@@ -121,7 +121,7 @@ export default function MoreScreen() {
       {/* Logout */}
       <TouchableOpacity style={styles.logoutBtn} onPress={signOut} activeOpacity={0.75}>
         <Ionicons name="log-out-outline" size={20} color={COLORS.error} />
-        <Text style={styles.logoutText}>Sign Out</Text>
+        <Text style={styles.logoutText}>Sign out</Text>
       </TouchableOpacity>
       </ScrollView>
     </View>
@@ -184,8 +184,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: COLORS.textMuted,
     ...FONT.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
     borderBottomWidth: 1,

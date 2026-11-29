@@ -60,7 +60,7 @@ export default function ActivateScreen() {
             end={{ x: 1, y: 0 }}
             style={styles.button}
           >
-            <Text style={[styles.buttonText, { color: theme.onPrimary }]}>Sign In</Text>
+            <Text style={[styles.buttonText, { color: theme.onPrimary }]}>Sign in</Text>
           </LinearGradient>
         </TouchableOpacity>
       </View>
@@ -129,7 +129,7 @@ export default function ActivateScreen() {
               {isLoading ? (
                 <ActivityIndicator color={theme.onPrimary} size="small" />
               ) : (
-                <Text style={[styles.buttonText, { color: theme.onPrimary }]}>Activate Account</Text>
+                <Text style={[styles.buttonText, { color: theme.onPrimary }]}>Activate account</Text>
               )}
             </LinearGradient>
           </TouchableOpacity>

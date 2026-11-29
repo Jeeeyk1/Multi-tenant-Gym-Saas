@@ -118,8 +118,6 @@ export default function TrainScreen() {
       fontSize: 12,
       color: theme.onPrimary,
       ...FONT.semibold,
-      textTransform: 'uppercase',
-      letterSpacing: 0.6,
       marginBottom: 4,
     },
     startTitle: { fontSize: 22, color: theme.onPrimary, ...FONT.bold },
@@ -141,8 +139,6 @@ export default function TrainScreen() {
       fontSize: 12,
       color: C.textMuted,
       ...FONT.semibold,
-      textTransform: 'uppercase',
-      letterSpacing: 0.8,
     },
     sectionLink: { fontSize: 13, ...FONT.semibold },
     sessionList: {
@@ -265,7 +261,7 @@ export default function TrainScreen() {
             <View style={s.startCardContent}>
               <View>
                 <Text style={s.startEyebrow}>Ready to train?</Text>
-                <Text style={s.startTitle}>Start Workout</Text>
+                <Text style={s.startTitle}>Start workout</Text>
               </View>
               <View style={s.startIconBubble}>
                 <Ionicons name="barbell" size={28} color={theme.onPrimary} />
@@ -290,7 +286,7 @@ export default function TrainScreen() {
       </PressableScale>
 
       <View style={s.sectionHeader}>
-        <Text style={s.sectionTitle}>Recent Sessions</Text>
+        <Text style={s.sectionTitle}>Recent sessions</Text>
         {sessions.length > 0 && (
           <Pressable onPress={() => router.push('/(member)/workout-history')}>
             <Text style={[s.sectionLink, { color: theme.primary }]}>View all</Text>
@@ -335,7 +331,7 @@ export default function TrainScreen() {
       {summary && summary.totalSessions > 0 && (
         <>
           <View style={[s.sectionHeader, { marginTop: SPACING.xl }]}>
-            <Text style={s.sectionTitle}>All Time</Text>
+            <Text style={s.sectionTitle}>All time</Text>
           </View>
           <View style={s.allTimeCard}>
             <View style={s.allTimeRow}>

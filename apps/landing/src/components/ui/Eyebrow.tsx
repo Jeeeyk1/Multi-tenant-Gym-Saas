@@ -9,6 +9,6 @@ const TONE: Record<EyebrowTone, string> = {
 
 export function Eyebrow({ tone = 'light', children }: { tone?: EyebrowTone; children: React.ReactNode }) {
   return (
-    <p className={clsx('font-mono text-[13px] uppercase tracking-eyebrow', TONE[tone])}>{children}</p>
+    <p className={clsx('font-mono text-[13px]', TONE[tone])}>{children}</p>
   );
 }

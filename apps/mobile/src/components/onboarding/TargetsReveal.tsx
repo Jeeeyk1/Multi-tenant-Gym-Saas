@@ -52,7 +52,7 @@ export function TargetsReveal({ targets }: { targets: DailyTargets }) {
     <View style={styles.wrap}>
       <View style={[styles.hero, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
         <Text variant="caption" style={{ color: theme.colors.textSecondary }}>
-          DAILY CALORIES
+          Daily calories
         </Text>
         <Text variant="display" style={[styles.kcal, { color: theme.colors.text }]} accessibilityLabel={`${targets.kcal} calories a day`}>
           {kcal.toLocaleString()}
@@ -70,7 +70,7 @@ export function TargetsReveal({ targets }: { targets: DailyTargets }) {
             },
           ]}
         >
-          <Text variant="label" style={{ color: theme.primary, fontFamily: 'Inter_600SemiBold', letterSpacing: 1.5 }}>
+          <Text variant="label" style={{ color: theme.primary, fontFamily: 'Inter_600SemiBold' }}>
             YOU&apos;RE IN
           </Text>
         </Animated.View>

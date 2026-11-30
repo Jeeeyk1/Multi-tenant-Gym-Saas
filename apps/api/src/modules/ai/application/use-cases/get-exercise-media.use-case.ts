@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { MuscleGroup } from '../../../../common/enums';
 import { AiRepository } from '../../infrastructure/persistence/ai.repository';
-import { muscleGroupForExercise } from '../../domain/exercise-muscle-groups';
+import { muscleGroupForExercise } from '../../../exercise-library/domain/exercise-muscle-groups';
+import { ExerciseMediaUrls } from '../../../exercise-library/application/exercise-media-urls';
 
 export interface ExerciseMedia {
   muscleGroup: MuscleGroup | null;
@@ -14,16 +14,10 @@ export interface ExerciseMedia {
 
 @Injectable()
 export class GetExerciseMediaUseCase {
-  private readonly clipsBaseUrl: string | null;
-  private readonly imagesBaseUrl: string | null;
-
   constructor(
     private readonly aiRepository: AiRepository,
-    config: ConfigService,
-  ) {
-    this.clipsBaseUrl = config.get<string>('MUSCLE_CLIPS_BASE_URL')?.replace(/\/+$/, '') || null;
-    this.imagesBaseUrl = config.get<string>('EXERCISE_IMAGES_BASE_URL')?.replace(/\/+$/, '') || null;
-  }
+    private readonly media: ExerciseMediaUrls,
+  ) {}
 
   async execute(exerciseName: string): Promise<ExerciseMedia> {
     const normalized = exerciseName.toLowerCase().trim();
@@ -31,8 +25,8 @@ export class GetExerciseMediaUseCase {
     const muscleGroup = exercise ? muscleGroupForExercise(exercise) : null;
     return {
       muscleGroup,
-      muscleClipUrl: muscleGroup && this.clipsBaseUrl ? `${this.clipsBaseUrl}/${muscleGroup}.mp4` : null,
-      imageUrls: exercise && this.imagesBaseUrl ? exercise.imagePaths.map((p) => `${this.imagesBaseUrl}/${p}`) : [],
+      muscleClipUrl: this.media.clipUrl(muscleGroup),
+      imageUrls: exercise ? this.media.imageUrls(exercise.imagePaths) : [],
     };
   }
 }

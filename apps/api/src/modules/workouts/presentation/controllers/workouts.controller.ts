@@ -1,10 +1,13 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
 import { LogWorkoutSessionUseCase } from '../../application/use-cases/log-workout-session.use-case';
 import { ListWorkoutSessionsUseCase } from '../../application/use-cases/list-workout-sessions.use-case';
 import { GetWorkoutSummaryUseCase } from '../../application/use-cases/get-workout-summary.use-case';
+import { GetWorkoutSessionUseCase } from '../../application/use-cases/get-workout-session.use-case';
+import { GetLastSetsUseCase } from '../../application/use-cases/get-last-sets.use-case';
 import { LogWorkoutSessionDto } from '../dto/log-workout-session.dto';
+import { LastSetsQueryDto } from '../dto/last-sets-query.dto';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 
 @Controller('gyms/:gymId/workout-sessions')
@@ -14,9 +17,11 @@ export class WorkoutsController {
     private readonly logSession: LogWorkoutSessionUseCase,
     private readonly listSessions: ListWorkoutSessionsUseCase,
     private readonly getSummary: GetWorkoutSummaryUseCase,
+    private readonly getSession: GetWorkoutSessionUseCase,
+    private readonly getLastSets: GetLastSetsUseCase,
   ) {}
 
-  /** POST /gyms/:gymId/workout-sessions — member saves a completed session */
+  /** POST /gyms/:gymId/workout-sessions — member saves a completed session, with its sets when logged */
   @Post()
   @HttpCode(HttpStatus.CREATED)
   async log(
@@ -31,6 +36,26 @@ export class WorkoutsController {
   @Get('summary')
   async summary(@Param('gymId') gymId: string, @CurrentUser() caller: AuthenticatedUser) {
     return this.getSummary.execute(gymId, caller);
+  }
+
+  /** GET /gyms/:gymId/workout-sessions/last-sets?exerciseIds=a,b — the member's sets from last time per exercise */
+  @Get('last-sets')
+  async lastSets(
+    @Param('gymId') gymId: string,
+    @Query() query: LastSetsQueryDto,
+    @CurrentUser() caller: AuthenticatedUser,
+  ) {
+    return this.getLastSets.execute(gymId, query.exerciseIds, caller);
+  }
+
+  /** GET /gyms/:gymId/workout-sessions/:sessionId — one of the member's sessions with its sets */
+  @Get(':sessionId')
+  async detail(
+    @Param('gymId') gymId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @CurrentUser() caller: AuthenticatedUser,
+  ) {
+    return this.getSession.execute(gymId, sessionId, caller);
   }
 
   /** GET /gyms/:gymId/workout-sessions?page=1&limit=20 — member's own session history */

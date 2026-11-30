@@ -875,6 +875,72 @@ Response `200`:
 ```
 `mostTrainedType` is `null` when there are no sessions.
 
+#### POST /gyms/:gymId/workout-sessions
+Saves a finished workout. Members only. Timer-only sessions (cardio, yoga) send just the first fields; a logged
+workout also sends its exercises in the order they were done. The session and its sets are saved together.
+```json
+{
+  "workoutType": "Strength",
+  "startedAt": "2026-11-30T09:00:00Z",
+  "endedAt": "2026-11-30T10:05:00Z",
+  "durationMinutes": 65,
+  "routineId": "…",
+  "exercises": [
+    { "exerciseId": "…", "sets": [{ "reps": 12, "weightKg": 10 }, { "reps": 10, "weightKg": 12.5 }] },
+    { "exerciseId": "…", "sets": [{ "durationSeconds": 60 }] }
+  ]
+}
+```
+Each set has `reps` (1–1000) **or** `durationSeconds` (1–36000), and optional `weightKg` (0–1000, 2 decimals). Up to
+30 exercises and 20 sets each; exercises with no sets are dropped. `exerciseId` is an `exercise_library` id;
+`routineId` (optional) must be one of the caller's routines.
+Errors: `422 INVALID_SET`, `422 UNKNOWN_EXERCISE`, `404 ROUTINE_NOT_FOUND`, `403 INVALID_DURATION`.
+Response `201`: the session (`id`, `workoutType`, times, `durationMinutes`, `routineId`, …).
+
+#### GET /gyms/:gymId/workout-sessions/:sessionId
+One of the caller's sessions with `exercises: [{ exercise, sets: [{ setNumber, reps, durationSeconds, weightKg }] }]`.
+`exercise` is a library exercise (see below). `404 SESSION_NOT_FOUND` for anyone else's session.
+
+#### GET /gyms/:gymId/workout-sessions/last-sets?exerciseIds=a,b
+What the caller did last time for each exercise (up to 30 ids), to pre-fill reps and weight:
+`[{ exerciseId, performedAt, sets: [...] }]`. Exercises never done are left out.
+
+---
+
+### Workout routines
+
+A member's saved workouts (e.g. "Push Day"), reusable on any day. Members only, always the caller's own; at most 50.
+Called routines so they aren't confused with the AI weekly plan.
+
+#### GET /gyms/:gymId/workout-routines
+`[{ id, name, createdAt, updatedAt, exercises: [{ exercise, restSeconds, targetSets }] }]`, most recently changed first.
+
+#### POST /gyms/:gymId/workout-routines · PUT /gyms/:gymId/workout-routines/:routineId
+```json
+{ "name": "Push Day", "exercises": [{ "exerciseId": "…", "restSeconds": 90, "targetSets": 3 }] }
+```
+1–30 exercises; `restSeconds` 0–600 (default 90), `targetSets` 1–20 (optional). PUT replaces the name and the whole
+list. Errors: `422 UNKNOWN_EXERCISE`, `422 ROUTINE_NAME_REQUIRED`, `422 ROUTINE_LIMIT_REACHED`, `404 ROUTINE_NOT_FOUND`.
+
+#### DELETE /gyms/:gymId/workout-routines/:routineId
+`204`. Sessions started from it keep their sets and lose the link.
+
+---
+
+### Exercise library
+
+The global exercise list (free-exercise-db). Any signed-in user. A **library exercise** is
+`{ id, name, category, level, equipment, primaryMuscles, isCommon, muscleGroup, muscleClipUrl, imageUrls }`.
+
+#### GET /exercise-library?search=&primaryMuscle=&category=&page=1&limit=30
+For the exercise picker. Common exercises first, then by name. `search` matches part of the name;
+`primaryMuscle` is a `LibraryMuscle` value (`chest`, `middle back`, …); `category` a `LibraryExerciseCategory`
+(`STRENGTH`, `STRETCHING`, …). `limit` up to 100. Response: `{ data: [...], meta: { total, page, limit } }`.
+
+#### POST /exercise-library/resolve
+`{ "names": ["Side Lateral Raise", …] }` (1–50) → `[{ name, exercise }]`, matched case-insensitively. Used to start an
+AI plan day as a logged workout; `exercise` is null for names outside the library (older AI plans).
+
 ---
 
 ### Renewals

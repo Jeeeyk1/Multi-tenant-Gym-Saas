@@ -1,7 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Alert, AppState } from 'react-native';
+import { AccessibilityInfo, Alert, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { router } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import { router, useRootNavigationState } from 'expo-router';
 import { useAuth } from './AuthContext';
 import { useWorkout } from './WorkoutContext';
 import { useLogWorkoutSession } from '../hooks/workouts';
@@ -12,9 +13,11 @@ import { STALE_WORKOUT_HOURS, STALE_WORKOUT_MAX_HOURS } from '../constants/worko
 import { formatApiError } from '../lib/format-error';
 import { haptic } from '../lib/haptics';
 import {
-  cancelRestNotification,
-  requestAlertPermissionIfUndetermined,
-  scheduleRestNotification,
+  getAlertPermission,
+  onRestTimerTap,
+  requestAlertPermission,
+  syncRestAlert,
+  type AlertPermission,
 } from '../lib/rest-timer-notification';
 import {
   ACTIVE_WORKOUT_VERSION,
@@ -43,6 +46,10 @@ const MS_PER_HOUR = 3_600_000;
 const REQUEST_TIMEOUT = 408;
 const TOO_MANY_REQUESTS = 429;
 const ACTIVE_WORKOUT_PATH = '/(member)/active-workout';
+/** How long "Rest over" shows on the bar before the rest clears. */
+const REST_OVER_HOLD_MS = 1500;
+/** A rest that ended longer ago than this (the app was in the background) gets no in-app cue; its alert already went. */
+const REST_JUST_ENDED_MS = 2500;
 
 function storageKey(userId: string) {
   return `${STORAGE_PREFIX}${userId}`;
@@ -72,6 +79,8 @@ export interface ActiveWorkoutSummary {
   title: string | null;
   /** Finished, but the save hasn't succeeded yet. */
   isUnsaved: boolean;
+  /** Whether a rest can alert the member when the phone is locked; null until checked. */
+  alertPermission: AlertPermission | null;
 }
 
 interface ActiveWorkoutActions {
@@ -83,6 +92,8 @@ interface ActiveWorkoutActions {
   finish: (endedAt?: string) => Promise<void>;
   /** Back to logging after a failed save. */
   resume: () => void;
+  /** Shows the alert permission prompt when the system still allows it; returns the new state. */
+  requestAlerts: () => Promise<AlertPermission>;
   retrySave: () => void;
   clearCompleted: () => void;
 }
@@ -164,6 +175,9 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
   const [saveError, setSaveError] = useState<string | null>(null);
   const [canRetry, setCanRetry] = useState(true);
   const [completed, setCompleted] = useState<CompletedWorkout | null>(null);
+  const [alertPermission, setAlertPermission] = useState<AlertPermission | null>(null);
+  const [openRequested, setOpenRequested] = useState(false);
+  const navigatorReady = Boolean(useRootNavigationState()?.key);
 
   const workoutRef = useRef(workout);
   const busyRef = useRef(false);
@@ -387,7 +401,7 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
       checkStale(current);
       // Rest that ran out in the background already alerted through its notification.
       if (current.rest && restRemainingSeconds(current.rest, Date.now()) === 0) {
-        rootDispatch({ type: 'edit', action: { type: 'endRest' } });
+        rootDispatch({ type: 'edit', action: { type: 'expireRest' } });
       }
     });
     return () => sub.remove();
@@ -403,7 +417,7 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
       setCanRetry(true);
       autoRetryRef.current = true;
       healthKitService.requestPermissions();
-      requestAlertPermissionIfUndetermined();
+      requestAlertPermission().then(setAlertPermission);
       replace(createWorkout({ userId, ...params }));
       return true;
     },
@@ -422,31 +436,93 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
     setCanRetry(true);
   }, []);
 
-  // The rest notification follows `rest`: started, moved by ±15 s, or cleared (skip, untick, Finish, Discard).
-  // Scheduling with the same id replaces the previous one. Signing out cancels it; before restore it's left alone.
+  const requestAlerts = useCallback(async () => {
+    const next = await requestAlertPermission();
+    setAlertPermission(next);
+    return next;
+  }, []);
+
+  // Checked on sign-in and whenever the app comes back (the member may have changed it in Settings).
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    const check = () =>
+      getAlertPermission().then((p) => {
+        if (active) setAlertPermission(p);
+      });
+    check();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') check();
+    });
+    return () => {
+      active = false;
+      sub.remove();
+    };
+  }, [userId]);
+
+  // The rest alert follows `rest`: started, moved by ±15 s, or cleared (skip, untick, Finish, Discard, expiry),
+  // and is re-applied when permission changes so turning alerts on mid-rest schedules it. Signing out clears it.
   const restEndsAt = workout?.rest?.endsAt ?? null;
   const currentKey = workout ? currentExerciseKey(workout) : null;
   const nextExerciseName = workout?.exercises.find((e) => e.key === currentKey)?.exercise.name ?? null;
   useEffect(() => {
     if (!userId) {
-      cancelRestNotification();
+      syncRestAlert(null);
       return;
     }
     if (!isRestored) return;
-    if (restEndsAt) scheduleRestNotification(restEndsAt, nextExerciseName);
-    else cancelRestNotification();
-  }, [userId, isRestored, restEndsAt, nextExerciseName]);
+    syncRestAlert(restEndsAt ? { endsAt: restEndsAt, nextExerciseName } : null);
+  }, [userId, isRestored, restEndsAt, nextExerciseName, alertPermission]);
+
+  // End of rest, wherever the member is in the app: a cue if it ends in front of them, then the rest clears.
+  useEffect(() => {
+    if (!restEndsAt) return;
+    const endsAtMs = new Date(restEndsAt).getTime();
+    let holdTimer: ReturnType<typeof setTimeout> | null = null;
+    const endTimer = setTimeout(
+      () => {
+        const justEnded = Date.now() - endsAtMs < REST_JUST_ENDED_MS;
+        if (justEnded && AppState.currentState === 'active') {
+          haptic.success();
+          AccessibilityInfo.announceForAccessibility('Rest over');
+        }
+        holdTimer = setTimeout(
+          () => {
+            if (workoutRef.current?.rest?.endsAt === restEndsAt) {
+              rootDispatch({ type: 'edit', action: { type: 'expireRest' } });
+            }
+          },
+          justEnded ? REST_OVER_HOLD_MS : 0,
+        );
+      },
+      Math.max(0, endsAtMs - Date.now()),
+    );
+    return () => {
+      clearTimeout(endTimer);
+      if (holdTimer) clearTimeout(holdTimer);
+    };
+  }, [restEndsAt]);
+
+  // A tap on the rest alert opens the workout, but only for a signed-in member whose workout is still running,
+  // and only once the navigator exists (a cold start). The launch tap is cleared once it has been dealt with.
+  useEffect(() => onRestTimerTap(() => setOpenRequested(true)), []);
+  useEffect(() => {
+    if (!openRequested || !navigatorReady || !isRestored) return;
+    setOpenRequested(false);
+    if (userId && workoutRef.current) openActiveWorkout();
+    Notifications.clearLastNotificationResponseAsync().catch(() => {});
+  }, [openRequested, navigatorReady, isRestored, userId]);
 
   const title = workout ? workoutTitle(workout) : null;
   const isUnsaved = Boolean(workout?.finish);
   const isActive = workout !== null;
   const summary = useMemo<ActiveWorkoutSummary>(
-    () => ({ isRestored, isActive, title, isUnsaved }),
-    [isRestored, isActive, title, isUnsaved],
+    () => ({ isRestored, isActive, title, isUnsaved, alertPermission }),
+    [isRestored, isActive, title, isUnsaved, alertPermission],
   );
   const actions = useMemo<ActiveWorkoutActions>(
-    () => ({ start, dispatch, discard, finish, resume, retrySave, clearCompleted }),
-    [start, dispatch, discard, finish, resume, retrySave, clearCompleted],
+    () => ({ start, dispatch, discard, finish, resume, retrySave, clearCompleted, requestAlerts }),
+    [start, dispatch, discard, finish, resume, retrySave, clearCompleted, requestAlerts],
   );
   const state = useMemo<ActiveWorkoutState>(
     () => ({ workout, saveStatus, saveError, canRetry, completed }),

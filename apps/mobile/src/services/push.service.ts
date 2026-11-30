@@ -4,13 +4,13 @@ import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { memberService } from './member.service';
-import { REST_TIMER_TYPE } from '../lib/rest-timer-notification';
+import { REST_TIMER_TYPE, isWorkoutScreenFocused, notifyRestTimerTap } from '../lib/rest-timer-notification';
 
 Notifications.setNotificationHandler({
   handleNotification: async (notification) => {
-    // With the app open, the rest bar gives its own haptic and cue, so the banner would only repeat it.
+    // On the workout screen the rest bar is the alert; anywhere else in the app the banner still shows.
     const data = notification.request.content.data as { type?: string } | undefined;
-    const show = data?.type !== REST_TIMER_TYPE;
+    const show = !(data?.type === REST_TIMER_TYPE && isWorkoutScreenFocused());
     return {
       shouldShowAlert: show,
       shouldPlaySound: show,
@@ -21,37 +21,32 @@ Notifications.setNotificationHandler({
   },
 });
 
+type NotificationData = { screen?: string; type?: string } | undefined;
+
 /**
- * Subscribe to notification taps. When the user taps a push, we route by the
- * `screen` field in the notification's `data` payload (set server-side).
- * Returns an unsubscribe function for cleanup.
+ * Subscribe to notification taps while the app is running. When the user taps a push, we route by the
+ * `screen` field in the notification's `data` payload (set server-side). Returns an unsubscribe function.
  */
 export function subscribeToNotificationTaps(): () => void {
   const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
-    const data = response.notification.request.content.data as
-      | { screen?: string; type?: string }
-      | undefined;
-    routeFromNotification(data);
+    routeFromNotification(response.notification.request.content.data as NotificationData);
   });
-
-  // Also handle the case where the app was launched cold from a push.
-  Notifications.getLastNotificationResponseAsync().then((response) => {
-    if (!response) return;
-    const data = response.notification.request.content.data as
-      | { screen?: string; type?: string }
-      | undefined;
-    routeFromNotification(data);
-  });
-
   return () => subscription.remove();
 }
 
-function routeFromNotification(data: { screen?: string; type?: string } | undefined) {
+/**
+ * The tap that launched the app from cold. Call it once the root navigator is mounted, or the navigation is lost.
+ */
+export async function handleLaunchNotificationResponse(): Promise<void> {
+  const response = await Notifications.getLastNotificationResponseAsync().catch(() => null);
+  if (!response) return;
+  routeFromNotification(response.notification.request.content.data as NotificationData);
+}
+
+function routeFromNotification(data: NotificationData) {
   if (data?.type === REST_TIMER_TYPE) {
-    // `navigate` goes back to the workout if it's already open rather than stacking another. Cleared so a later
-    // cold start isn't sent back to a workout that has ended.
-    router.navigate('/(member)/active-workout');
-    Notifications.clearLastNotificationResponseAsync().catch(() => {});
+    // ActiveWorkoutProvider opens the workout once it knows one is active for a signed-in member.
+    notifyRestTimerTap();
     return;
   }
   if (!data?.screen) return;

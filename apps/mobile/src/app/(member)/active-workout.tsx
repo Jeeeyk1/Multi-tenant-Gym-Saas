@@ -17,6 +17,7 @@ import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { useMyProfile } from '../../hooks/members';
 import { useLastSets } from '../../hooks/workouts';
 import { haptic } from '../../lib/haptics';
+import { setWorkoutScreenFocused } from '../../lib/rest-timer-notification';
 import type { WeightUnit } from '../../lib/units';
 import { Text } from '../../components/Text';
 import { ElapsedTime } from '../../components/checkin/ElapsedTime';
@@ -54,9 +55,9 @@ export default function ActiveWorkoutScreen() {
   const { theme } = useTheme();
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(theme), [theme]);
-  const { isRestored } = useActiveWorkoutSummary();
+  const { isRestored, alertPermission } = useActiveWorkoutSummary();
   const { workout, saveStatus, saveError, canRetry, completed } = useActiveWorkoutState();
-  const { dispatch, discard, finish, resume, retrySave, clearCompleted } = useActiveWorkoutActions();
+  const { dispatch, discard, finish, resume, retrySave, clearCompleted, requestAlerts } = useActiveWorkoutActions();
 
   const profileQ = useMyProfile();
   const unit: WeightUnit = profileQ.data?.unitSystem === UnitSystem.IMPERIAL ? 'lb' : 'kg';
@@ -77,11 +78,14 @@ export default function ActiveWorkoutScreen() {
     workoutRef.current = workout;
   }, [workout]);
 
+  // While this screen is showing, the rest bar is the alert, so the rest banner is hidden here only.
   useFocusEffect(
     useCallback(() => {
       activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
+      setWorkoutScreenFocused(true);
       return () => {
         deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {});
+        setWorkoutScreenFocused(false);
       };
     }, []),
   );
@@ -126,7 +130,7 @@ export default function ActiveWorkoutScreen() {
     (deltaSeconds: number) => dispatch({ type: 'adjustRest', deltaSeconds }),
     [dispatch],
   );
-  const handleEndRest = useCallback(() => dispatch({ type: 'endRest' }), [dispatch]);
+  const handleSkipRest = useCallback(() => dispatch({ type: 'skipRest' }), [dispatch]);
   const handleMove = useCallback((from: number, to: number) => dispatch({ type: 'moveExercise', from, to }), [dispatch]);
 
   const handleAddExercises = (exercises: LibraryExercise[]) => {
@@ -445,8 +449,9 @@ export default function ActiveWorkoutScreen() {
             rest={workout.rest}
             exerciseName={restExerciseName}
             onAdjust={handleAdjustRest}
-            onSkip={handleEndRest}
-            onEnd={handleEndRest}
+            onSkip={handleSkipRest}
+            alertPermission={alertPermission}
+            onRequestAlerts={requestAlerts}
           />
         ) : null}
         <Button label="Finish workout" icon="flag-outline" onPress={handleFinish} />

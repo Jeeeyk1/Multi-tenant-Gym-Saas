@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Stack } from 'expo-router';
+import { Stack, useRootNavigationState } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View, Pressable } from 'react-native';
 import { Text } from '../components/Text';
@@ -28,7 +28,7 @@ import { AppLoader } from '../components/AppLoader';
 import { ToastProvider } from '../components/ui';
 import { BRAND, COLORS } from '../constants/theme';
 import { queryClient, subscribeAppStateToFocusManager } from '../lib/query-client';
-import { subscribeToNotificationTaps } from '../services/push.service';
+import { handleLaunchNotificationResponse, subscribeToNotificationTaps } from '../services/push.service';
 
 function RootNavigator() {
   const { isLoading, subscriptionLocked, signOut } = useAuth();
@@ -83,6 +83,11 @@ export default function RootLayout() {
 
   useEffect(() => subscribeAppStateToFocusManager(), []);
   useEffect(() => subscribeToNotificationTaps(), []);
+  // A tap that launched the app is handled once the root navigator exists, so its navigation isn't lost.
+  const navigatorKey = useRootNavigationState()?.key;
+  useEffect(() => {
+    if (navigatorKey) handleLaunchNotificationResponse();
+  }, [navigatorKey]);
 
   if (!fontsLoaded) {
     return (

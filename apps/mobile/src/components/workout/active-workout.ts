@@ -150,8 +150,10 @@ export type ActiveWorkoutAction =
   | { type: 'setRestSeconds'; exerciseKey: string; restSeconds: number }
   /** −15 / +15 on the rest bar. Taking it to zero ends the rest. */
   | { type: 'adjustRest'; deltaSeconds: number }
-  /** Skip, or the countdown reached zero. */
-  | { type: 'endRest' }
+  /** The member skipped the rest. Counts as activity. */
+  | { type: 'skipRest' }
+  /** The countdown ran out on its own. Not activity, so it doesn't hold off the stale-workout check. */
+  | { type: 'expireRest' }
   | { type: 'finish'; finish: FinishState }
   | { type: 'resume' }
   /** The saved workout it came from was deleted; save the session without linking it. */
@@ -277,7 +279,8 @@ function applyAction(workout: ActiveWorkout, action: ActiveWorkoutAction, at: st
         },
       };
     }
-    case 'endRest':
+    case 'skipRest':
+    case 'expireRest':
       return { ...workout, rest: null };
     case 'dismissUnmatched':
       return { ...workout, unmatchedNames: [] };
@@ -293,13 +296,13 @@ function applyAction(workout: ActiveWorkout, action: ActiveWorkoutAction, at: st
 }
 
 /**
- * Every change also marks the workout as touched, which is what the stale-workout check looks at. A rest ending
- * on its own isn't the member doing anything, so it doesn't count.
+ * Every change also marks the workout as touched, which is what the stale-workout check looks at. A rest running
+ * out on its own isn't the member doing anything, so it doesn't count; skipping it does.
  */
 export function activeWorkoutReducer(workout: ActiveWorkout, action: ActiveWorkoutAction): ActiveWorkout {
   const at = new Date().toISOString();
   const next = applyAction(workout, action, at);
-  return action.type === 'endRest' ? next : { ...next, updatedAt: at };
+  return action.type === 'expireRest' ? next : { ...next, updatedAt: at };
 }
 
 const MS_PER_SECOND = 1000;

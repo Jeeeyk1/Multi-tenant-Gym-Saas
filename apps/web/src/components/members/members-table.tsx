@@ -4,23 +4,19 @@ import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { personOutline } from 'ionicons/icons';
-import { RowActionsMenu } from '@gym-saas/ui';
+import { RowActionsMenu, StatusPill, type StatusTone } from '@gym-saas/ui';
 import { cn, enumLabel } from '@/lib/utils';
 import type { MemberListItem } from '@/types/api';
 
-const STATUS_STYLES: Record<string, string> = {
-  ACTIVE: 'text-success border-success/40 bg-success-bg',
-  EXPIRED: 'text-destructive-text border-destructive/40 bg-destructive-bg',
-  SUSPENDED: 'text-warning border-warning/40 bg-warning-bg',
+const STATUS_TONE: Record<MemberListItem['status'], StatusTone> = {
+  ACTIVE: 'success',
+  SUSPENDED: 'warning',
+  EXPIRED: 'danger',
+  DELETED: 'neutral',
 };
 
-function StatusBadge({ status }: { status: string }) {
-  return (
-    <span className={cn('text-xs font-semibold px-2 py-0.5 rounded-pill border', STATUS_STYLES[status] ?? 'text-muted-foreground border-border')}>
-      {enumLabel(status)}
-    </span>
-  );
-}
+// Header and rows share one template so the columns line up.
+const COLUMNS = 'md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem_7rem_6.5rem_2rem]';
 
 interface Props {
   members: MemberListItem[];
@@ -53,8 +49,8 @@ export function MembersTable({ members }: Props) {
 
       <div className="bg-surface border border-border rounded-xl overflow-hidden">
         {/* Table header */}
-        <div className="hidden md:grid grid-cols-[1fr_1fr_auto_auto_auto_auto] gap-4 px-5 py-3 border-b border-border">
-          {['Member', 'Email', 'Plan', 'Status', 'Expiry', ''].map((h) => (
+        <div className={cn('hidden md:grid gap-4 px-5 py-3 border-b border-border', COLUMNS)}>
+          {['Member', 'Email', 'Plan', 'Expiry', 'Status', ''].map((h) => (
             <p key={h} className="text-xs font-semibold text-muted-foreground">
               {h}
             </p>
@@ -68,25 +64,30 @@ export function MembersTable({ members }: Props) {
         ) : (
           <ul className="divide-y divide-border">
             {filtered.map((m) => (
-              <li key={m.id} className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto_auto_auto_auto] gap-2 md:gap-4 items-center px-5 py-3">
-                <div>
+              <li key={m.id} className={cn('grid grid-cols-1 gap-2 md:gap-4 items-center px-5 py-3 hover:bg-hover transition-colors', COLUMNS)}>
+                <div className="order-first md:order-none">
                   <Link href={`/dashboard/members/${m.id}`} className="text-sm font-medium text-foreground hover:text-primary transition">
                     {m.user.fullName}
                   </Link>
                   <p className="text-xs text-muted-foreground font-mono">{m.membershipNumber}</p>
                 </div>
                 <p className="text-sm text-muted-foreground truncate">{m.user.email}</p>
-                <p className="text-sm text-muted-foreground">{m.membershipPlan?.name ?? '—'}</p>
-                <StatusBadge status={m.status} />
+                <p className="text-sm text-muted-foreground truncate">{m.membershipPlan?.name ?? '—'}</p>
                 <p className="text-sm text-muted-foreground whitespace-nowrap">
                   {new Date(m.expiryDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                 </p>
-                <RowActionsMenu
-                  label={`Actions for ${m.user.fullName}`}
-                  actions={[
-                    { id: 'view', label: 'View member', icon: personOutline, onSelect: () => router.push(`/dashboard/members/${m.id}`) },
-                  ]}
-                />
+                {/* Under the name when the row stacks. */}
+                <div className="-order-1 md:order-none">
+                  <StatusPill tone={STATUS_TONE[m.status] ?? 'neutral'}>{enumLabel(m.status)}</StatusPill>
+                </div>
+                <div className="flex md:justify-end">
+                  <RowActionsMenu
+                    label={`Actions for ${m.user.fullName}`}
+                    actions={[
+                      { id: 'view', label: 'View member', icon: personOutline, onSelect: () => router.push(`/dashboard/members/${m.id}`) },
+                    ]}
+                  />
+                </div>
               </li>
             ))}
           </ul>

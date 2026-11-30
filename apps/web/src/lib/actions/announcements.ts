@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { api } from '@/lib/api';
+import { formatApiError } from '@/lib/format-error';
 import type { StaffAnnouncement } from '@/types/api';
 
 export async function createAnnouncement(
@@ -28,8 +29,7 @@ export async function createAnnouncement(
     revalidatePath('/dashboard/announcements');
     return {};
   } catch (err: unknown) {
-    const e = err as { message?: string };
-    return { error: e.message ?? 'Failed to create announcement.' };
+    return { error: formatApiError(err, 'Failed to create announcement.') };
   }
 }
 
@@ -58,8 +58,7 @@ export async function updateAnnouncement(
     revalidatePath('/dashboard/announcements');
     return {};
   } catch (err: unknown) {
-    const e = err as { message?: string };
-    return { error: e.message ?? 'Failed to update announcement.' };
+    return { error: formatApiError(err, 'Failed to update announcement.') };
   }
 }
 
@@ -72,7 +71,6 @@ export async function archiveAnnouncement(
     revalidatePath('/dashboard/announcements');
     return {};
   } catch (err: unknown) {
-    const e = err as { message?: string };
-    return { error: e.message ?? 'Failed to archive announcement.' };
+    return { error: formatApiError(err, 'Failed to archive announcement.') };
   }
 }

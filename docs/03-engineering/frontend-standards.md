@@ -156,32 +156,38 @@ hex colours, tokens and initials stay uppercase.
 
 ---
 
-## 7. Table Row Actions — Use `RowActionsMenu`
+## 7. Tables and Row Actions
 
-Actions on a table row go in a ⋮ menu at the end of the row: `RowActionsMenu` from `@gym-saas/ui`. Don't put
-buttons or "View →" links straight in the row.
+Lists with row actions are tables, not cards. Actions go in a ⋮ menu at the end of the row: `RowActionsMenu` from
+`@gym-saas/ui`.
 
 ```tsx
 <RowActionsMenu
-  label={`Actions for ${member.user.fullName}`}
+  label={`Actions for ${name}`}
   actions={[
-    { id: 'view', label: 'View member', icon: personOutline, onSelect: () => router.push(`/dashboard/members/${member.id}`) },
-    {
-      id: 'deactivate',
-      label: 'Deactivate',
-      icon: banOutline,
-      destructive: true,
-      confirm: { title: 'Deactivate Jane Doe?', message: 'They will lose access to the gym.', confirmLabel: 'Deactivate', variant: 'destructive' },
-      onSelect: handleDeactivate,
-    },
+    { id: 'edit', label: 'Edit', icon: createOutline, onSelect: onEdit },
+    { id: 'archive', label: 'Archive', icon: archiveOutline, destructive: true, confirm: { message: 'This cannot be undone.' }, onSelect: onArchive },
   ]}
 />
 ```
 
-- Give every action an ionicons icon and a sentence-case label. Mark actions that remove or revoke something
-  `destructive` and give them `confirm` options. The menu asks before running them, so don't call `useConfirm`
-  inside `onSelect`.
-- Return a promise from `onSelect` and the trigger shows a spinner until it settles.
-- `label` names the row ("Actions for Jane Doe") so screen readers can tell the menus apart.
-- Make the row's main text (usually the name) a link to its detail page as well.
-- Controls that edit the row in place, such as role pills, stay inline.
+**Actions**
+- Every action has an ionicons icon and a sentence-case label. `label` names the row for screen readers.
+- Destructive actions set `destructive` and `confirm`. Don't call `useConfirm` inside `onSelect`.
+- Hide actions the API would refuse.
+- Row cells are read-only. Edits open a dialog from the menu.
+
+**Layout**
+- The header and rows share one grid-template constant, with fixed widths for narrow columns. `auto` columns don't
+  line up across rows.
+- Column order: name → details → dates → Status → ⋮. When a row stacks, Status moves under the name
+  (`-order-1 md:order-none`).
+- Only an identifier or a short preview goes under the name. Email, phone and plan get their own column.
+- The name links to its detail page. Rows use `hover:bg-hover`.
+
+**Status**
+- Use a Status column when every row has one, and an inline badge beside the name when it's an exception on a few
+  rows. Never both for the same status.
+- Use `StatusPill`, and colour only what needs action. `success`: active. `warning`: suspended, out of hours, auto
+  checkout. `danger`: expired membership. `info`: scheduled, checked in. `neutral`: normal or finished states.
+- A status word keeps one meaning and colour on every screen. Don't dim rows.

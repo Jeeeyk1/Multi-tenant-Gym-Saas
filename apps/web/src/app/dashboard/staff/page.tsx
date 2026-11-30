@@ -26,7 +26,13 @@ export default async function StaffPage() {
           Invite your team and choose what each person does. One person can hold more than one role.
         </p>
       </div>
-      <StaffClient gymId={user.gymId} staff={staff} roles={roles} canGrantOwner={user.roles.includes(StaffRole.OWNER)} />
+      <StaffClient
+        gymId={user.gymId}
+        staff={staff}
+        roles={roles}
+        canGrantOwner={user.roles.includes(StaffRole.OWNER)}
+        currentUserId={user.id}
+      />
     </div>
   );
 }

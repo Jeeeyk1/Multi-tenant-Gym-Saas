@@ -1,0 +1,118 @@
+# Member App: Feature Notes
+
+Agreed scope for the next round of member-facing features (finalised 2026-11-30).
+
+Read `docs/00-product/member-features.md` for the earlier feature set (onboarding, profile, AI workouts, photo
+calorie tracking). Where the two overlap, this document is the newer decision.
+
+---
+
+## 1. Community Chat Channels
+- New members join the **General** chat automatically when they register.
+- Members can browse and join other community chats.
+- Staff create community chats. Some chats need staff approval before a member can join.
+
+## 2. Calorie & Nutrition Tracking
+Members can log each meal in one of three ways:
+1. **Photo:** Take or attach a photo of the meal. AI estimates the calories, protein and other nutrients.
+2. **Text description:** Describe what they ate. AI estimates the nutrition.
+3. **Manual entry:** Type in the calories, protein and other values themselves.
+
+**Daily targets:** AI recommends daily calorie and protein targets from the member's onboarding answers. Members can
+change these targets.
+
+**Backdating:** Members can add or edit entries for any of the last 30 days.
+
+**Daily progress:** Members can see how many calories they've eaten today and how many they have left.
+
+## 3. Progress Calendar
+The calendar has two tabs:
+- **Nutrition:** Shows which days the member hit their calorie and protein targets.
+- **Workouts:** Shows the days the member worked out, including weeks marked as deload weeks.
+
+## 4. Workouts
+Members have two ways to plan workouts:
+
+**A. Custom workout plans (for experienced members)**
+- Members build their own workout plans by picking exercises from the exercise library. Example: *Push Day* is
+  bench press, incline bench press, shoulder press and lateral raises.
+- Plans are saved, so members can reuse them on any workout day.
+- On a workout day, the member picks a saved plan, or builds a one-off workout just for today.
+
+**B. AI workout recommendations (for beginners)**
+- For members who don't know where to start, AI suggests a workout.
+
+**During a workout (both types)**
+- The member logs the reps and weight for each set.
+- A **rest timer** runs between sets. Members can set their own rest time.
+- A **3D muscle map** shows which muscle the current exercise works. The exercise's main muscle glows red, for
+  example the side delts during lateral raises.
+  - **At launch:** pre-rendered 3D animations of a slowly rotating body with the target muscle glowing, played as
+    short looping clips with one clip per muscle group.
+  - **Later:** a real-time 3D model members can spin with a finger.
+  - Only the main muscle is shown for now. Exercises that work several muscles, such as bench press, show the
+    primary one.
+
+**Progressive overload**
+- Each exercise is compared to the last time the member did it.
+- It counts as progressive overload if the total volume (reps × weight) or the heaviest weight goes up.
+- When the member finishes an exercise and beats their last session, a full-screen celebration appears. Example:
+  *"Great job! You beat your last Lateral Raises workout. Keep going!"*
+- The first time a member does an exercise, that workout becomes their baseline.
+
+**Deload weeks**
+- Members can mark a week as a **deload week**, meaning a planned lighter week for recovery.
+- A deload week **pauses** the progressive overload streak instead of resetting it.
+- Members can mark at most **1 deload week every 4 weeks**.
+
+**Exercise library**
+- Uses `free-exercise-db`, which is public domain and free to use commercially.
+- We keep our own detailed muscle mapping (for example, side delts and front delts) for the 100–150 most common
+  exercises. Other exercises show the broad muscle group, such as shoulders.
+
+## 5. Badges
+
+**Nutrition consistency**
+
+| Level | Consistent for |
+|---|---|
+| **Bronze** | 1 month |
+| **Silver** | 3 months |
+| **Gold** | 6 months or more |
+
+- **Weekly goal:** Within ±10% of the daily calorie target on at least 5 days of the week.
+- **Consistent month:** The member meets the weekly goal in at least 3 of its 4 weeks.
+- Missing a full month resets progress, but members keep the badges they've already earned.
+
+**Progressive overload**
+
+| Level | Streak |
+|---|---|
+| **Bronze** | 1 week |
+| **Silver** | 4 weeks in a row |
+| **Gold** | 8 weeks in a row |
+
+- **A week counts** if every muscle group the member trained that week has at least one exercise that beat the
+  last session for that muscle.
+- Muscles trained for the first time are skipped that week, and that workout becomes their baseline.
+- Deload weeks pause the streak, up to 1 every 4 weeks.
+- Missing a week resets the streak, but members keep the badges they've already earned.
+
+*Check-in badges are not included because members can check in from anywhere. We can add them later if check-ins
+are verified at the gym.*
+
+## 6. AI Assistant
+- Members can chat with the AI assistant.
+- Their past conversations are saved, and they can view their chat history.
+
+---
+
+## To-Do
+- **Move to `free-exercise-db`:** Plan a gradual switch from the current exercise dataset. This includes
+  re-seeding the exercises, updating the AI workout feature to use the new names, and making sure existing
+  workouts don't break.
+- **Detailed muscle mapping:** Map the 100–150 most common exercises to specific muscles, such as side delts and
+  front delts.
+- **3D muscle clips:** Buy a commercially licensed 3D anatomy model with each muscle as a separate part. Render
+  one looping clip per muscle group (about 20 clips) from it. The same model is reused later for the real-time
+  3D version.

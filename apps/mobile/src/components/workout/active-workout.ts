@@ -1,6 +1,7 @@
 import { ROUTINE_LIMITS } from '../../constants/routine-limits';
 import { DEFAULT_SET_COUNT, STRENGTH_WORKOUT_TYPE, WORKOUT_LIMITS } from '../../constants/workout-limits';
 import { randomUuidV4 } from '../../lib/client-id';
+import { volumeKg } from '../../lib/exercise-format';
 import type { LastSets, LibraryExercise, LogWorkoutSessionInput, LoggedSet } from '../../types';
 
 /** Bump when the stored shape changes; a stored workout with another version is discarded. */
@@ -468,9 +469,6 @@ export function workoutTotals(workout: ActiveWorkout) {
     .filter((sets) => sets.length > 0)
     .slice(0, WORKOUT_LIMITS.maxExercises);
   const sets = saved.flat();
-  const volumeKg = sets.reduce(
-    (sum, { amount, weightKg }) => sum + ('reps' in amount && weightKg ? weightKg * amount.reps : 0),
-    0,
-  );
-  return { exercises: saved.length, sets: sets.length, volumeKg };
+  const volume = volumeKg(sets.map(({ amount, weightKg }) => ({ reps: 'reps' in amount ? amount.reps : null, weightKg })));
+  return { exercises: saved.length, sets: sets.length, volumeKg: volume };
 }

@@ -8,13 +8,17 @@ import { UnitSystem } from '../../../constants/enums';
 import { FONT, RADIUS, SPACING } from '../../../constants/theme';
 import { workoutTypeColor, workoutTypeIcon } from '../../../constants/workout-types';
 import { useMyProfile } from '../../../hooks/members';
-import { useCachedWorkoutRoutines, useWorkoutSession } from '../../../hooks/workouts';
+import { useWorkoutSession } from '../../../hooks/workouts';
+import { isUuid } from '../../../lib/client-id';
 import { loggedTotals } from '../../../lib/exercise-format';
+import { isRetryableError } from '../../../lib/format-error';
 import { formatSessionDay, formatSessionTime } from '../../../lib/session-dates';
-import { formatWeight, type WeightUnit } from '../../../lib/units';
+import { usePullToRefresh } from '../../../lib/use-pull-to-refresh';
+import type { WeightUnit } from '../../../lib/units';
 import { Text } from '../../../components/Text';
 import { EmptyState, ScreenHeader, Skeleton } from '../../../components/ui';
 import { SessionExerciseCard } from '../../../components/workout/SessionExerciseCard';
+import { WorkoutStatTiles } from '../../../components/workout/WorkoutStatTiles';
 
 const SKELETON_CARDS = 3;
 
@@ -30,12 +34,18 @@ export default function WorkoutSessionScreen() {
   const sessionQ = useWorkoutSession(sessionId);
   const session = sessionQ.data;
   const unit: WeightUnit = useMyProfile().data?.unitSystem === UnitSystem.IMPERIAL ? 'lb' : 'kg';
-  // Only from the cache: not worth a request just for the name.
-  const routineName = useCachedWorkoutRoutines().data?.find((r) => r.id === session?.routineId)?.name ?? null;
+  const { refreshing, onRefresh } = usePullToRefresh(sessionQ.refetch);
+  // Not a UUID, SESSION_NOT_FOUND (data is null), or another 4xx a retry can't fix: not there for this member.
+  const isMissing =
+    !isUuid(sessionId) ||
+    (sessionQ.isSuccess && session === null) ||
+    (sessionQ.isError && !isRetryableError(sessionQ.error));
 
-  const header = <ScreenHeader title="Workout" onBack={() => router.back()} />;
+  // Opened from a link with nothing behind it, go to the history instead of nowhere.
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(member)/workout-history'));
+  const header = <ScreenHeader title="Workout" onBack={goBack} />;
 
-  if (sessionQ.isLoading) {
+  if (sessionQ.isLoading && !isMissing) {
     return (
       <View style={styles.container}>
         {header}
@@ -53,20 +63,20 @@ export default function WorkoutSessionScreen() {
     return (
       <View style={styles.container}>
         {header}
-        {sessionQ.isError ? (
+        {isMissing ? (
+          <EmptyState
+            icon="barbell-outline"
+            title="Workout not found"
+            message="It may have been removed."
+            action={{ label: 'Go back', onPress: goBack }}
+          />
+        ) : (
           <EmptyState
             icon="cloud-offline-outline"
             tone="error"
             title="Couldn't load this workout"
             message="Check your connection and try again."
             action={{ label: 'Try again', onPress: () => sessionQ.refetch() }}
-          />
-        ) : (
-          <EmptyState
-            icon="barbell-outline"
-            title="Workout not found"
-            message="It may have been removed."
-            action={{ label: 'Back to history', onPress: () => router.back() }}
           />
         )}
       </View>
@@ -75,13 +85,10 @@ export default function WorkoutSessionScreen() {
 
   const totals = loggedTotals(session.exercises);
   const typeColor = workoutTypeColor(session.workoutType);
-  const stats = [
-    { label: 'Minutes', value: String(session.durationMinutes) },
-    ...(session.exercises.length > 0 ? [{ label: 'Sets', value: String(totals.sets) }] : []),
-    ...(totals.volumeKg > 0 ? [{ label: `Volume (${unit})`, value: formatWeight(totals.volumeKg, unit) }] : []),
-    ...(session.caloriesBurned != null ? [{ label: 'Calories', value: String(session.caloriesBurned) }] : []),
-    ...(session.avgHeartRate != null ? [{ label: 'Avg heart rate', value: String(session.avgHeartRate) }] : []),
-  ];
+  const noSetsNote =
+    session.source === 'healthkit'
+      ? 'Imported from Apple Health, so there are no sets to show.'
+      : 'No sets were logged in this session.';
 
   return (
     <View style={styles.container}>
@@ -89,7 +96,7 @@ export default function WorkoutSessionScreen() {
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + SPACING.xl }]}
         refreshControl={
-          <RefreshControl refreshing={sessionQ.isRefetching} onRefresh={() => sessionQ.refetch()} tintColor={theme.primary} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />
         }
         showsVerticalScrollIndicator={false}
       >
@@ -100,12 +107,12 @@ export default function WorkoutSessionScreen() {
             </View>
             <View style={styles.titles}>
               <Text variant="h3" style={{ color: C.text }} accessibilityRole="header">
-                {routineName ?? session.workoutType}
+                {session.routineName ?? session.workoutType}
               </Text>
               <Text variant="caption" style={{ color: C.textSecondary }}>
                 {`${formatSessionDay(session.startedAt)} · ${formatSessionTime(session.startedAt)} – ${formatSessionTime(session.endedAt)}`}
               </Text>
-              {routineName ? (
+              {session.routineName ? (
                 <Text variant="caption" style={{ color: C.textMuted }}>
                   {session.workoutType}
                 </Text>
@@ -113,25 +120,25 @@ export default function WorkoutSessionScreen() {
             </View>
           </View>
 
-          <View style={styles.stats}>
-            {stats.map((stat) => (
-              <View key={stat.label} style={styles.stat} accessible accessibilityLabel={`${stat.label}: ${stat.value}`}>
-                <Text variant="metric" style={{ color: C.text }}>
-                  {stat.value}
-                </Text>
-                <Text variant="caption" style={{ color: C.textMuted }}>
-                  {stat.label}
-                </Text>
-              </View>
-            ))}
-          </View>
         </View>
+
+        <WorkoutStatTiles
+          stats={{
+            durationMinutes: session.durationMinutes,
+            exercises: totals.exercises,
+            sets: totals.sets,
+            volumeKg: totals.volumeKg,
+            caloriesBurned: session.caloriesBurned,
+            avgHeartRate: session.avgHeartRate,
+          }}
+          unit={unit}
+        />
 
         {session.exercises.length === 0 ? (
           <View style={styles.note}>
-            <Ionicons name="stopwatch-outline" size={18} color={C.textMuted} />
+            <Ionicons name="information-circle-outline" size={18} color={C.textMuted} />
             <Text variant="label" style={styles.noteText}>
-              A timed session, so there are no sets to show.
+              {noSetsNote}
             </Text>
           </View>
         ) : (
@@ -160,16 +167,6 @@ function makeStyles(theme: GymTheme) {
     titleRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm + 4 },
     typeIcon: { width: 44, height: 44, borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center' },
     titles: { flex: 1, minWidth: 0, gap: 2 },
-    stats: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
-    stat: {
-      flexBasis: '30%',
-      flexGrow: 1,
-      alignItems: 'center',
-      gap: 2,
-      paddingVertical: SPACING.sm + 4,
-      borderRadius: RADIUS.lg,
-      backgroundColor: C.background,
-    },
     note: {
       flexDirection: 'row',
       alignItems: 'center',

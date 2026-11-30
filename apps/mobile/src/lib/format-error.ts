@@ -10,3 +10,12 @@ export function formatApiError(err: unknown, fallback: string): string {
   const requestId = e?.requestId;
   return requestId ? `${message} (Ref: ${requestId.slice(0, 8)})` : message;
 }
+
+const REQUEST_TIMEOUT = 408;
+const TOO_MANY_REQUESTS = 429;
+
+/** Offline, timeouts, rate limits and server errors can pass on a retry; other 4xx won't. */
+export function isRetryableError(err: unknown): boolean {
+  const status = (err as { statusCode?: number } | null | undefined)?.statusCode;
+  return status === undefined || status >= 500 || status === REQUEST_TIMEOUT || status === TOO_MANY_REQUESTS;
+}

@@ -1,5 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { useFocusEffect } from 'expo-router';
+import React, { useMemo, useState } from 'react';
 import { View, ScrollView, Pressable, StyleSheet, RefreshControl, ActivityIndicator } from 'react-native';
 import { Text } from '../../../components/Text';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,6 +11,7 @@ import { StartWorkoutSheet } from '../../../components/workout/StartWorkoutSheet
 import { SPACING, RADIUS, FONT } from '../../../constants/theme';
 import { workoutTypeIcon, workoutTypeColor } from '../../../constants/workout-types';
 import { formatSessionDay, formatSessionTime } from '../../../lib/session-dates';
+import { usePullToRefresh } from '../../../lib/use-pull-to-refresh';
 import { PressableScale } from '../../../components/ui';
 import type { WorkoutSession } from '../../../types';
 
@@ -142,20 +142,16 @@ export default function WorkoutHistoryScreen() {
 
   const sessionsQ = useWorkoutSessions();
 
-  // Depend on the stable `refetch` — not the whole query object, whose identity changes every
-  // render. Depending on `sessionsQ` made the callback new each render, so useFocusEffect re-ran
-  // it on every render while focused, and each refetch re-rendered → an unbounded request loop.
-  const { refetch: refetchSessions } = sessionsQ;
-  useFocusEffect(useCallback(() => { refetchSessions(); }, [refetchSessions]));
+  // No refetch on focus (coming back from a session detail shouldn't reload the list): logging a session
+  // invalidates it, and it refetches when stale anyway.
+  const { refreshing, onRefresh } = usePullToRefresh(sessionsQ.refetch);
 
   const sessions: WorkoutSession[] =
     sessionsQ.data?.pages.flatMap((p) => p.data) ?? [];
   const isLoading = sessionsQ.isLoading;
   const isLoadingMore = sessionsQ.isFetchingNextPage;
-  const refreshing = sessionsQ.isRefetching && !isLoadingMore;
   const hasMore = sessionsQ.hasNextPage;
 
-  const onRefresh = () => sessionsQ.refetch();
   const loadMore = () => sessionsQ.fetchNextPage();
 
   if (isLoading) {

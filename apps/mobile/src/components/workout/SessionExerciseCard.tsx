@@ -1,12 +1,10 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { exerciseMeta, formatLoggedSet } from '../../lib/exercise-format';
 import type { WeightUnit } from '../../lib/units';
 import { Text } from '../Text';
-import { PHOTO_ASPECT_RATIO } from './ExercisePhotos';
 import { ExerciseThumbnail } from './ExerciseThumbnail';
 import type { LibraryExercise, LoggedSet } from '../../types';
 
@@ -29,13 +27,7 @@ export function SessionExerciseCard({ exercise, sets, unit }: SessionExerciseCar
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        {exercise ? (
-          <ExerciseThumbnail uri={exercise.imageUrls[0]} width={THUMBNAIL_WIDTH} />
-        ) : (
-          <View style={[styles.missing, { backgroundColor: C.border }]}>
-            <Ionicons name="help-outline" size={20} color={C.textMuted} />
-          </View>
-        )}
+        <ExerciseThumbnail uri={exercise?.imageUrls[0]} width={THUMBNAIL_WIDTH} />
         <View style={styles.titles}>
           <Text style={styles.name} accessibilityRole="header">
             {name}
@@ -86,13 +78,6 @@ function makeStyles(theme: GymTheme) {
       backgroundColor: C.surface,
     },
     header: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm + 4 },
-    missing: {
-      width: THUMBNAIL_WIDTH,
-      height: THUMBNAIL_WIDTH / PHOTO_ASPECT_RATIO,
-      borderRadius: RADIUS.sm,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
     titles: { flex: 1, minWidth: 0, gap: 2 },
     name: { fontSize: 15, lineHeight: 20, color: C.text, ...FONT.semibold },
     sets: { gap: 2 },

@@ -901,7 +901,8 @@ Errors: `422 INVALID_SET`, `422 UNKNOWN_EXERCISE`, `404 ROUTINE_NOT_FOUND`, `403
 Response `201`: the session (`id`, `workoutType`, times, `durationMinutes`, `routineId`, …).
 
 #### GET /gyms/:gymId/workout-sessions/:sessionId
-One of the caller's sessions with `exercises: [{ exercise, sets: [{ setNumber, reps, durationSeconds, weightKg }] }]`.
+One of the caller's sessions with `routineName` (null when not started from a routine, or the routine was deleted)
+and `exercises: [{ exercise, sets: [{ setNumber, reps, durationSeconds, weightKg }] }]`.
 `exercise` is a library exercise (see below). `404 SESSION_NOT_FOUND` for anyone else's session.
 
 #### GET /gyms/:gymId/workout-sessions/last-sets?exerciseIds=a,b

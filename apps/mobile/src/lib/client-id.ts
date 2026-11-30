@@ -12,3 +12,10 @@ export function randomUuidV4(): string {
     return v.toString(16);
   });
 }
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** True for a UUID-shaped string, e.g. to skip a request the API would reject with a 400. */
+export function isUuid(value: string | undefined): value is string {
+  return Boolean(value && UUID_PATTERN.test(value));
+}

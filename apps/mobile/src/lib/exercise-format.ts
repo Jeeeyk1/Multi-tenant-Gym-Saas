@@ -57,9 +57,13 @@ export function formatLoggedSet(set: LoggedSet | undefined, unit: WeightUnit, wi
   return `${formatWeight(set.weightKg, unit)}${withUnit ? ` ${unit}` : ''} × ${reps}`;
 }
 
-/** Sets and volume (weight × reps, in kg) across a session's logged sets. */
-export function loggedTotals(exercises: { sets: LoggedSet[] }[]): { sets: number; volumeKg: number } {
+/** Weight × reps summed, in kg. Timed and body-weight sets add nothing. */
+export function volumeKg(sets: { reps: number | null; weightKg: number | null }[]): number {
+  return sets.reduce((sum, s) => sum + (s.weightKg && s.reps ? s.weightKg * s.reps : 0), 0);
+}
+
+/** Exercise count, set count and volume across a session's logged sets. */
+export function loggedTotals(exercises: { sets: LoggedSet[] }[]): { exercises: number; sets: number; volumeKg: number } {
   const sets = exercises.flatMap((e) => e.sets);
-  const volumeKg = sets.reduce((sum, s) => sum + (s.weightKg && s.reps ? s.weightKg * s.reps : 0), 0);
-  return { sets: sets.length, volumeKg };
+  return { exercises: exercises.length, sets: sets.length, volumeKg: volumeKg(sets) };
 }

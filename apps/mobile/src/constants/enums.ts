@@ -151,3 +151,8 @@ export enum RoutineErrorCode {
   ROUTINE_LIMIT_REACHED = 'ROUTINE_LIMIT_REACHED',
   ROUTINE_NOT_FOUND     = 'ROUTINE_NOT_FOUND',
 }
+
+// Error codes the workout-sessions endpoints return (apps/api/src/modules/workouts/application/use-cases)
+export enum SessionErrorCode {
+  SESSION_NOT_FOUND = 'SESSION_NOT_FOUND',
+}

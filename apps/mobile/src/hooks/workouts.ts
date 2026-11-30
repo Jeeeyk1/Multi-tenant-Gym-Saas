@@ -9,7 +9,8 @@ import {
 } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { workoutService } from '../services/workout.service';
-import { RoutineErrorCode } from '../constants/enums';
+import { RoutineErrorCode, SessionErrorCode } from '../constants/enums';
+import { isUuid } from '../lib/client-id';
 import type { ApiErrorFields } from '../services/api';
 import type {
   LastSets,
@@ -27,9 +28,9 @@ export const workoutKeys = {
   allSessions: () => [...workoutKeys.all, 'sessions'] as const,
   sessions: (gymId: string | undefined, limit: number) =>
     [...workoutKeys.allSessions(), { gymId, limit }] as const,
-  // Under allSessions, so logging a session refreshes open details too.
+  // Not under allSessions: a logged session never changes, so logging another doesn't need to refetch it.
   session: (gymId: string | undefined, sessionId: string) =>
-    [...workoutKeys.allSessions(), 'detail', { gymId, sessionId }] as const,
+    [...workoutKeys.all, 'session', { gymId, sessionId }] as const,
   summary: (gymId: string | undefined) => [...workoutKeys.all, 'summary', gymId] as const,
   routines: (gymId: string | undefined) => [...workoutKeys.all, 'routines', gymId] as const,
   allLastSets: () => [...workoutKeys.all, 'last-sets'] as const,
@@ -55,21 +56,26 @@ export function useWorkoutSessions(limit = PAGE_SIZE) {
   });
 }
 
-/** One session with its sets, or null when it isn't the member's (404 SESSION_NOT_FOUND). */
-export function useWorkoutSession(sessionId: string) {
+/**
+ * One session with its sets, or null when it isn't the member's (SESSION_NOT_FOUND). Sessions don't change once
+ * saved, so it is never refetched on its own; pull to refresh still can. Skipped for an id that isn't a UUID.
+ */
+export function useWorkoutSession(sessionId: string | undefined) {
   const { user } = useAuth();
   const gymId = user?.gymId;
+  const id = isUuid(sessionId) ? sessionId : '';
   return useQuery<WorkoutSessionDetail | null>({
-    queryKey: workoutKeys.session(gymId, sessionId),
+    queryKey: workoutKeys.session(gymId, id),
     queryFn: async () => {
       try {
-        return await workoutService.getSession(gymId!, sessionId);
+        return await workoutService.getSession(gymId!, id);
       } catch (err) {
-        if ((err as ApiErrorFields).statusCode === 404) return null;
+        if ((err as ApiErrorFields).code === SessionErrorCode.SESSION_NOT_FOUND) return null;
         throw err;
       }
     },
-    enabled: Boolean(gymId && sessionId),
+    enabled: Boolean(gymId && id),
+    staleTime: Infinity,
   });
 }
 
@@ -153,12 +159,6 @@ function routinesQueryOptions(gymId: string | undefined) {
 export function useWorkoutRoutines() {
   const { user } = useAuth();
   return useQuery(routinesQueryOptions(user?.gymId));
-}
-
-/** Saved workouts already in the cache, without fetching (for showing a name where it isn't worth a request). */
-export function useCachedWorkoutRoutines() {
-  const { user } = useAuth();
-  return useQuery({ ...routinesQueryOptions(user?.gymId), enabled: false });
 }
 
 /** One saved workout, read from the list (there is no single-routine endpoint; a member has at most 50). */

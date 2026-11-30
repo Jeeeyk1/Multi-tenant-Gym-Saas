@@ -5,6 +5,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { Text } from '../Text';
 import { PressableScale, Sheet } from '../ui';
+import { RestEditor } from './RestEditor';
 import type { ActiveExercise } from './active-workout';
 
 interface ExerciseOptionsSheetProps {
@@ -14,10 +15,19 @@ interface ExerciseOptionsSheetProps {
   onToggleMode: (exercise: ActiveExercise) => void;
   onToggleWeight: (exercise: ActiveExercise) => void;
   onRemove: (exercise: ActiveExercise) => void;
+  /** Takes effect from the next rest. */
+  onChangeRest: (exercise: ActiveExercise, restSeconds: number) => void;
 }
 
 /** Per-exercise options in the active workout. A sheet rather than an alert: Android alerts hold three buttons. */
-export function ExerciseOptionsSheet({ exercise, onClose, onToggleMode, onToggleWeight, onRemove }: ExerciseOptionsSheetProps) {
+export function ExerciseOptionsSheet({
+  exercise,
+  onClose,
+  onToggleMode,
+  onToggleWeight,
+  onRemove,
+  onChangeRest,
+}: ExerciseOptionsSheetProps) {
   const { theme } = useTheme();
   const C = theme.colors;
 
@@ -45,6 +55,9 @@ export function ExerciseOptionsSheet({ exercise, onClose, onToggleMode, onToggle
     <Sheet visible={exercise !== null} onClose={onClose} title={exercise?.exercise.name}>
       {exercise ? (
         <View style={styles.list}>
+          <View style={styles.rest}>
+            <RestEditor restSeconds={exercise.restSeconds} onChange={(seconds) => onChangeRest(exercise, seconds)} />
+          </View>
           {option(
             exercise.mode === 'time' ? 'repeat-outline' : 'stopwatch-outline',
             exercise.mode === 'time' ? 'Log reps instead of time' : 'Log time instead of reps',
@@ -64,6 +77,7 @@ export function ExerciseOptionsSheet({ exercise, onClose, onToggleMode, onToggle
 
 const styles = StyleSheet.create({
   list: { gap: SPACING.sm },
+  rest: { marginBottom: SPACING.sm },
   option: {
     flexDirection: 'row',
     alignItems: 'center',

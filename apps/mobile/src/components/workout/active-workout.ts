@@ -40,10 +40,13 @@ export type WorkoutSource =
   | { type: 'ai'; day: string; focus: string }
   | { type: 'empty' };
 
-/** Running rest between sets. Set and cleared by the rest timer (part 3b). */
+/** Rest after a ticked set. An absolute end time, so it survives the app being closed. */
 export interface RestState {
   exerciseKey: string;
+  /** The set whose tick started it; un-ticking that set cancels the rest. */
+  setKey: string;
   endsAt: string;
+  /** The full length including adjustments, for the countdown ring. */
   totalSeconds: number;
 }
 
@@ -144,6 +147,13 @@ export type ActiveWorkoutAction =
   | { type: 'completeSet'; exerciseKey: string; setKey: string; fill: SetPatch }
   | { type: 'uncompleteSet'; exerciseKey: string; setKey: string }
   | { type: 'dismissUnmatched' }
+  | { type: 'setRestSeconds'; exerciseKey: string; restSeconds: number }
+  /** −15 / +15 on the rest bar. Taking it to zero ends the rest. */
+  | { type: 'adjustRest'; deltaSeconds: number }
+  /** The member skipped the rest. Counts as activity. */
+  | { type: 'skipRest' }
+  /** The countdown ran out on its own. Not activity, so it doesn't hold off the stale-workout check. */
+  | { type: 'expireRest' }
   | { type: 'finish'; finish: FinishState }
   | { type: 'resume' }
   /** The saved workout it came from was deleted; save the session without linking it. */
@@ -169,7 +179,11 @@ function applyAction(workout: ActiveWorkout, action: ActiveWorkoutAction, at: st
       return { ...workout, exercises: [...workout.exercises, ...added] };
     }
     case 'removeExercise':
-      return { ...workout, exercises: workout.exercises.filter((e) => e.key !== action.exerciseKey) };
+      return {
+        ...workout,
+        exercises: workout.exercises.filter((e) => e.key !== action.exerciseKey),
+        rest: workout.rest?.exerciseKey === action.exerciseKey ? null : workout.rest,
+      };
     case 'moveExercise': {
       const exercises = [...workout.exercises];
       const [moved] = exercises.splice(action.from, 1);
@@ -211,6 +225,7 @@ function applyAction(workout: ActiveWorkout, action: ActiveWorkoutAction, at: st
           ...e,
           sets: e.sets.filter((s) => s.key !== action.setKey),
         })),
+        rest: workout.rest?.setKey === action.setKey ? null : workout.rest,
       };
     case 'updateSet':
       return {
@@ -219,9 +234,12 @@ function applyAction(workout: ActiveWorkout, action: ActiveWorkoutAction, at: st
           updateSet(e, action.setKey, (s) => ({ ...s, ...action.patch })),
         ),
       };
-    case 'completeSet':
+    case 'completeSet': {
+      const exercise = workout.exercises.find((e) => e.key === action.exerciseKey);
       return {
         ...workout,
+        // Each tick restarts rest, for this exercise's rest time. An exercise with no rest clears it.
+        rest: exercise ? startRest(exercise, action.setKey, at) : workout.rest,
         exercises: updateExercise(workout, action.exerciseKey, (e) =>
           updateSet(e, action.setKey, (s) => ({
             ...s,
@@ -233,13 +251,37 @@ function applyAction(workout: ActiveWorkout, action: ActiveWorkoutAction, at: st
           })),
         ),
       };
+    }
     case 'uncompleteSet':
       return {
         ...workout,
         exercises: updateExercise(workout, action.exerciseKey, (e) =>
           updateSet(e, action.setKey, (s) => ({ ...s, done: false, completedAt: null })),
         ),
+        rest: workout.rest?.setKey === action.setKey ? null : workout.rest,
       };
+    case 'setRestSeconds':
+      // Applies from the next rest; a rest already counting down keeps its end.
+      return {
+        ...workout,
+        exercises: updateExercise(workout, action.exerciseKey, (e) => ({ ...e, restSeconds: action.restSeconds })),
+      };
+    case 'adjustRest': {
+      if (!workout.rest) return workout;
+      const endsAt = new Date(workout.rest.endsAt).getTime() + action.deltaSeconds * MS_PER_SECOND;
+      if (endsAt <= new Date(at).getTime()) return { ...workout, rest: null };
+      return {
+        ...workout,
+        rest: {
+          ...workout.rest,
+          endsAt: new Date(endsAt).toISOString(),
+          totalSeconds: Math.max(1, workout.rest.totalSeconds + action.deltaSeconds),
+        },
+      };
+    }
+    case 'skipRest':
+    case 'expireRest':
+      return { ...workout, rest: null };
     case 'dismissUnmatched':
       return { ...workout, unmatchedNames: [] };
     case 'finish':
@@ -253,10 +295,36 @@ function applyAction(workout: ActiveWorkout, action: ActiveWorkoutAction, at: st
   }
 }
 
-/** Every change also marks the workout as touched, which is what the stale-workout check looks at. */
+/**
+ * Every change also marks the workout as touched, which is what the stale-workout check looks at. A rest running
+ * out on its own isn't the member doing anything, so it doesn't count; skipping it does.
+ */
 export function activeWorkoutReducer(workout: ActiveWorkout, action: ActiveWorkoutAction): ActiveWorkout {
   const at = new Date().toISOString();
-  return { ...applyAction(workout, action, at), updatedAt: at };
+  const next = applyAction(workout, action, at);
+  return action.type === 'expireRest' ? next : { ...next, updatedAt: at };
+}
+
+const MS_PER_SECOND = 1000;
+
+function startRest(exercise: ActiveExercise, setKey: string, at: string): RestState | null {
+  if (exercise.restSeconds <= 0) return null;
+  return {
+    exerciseKey: exercise.key,
+    setKey,
+    endsAt: new Date(new Date(at).getTime() + exercise.restSeconds * MS_PER_SECOND).toISOString(),
+    totalSeconds: exercise.restSeconds,
+  };
+}
+
+/** Whole seconds of rest left, never below zero. */
+export function restRemainingSeconds(rest: RestState, nowMs: number): number {
+  return Math.max(0, Math.ceil((new Date(rest.endsAt).getTime() - nowMs) / MS_PER_SECOND));
+}
+
+/** A rest that ended while the app was closed is over; its notification has already gone off. */
+export function withExpiredRestCleared(workout: ActiveWorkout, nowMs: number): ActiveWorkout {
+  return workout.rest && restRemainingSeconds(workout.rest, nowMs) === 0 ? { ...workout, rest: null } : workout;
 }
 
 export function workoutTitle(workout: ActiveWorkout): string {

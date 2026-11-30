@@ -17,6 +17,7 @@ import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { useMyProfile } from '../../hooks/members';
 import { useLastSets } from '../../hooks/workouts';
 import { haptic } from '../../lib/haptics';
+import { setWorkoutScreenFocused } from '../../lib/rest-timer-notification';
 import type { WeightUnit } from '../../lib/units';
 import { Text } from '../../components/Text';
 import { ElapsedTime } from '../../components/checkin/ElapsedTime';
@@ -24,6 +25,7 @@ import { Button, EmptyState, PressableScale, ScreenHeader, Sheet, Skeleton } fro
 import { ActiveExerciseCard } from '../../components/workout/ActiveExerciseCard';
 import { ExerciseOptionsSheet } from '../../components/workout/ExerciseOptionsSheet';
 import { ExercisePicker } from '../../components/workout/ExercisePicker';
+import { RestTimerBar } from '../../components/workout/RestTimerBar';
 import { RoutineDragHandle } from '../../components/workout/RoutineExerciseRow';
 import { SortableList, useSortableScroll } from '../../components/workout/SortableList';
 import { WorkoutSummary } from '../../components/workout/WorkoutSummary';
@@ -53,9 +55,9 @@ export default function ActiveWorkoutScreen() {
   const { theme } = useTheme();
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(theme), [theme]);
-  const { isRestored } = useActiveWorkoutSummary();
+  const { isRestored, alertPermission } = useActiveWorkoutSummary();
   const { workout, saveStatus, saveError, canRetry, completed } = useActiveWorkoutState();
-  const { dispatch, discard, finish, resume, retrySave, clearCompleted } = useActiveWorkoutActions();
+  const { dispatch, discard, finish, resume, retrySave, clearCompleted, requestAlerts } = useActiveWorkoutActions();
 
   const profileQ = useMyProfile();
   const unit: WeightUnit = profileQ.data?.unitSystem === UnitSystem.IMPERIAL ? 'lb' : 'kg';
@@ -76,11 +78,14 @@ export default function ActiveWorkoutScreen() {
     workoutRef.current = workout;
   }, [workout]);
 
+  // While this screen is showing, the rest bar is the alert, so the rest banner is hidden here only.
   useFocusEffect(
     useCallback(() => {
       activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
+      setWorkoutScreenFocused(true);
       return () => {
         deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {});
+        setWorkoutScreenFocused(false);
       };
     }, []),
   );
@@ -121,6 +126,11 @@ export default function ActiveWorkoutScreen() {
     },
     [dispatch],
   );
+  const handleAdjustRest = useCallback(
+    (deltaSeconds: number) => dispatch({ type: 'adjustRest', deltaSeconds }),
+    [dispatch],
+  );
+  const handleSkipRest = useCallback(() => dispatch({ type: 'skipRest' }), [dispatch]);
   const handleMove = useCallback((from: number, to: number) => dispatch({ type: 'moveExercise', from, to }), [dispatch]);
 
   const handleAddExercises = (exercises: LibraryExercise[]) => {
@@ -282,6 +292,7 @@ export default function ActiveWorkoutScreen() {
   const addedIds = new Set(workout.exercises.map((e) => e.exercise.id));
   const done = doneSetCount(workout);
   const optionsExercise = workout.exercises.find((e) => e.key === optionsKey) ?? null;
+  const restExerciseName = workout.exercises.find((e) => e.key === workout.rest?.exerciseKey)?.exercise.name ?? '';
 
   return (
     <View style={styles.container}>
@@ -433,6 +444,16 @@ export default function ActiveWorkoutScreen() {
       </Animated.ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + SPACING.sm }]}>
+        {workout.rest ? (
+          <RestTimerBar
+            rest={workout.rest}
+            exerciseName={restExerciseName}
+            onAdjust={handleAdjustRest}
+            onSkip={handleSkipRest}
+            alertPermission={alertPermission}
+            onRequestAlerts={requestAlerts}
+          />
+        ) : null}
         <Button label="Finish workout" icon="flag-outline" onPress={handleFinish} />
       </View>
 
@@ -448,6 +469,7 @@ export default function ActiveWorkoutScreen() {
         onClose={() => setOptionsKey(null)}
         onToggleMode={(e) => dispatch({ type: 'setMode', exerciseKey: e.key, mode: e.mode === 'time' ? 'reps' : 'time' })}
         onToggleWeight={handleToggleWeight}
+        onChangeRest={(e, restSeconds) => dispatch({ type: 'setRestSeconds', exerciseKey: e.key, restSeconds })}
         onRemove={handleRemoveExercise}
       />
       <Sheet visible={menuOpen} onClose={() => setMenuOpen(false)} title="Workout">

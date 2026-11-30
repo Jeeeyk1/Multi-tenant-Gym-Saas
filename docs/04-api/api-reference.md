@@ -898,11 +898,18 @@ Each set has `reps` (1–1000) **or** `durationSeconds` (1–36000), and optiona
 second save with the same id returns the session already saved (no duplicate, badges not re-counted). `exerciseId` is an `exercise_library` id;
 `routineId` (optional) must be one of the caller's routines.
 Errors: `422 INVALID_SET`, `422 UNKNOWN_EXERCISE`, `404 ROUTINE_NOT_FOUND`, `403 INVALID_DURATION`.
-Response `201`: the session (`id`, `workoutType`, times, `durationMinutes`, `routineId`, …).
+Response `201`: the session (`id`, `workoutType`, times, `durationMinutes`, `routineId`, …) plus `progress`: one
+entry per exercise, `{ exerciseId, result, kind, previousValue, currentValue }`, comparing it with the member's
+previous session of that exercise (progressive overload):
+- `result`: `BASELINE` (first time), `IMPROVED` or `NOT_IMPROVED` (`OverloadResult`).
+- `kind`: `WEIGHT` (heaviest weight up with at least as many reps, kg), `VOLUME` (weight × reps, kg), `REPS`
+  (bodyweight, total reps) or `DURATION` (timed, total seconds) (`OverloadKind`); null for `BASELINE`.
+The rule is `workouts/domain/progressive-overload.ts`; its cases are in `progressive-overload.cases.json`.
 
 #### GET /gyms/:gymId/workout-sessions/:sessionId
 One of the caller's sessions with `routineName` (null when not started from a routine, or the routine was deleted)
-and `exercises: [{ exercise, sets: [{ setNumber, reps, durationSeconds, weightKg }] }]`.
+and `exercises: [{ exercise, sets: [{ setNumber, reps, durationSeconds, weightKg }], progress }]`. `progress` is the
+saved overload result (see POST above), or null for sessions saved before progress tracking.
 `exercise` is a library exercise (see below). `404 SESSION_NOT_FOUND` for anyone else's session.
 
 #### GET /gyms/:gymId/workout-sessions/last-sets?exerciseIds=a,b

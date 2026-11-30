@@ -1,0 +1,332 @@
+{
+  "_comment": "Shared progressive-overload cases. The API rule (progressive-overload.ts) and the mobile mirror (apps/mobile/src/lib/progressive-overload.ts) must both pass every case.",
+  "cases": [
+    {
+      "name": "first time is the baseline",
+      "previous": null,
+      "current": [
+        {
+          "reps": 10,
+          "durationSeconds": null,
+          "weightKg": 60
+        }
+      ],
+      "expected": {
+        "result": "BASELINE",
+        "kind": null,
+        "previousValue": null,
+        "currentValue": null
+      }
+    },
+    {
+      "name": "heavier top set with as many reps beats last time (weight)",
+      "previous": [
+        {
+          "reps": 8,
+          "durationSeconds": null,
+          "weightKg": 60
+        },
+        {
+          "reps": 8,
+          "durationSeconds": null,
+          "weightKg": 60
+        }
+      ],
+      "current": [
+        {
+          "reps": 8,
+          "durationSeconds": null,
+          "weightKg": 62.5
+        },
+        {
+          "reps": 6,
+          "durationSeconds": null,
+          "weightKg": 60
+        }
+      ],
+      "expected": {
+        "result": "IMPROVED",
+        "kind": "WEIGHT",
+        "previousValue": 60,
+        "currentValue": 62.5
+      }
+    },
+    {
+      "name": "heavier top set with fewer reps falls back to volume",
+      "previous": [
+        {
+          "reps": 10,
+          "durationSeconds": null,
+          "weightKg": 60
+        },
+        {
+          "reps": 10,
+          "durationSeconds": null,
+          "weightKg": 60
+        }
+      ],
+      "current": [
+        {
+          "reps": 5,
+          "durationSeconds": null,
+          "weightKg": 70
+        },
+        {
+          "reps": 5,
+          "durationSeconds": null,
+          "weightKg": 60
+        }
+      ],
+      "expected": {
+        "result": "NOT_IMPROVED",
+        "kind": "VOLUME",
+        "previousValue": 1200,
+        "currentValue": 650
+      }
+    },
+    {
+      "name": "more total volume at the same weights beats last time (the lateral raise example)",
+      "previous": [
+        {
+          "reps": 12,
+          "durationSeconds": null,
+          "weightKg": 10
+        },
+        {
+          "reps": 15,
+          "durationSeconds": null,
+          "weightKg": 10
+        },
+        {
+          "reps": 12,
+          "durationSeconds": null,
+          "weightKg": 12.5
+        }
+      ],
+      "current": [
+        {
+          "reps": 15,
+          "durationSeconds": null,
+          "weightKg": 10
+        },
+        {
+          "reps": 12,
+          "durationSeconds": null,
+          "weightKg": 12.5
+        },
+        {
+          "reps": 15,
+          "durationSeconds": null,
+          "weightKg": 12.5
+        }
+      ],
+      "expected": {
+        "result": "IMPROVED",
+        "kind": "VOLUME",
+        "previousValue": 420,
+        "currentValue": 487.5
+      }
+    },
+    {
+      "name": "same volume is not an improvement",
+      "previous": [
+        {
+          "reps": 10,
+          "durationSeconds": null,
+          "weightKg": 50
+        }
+      ],
+      "current": [
+        {
+          "reps": 10,
+          "durationSeconds": null,
+          "weightKg": 50
+        }
+      ],
+      "expected": {
+        "result": "NOT_IMPROVED",
+        "kind": "VOLUME",
+        "previousValue": 500,
+        "currentValue": 500
+      }
+    },
+    {
+      "name": "bodyweight: more total reps beats last time",
+      "previous": [
+        {
+          "reps": 8,
+          "durationSeconds": null,
+          "weightKg": null
+        },
+        {
+          "reps": 8,
+          "durationSeconds": null,
+          "weightKg": null
+        }
+      ],
+      "current": [
+        {
+          "reps": 10,
+          "durationSeconds": null,
+          "weightKg": null
+        },
+        {
+          "reps": 8,
+          "durationSeconds": null,
+          "weightKg": null
+        }
+      ],
+      "expected": {
+        "result": "IMPROVED",
+        "kind": "REPS",
+        "previousValue": 16,
+        "currentValue": 18
+      }
+    },
+    {
+      "name": "bodyweight: fewer reps is not an improvement",
+      "previous": [
+        {
+          "reps": 12,
+          "durationSeconds": null,
+          "weightKg": null
+        },
+        {
+          "reps": 12,
+          "durationSeconds": null,
+          "weightKg": null
+        }
+      ],
+      "current": [
+        {
+          "reps": 10,
+          "durationSeconds": null,
+          "weightKg": null
+        },
+        {
+          "reps": 10,
+          "durationSeconds": null,
+          "weightKg": null
+        }
+      ],
+      "expected": {
+        "result": "NOT_IMPROVED",
+        "kind": "REPS",
+        "previousValue": 24,
+        "currentValue": 20
+      }
+    },
+    {
+      "name": "adding weight to a bodyweight exercise counts by weight",
+      "previous": [
+        {
+          "reps": 8,
+          "durationSeconds": null,
+          "weightKg": null
+        },
+        {
+          "reps": 8,
+          "durationSeconds": null,
+          "weightKg": null
+        }
+      ],
+      "current": [
+        {
+          "reps": 8,
+          "durationSeconds": null,
+          "weightKg": 5
+        },
+        {
+          "reps": 8,
+          "durationSeconds": null,
+          "weightKg": null
+        }
+      ],
+      "expected": {
+        "result": "IMPROVED",
+        "kind": "WEIGHT",
+        "previousValue": 0,
+        "currentValue": 5
+      }
+    },
+    {
+      "name": "timed: longer total hold beats last time",
+      "previous": [
+        {
+          "reps": null,
+          "durationSeconds": 45,
+          "weightKg": null
+        },
+        {
+          "reps": null,
+          "durationSeconds": 45,
+          "weightKg": null
+        }
+      ],
+      "current": [
+        {
+          "reps": null,
+          "durationSeconds": 60,
+          "weightKg": null
+        },
+        {
+          "reps": null,
+          "durationSeconds": 45,
+          "weightKg": null
+        }
+      ],
+      "expected": {
+        "result": "IMPROVED",
+        "kind": "DURATION",
+        "previousValue": 90,
+        "currentValue": 105
+      }
+    },
+    {
+      "name": "timed: shorter total hold is not an improvement",
+      "previous": [
+        {
+          "reps": null,
+          "durationSeconds": 60,
+          "weightKg": null
+        }
+      ],
+      "current": [
+        {
+          "reps": null,
+          "durationSeconds": 50,
+          "weightKg": null
+        }
+      ],
+      "expected": {
+        "result": "NOT_IMPROVED",
+        "kind": "DURATION",
+        "previousValue": 60,
+        "currentValue": 50
+      }
+    },
+    {
+      "name": "more reps at the same top weight counts as volume",
+      "previous": [
+        {
+          "reps": 8,
+          "durationSeconds": null,
+          "weightKg": 100
+        }
+      ],
+      "current": [
+        {
+          "reps": 9,
+          "durationSeconds": null,
+          "weightKg": 100
+        }
+      ],
+      "expected": {
+        "result": "IMPROVED",
+        "kind": "VOLUME",
+        "previousValue": 800,
+        "currentValue": 900
+      }
+    }
+  ]
+}

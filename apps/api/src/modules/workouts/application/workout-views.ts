@@ -1,6 +1,6 @@
 import { ValidationError } from '../../../common/errors';
 import type { LibraryExerciseView } from '../../exercise-library/application/library-exercise.view';
-import type { RoutineRow, SetRow } from '../infrastructure/persistence/workouts.repository';
+import type { ResultRow, RoutineRow, SetRow } from '../infrastructure/persistence/workouts.repository';
 
 export interface SetView {
   setNumber: number;
@@ -15,6 +15,25 @@ export function toSetView(set: SetRow): SetView {
     reps: set.reps,
     durationSeconds: set.durationSeconds,
     weightKg: set.weightKg === null ? null : Number(set.weightKg),
+  };
+}
+
+/** How an exercise compared with the member's previous session of it (see domain/progressive-overload.ts). */
+export interface ProgressView {
+  exerciseId: string;
+  result: string;
+  kind: string | null;
+  previousValue: number | null;
+  currentValue: number | null;
+}
+
+export function toProgressView(row: ResultRow): ProgressView {
+  return {
+    exerciseId: row.exerciseId,
+    result: row.result,
+    kind: row.kind,
+    previousValue: row.previousValue === null ? null : Number(row.previousValue),
+    currentValue: row.currentValue === null ? null : Number(row.currentValue),
   };
 }
 

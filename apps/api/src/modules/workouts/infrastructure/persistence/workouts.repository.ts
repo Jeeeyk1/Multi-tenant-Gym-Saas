@@ -13,6 +13,15 @@ export interface LoggedExerciseInput {
   sets: LoggedSetInput[];
 }
 
+export interface ExerciseResultInput {
+  exerciseId: string;
+  muscleGroup: string | null;
+  result: string;
+  kind: string | null;
+  previousValue: number | null;
+  currentValue: number | null;
+}
+
 export interface RoutineExerciseInput {
   exerciseId: string;
   restSeconds: number;
@@ -41,6 +50,14 @@ const SET_SELECT = {
   weightKg: true,
 } satisfies Prisma.WorkoutSetSelect;
 
+const RESULT_SELECT = {
+  exerciseId: true,
+  result: true,
+  kind: true,
+  previousValue: true,
+  currentValue: true,
+} satisfies Prisma.WorkoutExerciseResultSelect;
+
 const ROUTINE_SELECT = {
   id: true,
   name: true,
@@ -53,6 +70,7 @@ const ROUTINE_SELECT = {
 } satisfies Prisma.WorkoutRoutineSelect;
 
 export type SetRow = Prisma.WorkoutSetGetPayload<{ select: typeof SET_SELECT }>;
+export type ResultRow = Prisma.WorkoutExerciseResultGetPayload<{ select: typeof RESULT_SELECT }>;
 export type RoutineRow = Prisma.WorkoutRoutineGetPayload<{ select: typeof ROUTINE_SELECT }>;
 
 export interface LogSessionInput {
@@ -68,6 +86,8 @@ export interface LogSessionInput {
   routineId?: string;
   clientSessionId?: string;
   exercises?: LoggedExerciseInput[];
+  /** Progressive-overload result per exercise, saved with the session. */
+  results?: ExerciseResultInput[];
 }
 
 @Injectable()
@@ -92,6 +112,10 @@ export class WorkoutsRepository {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002' && input.clientSessionId) return null;
       throw err;
     }
+  }
+
+  findSessionResults(sessionId: string): Promise<ResultRow[]> {
+    return this.prisma.workoutExerciseResult.findMany({ where: { sessionId }, select: RESULT_SELECT });
   }
 
   findSessionByClientId(memberId: string, clientSessionId: string) {
@@ -132,6 +156,9 @@ export class WorkoutsRepository {
       );
       if (sets.length) await tx.workoutSet.createMany({ data: sets });
 
+      const results = (input.results ?? []).map((r) => ({ ...r, sessionId: session.id, memberId: input.memberId }));
+      if (results.length) await tx.workoutExerciseResult.createMany({ data: results });
+
       return session;
     });
   }
@@ -142,6 +169,7 @@ export class WorkoutsRepository {
       select: {
         ...SESSION_SELECT,
         routine: { select: { name: true } },
+        results: { select: RESULT_SELECT },
         sets: { orderBy: [{ exercisePosition: 'asc' }, { setNumber: 'asc' }], select: SET_SELECT },
       },
     });

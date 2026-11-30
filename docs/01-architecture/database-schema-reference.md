@@ -165,6 +165,7 @@ Safe set: `ABCDEFGHJKMNPQRSTUVWXYZ23456789`
 | workout_routines | Workouts | A member's saved workouts, e.g. "Push Day" (0061). Called routines to avoid confusion with `member_workout_plans` (AI). At most 50 per member. |
 | workout_routine_exercises | Workouts | Exercises in a routine, by `position`, with `rest_seconds` and optional `target_sets`. |
 | workout_sets | Workouts | Every logged set: reps **or** `duration_seconds` (CHECK), optional `weight_kg`. `member_id` is copied from the session so "last time" is one indexed query. |
+| workout_exercise_results | Workouts | Progressive overload per exercise per session (0063): `BASELINE` / `IMPROVED` / `NOT_IMPROVED`, what was compared and the before/after values, plus the clip `muscle_group` at save time. Written once on save; history and the overload badges read it. |
 
 ---
 

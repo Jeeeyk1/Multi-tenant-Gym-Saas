@@ -516,6 +516,7 @@ model GymMember {
   workoutSessions WorkoutSession[]
   workoutRoutines WorkoutRoutine[]
   workoutSets     WorkoutSet[]
+  workoutResults  WorkoutExerciseResult[]
   memberBadges    MemberBadge[]
 
   @@unique([gymId, userId])
@@ -683,6 +684,7 @@ model LibraryExercise {
 
   routineExercises WorkoutRoutineExercise[]
   sets             WorkoutSet[]
+  results          WorkoutExerciseResult[]
 
   @@map("exercise_library")
 }
@@ -991,10 +993,32 @@ model WorkoutSession {
   gym     Gym             @relation(fields: [gymId], references: [id], onDelete: Cascade)
   routine WorkoutRoutine? @relation(fields: [routineId], references: [id], onDelete: SetNull)
   sets    WorkoutSet[]
+  results WorkoutExerciseResult[]
 
   @@index([memberId])
   @@index([gymId])
   @@map("workout_sessions")
+}
+
+model WorkoutExerciseResult {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sessionId     String   @map("session_id") @db.Uuid
+  memberId      String   @map("member_id") @db.Uuid
+  exerciseId    String   @map("exercise_id") @db.Uuid
+  muscleGroup   String?  @map("muscle_group") @db.VarChar(30)
+  result        String   @db.VarChar(20)
+  kind          String?  @db.VarChar(20)
+  previousValue Decimal? @map("previous_value") @db.Decimal(10, 2)
+  currentValue  Decimal? @map("current_value") @db.Decimal(10, 2)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  session  WorkoutSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  member   GymMember       @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  exercise LibraryExercise @relation(fields: [exerciseId], references: [id])
+
+  @@unique([sessionId, exerciseId], map: "workout_exercise_results_once")
+  @@index([memberId, createdAt(sort: Desc)], map: "idx_workout_exercise_results_member")
+  @@map("workout_exercise_results")
 }
 
 model WorkoutRoutine {

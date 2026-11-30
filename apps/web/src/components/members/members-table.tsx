@@ -2,6 +2,9 @@
 
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { personOutline } from 'ionicons/icons';
+import { RowActionsMenu } from '@gym-saas/ui';
 import { cn, enumLabel } from '@/lib/utils';
 import type { MemberListItem } from '@/types/api';
 
@@ -24,6 +27,7 @@ interface Props {
 }
 
 export function MembersTable({ members }: Props) {
+  const router = useRouter();
   const [search, setSearch] = useState('');
 
   const filtered = useMemo(() => {
@@ -66,7 +70,9 @@ export function MembersTable({ members }: Props) {
             {filtered.map((m) => (
               <li key={m.id} className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto_auto_auto_auto] gap-2 md:gap-4 items-center px-5 py-3">
                 <div>
-                  <p className="text-sm font-medium text-foreground">{m.user.fullName}</p>
+                  <Link href={`/dashboard/members/${m.id}`} className="text-sm font-medium text-foreground hover:text-primary transition">
+                    {m.user.fullName}
+                  </Link>
                   <p className="text-xs text-muted-foreground font-mono">{m.membershipNumber}</p>
                 </div>
                 <p className="text-sm text-muted-foreground truncate">{m.user.email}</p>
@@ -75,12 +81,12 @@ export function MembersTable({ members }: Props) {
                 <p className="text-sm text-muted-foreground whitespace-nowrap">
                   {new Date(m.expiryDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                 </p>
-                <Link
-                  href={`/dashboard/members/${m.id}`}
-                  className="text-xs font-medium text-primary hover:underline whitespace-nowrap"
-                >
-                  View →
-                </Link>
+                <RowActionsMenu
+                  label={`Actions for ${m.user.fullName}`}
+                  actions={[
+                    { id: 'view', label: 'View member', icon: personOutline, onSelect: () => router.push(`/dashboard/members/${m.id}`) },
+                  ]}
+                />
               </li>
             ))}
           </ul>

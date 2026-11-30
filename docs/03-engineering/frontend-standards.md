@@ -153,3 +153,35 @@ hex colours, tokens and initials stay uppercase.
 
 **No raw enum values.** Never show an API value such as `PENDING_PAYMENT` directly. Use a label map, or
 `enumLabel()` (`lib/utils.ts` in web and admin, `lib/enum-label.ts` in mobile), which gives "Pending payment".
+
+---
+
+## 7. Table Row Actions — Use `RowActionsMenu`
+
+Actions on a table row go in a ⋮ menu at the end of the row: `RowActionsMenu` from `@gym-saas/ui`. Don't put
+buttons or "View →" links straight in the row.
+
+```tsx
+<RowActionsMenu
+  label={`Actions for ${member.user.fullName}`}
+  actions={[
+    { id: 'view', label: 'View member', icon: personOutline, onSelect: () => router.push(`/dashboard/members/${member.id}`) },
+    {
+      id: 'deactivate',
+      label: 'Deactivate',
+      icon: banOutline,
+      destructive: true,
+      confirm: { title: 'Deactivate Jane Doe?', message: 'They will lose access to the gym.', confirmLabel: 'Deactivate', variant: 'destructive' },
+      onSelect: handleDeactivate,
+    },
+  ]}
+/>
+```
+
+- Give every action an ionicons icon and a sentence-case label. Mark actions that remove or revoke something
+  `destructive` and give them `confirm` options. The menu asks before running them, so don't call `useConfirm`
+  inside `onSelect`.
+- Return a promise from `onSelect` and the trigger shows a spinner until it settles.
+- `label` names the row ("Actions for Jane Doe") so screen readers can tell the menus apart.
+- Make the row's main text (usually the name) a link to its detail page as well.
+- Controls that edit the row in place, such as role pills, stay inline.

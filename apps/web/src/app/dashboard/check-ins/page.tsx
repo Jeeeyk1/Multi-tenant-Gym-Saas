@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { CheckOutButton } from '@/components/dashboard/check-out-button';
+import { CheckInRowActions } from '@/components/dashboard/check-in-row-actions';
 import type { StaffCheckIn, CheckInsPage } from '@/types/api';
 
 export const metadata: Metadata = { title: 'Check-ins' };
@@ -119,7 +119,12 @@ export default async function CheckInsPage({ searchParams }: Props) {
                       {formatDuration(c.checkedInAt, null)}
                     </p>
                     <div className="shrink-0">
-                      <CheckOutButton gymId={user.gymId} checkinId={c.id} />
+                      <CheckInRowActions
+                        gymId={user.gymId}
+                        checkinId={c.id}
+                        memberId={c.member.id}
+                        memberName={c.member.user.fullName}
+                      />
                     </div>
                   </li>
                 );

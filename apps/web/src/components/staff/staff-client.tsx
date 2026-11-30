@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { banOutline } from 'ionicons/icons';
+import { RowActionsMenu } from '@gym-saas/ui';
 import { cn } from '@/lib/utils';
 import { inviteStaff, deactivateStaff, assignRole, removeRole } from '@/lib/actions/staff';
 import { StaffRole } from '@gym-saas/contracts';
@@ -72,7 +74,6 @@ function StaffRow({
 }) {
   const [assigning, setAssigning] = useState(false);
   const [removingRoleId, setRemovingRoleId] = useState<string | null>(null);
-  const [deactivating, setDeactivating] = useState(false);
   const [selectedRoleId, setSelectedRoleId] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -104,13 +105,13 @@ function StaffRow({
   }
 
   async function handleDeactivate() {
-    if (!confirm(`Deactivate ${member.user.fullName}? They will lose access to the gym.`)) return;
-    setDeactivating(true);
+    setError(null);
     try {
       const result = await deactivateStaff(gymId, member.id);
       if (result.error) setError(result.error);
-    } finally {
-      setDeactivating(false);
+    } catch {
+      // The request never reached the API (network down), so there is no error result to show.
+      setError('Could not deactivate. Check your connection and try again.');
     }
   }
 
@@ -179,15 +180,25 @@ function StaffRow({
           {error && <p className="text-xs text-destructive mt-1">{error}</p>}
         </div>
 
-        {/* Deactivate */}
         {member.isActive && (
-          <button
-            onClick={handleDeactivate}
-            disabled={deactivating}
-            className="text-xs font-medium px-3 py-1.5 rounded-md border border-warning/40 text-warning hover:bg-warning/10 transition disabled:opacity-40 shrink-0"
-          >
-            {deactivating ? '…' : 'Deactivate'}
-          </button>
+          <RowActionsMenu
+            label={`Actions for ${member.user.fullName}`}
+            actions={[
+              {
+                id: 'deactivate',
+                label: 'Deactivate',
+                icon: banOutline,
+                destructive: true,
+                confirm: {
+                  title: `Deactivate ${member.user.fullName}?`,
+                  message: 'They will lose access to the gym.',
+                  confirmLabel: 'Deactivate',
+                  variant: 'destructive',
+                },
+                onSelect: handleDeactivate,
+              },
+            ]}
+          />
         )}
       </div>
     </li>

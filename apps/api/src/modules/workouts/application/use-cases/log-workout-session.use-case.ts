@@ -23,6 +23,8 @@ export interface LogSessionInput {
   notes?: string;
   /** The saved routine the workout was started from. */
   routineId?: string;
+  /** Random id the app gave this workout; a retried save with the same id returns the first session. */
+  clientSessionId?: string;
   /** Exercises in the order they were done. Timer-only sessions (cardio, yoga) have none. */
   exercises?: { exerciseId: string; sets: LoggedSet[] }[];
 }
@@ -37,6 +39,11 @@ export class LogWorkoutSessionUseCase {
 
   async execute(gymId: string, input: LogSessionInput, caller: AuthenticatedUser) {
     const member = await resolveCallerMember(this.repo, gymId, caller);
+
+    if (input.clientSessionId) {
+      const saved = await this.repo.findSessionByClientId(member.id, input.clientSessionId);
+      if (saved) return saved;
+    }
 
     const startedAt = new Date(input.startedAt);
     const endedAt = new Date(input.endedAt);
@@ -71,6 +78,7 @@ export class LogWorkoutSessionUseCase {
       avgHeartRate: input.avgHeartRate,
       notes: input.notes,
       routineId: input.routineId,
+      clientSessionId: input.clientSessionId,
       exercises: exercises.map((e) => ({
         exerciseId: e.exerciseId,
         sets: e.sets.map((set) => ({
@@ -80,6 +88,9 @@ export class LogWorkoutSessionUseCase {
         })),
       })),
     });
+
+    // A concurrent retry saved it first: return that session, and don't count it twice for badges.
+    if (!session) return this.repo.findSessionByClientId(member.id, input.clientSessionId!);
 
     // Fire-and-forget: badge errors must not fail the session log
     void this.badges.checkAuto(member.id, gymId);

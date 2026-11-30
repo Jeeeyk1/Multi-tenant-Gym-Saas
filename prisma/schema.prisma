@@ -983,6 +983,8 @@ model WorkoutSession {
   source          String   @default("manual") @db.VarChar(20)
   notes           String?  @db.Text
   routineId       String?  @map("routine_id") @db.Uuid
+  /// Random id the app gives a workout so a retried save returns the first session (partial unique index in 0062).
+  clientSessionId String?  @map("client_session_id") @db.Uuid
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   member  GymMember       @relation(fields: [memberId], references: [id], onDelete: Cascade)

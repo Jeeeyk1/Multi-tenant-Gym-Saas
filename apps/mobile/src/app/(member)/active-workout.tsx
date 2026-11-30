@@ -24,6 +24,7 @@ import { Button, EmptyState, PressableScale, ScreenHeader, Sheet, Skeleton } fro
 import { ActiveExerciseCard } from '../../components/workout/ActiveExerciseCard';
 import { ExerciseOptionsSheet } from '../../components/workout/ExerciseOptionsSheet';
 import { ExercisePicker } from '../../components/workout/ExercisePicker';
+import { RestTimerBar } from '../../components/workout/RestTimerBar';
 import { RoutineDragHandle } from '../../components/workout/RoutineExerciseRow';
 import { SortableList, useSortableScroll } from '../../components/workout/SortableList';
 import { WorkoutSummary } from '../../components/workout/WorkoutSummary';
@@ -121,6 +122,11 @@ export default function ActiveWorkoutScreen() {
     },
     [dispatch],
   );
+  const handleAdjustRest = useCallback(
+    (deltaSeconds: number) => dispatch({ type: 'adjustRest', deltaSeconds }),
+    [dispatch],
+  );
+  const handleEndRest = useCallback(() => dispatch({ type: 'endRest' }), [dispatch]);
   const handleMove = useCallback((from: number, to: number) => dispatch({ type: 'moveExercise', from, to }), [dispatch]);
 
   const handleAddExercises = (exercises: LibraryExercise[]) => {
@@ -282,6 +288,7 @@ export default function ActiveWorkoutScreen() {
   const addedIds = new Set(workout.exercises.map((e) => e.exercise.id));
   const done = doneSetCount(workout);
   const optionsExercise = workout.exercises.find((e) => e.key === optionsKey) ?? null;
+  const restExerciseName = workout.exercises.find((e) => e.key === workout.rest?.exerciseKey)?.exercise.name ?? '';
 
   return (
     <View style={styles.container}>
@@ -433,6 +440,15 @@ export default function ActiveWorkoutScreen() {
       </Animated.ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + SPACING.sm }]}>
+        {workout.rest ? (
+          <RestTimerBar
+            rest={workout.rest}
+            exerciseName={restExerciseName}
+            onAdjust={handleAdjustRest}
+            onSkip={handleEndRest}
+            onEnd={handleEndRest}
+          />
+        ) : null}
         <Button label="Finish workout" icon="flag-outline" onPress={handleFinish} />
       </View>
 
@@ -448,6 +464,7 @@ export default function ActiveWorkoutScreen() {
         onClose={() => setOptionsKey(null)}
         onToggleMode={(e) => dispatch({ type: 'setMode', exerciseKey: e.key, mode: e.mode === 'time' ? 'reps' : 'time' })}
         onToggleWeight={handleToggleWeight}
+        onChangeRest={(e, restSeconds) => dispatch({ type: 'setRestSeconds', exerciseKey: e.key, restSeconds })}
         onRemove={handleRemoveExercise}
       />
       <Sheet visible={menuOpen} onClose={() => setMenuOpen(false)} title="Workout">

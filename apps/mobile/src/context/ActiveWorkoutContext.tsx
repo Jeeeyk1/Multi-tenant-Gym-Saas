@@ -12,13 +12,21 @@ import { STALE_WORKOUT_HOURS, STALE_WORKOUT_MAX_HOURS } from '../constants/worko
 import { formatApiError } from '../lib/format-error';
 import { haptic } from '../lib/haptics';
 import {
+  cancelRestNotification,
+  requestAlertPermissionIfUndetermined,
+  scheduleRestNotification,
+} from '../lib/rest-timer-notification';
+import {
   ACTIVE_WORKOUT_VERSION,
   activeWorkoutReducer,
   createWorkout,
+  currentExerciseKey,
   doneSetCount,
   lastCompletedAt,
+  restRemainingSeconds,
   toSessionInput,
   workoutTitle,
+  withExpiredRestCleared,
   workoutTotals,
   type ActiveWorkout,
   type ActiveWorkoutAction,
@@ -332,7 +340,8 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
         if (cancelled) return;
         const parsed: unknown = raw ? JSON.parse(raw) : null;
         if (parsed && !isStoredWorkout(parsed, userId)) AsyncStorage.removeItem(storageKey(userId)).catch(() => {});
-        const restored = isStoredWorkout(parsed, userId) ? parsed : null;
+        const stored = isStoredWorkout(parsed, userId) ? parsed : null;
+        const restored = stored && withExpiredRestCleared(stored, Date.now());
         replaceForRestore(restored);
         setRestoredFor(userId);
         if (restored?.finish) saveWorkout(restored);
@@ -373,8 +382,12 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
       if (!current) return;
       if (current.finish) {
         if (autoRetryRef.current) saveWorkout(current);
-      } else {
-        checkStale(current);
+        return;
+      }
+      checkStale(current);
+      // Rest that ran out in the background already alerted through its notification.
+      if (current.rest && restRemainingSeconds(current.rest, Date.now()) === 0) {
+        rootDispatch({ type: 'edit', action: { type: 'endRest' } });
       }
     });
     return () => sub.remove();
@@ -390,6 +403,7 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
       setCanRetry(true);
       autoRetryRef.current = true;
       healthKitService.requestPermissions();
+      requestAlertPermissionIfUndetermined();
       replace(createWorkout({ userId, ...params }));
       return true;
     },
@@ -407,6 +421,21 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
     setSaveError(null);
     setCanRetry(true);
   }, []);
+
+  // The rest notification follows `rest`: started, moved by ±15 s, or cleared (skip, untick, Finish, Discard).
+  // Scheduling with the same id replaces the previous one. Signing out cancels it; before restore it's left alone.
+  const restEndsAt = workout?.rest?.endsAt ?? null;
+  const currentKey = workout ? currentExerciseKey(workout) : null;
+  const nextExerciseName = workout?.exercises.find((e) => e.key === currentKey)?.exercise.name ?? null;
+  useEffect(() => {
+    if (!userId) {
+      cancelRestNotification();
+      return;
+    }
+    if (!isRestored) return;
+    if (restEndsAt) scheduleRestNotification(restEndsAt, nextExerciseName);
+    else cancelRestNotification();
+  }, [userId, isRestored, restEndsAt, nextExerciseName]);
 
   const title = workout ? workoutTitle(workout) : null;
   const isUnsaved = Boolean(workout?.finish);

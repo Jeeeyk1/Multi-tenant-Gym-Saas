@@ -77,6 +77,15 @@ finish state) is a pure reducer in `components/workout/active-workout.ts`, which
 each change and when the app goes to the background. A finished workout stays stored until the API confirms the save.
 Each workout gets a `clientSessionId` when it starts, so retrying a save can't create a duplicate session.
 
+Ticking a set starts rest (`rest` in the stored workout, an absolute `endsAt`) for that exercise's rest time.
+`RestTimerBar` above Finish counts down from `endsAt`. `ActiveWorkoutProvider` keeps one local notification in step
+with `rest`: it is scheduled at `endsAt`, rescheduled by ±15 s, and cancelled by Skip, un-ticking, Finish, Discard or
+sign-out. The notification has id `rest-timer` (WorkoutContext's idle check uses `workout-idle-check`) and
+`data.type = 'rest-timer'`. The global handler in `services/push.service.ts` hides it while the app is open (the
+bar gives the haptic and the "Rest over" cue instead), and tapping it opens the workout. Helpers are in
+`lib/rest-timer-notification.ts`. Permission is asked at the first workout start; if it was refused, the bar says
+alerts are off and links to Settings.
+
 Animations use Reanimated with the three springs in `src/theme/motion.ts` (`snappy`, `gentle`, `bouncy`). They
 follow the OS "Reduce Motion" setting automatically. Haptics go through `src/lib/haptics.ts`
 (`tap`, `press`, `success`, `error`) so the same moment always feels the same.

@@ -8,3 +8,6 @@ export const ROUTINE_LIMITS = {
   maxRestSeconds: 600,
   defaultRestSeconds: 90,
 } as const;
+
+/** Rest choices offered in the builder and during a workout. */
+export const REST_PRESETS_SECONDS = [30, 60, 90, 120, 180] as const;

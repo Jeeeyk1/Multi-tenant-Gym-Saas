@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
-import { ROUTINE_LIMITS } from '../../constants/routine-limits';
+import { REST_PRESETS_SECONDS, ROUTINE_LIMITS } from '../../constants/routine-limits';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { formatRest, spokenRest } from '../../lib/exercise-format';
 import { haptic } from '../../lib/haptics';
@@ -10,7 +10,6 @@ import { Text } from '../Text';
 import { Button, PressableScale, Sheet } from '../ui';
 import type { RoutineDraftItem } from './routine-draft';
 
-const REST_PRESETS = [30, 60, 90, 120, 180];
 const REST_STEP_SECONDS = 15;
 
 interface RoutineExerciseSettingsSheetProps {
@@ -49,7 +48,7 @@ export function RoutineExerciseSettingsSheet({ item, onClose, onChangeRest, onCh
           Rest between sets
         </Text>
         <View style={styles.presets}>
-          {REST_PRESETS.map((seconds) => {
+          {REST_PRESETS_SECONDS.map((seconds) => {
             const selected = seconds === rest;
             return (
               <PressableScale

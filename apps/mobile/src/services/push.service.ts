@@ -4,15 +4,21 @@ import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { memberService } from './member.service';
+import { REST_TIMER_TYPE } from '../lib/rest-timer-notification';
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-    shouldShowBanner: true,
-    shouldShowList: true,
-  }),
+  handleNotification: async (notification) => {
+    // With the app open, the rest bar gives its own haptic and cue, so the banner would only repeat it.
+    const data = notification.request.content.data as { type?: string } | undefined;
+    const show = data?.type !== REST_TIMER_TYPE;
+    return {
+      shouldShowAlert: show,
+      shouldPlaySound: show,
+      shouldSetBadge: false,
+      shouldShowBanner: show,
+      shouldShowList: show,
+    };
+  },
 });
 
 /**
@@ -41,6 +47,13 @@ export function subscribeToNotificationTaps(): () => void {
 }
 
 function routeFromNotification(data: { screen?: string; type?: string } | undefined) {
+  if (data?.type === REST_TIMER_TYPE) {
+    // `navigate` goes back to the workout if it's already open rather than stacking another. Cleared so a later
+    // cold start isn't sent back to a workout that has ended.
+    router.navigate('/(member)/active-workout');
+    Notifications.clearLastNotificationResponseAsync().catch(() => {});
+    return;
+  }
   if (!data?.screen) return;
   switch (data.screen) {
     case 'membership':

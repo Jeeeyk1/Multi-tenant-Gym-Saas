@@ -1,0 +1,932 @@
+[
+  {
+    "id": "Barbell_Bench_Press_-_Medium_Grip",
+    "name": "Barbell Bench Press - Medium Grip",
+    "muscleGroup": "chest"
+  },
+  {
+    "id": "Dumbbell_Bench_Press",
+    "name": "Dumbbell Bench Press",
+    "muscleGroup": "chest"
+  },
+  {
+    "id": "Pushups",
+    "name": "Pushups",
+    "muscleGroup": "chest"
+  },
+  {
+    "id": "Dumbbell_Flyes",
+    "name": "Dumbbell Flyes",
+    "muscleGroup": "chest"
+  },
+  {
+    "id": "Cable_Crossover",
+    "name": "Cable Crossover",
+    "muscleGroup": "chest"
+  },
+  {
+    "id": "Butterfly",
+    "name": "Butterfly",
+    "muscleGroup": "chest"
+  },
+  {
+    "id": "Machine_Bench_Press",
+    "name": "Machine Bench Press",
+    "muscleGroup": "chest"
+  },
+  {
+    "id": "Smith_Machine_Bench_Press",
+    "name": "Smith Machine Bench Press",
+    "muscleGroup": "chest"
+  },
+  {
+    "id": "Decline_Barbell_Bench_Press",
+    "name": "Decline Barbell Bench Press",
+    "muscleGroup": "chest"
+  },
+  {
+    "id": "Decline_Dumbbell_Bench_Press",
+    "name": "Decline Dumbbell Bench Press",
+    "muscleGroup": "chest"
+  },
+  {
+    "id": "Wide-Grip_Barbell_Bench_Press",
+    "name": "Wide-Grip Barbell Bench Press",
+    "muscleGroup": "chest"
+  },
+  {
+    "id": "Dips_-_Chest_Version",
+    "name": "Dips - Chest Version",
+    "muscleGroup": "chest"
+  },
+  {
+    "id": "Flat_Bench_Cable_Flyes",
+    "name": "Flat Bench Cable Flyes",
+    "muscleGroup": "chest"
+  },
+  {
+    "id": "Barbell_Incline_Bench_Press_-_Medium_Grip",
+    "name": "Barbell Incline Bench Press - Medium Grip",
+    "muscleGroup": "upper_chest"
+  },
+  {
+    "id": "Incline_Dumbbell_Press",
+    "name": "Incline Dumbbell Press",
+    "muscleGroup": "upper_chest"
+  },
+  {
+    "id": "Incline_Dumbbell_Flyes",
+    "name": "Incline Dumbbell Flyes",
+    "muscleGroup": "upper_chest"
+  },
+  {
+    "id": "Incline_Cable_Flye",
+    "name": "Incline Cable Flye",
+    "muscleGroup": "upper_chest"
+  },
+  {
+    "id": "Smith_Machine_Incline_Bench_Press",
+    "name": "Smith Machine Incline Bench Press",
+    "muscleGroup": "upper_chest"
+  },
+  {
+    "id": "Leverage_Incline_Chest_Press",
+    "name": "Leverage Incline Chest Press",
+    "muscleGroup": "upper_chest"
+  },
+  {
+    "id": "Low_Cable_Crossover",
+    "name": "Low Cable Crossover",
+    "muscleGroup": "upper_chest"
+  },
+  {
+    "id": "Barbell_Shoulder_Press",
+    "name": "Barbell Shoulder Press",
+    "muscleGroup": "front_delts"
+  },
+  {
+    "id": "Dumbbell_Shoulder_Press",
+    "name": "Dumbbell Shoulder Press",
+    "muscleGroup": "front_delts"
+  },
+  {
+    "id": "Standing_Military_Press",
+    "name": "Standing Military Press",
+    "muscleGroup": "front_delts"
+  },
+  {
+    "id": "Seated_Barbell_Military_Press",
+    "name": "Seated Barbell Military Press",
+    "muscleGroup": "front_delts"
+  },
+  {
+    "id": "Seated_Dumbbell_Press",
+    "name": "Seated Dumbbell Press",
+    "muscleGroup": "front_delts"
+  },
+  {
+    "id": "Arnold_Dumbbell_Press",
+    "name": "Arnold Dumbbell Press",
+    "muscleGroup": "front_delts"
+  },
+  {
+    "id": "Machine_Shoulder_Military_Press",
+    "name": "Machine Shoulder (Military) Press",
+    "muscleGroup": "front_delts"
+  },
+  {
+    "id": "Smith_Machine_Overhead_Shoulder_Press",
+    "name": "Smith Machine Overhead Shoulder Press",
+    "muscleGroup": "front_delts"
+  },
+  {
+    "id": "Standing_Dumbbell_Press",
+    "name": "Standing Dumbbell Press",
+    "muscleGroup": "front_delts"
+  },
+  {
+    "id": "Front_Dumbbell_Raise",
+    "name": "Front Dumbbell Raise",
+    "muscleGroup": "front_delts"
+  },
+  {
+    "id": "Front_Two-Dumbbell_Raise",
+    "name": "Front Two-Dumbbell Raise",
+    "muscleGroup": "front_delts"
+  },
+  {
+    "id": "Front_Cable_Raise",
+    "name": "Front Cable Raise",
+    "muscleGroup": "front_delts"
+  },
+  {
+    "id": "Handstand_Push-Ups",
+    "name": "Handstand Push-Ups",
+    "muscleGroup": "front_delts"
+  },
+  {
+    "id": "Side_Lateral_Raise",
+    "name": "Side Lateral Raise",
+    "muscleGroup": "side_delts"
+  },
+  {
+    "id": "Seated_Side_Lateral_Raise",
+    "name": "Seated Side Lateral Raise",
+    "muscleGroup": "side_delts"
+  },
+  {
+    "id": "Cable_Seated_Lateral_Raise",
+    "name": "Cable Seated Lateral Raise",
+    "muscleGroup": "side_delts"
+  },
+  {
+    "id": "Standing_Low-Pulley_Deltoid_Raise",
+    "name": "Standing Low-Pulley Deltoid Raise",
+    "muscleGroup": "side_delts"
+  },
+  {
+    "id": "One-Arm_Side_Laterals",
+    "name": "One-Arm Side Laterals",
+    "muscleGroup": "side_delts"
+  },
+  {
+    "id": "Lateral_Raise_-_With_Bands",
+    "name": "Lateral Raise - With Bands",
+    "muscleGroup": "side_delts"
+  },
+  {
+    "id": "Upright_Barbell_Row",
+    "name": "Upright Barbell Row",
+    "muscleGroup": "side_delts"
+  },
+  {
+    "id": "Upright_Cable_Row",
+    "name": "Upright Cable Row",
+    "muscleGroup": "side_delts"
+  },
+  {
+    "id": "Reverse_Flyes",
+    "name": "Reverse Flyes",
+    "muscleGroup": "rear_delts"
+  },
+  {
+    "id": "Reverse_Machine_Flyes",
+    "name": "Reverse Machine Flyes",
+    "muscleGroup": "rear_delts"
+  },
+  {
+    "id": "Face_Pull",
+    "name": "Face Pull",
+    "muscleGroup": "rear_delts"
+  },
+  {
+    "id": "Cable_Rear_Delt_Fly",
+    "name": "Cable Rear Delt Fly",
+    "muscleGroup": "rear_delts"
+  },
+  {
+    "id": "Seated_Bent-Over_Rear_Delt_Raise",
+    "name": "Seated Bent-Over Rear Delt Raise",
+    "muscleGroup": "rear_delts"
+  },
+  {
+    "id": "Bent_Over_Dumbbell_Rear_Delt_Raise_With_Head_On_Bench",
+    "name": "Bent Over Dumbbell Rear Delt Raise With Head On Bench",
+    "muscleGroup": "rear_delts"
+  },
+  {
+    "id": "Barbell_Curl",
+    "name": "Barbell Curl",
+    "muscleGroup": "biceps"
+  },
+  {
+    "id": "Dumbbell_Bicep_Curl",
+    "name": "Dumbbell Bicep Curl",
+    "muscleGroup": "biceps"
+  },
+  {
+    "id": "Dumbbell_Alternate_Bicep_Curl",
+    "name": "Dumbbell Alternate Bicep Curl",
+    "muscleGroup": "biceps"
+  },
+  {
+    "id": "Hammer_Curls",
+    "name": "Hammer Curls",
+    "muscleGroup": "biceps"
+  },
+  {
+    "id": "EZ-Bar_Curl",
+    "name": "EZ-Bar Curl",
+    "muscleGroup": "biceps"
+  },
+  {
+    "id": "Preacher_Curl",
+    "name": "Preacher Curl",
+    "muscleGroup": "biceps"
+  },
+  {
+    "id": "Concentration_Curls",
+    "name": "Concentration Curls",
+    "muscleGroup": "biceps"
+  },
+  {
+    "id": "Incline_Dumbbell_Curl",
+    "name": "Incline Dumbbell Curl",
+    "muscleGroup": "biceps"
+  },
+  {
+    "id": "Standing_Biceps_Cable_Curl",
+    "name": "Standing Biceps Cable Curl",
+    "muscleGroup": "biceps"
+  },
+  {
+    "id": "Machine_Bicep_Curl",
+    "name": "Machine Bicep Curl",
+    "muscleGroup": "biceps"
+  },
+  {
+    "id": "Cable_Hammer_Curls_-_Rope_Attachment",
+    "name": "Cable Hammer Curls - Rope Attachment",
+    "muscleGroup": "biceps"
+  },
+  {
+    "id": "Triceps_Pushdown",
+    "name": "Triceps Pushdown",
+    "muscleGroup": "triceps"
+  },
+  {
+    "id": "Triceps_Pushdown_-_Rope_Attachment",
+    "name": "Triceps Pushdown - Rope Attachment",
+    "muscleGroup": "triceps"
+  },
+  {
+    "id": "Reverse_Grip_Triceps_Pushdown",
+    "name": "Reverse Grip Triceps Pushdown",
+    "muscleGroup": "triceps"
+  },
+  {
+    "id": "Triceps_Overhead_Extension_with_Rope",
+    "name": "Triceps Overhead Extension with Rope",
+    "muscleGroup": "triceps"
+  },
+  {
+    "id": "EZ-Bar_Skullcrusher",
+    "name": "EZ-Bar Skullcrusher",
+    "muscleGroup": "triceps"
+  },
+  {
+    "id": "Lying_Triceps_Press",
+    "name": "Lying Triceps Press",
+    "muscleGroup": "triceps"
+  },
+  {
+    "id": "Close-Grip_Barbell_Bench_Press",
+    "name": "Close-Grip Barbell Bench Press",
+    "muscleGroup": "triceps"
+  },
+  {
+    "id": "Dips_-_Triceps_Version",
+    "name": "Dips - Triceps Version",
+    "muscleGroup": "triceps"
+  },
+  {
+    "id": "Bench_Dips",
+    "name": "Bench Dips",
+    "muscleGroup": "triceps"
+  },
+  {
+    "id": "Tricep_Dumbbell_Kickback",
+    "name": "Tricep Dumbbell Kickback",
+    "muscleGroup": "triceps"
+  },
+  {
+    "id": "Standing_Dumbbell_Triceps_Extension",
+    "name": "Standing Dumbbell Triceps Extension",
+    "muscleGroup": "triceps"
+  },
+  {
+    "id": "Machine_Triceps_Extension",
+    "name": "Machine Triceps Extension",
+    "muscleGroup": "triceps"
+  },
+  {
+    "id": "Push-Ups_-_Close_Triceps_Position",
+    "name": "Push-Ups - Close Triceps Position",
+    "muscleGroup": "triceps"
+  },
+  {
+    "id": "Palms-Up_Barbell_Wrist_Curl_Over_A_Bench",
+    "name": "Palms-Up Barbell Wrist Curl Over A Bench",
+    "muscleGroup": "forearms"
+  },
+  {
+    "id": "Palms-Down_Wrist_Curl_Over_A_Bench",
+    "name": "Palms-Down Wrist Curl Over A Bench",
+    "muscleGroup": "forearms"
+  },
+  {
+    "id": "Seated_Dumbbell_Palms-Up_Wrist_Curl",
+    "name": "Seated Dumbbell Palms-Up Wrist Curl",
+    "muscleGroup": "forearms"
+  },
+  {
+    "id": "Reverse_Barbell_Curl",
+    "name": "Reverse Barbell Curl",
+    "muscleGroup": "forearms"
+  },
+  {
+    "id": "Pullups",
+    "name": "Pullups",
+    "muscleGroup": "lats"
+  },
+  {
+    "id": "Chin-Up",
+    "name": "Chin-Up",
+    "muscleGroup": "lats"
+  },
+  {
+    "id": "Wide-Grip_Lat_Pulldown",
+    "name": "Wide-Grip Lat Pulldown",
+    "muscleGroup": "lats"
+  },
+  {
+    "id": "Close-Grip_Front_Lat_Pulldown",
+    "name": "Close-Grip Front Lat Pulldown",
+    "muscleGroup": "lats"
+  },
+  {
+    "id": "V-Bar_Pulldown",
+    "name": "V-Bar Pulldown",
+    "muscleGroup": "lats"
+  },
+  {
+    "id": "Underhand_Cable_Pulldowns",
+    "name": "Underhand Cable Pulldowns",
+    "muscleGroup": "lats"
+  },
+  {
+    "id": "One_Arm_Lat_Pulldown",
+    "name": "One Arm Lat Pulldown",
+    "muscleGroup": "lats"
+  },
+  {
+    "id": "Straight-Arm_Pulldown",
+    "name": "Straight-Arm Pulldown",
+    "muscleGroup": "lats"
+  },
+  {
+    "id": "Rope_Straight-Arm_Pulldown",
+    "name": "Rope Straight-Arm Pulldown",
+    "muscleGroup": "lats"
+  },
+  {
+    "id": "Bent_Over_Barbell_Row",
+    "name": "Bent Over Barbell Row",
+    "muscleGroup": "middle_back"
+  },
+  {
+    "id": "One-Arm_Dumbbell_Row",
+    "name": "One-Arm Dumbbell Row",
+    "muscleGroup": "middle_back"
+  },
+  {
+    "id": "Seated_Cable_Rows",
+    "name": "Seated Cable Rows",
+    "muscleGroup": "middle_back"
+  },
+  {
+    "id": "T-Bar_Row_with_Handle",
+    "name": "T-Bar Row with Handle",
+    "muscleGroup": "middle_back"
+  },
+  {
+    "id": "Lying_T-Bar_Row",
+    "name": "Lying T-Bar Row",
+    "muscleGroup": "middle_back"
+  },
+  {
+    "id": "Bent_Over_Two-Dumbbell_Row",
+    "name": "Bent Over Two-Dumbbell Row",
+    "muscleGroup": "middle_back"
+  },
+  {
+    "id": "Reverse_Grip_Bent-Over_Rows",
+    "name": "Reverse Grip Bent-Over Rows",
+    "muscleGroup": "middle_back"
+  },
+  {
+    "id": "Dumbbell_Incline_Row",
+    "name": "Dumbbell Incline Row",
+    "muscleGroup": "middle_back"
+  },
+  {
+    "id": "Smith_Machine_Bent_Over_Row",
+    "name": "Smith Machine Bent Over Row",
+    "muscleGroup": "middle_back"
+  },
+  {
+    "id": "Leverage_High_Row",
+    "name": "Leverage High Row",
+    "muscleGroup": "middle_back"
+  },
+  {
+    "id": "Inverted_Row",
+    "name": "Inverted Row",
+    "muscleGroup": "middle_back"
+  },
+  {
+    "id": "Barbell_Deadlift",
+    "name": "Barbell Deadlift",
+    "muscleGroup": "lower_back"
+  },
+  {
+    "id": "Rack_Pulls",
+    "name": "Rack Pulls",
+    "muscleGroup": "lower_back"
+  },
+  {
+    "id": "Hyperextensions_Back_Extensions",
+    "name": "Hyperextensions (Back Extensions)",
+    "muscleGroup": "lower_back"
+  },
+  {
+    "id": "Barbell_Shrug",
+    "name": "Barbell Shrug",
+    "muscleGroup": "traps"
+  },
+  {
+    "id": "Dumbbell_Shrug",
+    "name": "Dumbbell Shrug",
+    "muscleGroup": "traps"
+  },
+  {
+    "id": "Cable_Shrugs",
+    "name": "Cable Shrugs",
+    "muscleGroup": "traps"
+  },
+  {
+    "id": "Crunches",
+    "name": "Crunches",
+    "muscleGroup": "abdominals"
+  },
+  {
+    "id": "Plank",
+    "name": "Plank",
+    "muscleGroup": "abdominals"
+  },
+  {
+    "id": "Hanging_Leg_Raise",
+    "name": "Hanging Leg Raise",
+    "muscleGroup": "abdominals"
+  },
+  {
+    "id": "Cable_Crunch",
+    "name": "Cable Crunch",
+    "muscleGroup": "abdominals"
+  },
+  {
+    "id": "Ab_Roller",
+    "name": "Ab Roller",
+    "muscleGroup": "abdominals"
+  },
+  {
+    "id": "Reverse_Crunch",
+    "name": "Reverse Crunch",
+    "muscleGroup": "abdominals"
+  },
+  {
+    "id": "Sit-Up",
+    "name": "Sit-Up",
+    "muscleGroup": "abdominals"
+  },
+  {
+    "id": "Flat_Bench_Lying_Leg_Raise",
+    "name": "Flat Bench Lying Leg Raise",
+    "muscleGroup": "abdominals"
+  },
+  {
+    "id": "Ab_Crunch_Machine",
+    "name": "Ab Crunch Machine",
+    "muscleGroup": "abdominals"
+  },
+  {
+    "id": "Dead_Bug",
+    "name": "Dead Bug",
+    "muscleGroup": "abdominals"
+  },
+  {
+    "id": "Mountain_Climbers",
+    "name": "Mountain Climbers",
+    "muscleGroup": "abdominals"
+  },
+  {
+    "id": "Russian_Twist",
+    "name": "Russian Twist",
+    "muscleGroup": "obliques"
+  },
+  {
+    "id": "Oblique_Crunches_-_On_The_Floor",
+    "name": "Oblique Crunches - On The Floor",
+    "muscleGroup": "obliques"
+  },
+  {
+    "id": "Cross-Body_Crunch",
+    "name": "Cross-Body Crunch",
+    "muscleGroup": "obliques"
+  },
+  {
+    "id": "Dumbbell_Side_Bend",
+    "name": "Dumbbell Side Bend",
+    "muscleGroup": "obliques"
+  },
+  {
+    "id": "Standing_Cable_Wood_Chop",
+    "name": "Standing Cable Wood Chop",
+    "muscleGroup": "obliques"
+  },
+  {
+    "id": "Side_Bridge",
+    "name": "Side Bridge",
+    "muscleGroup": "obliques"
+  },
+  {
+    "id": "Pallof_Press",
+    "name": "Pallof Press",
+    "muscleGroup": "obliques"
+  },
+  {
+    "id": "Barbell_Hip_Thrust",
+    "name": "Barbell Hip Thrust",
+    "muscleGroup": "glutes"
+  },
+  {
+    "id": "Barbell_Glute_Bridge",
+    "name": "Barbell Glute Bridge",
+    "muscleGroup": "glutes"
+  },
+  {
+    "id": "Butt_Lift_Bridge",
+    "name": "Butt Lift (Bridge)",
+    "muscleGroup": "glutes"
+  },
+  {
+    "id": "Single_Leg_Glute_Bridge",
+    "name": "Single Leg Glute Bridge",
+    "muscleGroup": "glutes"
+  },
+  {
+    "id": "Glute_Kickback",
+    "name": "Glute Kickback",
+    "muscleGroup": "glutes"
+  },
+  {
+    "id": "One-Legged_Cable_Kickback",
+    "name": "One-Legged Cable Kickback",
+    "muscleGroup": "glutes"
+  },
+  {
+    "id": "Pull_Through",
+    "name": "Pull Through",
+    "muscleGroup": "glutes"
+  },
+  {
+    "id": "Barbell_Squat",
+    "name": "Barbell Squat",
+    "muscleGroup": "quadriceps"
+  },
+  {
+    "id": "Barbell_Full_Squat",
+    "name": "Barbell Full Squat",
+    "muscleGroup": "quadriceps"
+  },
+  {
+    "id": "Front_Barbell_Squat",
+    "name": "Front Barbell Squat",
+    "muscleGroup": "quadriceps"
+  },
+  {
+    "id": "Goblet_Squat",
+    "name": "Goblet Squat",
+    "muscleGroup": "quadriceps"
+  },
+  {
+    "id": "Dumbbell_Squat",
+    "name": "Dumbbell Squat",
+    "muscleGroup": "quadriceps"
+  },
+  {
+    "id": "Bodyweight_Squat",
+    "name": "Bodyweight Squat",
+    "muscleGroup": "quadriceps"
+  },
+  {
+    "id": "Smith_Machine_Squat",
+    "name": "Smith Machine Squat",
+    "muscleGroup": "quadriceps"
+  },
+  {
+    "id": "Box_Squat",
+    "name": "Box Squat",
+    "muscleGroup": "quadriceps"
+  },
+  {
+    "id": "Leg_Press",
+    "name": "Leg Press",
+    "muscleGroup": "quadriceps"
+  },
+  {
+    "id": "Hack_Squat",
+    "name": "Hack Squat",
+    "muscleGroup": "quadriceps"
+  },
+  {
+    "id": "Leg_Extensions",
+    "name": "Leg Extensions",
+    "muscleGroup": "quadriceps"
+  },
+  {
+    "id": "Dumbbell_Lunges",
+    "name": "Dumbbell Lunges",
+    "muscleGroup": "quadriceps"
+  },
+  {
+    "id": "Barbell_Walking_Lunge",
+    "name": "Barbell Walking Lunge",
+    "muscleGroup": "quadriceps"
+  },
+  {
+    "id": "Split_Squat_with_Dumbbells",
+    "name": "Split Squat with Dumbbells",
+    "muscleGroup": "quadriceps"
+  },
+  {
+    "id": "Dumbbell_Step_Ups",
+    "name": "Dumbbell Step Ups",
+    "muscleGroup": "quadriceps"
+  },
+  {
+    "id": "Freehand_Jump_Squat",
+    "name": "Freehand Jump Squat",
+    "muscleGroup": "quadriceps"
+  },
+  {
+    "id": "Romanian_Deadlift",
+    "name": "Romanian Deadlift",
+    "muscleGroup": "hamstrings"
+  },
+  {
+    "id": "Stiff-Legged_Barbell_Deadlift",
+    "name": "Stiff-Legged Barbell Deadlift",
+    "muscleGroup": "hamstrings"
+  },
+  {
+    "id": "Stiff-Legged_Dumbbell_Deadlift",
+    "name": "Stiff-Legged Dumbbell Deadlift",
+    "muscleGroup": "hamstrings"
+  },
+  {
+    "id": "Good_Morning",
+    "name": "Good Morning",
+    "muscleGroup": "hamstrings"
+  },
+  {
+    "id": "Sumo_Deadlift",
+    "name": "Sumo Deadlift",
+    "muscleGroup": "hamstrings"
+  },
+  {
+    "id": "Lying_Leg_Curls",
+    "name": "Lying Leg Curls",
+    "muscleGroup": "hamstrings"
+  },
+  {
+    "id": "Seated_Leg_Curl",
+    "name": "Seated Leg Curl",
+    "muscleGroup": "hamstrings"
+  },
+  {
+    "id": "Standing_Leg_Curl",
+    "name": "Standing Leg Curl",
+    "muscleGroup": "hamstrings"
+  },
+  {
+    "id": "Glute_Ham_Raise",
+    "name": "Glute Ham Raise",
+    "muscleGroup": "hamstrings"
+  },
+  {
+    "id": "One-Arm_Kettlebell_Swings",
+    "name": "One-Arm Kettlebell Swings",
+    "muscleGroup": "hamstrings"
+  },
+  {
+    "id": "Standing_Calf_Raises",
+    "name": "Standing Calf Raises",
+    "muscleGroup": "calves"
+  },
+  {
+    "id": "Seated_Calf_Raise",
+    "name": "Seated Calf Raise",
+    "muscleGroup": "calves"
+  },
+  {
+    "id": "Standing_Barbell_Calf_Raise",
+    "name": "Standing Barbell Calf Raise",
+    "muscleGroup": "calves"
+  },
+  {
+    "id": "Standing_Dumbbell_Calf_Raise",
+    "name": "Standing Dumbbell Calf Raise",
+    "muscleGroup": "calves"
+  },
+  {
+    "id": "Smith_Machine_Calf_Raise",
+    "name": "Smith Machine Calf Raise",
+    "muscleGroup": "calves"
+  },
+  {
+    "id": "Calf_Press_On_The_Leg_Press_Machine",
+    "name": "Calf Press On The Leg Press Machine",
+    "muscleGroup": "calves"
+  },
+  {
+    "id": "Thigh_Adductor",
+    "name": "Thigh Adductor",
+    "muscleGroup": "adductors"
+  },
+  {
+    "id": "Thigh_Abductor",
+    "name": "Thigh Abductor",
+    "muscleGroup": "abductors"
+  },
+  {
+    "id": "Monster_Walk",
+    "name": "Monster Walk",
+    "muscleGroup": "abductors"
+  },
+  {
+    "id": "Jogging_Treadmill",
+    "name": "Jogging, Treadmill",
+    "muscleGroup": null
+  },
+  {
+    "id": "Walking_Treadmill",
+    "name": "Walking, Treadmill",
+    "muscleGroup": null
+  },
+  {
+    "id": "Running_Treadmill",
+    "name": "Running, Treadmill",
+    "muscleGroup": null
+  },
+  {
+    "id": "Bicycling_Stationary",
+    "name": "Bicycling, Stationary",
+    "muscleGroup": null
+  },
+  {
+    "id": "Elliptical_Trainer",
+    "name": "Elliptical Trainer",
+    "muscleGroup": null
+  },
+  {
+    "id": "Rowing_Stationary",
+    "name": "Rowing, Stationary",
+    "muscleGroup": null
+  },
+  {
+    "id": "Rope_Jumping",
+    "name": "Rope Jumping",
+    "muscleGroup": null
+  },
+  {
+    "id": "Stairmaster",
+    "name": "Stairmaster",
+    "muscleGroup": null
+  },
+  {
+    "id": "Hamstring_Stretch",
+    "name": "Hamstring Stretch",
+    "muscleGroup": "hamstrings"
+  },
+  {
+    "id": "Seated_Floor_Hamstring_Stretch",
+    "name": "Seated Floor Hamstring Stretch",
+    "muscleGroup": "hamstrings"
+  },
+  {
+    "id": "Quad_Stretch",
+    "name": "Quad Stretch",
+    "muscleGroup": "quadriceps"
+  },
+  {
+    "id": "Kneeling_Hip_Flexor",
+    "name": "Kneeling Hip Flexor",
+    "muscleGroup": "quadriceps"
+  },
+  {
+    "id": "Childs_Pose",
+    "name": "Child's Pose",
+    "muscleGroup": "lower_back"
+  },
+  {
+    "id": "Cat_Stretch",
+    "name": "Cat Stretch",
+    "muscleGroup": "lower_back"
+  },
+  {
+    "id": "Chest_And_Front_Of_Shoulder_Stretch",
+    "name": "Chest And Front Of Shoulder Stretch",
+    "muscleGroup": "chest"
+  },
+  {
+    "id": "Shoulder_Stretch",
+    "name": "Shoulder Stretch",
+    "muscleGroup": "shoulders"
+  },
+  {
+    "id": "Arm_Circles",
+    "name": "Arm Circles",
+    "muscleGroup": "shoulders"
+  },
+  {
+    "id": "Triceps_Stretch",
+    "name": "Triceps Stretch",
+    "muscleGroup": "triceps"
+  },
+  {
+    "id": "Standing_Biceps_Stretch",
+    "name": "Standing Biceps Stretch",
+    "muscleGroup": "biceps"
+  },
+  {
+    "id": "Overhead_Lat",
+    "name": "Overhead Lat",
+    "muscleGroup": "lats"
+  },
+  {
+    "id": "Upper_Back_Stretch",
+    "name": "Upper Back Stretch",
+    "muscleGroup": "middle_back"
+  },
+  {
+    "id": "Calf_Stretch_Hands_Against_Wall",
+    "name": "Calf Stretch Hands Against Wall",
+    "muscleGroup": "calves"
+  },
+  {
+    "id": "Lying_Glute",
+    "name": "Lying Glute",
+    "muscleGroup": "glutes"
+  },
+  {
+    "id": "Adductor_Groin",
+    "name": "Adductor/Groin",
+    "muscleGroup": "adductors"
+  },
+  {
+    "id": "Worlds_Greatest_Stretch",
+    "name": "World's Greatest Stretch",
+    "muscleGroup": "hamstrings"
+  }
+]

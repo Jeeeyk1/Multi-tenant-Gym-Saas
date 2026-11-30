@@ -286,13 +286,13 @@ export class AiRepository {
   findLibraryExercise(normalizedName: string) {
     return this.prisma.libraryExercise.findUnique({
       where: { normalizedName },
-      select: { primaryMuscles: true },
+      select: { isCommon: true, muscleGroup: true, primaryMuscles: true, imagePaths: true },
     });
   }
 
   async listExercisesGrouped(): Promise<Record<string, string[]>> {
     const rows = await this.prisma.libraryExercise.findMany({
-      select: { name: true, category: true, level: true, equipment: true, primaryMuscles: true },
+      select: { name: true, category: true, level: true, equipment: true, isCommon: true, primaryMuscles: true },
     });
     return groupExerciseOptions(rows);
   }

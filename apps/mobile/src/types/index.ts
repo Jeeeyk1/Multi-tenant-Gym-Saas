@@ -365,11 +365,13 @@ export interface WorkoutWeekPlan {
   weekPlan: WorkoutDay[];
 }
 
-/** GET …/ai/exercise-media. The clip URL is null when the exercise has none. */
+/** GET …/ai/exercise-media. The clip URL is null and the photo list empty when the exercise has none. */
 export interface ExerciseMedia {
   /** Muscle-map clip key, e.g. "side_delts". */
   muscleGroup: string | null;
   muscleClipUrl: string | null;
+  /** Start and finish position photos. */
+  imageUrls: string[];
 }
 
 export interface ExerciseInstructions {

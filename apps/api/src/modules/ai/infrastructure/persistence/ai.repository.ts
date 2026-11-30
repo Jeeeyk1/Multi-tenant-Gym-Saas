@@ -285,7 +285,7 @@ export class AiRepository {
   getExerciseMedia(normalizedName: string) {
     return this.prisma.exerciseMedia.findUnique({
       where: { normalizedName },
-      select: { gifUrl: true },
+      select: { gifUrl: true, primaryMuscles: true },
     });
   }
 

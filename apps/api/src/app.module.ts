@@ -76,6 +76,8 @@ import { GymAccessGuard } from './common/guards/gym-access.guard';
         // Members must accept the community rules before posting. Off until apps that show the rules ship.
         COMMUNITY_RULES_ENFORCED: Joi.boolean().default(false),
         WEB_URL: Joi.string().uri().default('http://localhost:9002'),
+        // Public folder of the muscle-map clips, e.g. https://<bucket>.r2.dev/v1. Unset → no clip URLs.
+        MUSCLE_CLIPS_BASE_URL: Joi.string().uri().optional(),
       }),
     }),
     JwtModule.registerAsync({

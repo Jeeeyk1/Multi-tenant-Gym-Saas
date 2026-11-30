@@ -1,12 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { banOutline } from 'ionicons/icons';
-import { RowActionsMenu } from '@gym-saas/ui';
+import { banOutline, createOutline } from 'ionicons/icons';
+import { RowActionsMenu, StatusPill, type RowAction } from '@gym-saas/ui';
 import { cn } from '@/lib/utils';
-import { inviteStaff, deactivateStaff, assignRole, removeRole } from '@/lib/actions/staff';
+import { inviteStaff, deactivateStaff } from '@/lib/actions/staff';
 import { StaffRole } from '@gym-saas/contracts';
 import { ROLE_DESCRIPTION, ROLE_LABEL, roleLabel } from '@/lib/roles';
+import { useToast } from '@/components/ui/toast-provider';
+import { EditRolesDialog } from './edit-roles-dialog';
 import type { StaffMember, GymRole } from '@/types/api';
 
 const ROLE_COLORS: Record<string, string> = {
@@ -15,17 +17,22 @@ const ROLE_COLORS: Record<string, string> = {
   TRAINER: 'text-warning border-warning/40 bg-warning-bg',
 };
 
+// Header and rows share one template so the columns line up.
+const COLUMNS = 'md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_2rem]';
+
 interface Props {
   gymId: string;
   staff: StaffMember[];
   roles: GymRole[];
-  /** Only owners can make someone an owner. */
+  /** Only owners can make someone an owner, or act on an owner. */
   canGrantOwner: boolean;
+  /** The signed-in user. Nobody can change their own access. */
+  currentUserId: string;
 }
 
-export function StaffClient({ gymId, staff, roles, canGrantOwner }: Props) {
-  const grantable = canGrantOwner ? roles : roles.filter((r) => r.name !== StaffRole.OWNER);
+export function StaffClient({ gymId, staff, roles, canGrantOwner, currentUserId }: Props) {
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [editing, setEditing] = useState<StaffMember | null>(null);
 
   return (
     <>
@@ -48,9 +55,23 @@ export function StaffClient({ gymId, staff, roles, canGrantOwner }: Props) {
         </div>
       ) : (
         <div className="bg-surface border border-border rounded-xl overflow-hidden">
+          <div className={cn('hidden md:grid gap-4 px-5 py-3 border-b border-border', COLUMNS)}>
+            {['Staff', 'Email', 'Roles', ''].map((h) => (
+              <p key={h} className="text-xs font-semibold text-muted-foreground">
+                {h}
+              </p>
+            ))}
+          </div>
           <ul className="divide-y divide-border">
             {staff.map((s) => (
-              <StaffRow key={s.id} gymId={gymId} member={s} availableRoles={grantable} />
+              <StaffRow
+                key={s.id}
+                gymId={gymId}
+                member={s}
+                canManage={s.isActive && s.user.id !== currentUserId && (canGrantOwner || !isOwner(s))}
+                // Empty when roles failed to load.
+                onEditRoles={roles.length > 0 ? () => setEditing(s) : undefined}
+              />
             ))}
           </ul>
         </div>
@@ -59,147 +80,88 @@ export function StaffClient({ gymId, staff, roles, canGrantOwner }: Props) {
       {inviteOpen && (
         <InviteModal gymId={gymId} canGrantOwner={canGrantOwner} onClose={() => setInviteOpen(false)} />
       )}
+      {editing && (
+        <EditRolesDialog
+          gymId={gymId}
+          member={editing}
+          roles={roles}
+          canGrantOwner={canGrantOwner}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </>
   );
+}
+
+function isOwner(member: StaffMember): boolean {
+  return member.roles.some((r) => r.role.name === StaffRole.OWNER);
 }
 
 function StaffRow({
   gymId,
   member,
-  availableRoles,
+  canManage,
+  onEditRoles,
 }: {
   gymId: string;
   member: StaffMember;
-  availableRoles: GymRole[];
+  /** Mirrors the API: active, not yourself, owners only by an owner. */
+  canManage: boolean;
+  onEditRoles?: () => void;
 }) {
-  const [assigning, setAssigning] = useState(false);
-  const [removingRoleId, setRemovingRoleId] = useState<string | null>(null);
-  const [selectedRoleId, setSelectedRoleId] = useState('');
-  const [error, setError] = useState<string | null>(null);
-
-  const assignedRoleIds = new Set(member.roles.map((r) => r.role.id));
-  const unassignedRoles = availableRoles.filter((r) => !assignedRoleIds.has(r.id));
-
-  async function handleAssignRole() {
-    if (!selectedRoleId) return;
-    setAssigning(true);
-    setError(null);
-    try {
-      const result = await assignRole(gymId, member.id, selectedRoleId);
-      if (result.error) setError(result.error);
-      else setSelectedRoleId('');
-    } finally {
-      setAssigning(false);
-    }
-  }
-
-  async function handleRemoveRole(roleId: string) {
-    setRemovingRoleId(roleId);
-    setError(null);
-    try {
-      const result = await removeRole(gymId, member.id, roleId);
-      if (result.error) setError(result.error);
-    } finally {
-      setRemovingRoleId(null);
-    }
-  }
+  const toast = useToast();
 
   async function handleDeactivate() {
-    setError(null);
     try {
       const result = await deactivateStaff(gymId, member.id);
-      if (result.error) setError(result.error);
+      if (result.error) toast.error(result.error);
+      else toast.success(`${member.user.fullName} deactivated.`);
     } catch {
-      // The request never reached the API (network down), so there is no error result to show.
-      setError('Could not deactivate. Check your connection and try again.');
+      toast.error('Could not deactivate. Check your connection and try again.');
     }
   }
 
+  const actions: RowAction[] = canManage
+    ? [
+        ...(onEditRoles ? [{ id: 'edit-roles', label: 'Edit roles', icon: createOutline, onSelect: onEditRoles }] : []),
+        {
+          id: 'deactivate',
+          label: 'Deactivate',
+          icon: banOutline,
+          destructive: true,
+          confirm: {
+            title: `Deactivate ${member.user.fullName}?`,
+            message: 'They will lose access to the gym.',
+            confirmLabel: 'Deactivate',
+            variant: 'destructive',
+          },
+          onSelect: handleDeactivate,
+        },
+      ]
+    : [];
+
   return (
-    <li className="px-5 py-4">
-      <div className="flex items-start justify-between gap-4">
-        {/* Info */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <p className="text-sm font-semibold text-foreground">{member.user.fullName}</p>
-            {!member.isActive && (
-              <span className="text-xs text-muted-foreground border border-border rounded-pill px-2 py-0.5 font-semibold">Inactive</span>
+    <li className={cn('grid grid-cols-1 gap-2 md:gap-4 items-center px-5 py-3 hover:bg-hover transition-colors', COLUMNS)}>
+      <div className="flex items-center gap-2 min-w-0">
+        <p className="text-sm font-medium text-foreground truncate">{member.user.fullName}</p>
+        {!member.isActive && <StatusPill tone="neutral">Inactive</StatusPill>}
+      </div>
+      <p className="text-sm text-muted-foreground truncate">{member.user.email}</p>
+      <div className="flex flex-wrap gap-1.5">
+        {member.roles.map((r) => (
+          <span
+            key={r.id}
+            className={cn(
+              'text-xs font-semibold px-2 py-0.5 rounded-pill border',
+              ROLE_COLORS[r.role.name] ?? 'text-muted-foreground border-border',
             )}
-          </div>
-          <p className="text-xs text-muted-foreground">{member.user.email}</p>
-
-          {/* Roles */}
-          <div className="flex flex-wrap gap-1.5 mt-2">
-            {member.roles.map((r) => (
-              <span
-                key={r.id}
-                className={cn(
-                  'inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-pill border',
-                  ROLE_COLORS[r.role.name] ?? 'text-muted-foreground border-border',
-                )}
-              >
-                {roleLabel(r.role.name)}
-                {member.isActive && (
-                  <button
-                    onClick={() => handleRemoveRole(r.role.id)}
-                    disabled={removingRoleId === r.role.id}
-                    className="ml-0.5 opacity-60 hover:opacity-100 transition"
-                  >
-                    {removingRoleId === r.role.id ? '…' : '×'}
-                  </button>
-                )}
-              </span>
-            ))}
-          </div>
-
-          {/* Assign role row */}
-          {member.isActive && unassignedRoles.length > 0 && (
-            <div className="flex items-center gap-2 mt-2">
-              <select
-                value={selectedRoleId}
-                onChange={(e) => setSelectedRoleId(e.target.value)}
-                className="text-xs bg-surface border border-border rounded-md px-2 py-1 text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring"
-              >
-                <option value="">+ Assign role…</option>
-                {unassignedRoles.map((r) => (
-                  <option key={r.id} value={r.id}>{roleLabel(r.name)}</option>
-                ))}
-              </select>
-              {selectedRoleId && (
-                <button
-                  onClick={handleAssignRole}
-                  disabled={assigning}
-                  className="text-xs text-primary hover:underline disabled:opacity-50"
-                >
-                  {assigning ? 'Assigning…' : 'Assign'}
-                </button>
-              )}
-            </div>
-          )}
-
-          {error && <p className="text-xs text-destructive mt-1">{error}</p>}
-        </div>
-
-        {member.isActive && (
-          <RowActionsMenu
-            label={`Actions for ${member.user.fullName}`}
-            actions={[
-              {
-                id: 'deactivate',
-                label: 'Deactivate',
-                icon: banOutline,
-                destructive: true,
-                confirm: {
-                  title: `Deactivate ${member.user.fullName}?`,
-                  message: 'They will lose access to the gym.',
-                  confirmLabel: 'Deactivate',
-                  variant: 'destructive',
-                },
-                onSelect: handleDeactivate,
-              },
-            ]}
-          />
-        )}
+          >
+            {roleLabel(r.role.name)}
+          </span>
+        ))}
+      </div>
+      <div className="flex md:justify-end">
+        <RowActionsMenu label={`Actions for ${member.user.fullName}`} actions={actions} />
       </div>
     </li>
   );

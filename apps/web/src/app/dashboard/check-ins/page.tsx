@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
+import { StatusPill } from '@gym-saas/ui';
 import { cn } from '@/lib/utils';
 import { CheckInRowActions } from '@/components/dashboard/check-in-row-actions';
 import type { StaffCheckIn, CheckInsPage } from '@/types/api';
@@ -15,6 +16,12 @@ const METHOD_LABELS: Record<string, string> = {
   QR_SELF_SCAN: 'QR Self',
   APP_SELF_CHECKIN: 'App',
 };
+
+// Header and rows share one template so the columns line up.
+const ACTIVE_COLUMNS =
+  'grid-cols-[2.25rem_minmax(0,1fr)_2rem] sm:grid-cols-[2.25rem_minmax(0,1fr)_5.5rem_5.5rem_4.5rem_2rem]';
+const HISTORY_COLUMNS =
+  'grid-cols-[2.25rem_minmax(0,1fr)_auto] sm:grid-cols-[2.25rem_minmax(0,1fr)_5.5rem_8.5rem_4.5rem_8.5rem]';
 
 function getInitials(name: string): string {
   const parts = name.trim().split(' ');
@@ -88,7 +95,7 @@ export default async function CheckInsPage({ searchParams }: Props) {
           </div>
         ) : (
           <div className="bg-surface border border-border rounded-xl overflow-hidden">
-            <div className="hidden sm:grid grid-cols-[auto_1fr_auto_auto_auto_auto] gap-4 px-5 py-3 border-b border-border">
+            <div className={cn('hidden sm:grid gap-4 px-5 py-3 border-b border-border', ACTIVE_COLUMNS)}>
               <div />
               {['Member', 'Method', 'Checked in', 'Duration', ''].map((h) => (
                 <p key={h} className="text-xs font-semibold text-muted-foreground">{h}</p>
@@ -98,7 +105,7 @@ export default async function CheckInsPage({ searchParams }: Props) {
               {active.map((c) => {
                 const elapsed = elapsedMinutes(c.checkedInAt);
                 return (
-                  <li key={c.id} className="flex items-center gap-4 px-5 py-3">
+                  <li key={c.id} className={cn('grid items-center gap-4 px-5 py-3 hover:bg-hover transition-colors', ACTIVE_COLUMNS)}>
                     <div className="w-9 h-9 rounded-full bg-background border border-border flex items-center justify-center shrink-0">
                       <span className="text-xs font-semibold text-primary">{getInitials(c.member.user.fullName)}</span>
                     </div>
@@ -106,19 +113,21 @@ export default async function CheckInsPage({ searchParams }: Props) {
                       <Link href={`/dashboard/members/${c.member.id}`} className="text-sm font-medium text-foreground hover:text-primary transition truncate block">
                         {c.member.user.fullName}
                       </Link>
-                      <p className="text-xs text-muted-foreground">
-                        {c.member.membershipNumber}
-                        {c.isOutOfHours && <span className="ml-2 text-warning">· out-of-hours</span>}
-                      </p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <span>{c.member.membershipNumber}</span>
+                        {c.isOutOfHours && <StatusPill tone="warning">Out of hours</StatusPill>}
+                      </div>
                     </div>
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-pill border border-border text-muted-foreground hidden sm:inline shrink-0">
-                      {METHOD_LABELS[c.method] ?? c.method}
-                    </span>
-                    <p className="text-sm text-muted-foreground hidden sm:block shrink-0">{formatTime(c.checkedInAt)}</p>
-                    <p className={cn('text-sm font-medium hidden sm:block shrink-0 w-14 text-right', elapsed > 120 ? 'text-warning' : 'text-foreground')}>
+                    <div className="hidden sm:block">
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded-pill border border-border text-muted-foreground whitespace-nowrap">
+                        {METHOD_LABELS[c.method] ?? c.method}
+                      </span>
+                    </div>
+                    <p className="text-sm text-muted-foreground hidden sm:block whitespace-nowrap">{formatTime(c.checkedInAt)}</p>
+                    <p className={cn('text-sm font-medium hidden sm:block whitespace-nowrap', elapsed > 120 ? 'text-warning' : 'text-foreground')}>
                       {formatDuration(c.checkedInAt, null)}
                     </p>
-                    <div className="shrink-0">
+                    <div className="flex justify-end">
                       <CheckInRowActions
                         gymId={user.gymId}
                         checkinId={c.id}
@@ -140,7 +149,7 @@ export default async function CheckInsPage({ searchParams }: Props) {
           History
         </h2>
         <div className="bg-surface border border-border rounded-xl overflow-hidden">
-          <div className="hidden sm:grid grid-cols-[auto_1fr_auto_auto_auto_auto] gap-4 px-5 py-3 border-b border-border">
+          <div className={cn('hidden sm:grid gap-4 px-5 py-3 border-b border-border', HISTORY_COLUMNS)}>
             <div />
             {['Member', 'Method', 'Date', 'Duration', 'Status'].map((h) => (
               <p key={h} className="text-xs font-semibold text-muted-foreground">{h}</p>
@@ -152,7 +161,7 @@ export default async function CheckInsPage({ searchParams }: Props) {
           ) : (
             <ul className="divide-y divide-border">
               {historyItems.map((c) => (
-                <li key={c.id} className="flex items-center gap-4 px-5 py-3">
+                <li key={c.id} className={cn('grid items-center gap-4 px-5 py-3 hover:bg-hover transition-colors', HISTORY_COLUMNS)}>
                   <div className="w-9 h-9 rounded-full bg-background border border-border flex items-center justify-center shrink-0">
                     <span className="text-xs font-semibold text-primary">{getInitials(c.member.user.fullName)}</span>
                   </div>
@@ -160,30 +169,33 @@ export default async function CheckInsPage({ searchParams }: Props) {
                     <Link href={`/dashboard/members/${c.member.id}`} className="text-sm font-medium text-foreground hover:text-primary transition truncate block">
                       {c.member.user.fullName}
                     </Link>
-                    <p className="text-xs text-muted-foreground">
-                      {c.member.membershipNumber}
-                      {c.isOutOfHours && <span className="ml-2 text-warning">· out-of-hours</span>}
-                    </p>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                      <span>{c.member.membershipNumber}</span>
+                      {c.isOutOfHours && <StatusPill tone="warning">Out of hours</StatusPill>}
+                    </div>
                   </div>
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-pill border border-border text-muted-foreground hidden sm:inline shrink-0">
-                    {METHOD_LABELS[c.method] ?? c.method}
-                  </span>
-                  <p className="text-sm text-muted-foreground hidden sm:block shrink-0 whitespace-nowrap">
+                  <div className="hidden sm:block">
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded-pill border border-border text-muted-foreground whitespace-nowrap">
+                      {METHOD_LABELS[c.method] ?? c.method}
+                    </span>
+                  </div>
+                  <p className="text-sm text-muted-foreground hidden sm:block whitespace-nowrap">
                     {formatDateTime(c.checkedInAt)}
                   </p>
-                  <p className="text-sm text-muted-foreground hidden sm:block shrink-0 w-14 text-right">
-                    {formatDuration(c.checkedInAt, c.checkedOutAt)}
+                  <p className="text-sm text-muted-foreground hidden sm:block whitespace-nowrap">
+                    {/* An auto check-out's time is when the job ran, so the length is unknown. */}
+                    {c.isAutoCheckout ? <><span aria-hidden="true">—</span><span className="sr-only">Unknown</span></> : formatDuration(c.checkedInAt, c.checkedOutAt)}
                   </p>
-                  <span className={cn(
-                    'text-xs font-semibold px-2 py-0.5 rounded-pill border shrink-0 hidden sm:inline',
-                    c.checkedOutAt
-                      ? c.isAutoCheckout
-                        ? 'text-muted-foreground border-border'
-                        : 'text-success border-success/40 bg-success-bg'
-                      : 'text-primary border-primary/40 bg-primary/10',
-                  )}>
-                    {c.checkedOutAt ? (c.isAutoCheckout ? 'Auto' : 'Out') : 'Active'}
-                  </span>
+                  <div>
+                    {/* Auto usually means a missed check-out. */}
+                    {!c.checkedOutAt ? (
+                      <StatusPill tone="info">Checked in</StatusPill>
+                    ) : c.isAutoCheckout ? (
+                      <StatusPill tone="warning">Auto checkout</StatusPill>
+                    ) : (
+                      <StatusPill tone="neutral">Checked out</StatusPill>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>

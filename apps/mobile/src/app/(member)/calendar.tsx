@@ -6,31 +6,28 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
-import { useDailyNutrition, useNutritionCalendar } from '../../hooks/fitness-plan';
+import { useNutritionCalendar } from '../../hooks/fitness-plan';
 import { useWorkoutCalendar } from '../../hooks/workouts';
 import { monthLabel, monthOf, shiftMonth } from '../../lib/calendar-dates';
 import { nutritionMarks, nutritionSummary, workoutMarks, workoutSummary } from '../../lib/progress-calendar';
 import { usePullToRefresh } from '../../lib/use-pull-to-refresh';
+import { dayKey } from '../../lib/day-streak';
 import { Text } from '../../components/Text';
 import { EmptyState, PressableScale, ScreenHeader } from '../../components/ui';
 import { DaySessionsSheet } from '../../components/calendar/DaySessionsSheet';
 import { MonthGrid, MonthGridSkeleton } from '../../components/calendar/MonthGrid';
 
 type Tab = 'nutrition' | 'workouts';
+/** The nutrition screen's ?date value for "today" (it treats anything that isn't a date as today). */
+const NUTRITION_TODAY_PARAM = 'today';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'nutrition', label: 'Nutrition' },
   { id: 'workouts', label: 'Workouts' },
 ];
 
-/** This device's date, only until the API has said what today is in the gym's timezone. */
-function deviceToday(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
 /**
  * Progress calendar: logged nutrition days coloured by how they went, and training days. Days with nothing logged
- * stay plain. Opened from Train (?tab=workouts) and the nutrition screen (?tab=nutrition).
+ * stay plain. Opened from Train (?tab=workouts) and the nutrition screen (?tab=nutrition&from=nutrition).
  */
 export default function CalendarScreen() {
   const router = useRouter();
@@ -38,20 +35,25 @@ export default function CalendarScreen() {
   const { theme } = useTheme();
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(theme), [theme]);
-  const params = useLocalSearchParams<{ tab?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; from?: string }>();
   const [tab, setTab] = useState<Tab>(params.tab === 'workouts' ? 'workouts' : 'nutrition');
 
-  // Today in the gym's timezone comes from the API (the same query the nutrition screen and Home use).
-  const today = useDailyNutrition().data?.date ?? deviceToday();
-  const currentMonth = monthOf(today);
+  // Today in the gym's timezone comes with each calendar response. The first request uses this device's month;
+  // if the gym is already in another month, the response's `today` moves the calendar there.
+  const [deviceMonth] = useState(() => monthOf(dayKey(new Date())));
+  const [today, setToday] = useState<string | undefined>(undefined);
+  const currentMonth = today ? monthOf(today) : deviceMonth;
   const [pickedMonth, setPickedMonth] = useState<string | null>(null);
   const month = pickedMonth ?? currentMonth;
-  const isCurrentMonth = month >= currentMonth;
+  const isCurrentMonth = !today || month >= currentMonth;
   const [dayOpen, setDayOpen] = useState<string | null>(null);
 
-  const nutritionQ = useNutritionCalendar(month);
-  const workoutQ = useWorkoutCalendar(month);
+  // Only the open tab fetches.
+  const nutritionQ = useNutritionCalendar(month, tab === 'nutrition');
+  const workoutQ = useWorkoutCalendar(month, tab === 'workouts');
   const activeQ = tab === 'nutrition' ? nutritionQ : workoutQ;
+  const responseToday = activeQ.data?.today;
+  if (responseToday && responseToday !== today) setToday(responseToday);
   const { refreshing, onRefresh } = usePullToRefresh(() => activeQ.refetch());
 
   const nutritionDays = useMemo(() => nutritionQ.data?.days ?? [], [nutritionQ.data]);
@@ -66,9 +68,22 @@ export default function CalendarScreen() {
     setPickedMonth(next >= currentMonth ? null : next);
   };
 
+  // Today opens the nutrition screen without a date (it already has today's data). Coming from the nutrition
+  // screen, go back to it with the day instead of stacking another one.
   const openDay = (date: string) => {
-    if (tab === 'nutrition') router.push(`/(member)/nutrition?date=${date}`);
-    else setDayOpen(date);
+    if (tab === 'workouts') {
+      setDayOpen(date);
+      return;
+    }
+    const dayParam = date === today ? NUTRITION_TODAY_PARAM : date;
+    if (params.from === 'nutrition') {
+      router.dismissTo({ pathname: '/(member)/nutrition', params: { date: dayParam } });
+    } else {
+      router.push({
+        pathname: '/(member)/nutrition',
+        params: date === today ? { from: 'calendar' } : { date, from: 'calendar' },
+      });
+    }
   };
 
   return (
@@ -123,7 +138,7 @@ export default function CalendarScreen() {
         </View>
 
         <View style={styles.card}>
-          {activeQ.isLoading ? (
+          {activeQ.isLoading || (!today && !activeQ.isError) ? (
             <MonthGridSkeleton />
           ) : activeQ.isError ? (
             <EmptyState
@@ -140,7 +155,7 @@ export default function CalendarScreen() {
           )}
         </View>
 
-        {!activeQ.isLoading && !activeQ.isError ? (
+        {!activeQ.isLoading && !activeQ.isError && today ? (
           tab === 'nutrition' ? (
             <NutritionFooter days={nutritionDays} styles={styles} />
           ) : (

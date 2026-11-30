@@ -43,9 +43,8 @@ export function nutritionSummary(days: NutritionCalendarDay[]): { logged: number
   return { logged: days.length, onTarget: days.filter((d) => d.status === NutritionDayStatus.ON_TARGET).length };
 }
 
-export function workoutSummary(days: WorkoutCalendarDay[]): { trainingDays: number; sessions: number; minutes: number } {
+export function workoutSummary(days: WorkoutCalendarDay[]): { sessions: number; minutes: number } {
   return {
-    trainingDays: days.length,
     sessions: days.reduce((n, d) => n + d.sessions, 0),
     minutes: days.reduce((n, d) => n + d.minutes, 0),
   };

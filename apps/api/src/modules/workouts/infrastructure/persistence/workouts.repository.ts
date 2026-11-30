@@ -80,8 +80,8 @@ export interface CalendarDayRow {
   sessions: number;
   minutes: number;
   improvedExercises: number;
-  /** startedAt is an ISO string (from json_agg). */
-  sessionList: { id: string; workoutType: string; startedAt: string; durationMinutes: number }[];
+  /** startedAt is an ISO string (from json_agg); localTime is HH:MM in the gym's timezone, for display. */
+  sessionList: { id: string; workoutType: string; startedAt: string; localTime: string; durationMinutes: number }[];
 }
 
 export type SetRow = Prisma.WorkoutSetGetPayload<{ select: typeof SET_SELECT }>;
@@ -259,6 +259,7 @@ export class WorkoutsRepository {
                  'id', s.id,
                  'workoutType', s.workout_type,
                  'startedAt', s.started_at,
+                 'localTime', to_char(s.started_at AT TIME ZONE ${timeZone}, 'HH24:MI'),
                  'durationMinutes', s.duration_minutes
                ) ORDER BY s.started_at
              )                                                           AS "sessionList"

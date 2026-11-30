@@ -113,13 +113,13 @@ export function useLogWorkoutSession() {
 }
 
 /** One month (YYYY-MM, gym timezone) of training days, for the progress calendar. */
-export function useWorkoutCalendar(month: string) {
+export function useWorkoutCalendar(month: string, enabled = true) {
   const { user } = useAuth();
   const gymId = user?.gymId;
   return useQuery({
     queryKey: workoutKeys.calendar(gymId, month),
     queryFn: () => workoutService.getCalendar(gymId!, month),
-    enabled: Boolean(gymId),
+    enabled: enabled && Boolean(gymId),
   });
 }
 

@@ -843,6 +843,8 @@ export interface NutritionCalendarDay {
 
 export interface NutritionCalendar {
   month: string;
+  /** Today in the gym's timezone. */
+  today: string;
   days: NutritionCalendarDay[];
 }
 
@@ -852,11 +854,13 @@ export interface WorkoutCalendarDay {
   minutes: number;
   /** Exercises that beat last time that day. */
   improvedExercises: number;
-  /** The day's sessions, oldest first. */
-  sessionList: { id: string; workoutType: string; startedAt: string; durationMinutes: number }[];
+  /** The day's sessions, oldest first. `localTime` is HH:MM in the gym's timezone, for display. */
+  sessionList: { id: string; workoutType: string; startedAt: string; localTime: string; durationMinutes: number }[];
 }
 
 export interface WorkoutCalendar {
   month: string;
+  /** Today in the gym's timezone. */
+  today: string;
   days: WorkoutCalendarDay[];
 }

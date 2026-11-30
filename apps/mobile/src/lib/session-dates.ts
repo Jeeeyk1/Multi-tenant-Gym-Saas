@@ -15,3 +15,10 @@ export function formatSessionDay(iso: string): string {
   if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
   return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 }
+
+/** "18:05" (a gym-local time from the API) → "06:05 PM", the same style as formatSessionTime. */
+export function formatLocalTime(hhmm: string): string {
+  const [h, m] = hhmm.split(':').map(Number);
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${String(hour12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}

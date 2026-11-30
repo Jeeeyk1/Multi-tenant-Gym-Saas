@@ -31,8 +31,9 @@ export function spokenDate(date: string): string {
   return parse(date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
 }
 
+/** A real date as YYYY-MM-DD: "2026-02-30" fails because it reads back as another day. */
 export function isIsoDate(value: string | undefined): value is string {
-  return Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(parse(value).getTime()));
+  return Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value) && iso(parse(value)) === value);
 }
 
 export function monthOf(date: string): string {

@@ -5,7 +5,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { workoutTypeColor, workoutTypeIcon } from '../../constants/workout-types';
 import { spokenDate } from '../../lib/calendar-dates';
-import { formatSessionTime } from '../../lib/session-dates';
+import { formatLocalTime } from '../../lib/session-dates';
 import { Text } from '../Text';
 import { PressableScale, Sheet } from '../ui';
 import type { WorkoutCalendarDay } from '../../types';
@@ -33,7 +33,7 @@ export function DaySessionsSheet({ day, onClose, onOpenSession }: DaySessionsShe
               onPress={() => onOpenSession(session.id)}
               style={[styles.row, { backgroundColor: C.background }]}
               accessibilityRole="button"
-              accessibilityLabel={`${session.workoutType}, ${formatSessionTime(session.startedAt)}, ${session.durationMinutes} minutes`}
+              accessibilityLabel={`${session.workoutType}, ${formatLocalTime(session.localTime)}, ${session.durationMinutes} minutes`}
               accessibilityHint="Opens the session"
             >
               <View style={[styles.icon, { backgroundColor: color + '22' }]}>
@@ -42,7 +42,7 @@ export function DaySessionsSheet({ day, onClose, onOpenSession }: DaySessionsShe
               <View style={styles.body}>
                 <Text style={[styles.title, { color: C.text }]}>{session.workoutType}</Text>
                 <Text variant="caption" style={{ color: C.textSecondary }}>
-                  {`${formatSessionTime(session.startedAt)} · ${session.durationMinutes} min`}
+                  {`${formatLocalTime(session.localTime)} · ${session.durationMinutes} min`}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={16} color={C.textMuted} />

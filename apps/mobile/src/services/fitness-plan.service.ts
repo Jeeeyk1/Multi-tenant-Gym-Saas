@@ -21,11 +21,11 @@ export const fitnessPlanService = {
   getWeightLogs: (gymId: string, memberId: string) =>
     api.get<WeightLog[]>(`/gyms/${gymId}/members/${memberId}/weight-logs`),
 
-  /** `date` is YYYY-MM-DD in the gym's timezone; defaults to today there. */
   /** Each logged day of a month (YYYY-MM, gym timezone) against that day's targets. */
   getNutritionCalendar: (gymId: string, memberId: string, month: string) =>
-    api.get<NutritionCalendar>(`/gyms/${gymId}/members/${memberId}/fitness-plan/nutrition-calendar?month=${month}`),
+    api.get<NutritionCalendar>(`${base(gymId, memberId)}/nutrition-calendar?month=${month}`),
 
+  /** `date` is YYYY-MM-DD in the gym's timezone; defaults to today there. */
   getDailyNutrition: (gymId: string, memberId: string, date?: string) =>
     api.get<DailyNutrition>(`${base(gymId, memberId)}/daily-nutrition${date ? `?date=${date}` : ''}`),
 };

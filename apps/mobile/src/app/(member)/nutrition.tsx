@@ -55,12 +55,21 @@ export default function NutritionScreen() {
 
   // Home's "Log a meal" opens this screen with ?add=1 to go straight to the add sheet; the calendar opens it on a
   // day with ?date=YYYY-MM-DD.
-  const params = useLocalSearchParams<{ add?: string; date?: string }>();
+  // Anything in ?date that isn't a real YYYY-MM-DD means today. `from=calendar` when the calendar opened this screen.
+  const params = useLocalSearchParams<{ add?: string; date?: string; from?: string }>();
+  const requestedDate = isIsoDate(params.date) ? params.date : undefined;
   // `undefined` = today in the gym's timezone; the API tells us which date that is.
-  const [date, setDate] = useState<string | undefined>(isIsoDate(params.date) ? params.date : undefined);
-  const dailyQ = useDailyNutrition(date);
-  // Today's query is the same request as the one above when showing today.
+  const [pickedDate, setDate] = useState<string | undefined>(requestedDate);
+  // The calendar can come back to this screen with a new ?date (instead of stacking another one).
+  const [lastDateParam, setLastDateParam] = useState(params.date);
+  if (params.date !== lastDateParam) {
+    setLastDateParam(params.date);
+    setDate(requestedDate);
+  }
   const todayDate = useDailyNutrition().data?.date;
+  // Today or a future day is shown as today (the same query as todayDate, so no second request).
+  const date = pickedDate && todayDate && pickedDate >= todayDate ? undefined : pickedDate;
+  const dailyQ = useDailyNutrition(date);
   const shownDate = date ?? dailyQ.data?.date;
   const isToday = shownDate !== undefined && shownDate === todayDate;
   // UX only: the API enforces the window. Older days can still be viewed, read-only. False until both dates are
@@ -89,7 +98,12 @@ export default function NutritionScreen() {
             Nutrition
           </Text>
           <Pressable
-            onPress={() => router.push('/(member)/calendar?tab=nutrition')}
+            // Opened from the calendar: go back to it rather than stacking another calendar.
+            onPress={() =>
+              params.from === 'calendar'
+                ? router.back()
+                : router.push({ pathname: '/(member)/calendar', params: { tab: 'nutrition', from: 'nutrition' } })
+            }
             accessibilityRole="button"
             accessibilityLabel="Progress calendar"
             hitSlop={10}

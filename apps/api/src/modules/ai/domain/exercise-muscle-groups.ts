@@ -1,33 +1,32 @@
 import { MuscleGroup } from '../../../common/enums';
 
 /**
- * Maps the exercise dataset's target muscle (exercise_media.primary_muscles) to the muscle group
- * whose clip the workout screen shows. Targets with no clip (e.g. "cardiovascular system") are absent.
+ * Maps an exercise library muscle (free-exercise-db primaryMuscles) to the muscle group whose clip the
+ * workout screen shows. "neck" has no clip.
  *
- * The current dataset only says "delts", so shoulder exercises get the whole-shoulder clip until the
- * detailed exercise mapping adds front/side/rear delts.
+ * The dataset only says "shoulders", so shoulder exercises get the whole-shoulder clip until the detailed
+ * exercise mapping adds front/side/rear delts.
  */
-const DATASET_TARGETS: Record<string, MuscleGroup> = {
-  abs: MuscleGroup.ABDOMINALS,
-  pectorals: MuscleGroup.CHEST,
-  biceps: MuscleGroup.BICEPS,
-  glutes: MuscleGroup.GLUTES,
-  delts: MuscleGroup.SHOULDERS,
-  triceps: MuscleGroup.TRICEPS,
-  'upper back': MuscleGroup.MIDDLE_BACK,
-  lats: MuscleGroup.LATS,
-  calves: MuscleGroup.CALVES,
-  quads: MuscleGroup.QUADRICEPS,
-  forearms: MuscleGroup.FOREARMS,
-  hamstrings: MuscleGroup.HAMSTRINGS,
-  spine: MuscleGroup.LOWER_BACK,
-  traps: MuscleGroup.TRAPS,
-  'levator scapulae': MuscleGroup.TRAPS,
-  adductors: MuscleGroup.ADDUCTORS,
+const LIBRARY_MUSCLES: Record<string, MuscleGroup> = {
+  abdominals: MuscleGroup.ABDOMINALS,
   abductors: MuscleGroup.ABDUCTORS,
+  adductors: MuscleGroup.ADDUCTORS,
+  biceps: MuscleGroup.BICEPS,
+  calves: MuscleGroup.CALVES,
+  chest: MuscleGroup.CHEST,
+  forearms: MuscleGroup.FOREARMS,
+  glutes: MuscleGroup.GLUTES,
+  hamstrings: MuscleGroup.HAMSTRINGS,
+  lats: MuscleGroup.LATS,
+  'lower back': MuscleGroup.LOWER_BACK,
+  'middle back': MuscleGroup.MIDDLE_BACK,
+  quadriceps: MuscleGroup.QUADRICEPS,
+  shoulders: MuscleGroup.SHOULDERS,
+  traps: MuscleGroup.TRAPS,
+  triceps: MuscleGroup.TRICEPS,
 };
 
-export function muscleGroupForTarget(target: string | null | undefined): MuscleGroup | null {
-  if (!target) return null;
-  return DATASET_TARGETS[target.toLowerCase().trim()] ?? null;
+export function muscleGroupForMuscle(muscle: string | null | undefined): MuscleGroup | null {
+  if (!muscle) return null;
+  return LIBRARY_MUSCLES[muscle.toLowerCase().trim()] ?? null;
 }

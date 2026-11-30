@@ -67,7 +67,8 @@ Members have two ways to plan workouts:
 - Members can mark at most **1 deload week every 4 weeks**.
 
 **Exercise library**
-- Uses `free-exercise-db`, which is public domain and free to use commercially.
+- Uses `free-exercise-db` (876 exercises), which is public domain and free to use commercially. AI plans and
+  custom plans use the same list, so progress carries over when a beginner moves to custom plans.
 - We keep our own detailed muscle mapping (for example, side delts and front delts) for the 100–150 most common
   exercises. Other exercises show the broad muscle group, such as shoulders.
 
@@ -109,9 +110,10 @@ are verified at the gym.*
 ---
 
 ## To-Do
-- **Move to `free-exercise-db`:** Plan a gradual switch from the current exercise dataset. This includes
-  re-seeding the exercises, updating the AI workout feature to use the new names, and making sure existing
-  workouts don't break.
+- **Move to `free-exercise-db`:** done (2026-11-30). AI and custom plans share one exercise library
+  (`exercise_library`). The old dataset's GIFs were removed: they are © Gym visual and not licensed to us.
+- **Exercise photos:** show the dataset's two photos (start and end position) on the exercise screen. They're
+  public domain; copy them to the R2 bucket like the clips.
 - **Detailed muscle mapping:** Map the 100–150 most common exercises to specific muscles, such as side delts and
   front delts.
 - **3D muscle clips:** Rendered from the free [Z-Anatomy](https://github.com/Z-Anatomy/The-blend) model with the

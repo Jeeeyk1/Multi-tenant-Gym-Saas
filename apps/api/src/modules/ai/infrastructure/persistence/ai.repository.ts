@@ -3,6 +3,7 @@ import { PrismaService } from '../../../../common/prisma/prisma.service';
 import { localDayBounds } from '../../../../common/prisma/local-day-bounds';
 import { localDate } from '../../../../common/time/local-date';
 import { costUsdMicros } from '../../../../common/adapters/ai/ai-pricing';
+import { groupExerciseOptions } from '../../domain/workout-exercise-options';
 
 export interface MemberContext {
   memberId: string;
@@ -282,40 +283,17 @@ export class AiRepository {
     });
   }
 
-  getExerciseMedia(normalizedName: string) {
-    return this.prisma.exerciseMedia.findUnique({
+  findLibraryExercise(normalizedName: string) {
+    return this.prisma.libraryExercise.findUnique({
       where: { normalizedName },
-      select: { gifUrl: true, primaryMuscles: true },
-    });
-  }
-
-  async upsertExerciseMedia(normalizedName: string, gifUrl: string): Promise<void> {
-    await this.prisma.exerciseMedia.upsert({
-      where: { normalizedName },
-      create: { normalizedName, gifUrl },
-      update: { gifUrl, fetchedAt: new Date() },
+      select: { primaryMuscles: true },
     });
   }
 
   async listExercisesGrouped(): Promise<Record<string, string[]>> {
-    const rows = await this.prisma.exerciseMedia.findMany({
-      where: { primaryMuscles: { not: null }, category: { not: null } },
-      select: { normalizedName: true, primaryMuscles: true },
-      orderBy: { normalizedName: 'asc' },
+    const rows = await this.prisma.libraryExercise.findMany({
+      select: { name: true, category: true, level: true, equipment: true, primaryMuscles: true },
     });
-
-    const groups: Record<string, string[]> = {};
-    for (const row of rows) {
-      const muscle = row.primaryMuscles!;
-      if (!groups[muscle]) groups[muscle] = [];
-      if (groups[muscle].length < 20) {
-        groups[muscle].push(toTitleCase(row.normalizedName));
-      }
-    }
-    return groups;
+    return groupExerciseOptions(rows);
   }
-}
-
-function toTitleCase(s: string): string {
-  return s.replace(/\b\w/g, (c) => c.toUpperCase());
 }

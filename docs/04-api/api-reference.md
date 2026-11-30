@@ -1436,18 +1436,19 @@ both caps. `400` for a non-UUID id, `404 PLAN_NOT_FOUND` for an unknown plan. Th
 ### Exercise media
 
 #### GET /gyms/:gymId/members/:memberId/ai/exercise-media?name=…
-Media for one exercise, looked up by name (case and surrounding spaces ignored). Members and staff.
+Muscle-map media for one exercise, looked up by name in the exercise library (case and surrounding spaces
+ignored). Members and staff.
 ```json
 {
-  "gifUrl": "https://…/barbell-bench-press.gif",
-  "muscleGroup": "chest",
-  "muscleClipUrl": "https://pub-….r2.dev/v1/chest.mp4"
+  "muscleGroup": "middle_back",
+  "muscleClipUrl": "https://pub-….r2.dev/v1/middle_back.mp4"
 }
 ```
 `muscleGroup` is one of the `MuscleGroup` enum values (`chest`, `side_delts`, `lats`, …), or null when the exercise
-has no muscle-map clip (e.g. cardio). `muscleClipUrl` is the looping muscle-map clip (4 s MP4, safe to cache for a
-year); null when `muscleGroup` is null or `MUSCLE_CLIPS_BASE_URL` isn't set. Every field is null for an unknown
-exercise. `400` when `name` is missing.
+has no muscle-map clip (e.g. neck) or isn't in the library (e.g. a name from an AI plan made before the library
+moved to free-exercise-db). `muscleClipUrl` is the looping muscle-map clip (4 s MP4, safe to cache for a year);
+null when `muscleGroup` is null or `MUSCLE_CLIPS_BASE_URL` isn't set. `400` when `name` is missing.
+There is no GIF: the old dataset's GIFs are © Gym visual and not licensed to FitOps.
 
 ### Badges v2
 

@@ -2,10 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MuscleGroup } from '../../../../common/enums';
 import { AiRepository } from '../../infrastructure/persistence/ai.repository';
-import { muscleGroupForTarget } from '../../domain/exercise-muscle-groups';
+import { muscleGroupForMuscle } from '../../domain/exercise-muscle-groups';
 
 export interface ExerciseMedia {
-  gifUrl: string | null;
   muscleGroup: MuscleGroup | null;
   /** Looping muscle-map clip; null when the exercise has no muscle group or clips aren't configured. */
   muscleClipUrl: string | null;
@@ -24,10 +23,9 @@ export class GetExerciseMediaUseCase {
 
   async execute(exerciseName: string): Promise<ExerciseMedia> {
     const normalized = exerciseName.toLowerCase().trim();
-    const cached = await this.aiRepository.getExerciseMedia(normalized);
-    const muscleGroup = muscleGroupForTarget(cached?.primaryMuscles);
+    const exercise = await this.aiRepository.findLibraryExercise(normalized);
+    const muscleGroup = muscleGroupForMuscle(exercise?.primaryMuscles[0]);
     return {
-      gifUrl: cached?.gifUrl ?? null,
       muscleGroup,
       muscleClipUrl: muscleGroup && this.clipsBaseUrl ? `${this.clipsBaseUrl}/${muscleGroup}.mp4` : null,
     };

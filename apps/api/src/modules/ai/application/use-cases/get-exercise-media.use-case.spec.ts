@@ -3,7 +3,7 @@ import { GetExerciseMediaUseCase } from './get-exercise-media.use-case';
 import type { AiRepository } from '../../infrastructure/persistence/ai.repository';
 import { MuscleGroup } from '../../../../common/enums';
 
-const mockRepo = { getExerciseMedia: jest.fn() } as unknown as jest.Mocked<AiRepository>;
+const mockRepo = { findLibraryExercise: jest.fn() } as unknown as jest.Mocked<AiRepository>;
 
 function useCase(baseUrl?: string) {
   const config = { get: () => baseUrl } as unknown as ConfigService;
@@ -13,40 +13,36 @@ function useCase(baseUrl?: string) {
 describe('GetExerciseMediaUseCase', () => {
   beforeEach(() => jest.resetAllMocks());
 
-  it('returns the muscle group and clip URL for a mapped exercise', async () => {
-    mockRepo.getExerciseMedia.mockResolvedValue({ gifUrl: 'https://gif.test/a.gif', primaryMuscles: 'pectorals' });
+  it('returns the muscle group and clip URL for a library exercise', async () => {
+    mockRepo.findLibraryExercise.mockResolvedValue({ primaryMuscles: ['middle back'] });
 
-    const result = await useCase('https://clips.test/v1/').execute('  Barbell Bench Press ');
+    const result = await useCase('https://clips.test/v1/').execute('  Bent Over Barbell Row ');
 
-    expect(mockRepo.getExerciseMedia).toHaveBeenCalledWith('barbell bench press');
-    expect(result).toEqual({
-      gifUrl: 'https://gif.test/a.gif',
-      muscleGroup: MuscleGroup.CHEST,
-      muscleClipUrl: 'https://clips.test/v1/chest.mp4',
-    });
+    expect(mockRepo.findLibraryExercise).toHaveBeenCalledWith('bent over barbell row');
+    expect(result).toEqual({ muscleGroup: MuscleGroup.MIDDLE_BACK, muscleClipUrl: 'https://clips.test/v1/middle_back.mp4' });
   });
 
-  it('returns no clip for a target without a muscle group', async () => {
-    mockRepo.getExerciseMedia.mockResolvedValue({ gifUrl: 'https://gif.test/b.gif', primaryMuscles: 'cardiovascular system' });
+  it('returns no clip for a muscle without a clip', async () => {
+    mockRepo.findLibraryExercise.mockResolvedValue({ primaryMuscles: ['neck'] });
 
-    const result = await useCase('https://clips.test/v1').execute('jumping jacks');
+    const result = await useCase('https://clips.test/v1').execute('neck press');
 
-    expect(result).toEqual({ gifUrl: 'https://gif.test/b.gif', muscleGroup: null, muscleClipUrl: null });
+    expect(result).toEqual({ muscleGroup: null, muscleClipUrl: null });
   });
 
   it('returns no clip URL when clips are not configured', async () => {
-    mockRepo.getExerciseMedia.mockResolvedValue({ gifUrl: 'https://gif.test/c.gif', primaryMuscles: 'delts' });
+    mockRepo.findLibraryExercise.mockResolvedValue({ primaryMuscles: ['shoulders'] });
 
-    const result = await useCase(undefined).execute('lateral raise');
+    const result = await useCase(undefined).execute('side lateral raise');
 
-    expect(result).toEqual({ gifUrl: 'https://gif.test/c.gif', muscleGroup: MuscleGroup.SHOULDERS, muscleClipUrl: null });
+    expect(result).toEqual({ muscleGroup: MuscleGroup.SHOULDERS, muscleClipUrl: null });
   });
 
-  it('returns nulls for an unknown exercise', async () => {
-    mockRepo.getExerciseMedia.mockResolvedValue(null);
+  it('returns nulls for an exercise outside the library, such as one from an older plan', async () => {
+    mockRepo.findLibraryExercise.mockResolvedValue(null);
 
-    const result = await useCase('https://clips.test/v1').execute('made up move');
+    const result = await useCase('https://clips.test/v1').execute('barbell bench press');
 
-    expect(result).toEqual({ gifUrl: null, muscleGroup: null, muscleClipUrl: null });
+    expect(result).toEqual({ muscleGroup: null, muscleClipUrl: null });
   });
 });

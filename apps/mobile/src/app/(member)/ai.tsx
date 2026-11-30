@@ -882,18 +882,12 @@ function ExerciseDetailModal({
         ) : (
           <ScrollView contentContainerStyle={styles.exModalBody}>
 
-            {/* Muscle map, or the exercise GIF when there's no clip */}
+            {/* Muscle map */}
             {media?.muscleClipUrl && media.muscleGroup ? (
               <MuscleMapClip
                 uri={media.muscleClipUrl}
                 muscleLabel={media.muscleGroup.replace(/_/g, ' ')}
                 height={MUSCLE_CLIP_HEIGHT}
-              />
-            ) : media?.gifUrl ? (
-              <Image
-                source={{ uri: media.gifUrl }}
-                style={styles.exModalGif}
-                resizeMode="contain"
               />
             ) : null}
 
@@ -2251,12 +2245,6 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     padding: SPACING.lg,
     gap: SPACING.lg,
     paddingBottom: 40,
-  },
-  exModalGif: {
-    width: '100%',
-    height: 200,
-    borderRadius: 12,
-    backgroundColor: C.surface,
   },
   exSection: {
     gap: SPACING.sm,

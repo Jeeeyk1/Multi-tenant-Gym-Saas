@@ -1,114 +1,72 @@
 /**
  * seed-exercises.ts
  *
- * Fetches the hasaneyldrm/exercises-dataset open-source dataset and populates
- * the exercise_media table with exercise names, GIF URLs, category, and primary
- * muscle target.
- *
- * GIFs are served from the GitHub raw CDN — no API key required.
- * Falls back to the static JPEG image when gif_url is absent.
+ * Loads the exercise library from db/seeds/data/free-exercise-db.json (a committed copy of
+ * yuhonas/free-exercise-db, public domain) into exercise_library. Re-running updates exercises in place,
+ * matched on the dataset id, so library ids stay stable.
  *
  * Usage:
- *   pnpm seed:exercises          — truncate + re-seed (clean run)
- *   pnpm seed:exercises --upsert — upsert only, keep existing rows
+ *   pnpm seed:exercises
  */
 
 import * as dotenv from 'dotenv';
+import * as fs from 'fs';
 import * as path from 'path';
 import { PrismaClient } from '@prisma/client';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
-const DATASET_URL =
-  'https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/data/exercises.json';
-const MEDIA_BASE =
-  'https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main';
+const DATASET_PATH = path.resolve(__dirname, 'data/free-exercise-db.json');
 
 interface RawExercise {
   id: string;
   name: string;
   category: string;
-  body_part: string;
-  target: string;
-  muscle_group?: string;
-  gif_url?: string;
-  image?: string;
+  level: string;
+  equipment: string | null;
+  force: string | null;
+  mechanic: string | null;
+  primaryMuscles: string[];
+  secondaryMuscles: string[];
+  instructions: string[];
+  images: string[];
 }
 
-function toTitleCase(s: string): string {
-  return s.replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-/** Resolve the best available media URL for an exercise (GIF preferred, JPEG fallback). */
-function resolveMediaUrl(ex: RawExercise): string | null {
-  if (ex.gif_url?.trim()) return `${MEDIA_BASE}/${ex.gif_url.trim()}`;
-  if (ex.image?.trim()) return `${MEDIA_BASE}/${ex.image.trim()}`;
-  return null;
+/** "olympic weightlifting" → "OLYMPIC_WEIGHTLIFTING", matching the table's CHECK constraints. */
+function toConstant(value: string): string {
+  return value.trim().toUpperCase().replace(/\s+/g, '_');
 }
 
 async function main() {
-  const cleanRun = !process.argv.includes('--upsert');
+  const exercises: RawExercise[] = JSON.parse(fs.readFileSync(DATASET_PATH, 'utf8'));
+  console.log(`Loaded ${exercises.length} exercises from ${path.relative(process.cwd(), DATASET_PATH)}.`);
+
   const prisma = new PrismaClient();
-
   try {
-    console.log('Fetching exercise dataset from hasaneyldrm/exercises-dataset…');
-    const res = await fetch(DATASET_URL);
-    if (!res.ok) throw new Error(`HTTP ${res.status} fetching dataset`);
-
-    const exercises: RawExercise[] = await res.json();
-    console.log(`Found ${exercises.length} exercises.`);
-
-    if (cleanRun) {
-      console.log('Truncating exercise_media table for a clean seed…');
-      await prisma.$executeRaw`TRUNCATE TABLE exercise_media`;
-    }
-
-    console.log('Seeding…\n');
-
-    let gifCount = 0;
-    let jpegFallbackCount = 0;
-    let skipped = 0;
-
     for (const ex of exercises) {
-      if (!ex.name?.trim()) {
-        skipped++;
-        continue;
-      }
-
-      const mediaUrl = resolveMediaUrl(ex);
-      if (!mediaUrl) {
-        skipped++;
-        continue;
-      }
-
-      const isGif = ex.gif_url?.trim() !== undefined && ex.gif_url?.trim() !== '';
-      if (isGif) gifCount++; else jpegFallbackCount++;
-
-      const normalizedName = ex.name.toLowerCase().trim();
-      const category = ex.category?.trim() || ex.body_part?.trim() || null;
-      const primaryMuscles = ex.target?.trim() || ex.muscle_group?.trim() || null;
-
-      await prisma.exerciseMedia.upsert({
-        where: { normalizedName },
-        create: { normalizedName, gifUrl: mediaUrl, category, primaryMuscles },
-        update: { gifUrl: mediaUrl, category, primaryMuscles },
+      const data = {
+        name: ex.name.trim(),
+        normalizedName: ex.name.toLowerCase().trim(),
+        category: toConstant(ex.category),
+        level: toConstant(ex.level),
+        equipment: ex.equipment?.trim() || null,
+        force: ex.force?.trim() || null,
+        mechanic: ex.mechanic?.trim() || null,
+        primaryMuscles: ex.primaryMuscles,
+        secondaryMuscles: ex.secondaryMuscles,
+        instructions: ex.instructions,
+        imagePaths: ex.images,
+      };
+      await prisma.libraryExercise.upsert({
+        where: { sourceId: ex.id },
+        create: { sourceId: ex.id, ...data },
+        update: { ...data, updatedAt: new Date() },
       });
     }
 
-    const total = gifCount + jpegFallbackCount;
-    console.log(`Done. ${total} exercises seeded (${gifCount} GIF, ${jpegFallbackCount} JPEG fallback), ${skipped} skipped.`);
-
-    const groups = await prisma.exerciseMedia.groupBy({
-      by: ['primaryMuscles'],
-      _count: true,
-      where: { primaryMuscles: { not: null } },
-      orderBy: { _count: { primaryMuscles: 'desc' } },
-    });
-
-    console.log('\nExercises per primary muscle:');
-    for (const g of groups) {
-      console.log(`  ${toTitleCase(g.primaryMuscles ?? 'other')}: ${g._count}`);
-    }
+    const byCategory = await prisma.libraryExercise.groupBy({ by: ['category'], _count: true });
+    console.log('Done. Exercises per category:');
+    for (const row of byCategory) console.log(`  ${row.category}: ${row._count}`);
   } finally {
     await prisma.$disconnect();
   }

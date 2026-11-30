@@ -35,3 +35,4 @@ export { MessageReportStatus } from './message-report-status.enum';
 export { ReportAction } from './report-action.enum';
 export { GymStatus } from './gym-status.enum';
 export { MuscleGroup } from './muscle-group.enum';
+export { LibraryExerciseCategory, LibraryExerciseLevel } from './library-exercise.enum';

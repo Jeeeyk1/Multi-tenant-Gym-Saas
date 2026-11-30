@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme } from '../../../context/ThemeContext';
@@ -6,6 +6,7 @@ import { RADIUS, SPACING } from '../../../constants/theme';
 import { EmptyState, ScreenHeader, Skeleton } from '../../../components/ui';
 import { RoutineBuilder } from '../../../components/workout/RoutineBuilder';
 import { useDeleteRoutine, useUpdateRoutine, useWorkoutRoutine } from '../../../hooks/workouts';
+import type { WorkoutRoutine } from '../../../types';
 
 const SKELETON_ROWS = 4;
 
@@ -26,8 +27,14 @@ export default function EditRoutineScreen() {
   const update = useUpdateRoutine(routineId);
   const remove = useDeleteRoutine(routineId);
 
-  if (routineQ.data) {
-    return <RoutineBuilder routine={routineQ.data} save={update} remove={remove} />;
+  // The first loaded copy keeps the builder mounted even if the routine later drops out of the cached list
+  // (a refetch after it was deleted elsewhere, or ROUTINE_NOT_FOUND), so unsaved edits never vanish.
+  // The builder takes its draft from this once; the save and delete responses update the cache themselves.
+  const [loaded, setLoaded] = useState<WorkoutRoutine | null>(null);
+  if (routineQ.data && !loaded) setLoaded(routineQ.data);
+
+  if (loaded) {
+    return <RoutineBuilder routine={loaded} save={update} remove={remove} />;
   }
 
   return (

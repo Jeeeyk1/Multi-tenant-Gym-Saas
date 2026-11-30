@@ -59,6 +59,12 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
 
   const isDirty = hasChanges(draft, initial);
   const count = draft.items.length;
+  const isBusy = save.isPending || Boolean(remove?.isPending);
+  // The Undo toast outlives the render that created it, so it reads the current count from here.
+  const countRef = useRef(count);
+  useEffect(() => {
+    countRef.current = count;
+  }, [count]);
   const remaining = ROUTINE_LIMITS.maxExercises - count;
   const editingItem = draft.items.find((i) => i.key === editingKey) ?? null;
   const addedIds = useMemo(
@@ -79,7 +85,9 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
     });
   }, [navigation, isDirty]);
 
+  // Safe to call from several callbacks (e.g. a save and a delete both finishing): only the first goes back.
   const leave = () => {
+    if (leavingRef.current) return;
     leavingRef.current = true;
     router.back();
   };
@@ -101,7 +109,16 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
     haptic.tap();
     dispatch({ type: 'remove', key });
     toast.show(`Removed ${item.exercise?.name ?? 'exercise'}`, {
-      action: { label: 'Undo', onPress: () => dispatch({ type: 'restore', item, index }) },
+      action: {
+        label: 'Undo',
+        onPress: () => {
+          if (countRef.current >= ROUTINE_LIMITS.maxExercises) {
+            toast.show(`A workout can hold up to ${ROUTINE_LIMITS.maxExercises} exercises`, { tone: 'error' });
+            return;
+          }
+          dispatch({ type: 'restore', item, index });
+        },
+      },
     });
   };
 
@@ -126,7 +143,10 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
         leave();
         return;
       case RoutineErrorCode.UNKNOWN_EXERCISE:
-        toast.show('An exercise in this workout is no longer available. Remove it and try again.', { tone: 'error' });
+        // Library rows are only ever upserted, so this should not happen; the API doesn't say which one.
+        toast.show("One of these exercises isn't in the library any more, so the workout couldn't be saved.", {
+          tone: 'error',
+        });
         return;
       default:
         // ROUTINE_LIMIT_REACHED's message ("You can save up to 50 workouts") is written for members.
@@ -135,6 +155,7 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
   };
 
   const handleSave = () => {
+    if (isBusy) return;
     const problem = draftProblem(draft);
     if (problem === 'missingName') {
       haptic.error();
@@ -164,7 +185,7 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
   };
 
   const handleDelete = () => {
-    if (!routine || !remove) return;
+    if (!routine || !remove || isBusy) return;
     Alert.alert(`Delete ${routine.name}?`, "This can't be undone.", [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -299,6 +320,7 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
               icon="trash-outline"
               size="compact"
               status={remove.isPending ? 'loading' : 'idle'}
+              disabled={save.isPending}
               onPress={handleDelete}
               style={styles.deleteButton}
             />
@@ -306,7 +328,12 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
         </Animated.ScrollView>
 
         <View style={[styles.footer, { paddingBottom: insets.bottom + SPACING.sm }]}>
-          <Button label="Save workout" onPress={handleSave} status={save.isPending ? 'loading' : 'idle'} />
+          <Button
+            label="Save workout"
+            onPress={handleSave}
+            status={save.isPending ? 'loading' : 'idle'}
+            disabled={Boolean(remove?.isPending)}
+          />
         </View>
       </KeyboardAvoidingView>
 

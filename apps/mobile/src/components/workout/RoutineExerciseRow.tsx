@@ -6,7 +6,8 @@ import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { exerciseMeta, formatRest, spokenRest } from '../../lib/exercise-format';
 import { Text } from '../Text';
 import { PressableScale } from '../ui';
-import { ExerciseThumbnail, PHOTO_ASPECT_RATIO } from './ExerciseThumbnail';
+import { PHOTO_ASPECT_RATIO } from './ExercisePhotos';
+import { ExerciseThumbnail } from './ExerciseThumbnail';
 import type { RoutineDraftItem } from './routine-draft';
 
 const THUMBNAIL_WIDTH = 54;

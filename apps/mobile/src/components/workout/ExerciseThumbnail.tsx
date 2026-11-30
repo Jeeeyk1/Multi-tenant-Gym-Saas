@@ -3,9 +3,7 @@ import { Image, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { RADIUS } from '../../constants/theme';
-
-/** The library's photos are 750×500. */
-export const PHOTO_ASPECT_RATIO = 3 / 2;
+import { PHOTO_ASPECT_RATIO } from './ExercisePhotos';
 
 interface ExerciseThumbnailProps {
   /** The start-position photo, if the exercise has one. */

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
@@ -13,7 +13,8 @@ import { exerciseMeta } from '../../lib/exercise-format';
 import { haptic } from '../../lib/haptics';
 import { Text } from '../Text';
 import { Button, EmptyState, PressableScale, Skeleton } from '../ui';
-import { ExerciseThumbnail, PHOTO_ASPECT_RATIO } from './ExerciseThumbnail';
+import { PHOTO_ASPECT_RATIO } from './ExercisePhotos';
+import { ExerciseThumbnail } from './ExerciseThumbnail';
 import type { LibraryExercise } from '../../types';
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -72,19 +73,19 @@ function PickerContent({ onClose, onAdd, addedIds, remaining }: Omit<ExercisePic
   const exercises = useMemo(() => libraryQ.data?.pages.flatMap((p) => p.data) ?? [], [libraryQ.data]);
   const hasFilters = search !== '' || muscle !== null;
   const isFull = selected.length >= remaining;
+  const orderById = useMemo(() => new Map(selected.map((e, i) => [e.id, i + 1])), [selected]);
 
-  const toggle = (exercise: LibraryExercise) => {
-    if (selected.some((e) => e.id === exercise.id)) {
-      setSelected(selected.filter((e) => e.id !== exercise.id));
-      return;
-    }
-    if (isFull) {
-      haptic.error();
-      return;
-    }
-    haptic.tap();
-    setSelected([...selected, exercise]);
-  };
+  // Stable across selections so memoised rows only re-render when their own props change.
+  const toggle = useCallback(
+    (exercise: LibraryExercise) => {
+      setSelected((prev) => {
+        if (prev.some((e) => e.id === exercise.id)) return prev.filter((e) => e.id !== exercise.id);
+        if (prev.length >= remaining) return prev;
+        return [...prev, exercise];
+      });
+    },
+    [remaining],
+  );
 
   const clearFilters = () => {
     setSearchText('');
@@ -92,13 +93,19 @@ function PickerContent({ onClose, onAdd, addedIds, remaining }: Omit<ExercisePic
   };
 
   const loadMore = () => {
-    if (libraryQ.hasNextPage && !libraryQ.isFetchingNextPage && !libraryQ.isFetchNextPageError) {
+    // While a new search loads, the list still shows the previous results; paging those would mix the two.
+    if (
+      libraryQ.hasNextPage &&
+      !libraryQ.isPlaceholderData &&
+      !libraryQ.isFetching &&
+      !libraryQ.isFetchNextPageError
+    ) {
       libraryQ.fetchNextPage();
     }
   };
 
   const renderItem = ({ item, index }: { item: LibraryExercise; index: number }) => {
-    const order = selected.findIndex((e) => e.id === item.id);
+    const order = orderById.get(item.id) ?? null;
     // The API returns common exercises first, so a heading marks where each group starts.
     const heading =
       index === 0 && item.isCommon
@@ -115,9 +122,11 @@ function PickerContent({ onClose, onAdd, addedIds, remaining }: Omit<ExercisePic
         ) : null}
         <ExercisePickerRow
           exercise={item}
-          order={order === -1 ? null : order + 1}
+          order={order}
           added={addedIds.has(item.id)}
+          canSelect={order !== null || !isFull}
           onToggle={toggle}
+          styles={styles}
         />
       </>
     );
@@ -299,19 +308,33 @@ interface ExercisePickerRowProps {
   /** 1-based pick order when selected, shown in the check circle. */
   order: number | null;
   added: boolean;
+  /** False once the workout is full; tapping then gives an error haptic instead of selecting. */
+  canSelect: boolean;
   onToggle: (exercise: LibraryExercise) => void;
+  /** The picker's styles, made once per theme and shared by every row. */
+  styles: PickerStyles;
 }
 
-function ExercisePickerRow({ exercise, order, added, onToggle }: ExercisePickerRowProps) {
+const ExercisePickerRow = memo(function ExercisePickerRow({
+  exercise,
+  order,
+  added,
+  canSelect,
+  onToggle,
+  styles,
+}: ExercisePickerRowProps) {
   const { theme } = useTheme();
   const C = theme.colors;
-  const styles = useMemo(() => makeStyles(theme), [theme]);
   const selected = order !== null;
   const meta = exerciseMeta(exercise);
 
   return (
     <PressableScale
-      onPress={() => onToggle(exercise)}
+      onPress={() => {
+        if (canSelect) haptic.tap();
+        else haptic.error();
+        onToggle(exercise);
+      }}
       style={[styles.row, selected && { borderColor: theme.primary, backgroundColor: theme.primaryMuted }]}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: selected }}
@@ -343,7 +366,9 @@ function ExercisePickerRow({ exercise, order, added, onToggle }: ExercisePickerR
       </View>
     </PressableScale>
   );
-}
+});
+
+type PickerStyles = ReturnType<typeof makeStyles>;
 
 function makeStyles(theme: GymTheme) {
   const C = theme.colors;

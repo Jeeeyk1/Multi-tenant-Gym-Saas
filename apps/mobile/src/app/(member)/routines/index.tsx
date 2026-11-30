@@ -5,9 +5,8 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useTheme } from '../../../context/ThemeContext';
-import { ROUTINE_LIMITS } from '../../../constants/routine-limits';
 import { RADIUS, SPACING } from '../../../constants/theme';
-import { EmptyState, PressableScale, ScreenHeader, Skeleton, useToast } from '../../../components/ui';
+import { EmptyState, PressableScale, ScreenHeader, Skeleton } from '../../../components/ui';
 import { RoutineCard } from '../../../components/workout/RoutineCard';
 import { useWorkoutRoutines } from '../../../hooks/workouts';
 
@@ -18,7 +17,6 @@ const STAGGER_MS = 40;
 
 export default function RoutinesScreen() {
   const router = useRouter();
-  const toast = useToast();
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const C = theme.colors;
@@ -35,14 +33,7 @@ export default function RoutinesScreen() {
   const routinesQ = useWorkoutRoutines();
   const routines = routinesQ.data ?? [];
 
-  // The API enforces the limit too; checking first saves building a workout that can't be saved.
-  const openNew = () => {
-    if (routines.length >= ROUTINE_LIMITS.maxRoutines) {
-      toast.show(`You can save up to ${ROUTINE_LIMITS.maxRoutines} workouts`, { tone: 'error' });
-      return;
-    }
-    router.push('/(member)/routines/new');
-  };
+  const openNew = () => router.push('/(member)/routines/new');
 
   const renderBody = () => {
     if (routinesQ.isLoading) {

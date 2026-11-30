@@ -61,6 +61,7 @@ export function routineDraftReducer(draft: RoutineDraft, action: RoutineDraftAct
     case 'remove':
       return { ...draft, items: draft.items.filter((i) => i.key !== action.key) };
     case 'restore': {
+      if (draft.items.length >= ROUTINE_LIMITS.maxExercises) return draft;
       const items = [...draft.items];
       items.splice(Math.min(action.index, items.length), 0, action.item);
       return { ...draft, items };

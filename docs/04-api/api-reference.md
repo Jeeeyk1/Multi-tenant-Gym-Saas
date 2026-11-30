@@ -885,6 +885,7 @@ workout also sends its exercises in the order they were done. The session and it
   "endedAt": "2026-11-30T10:05:00Z",
   "durationMinutes": 65,
   "routineId": "…",
+  "clientSessionId": "…",
   "exercises": [
     { "exerciseId": "…", "sets": [{ "reps": 12, "weightKg": 10 }, { "reps": 10, "weightKg": 12.5 }] },
     { "exerciseId": "…", "sets": [{ "durationSeconds": 60 }] }
@@ -892,7 +893,9 @@ workout also sends its exercises in the order they were done. The session and it
 }
 ```
 Each set has `reps` (1–1000) **or** `durationSeconds` (1–36000), and optional `weightKg` (0–1000, 2 decimals). Up to
-30 exercises and 20 sets each; exercises with no sets are dropped. `exerciseId` is an `exercise_library` id;
+30 exercises and 20 sets each; exercises with an empty `sets` list are dropped.
+`clientSessionId` (optional UUID) makes the save safe to retry: the app picks it when the workout starts, and a
+second save with the same id returns the session already saved (no duplicate, badges not re-counted). `exerciseId` is an `exercise_library` id;
 `routineId` (optional) must be one of the caller's routines.
 Errors: `422 INVALID_SET`, `422 UNKNOWN_EXERCISE`, `404 ROUTINE_NOT_FOUND`, `403 INVALID_DURATION`.
 Response `201`: the session (`id`, `workoutType`, times, `durationMinutes`, `routineId`, …).

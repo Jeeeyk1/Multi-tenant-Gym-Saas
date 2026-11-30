@@ -36,6 +36,7 @@ const mockRepo = {
   findMemberByUserId: jest.fn(),
   findRoutine: jest.fn(),
   logSession: jest.fn(),
+  findSessionByClientId: jest.fn(),
 } as unknown as jest.Mocked<WorkoutsRepository>;
 const mockBadges = { checkAuto: jest.fn() } as unknown as jest.Mocked<BadgesService>;
 const mockLibrary = { byIds: jest.fn() } as unknown as jest.Mocked<LibraryExerciseLookup>;
@@ -123,5 +124,38 @@ describe('LogWorkoutSessionUseCase', () => {
     await expect(
       useCase.execute('gym-1', { ...base, endedAt: '2026-11-30T08:00:00Z' }, memberCaller),
     ).rejects.toMatchObject({ code: 'INVALID_DURATION' });
+  });
+
+  it('drops exercises with no sets', async () => {
+    await useCase.execute(
+      'gym-1',
+      { ...base, exercises: [{ exerciseId: 'raise', sets: [] }, { exerciseId: 'plank', sets: [{ durationSeconds: 45 }] }] },
+      memberCaller,
+    );
+
+    expect(mockRepo.logSession).toHaveBeenCalledWith(
+      expect.objectContaining({ exercises: [{ exerciseId: 'plank', sets: [{ reps: null, durationSeconds: 45, weightKg: null }] }] }),
+    );
+  });
+
+  it('returns the already-saved session for a retried clientSessionId, without saving or counting badges again', async () => {
+    mockRepo.findSessionByClientId.mockResolvedValue({ id: 'session-1' } as never);
+
+    const result = await useCase.execute('gym-1', { ...base, clientSessionId: 'client-1' }, memberCaller);
+
+    expect(result).toEqual({ id: 'session-1' });
+    expect(mockRepo.findSessionByClientId).toHaveBeenCalledWith('member-1', 'client-1');
+    expect(mockRepo.logSession).not.toHaveBeenCalled();
+    expect(mockBadges.checkAuto).not.toHaveBeenCalled();
+  });
+
+  it('returns the winning session when a concurrent retry saved it first', async () => {
+    mockRepo.findSessionByClientId.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'session-1' } as never);
+    mockRepo.logSession.mockResolvedValue(null);
+
+    const result = await useCase.execute('gym-1', { ...base, clientSessionId: 'client-1' }, memberCaller);
+
+    expect(result).toEqual({ id: 'session-1' });
+    expect(mockBadges.checkAuto).not.toHaveBeenCalled();
   });
 });

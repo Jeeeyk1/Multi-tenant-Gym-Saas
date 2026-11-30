@@ -66,6 +66,7 @@ export interface LogSessionInput {
   avgHeartRate?: number;
   notes?: string;
   routineId?: string;
+  clientSessionId?: string;
   exercises?: LoggedExerciseInput[];
 }
 
@@ -80,8 +81,24 @@ export class WorkoutsRepository {
     });
   }
 
-  /** Saves the session and its sets together: a workout is never stored half-logged. */
+  /**
+   * Saves the session and its sets together: a workout is never stored half-logged.
+   * Returns null when the member already has a session with this clientSessionId (a concurrent retry won).
+   */
   async logSession(input: LogSessionInput) {
+    try {
+      return await this.saveSession(input);
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002' && input.clientSessionId) return null;
+      throw err;
+    }
+  }
+
+  findSessionByClientId(memberId: string, clientSessionId: string) {
+    return this.prisma.workoutSession.findFirst({ where: { memberId, clientSessionId }, select: SESSION_SELECT });
+  }
+
+  private saveSession(input: LogSessionInput) {
     return this.prisma.$transaction(async (tx) => {
       const session = await tx.workoutSession.create({
         data: {
@@ -95,6 +112,7 @@ export class WorkoutsRepository {
           avgHeartRate: input.avgHeartRate ?? null,
           notes: input.notes ?? null,
           routineId: input.routineId ?? null,
+          clientSessionId: input.clientSessionId ?? null,
           source: 'manual',
         },
         select: SESSION_SELECT,

@@ -2,6 +2,8 @@ import { ROUTINE_LIMITS } from '../../constants/routine-limits';
 import { DEFAULT_SET_COUNT, STRENGTH_WORKOUT_TYPE, WORKOUT_LIMITS } from '../../constants/workout-limits';
 import { randomUuidV4 } from '../../lib/client-id';
 import { volumeKg } from '../../lib/exercise-format';
+import { compareWithLastTime, type ComparableSet, type OverloadComparison } from '../../lib/progressive-overload';
+import { OverloadResult } from '../../constants/enums';
 import type { LastSets, LibraryExercise, LogWorkoutSessionInput, LoggedSet } from '../../types';
 
 /** Bump when the stored shape changes; a stored workout with another version is discarded. */
@@ -71,6 +73,8 @@ export interface ActiveWorkout {
   unmatchedNames: string[];
   rest: RestState | null;
   finish: FinishState | null;
+  /** Library exercises that already got the "beat last time" celebration in this workout, so it shows once. */
+  celebratedExerciseIds: string[];
 }
 
 /** An exercise to start the workout with. */
@@ -129,6 +133,7 @@ export function createWorkout(params: {
     unmatchedNames: params.unmatchedNames ?? [],
     rest: null,
     finish: null,
+    celebratedExerciseIds: [],
   };
 }
 
@@ -155,6 +160,7 @@ export type ActiveWorkoutAction =
   | { type: 'skipRest' }
   /** The countdown ran out on its own. Not activity, so it doesn't hold off the stale-workout check. */
   | { type: 'expireRest' }
+  | { type: 'markCelebrated'; exerciseId: string }
   | { type: 'finish'; finish: FinishState }
   | { type: 'resume' }
   /** The saved workout it came from was deleted; save the session without linking it. */
@@ -283,6 +289,10 @@ function applyAction(workout: ActiveWorkout, action: ActiveWorkoutAction, at: st
     case 'skipRest':
     case 'expireRest':
       return { ...workout, rest: null };
+    case 'markCelebrated':
+      return workout.celebratedExerciseIds.includes(action.exerciseId)
+        ? workout
+        : { ...workout, celebratedExerciseIds: [...workout.celebratedExerciseIds, action.exerciseId] };
     case 'dismissUnmatched':
       return { ...workout, unmatchedNames: [] };
     case 'finish':
@@ -471,4 +481,33 @@ export function workoutTotals(workout: ActiveWorkout) {
   const sets = saved.flat();
   const volume = volumeKg(sets.map(({ amount, weightKg }) => ({ reps: 'reps' in amount ? amount.reps : null, weightKg })));
   return { exercises: saved.length, sets: sets.length, volumeKg: volume };
+}
+
+/**
+ * The sets an exercise would be saved with, across every entry of it in the workout: the API compares an exercise
+ * done twice in one session as one.
+ */
+export function comparableSets(workout: ActiveWorkout, exerciseId: string): ComparableSet[] {
+  return workout.exercises
+    .filter((e) => e.exercise.id === exerciseId)
+    .flatMap((e) => savedSets(e))
+    .map(({ amount, weightKg }) => ({
+      reps: 'reps' in amount ? amount.reps : null,
+      durationSeconds: 'durationSeconds' in amount ? amount.durationSeconds : null,
+      weightKg,
+    }));
+}
+
+/**
+ * The comparison to celebrate when this exercise now beats last time and hasn't been celebrated in this workout;
+ * otherwise null (BASELINE never celebrates). Uses the mobile mirror of the API rule.
+ */
+export function celebrationFor(
+  workout: ActiveWorkout,
+  exerciseId: string,
+  lastTime: LastSets | undefined,
+): OverloadComparison | null {
+  if (!lastTime || workout.celebratedExerciseIds.includes(exerciseId)) return null;
+  const comparison = compareWithLastTime(comparableSets(workout, exerciseId), lastTime.sets);
+  return comparison.result === OverloadResult.IMPROVED ? comparison : null;
 }

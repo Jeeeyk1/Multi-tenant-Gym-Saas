@@ -79,7 +79,7 @@ describe('GetWorkoutSessionUseCase', () => {
           { setNumber: 1, reps: 10, durationSeconds: null, weightKg: 60 },
           { setNumber: 2, reps: 8, durationSeconds: null, weightKg: 62.5 },
         ],
-        progress: { exerciseId: 'bench', result: 'IMPROVED', kind: 'WEIGHT', previousValue: 60, currentValue: 62.5 },
+        progress: { exerciseId: 'bench', exercisePosition: 0, result: 'IMPROVED', kind: 'WEIGHT', previousValue: 60, currentValue: 62.5 },
       },
       {
         exercise: expect.objectContaining({ id: 'pushups' }),

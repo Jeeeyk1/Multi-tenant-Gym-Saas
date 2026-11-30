@@ -17,6 +17,7 @@ import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { useMyProfile } from '../../hooks/members';
 import { useLastSets } from '../../hooks/workouts';
 import { haptic } from '../../lib/haptics';
+import { formatOverloadGain } from '../../lib/exercise-format';
 import { setWorkoutScreenFocused } from '../../lib/rest-timer-notification';
 import type { WeightUnit } from '../../lib/units';
 import { Text } from '../../components/Text';
@@ -26,10 +27,13 @@ import { ActiveExerciseCard } from '../../components/workout/ActiveExerciseCard'
 import { ExerciseOptionsSheet } from '../../components/workout/ExerciseOptionsSheet';
 import { ExercisePicker } from '../../components/workout/ExercisePicker';
 import { RestTimerBar } from '../../components/workout/RestTimerBar';
+import { OverloadCelebration, type Celebration } from '../../components/workout/OverloadCelebration';
 import { RoutineDragHandle } from '../../components/workout/RoutineExerciseRow';
 import { SortableList, useSortableScroll } from '../../components/workout/SortableList';
 import { WorkoutSummary } from '../../components/workout/WorkoutSummary';
 import {
+  activeWorkoutReducer,
+  celebrationFor,
   currentExerciseKey,
   doneSetCount,
   finishedWeightCount,
@@ -38,6 +42,7 @@ import {
   workoutTitle,
   workoutTotals,
   type ActiveExercise,
+  type ActiveWorkout,
   type SetPatch,
 } from '../../components/workout/active-workout';
 import type { LibraryExercise } from '../../types';
@@ -77,6 +82,13 @@ export default function ActiveWorkoutScreen() {
   useEffect(() => {
     workoutRef.current = workout;
   }, [workout]);
+  // Read by the tick handler (kept stable for the memoised cards) when checking for a celebration.
+  const lastTimeRef = useRef({ lastSets, unit });
+  useEffect(() => {
+    lastTimeRef.current = { lastSets, unit };
+  }, [lastSets, unit]);
+  const [celebration, setCelebration] = useState<Celebration | null>(null);
+  const dismissCelebration = useCallback(() => setCelebration(null), []);
 
   // While this screen is showing, the rest bar is the alert, so the rest banner is hidden here only.
   useFocusEffect(
@@ -90,19 +102,36 @@ export default function ActiveWorkoutScreen() {
     }, []),
   );
 
-  // C9 compares the exercise with last time here (progressive overload).
   const handleExerciseCompleted = useCallback((exercise: ActiveExercise) => {
     AccessibilityInfo.announceForAccessibility(`${exercise.exercise.name} done`);
   }, []);
 
+  // On every tick, check whether this exercise now beats last time (the mobile mirror of the API rule). It
+  // celebrates once per exercise per workout; the list of celebrated exercises is kept with the stored workout.
+  const checkCelebration = useCallback(
+    (next: ActiveWorkout, exercise: ActiveExercise) => {
+      const { lastSets: history, unit: weightUnit } = lastTimeRef.current;
+      const win = celebrationFor(next, exercise.exercise.id, history?.get(exercise.exercise.id));
+      if (!win) return;
+      dispatch({ type: 'markCelebrated', exerciseId: exercise.exercise.id });
+      setCelebration({ exerciseName: exercise.exercise.name, gain: formatOverloadGain(win, weightUnit) });
+    },
+    [dispatch],
+  );
+
   const handleCompleteSet = useCallback(
     (exerciseKey: string, setKey: string, fill: SetPatch) => {
+      const current = workoutRef.current;
+      const action = { type: 'completeSet', exerciseKey, setKey, fill } as const;
       haptic.success();
-      dispatch({ type: 'completeSet', exerciseKey, setKey, fill });
-      const exercise = workoutRef.current?.exercises.find((e) => e.key === exerciseKey);
-      if (exercise && exercise.sets.every((s) => s.key === setKey || s.done)) handleExerciseCompleted(exercise);
+      dispatch(action);
+      const exercise = current?.exercises.find((e) => e.key === exerciseKey);
+      if (!current || !exercise) return;
+      // The reducer is pure, so this is the state the dispatch above produces.
+      checkCelebration(activeWorkoutReducer(current, action), exercise);
+      if (exercise.sets.every((s) => s.key === setKey || s.done)) handleExerciseCompleted(exercise);
     },
-    [dispatch, handleExerciseCompleted],
+    [dispatch, checkCelebration, handleExerciseCompleted],
   );
   const handleUncompleteSet = useCallback(
     (exerciseKey: string, setKey: string) => dispatch({ type: 'uncompleteSet', exerciseKey, setKey }),
@@ -232,6 +261,7 @@ export default function ActiveWorkoutScreen() {
           <WorkoutSummary
             stats={completed}
             unit={unit}
+            progress={completed.progress}
             state={{
               status: 'saved',
               onDone: () => {
@@ -500,6 +530,8 @@ export default function ActiveWorkoutScreen() {
           </PressableScale>
         </View>
       </Sheet>
+
+      {celebration ? <OverloadCelebration celebration={celebration} onDismiss={dismissCelebration} /> : null}
     </View>
   );
 }

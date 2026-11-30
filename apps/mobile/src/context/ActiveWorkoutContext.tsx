@@ -8,6 +8,7 @@ import { useWorkout } from './WorkoutContext';
 import { useLogWorkoutSession } from '../hooks/workouts';
 import { healthKitService } from '../services/healthkit.service';
 import type { ApiErrorFields } from '../services/api';
+import type { ExerciseProgress } from '../types';
 import { RoutineErrorCode } from '../constants/enums';
 import { STALE_WORKOUT_HOURS, STALE_WORKOUT_MAX_HOURS } from '../constants/workout-limits';
 import { formatApiError, isRetryableError } from '../lib/format-error';
@@ -64,6 +65,8 @@ export interface CompletedWorkout {
   volumeKg: number;
   caloriesBurned: number | null;
   avgHeartRate: number | null;
+  /** The API's comparison for each exercise (authoritative), with the exercise's name for display. */
+  progress: (ExerciseProgress & { exerciseName: string })[];
 }
 
 /** `finishing`: reading HealthKit and saving. The screen locks editing and Discard meanwhile. */
@@ -231,6 +234,10 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
           volumeKg: totals.volumeKg,
           caloriesBurned: finished.finish.caloriesBurned,
           avgHeartRate: finished.finish.avgHeartRate,
+          progress: (saved.progress ?? []).map((p) => ({
+            ...p,
+            exerciseName: finished.exercises.find((e) => e.exercise.id === p.exerciseId)?.exercise.name ?? 'Exercise',
+          })),
         });
         replace(null);
         setSaveStatus('idle');
@@ -346,7 +353,8 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
         if (cancelled) return;
         const parsed: unknown = raw ? JSON.parse(raw) : null;
         if (parsed && !isStoredWorkout(parsed, userId)) AsyncStorage.removeItem(storageKey(userId)).catch(() => {});
-        const stored = isStoredWorkout(parsed, userId) ? parsed : null;
+        // Workouts stored before celebrations were tracked have no list yet.
+        const stored = isStoredWorkout(parsed, userId) ? { ...parsed, celebratedExerciseIds: parsed.celebratedExerciseIds ?? [] } : null;
         const restored = stored && withExpiredRestCleared(stored, Date.now());
         replaceForRestore(restored);
         setRestoredFor(userId);

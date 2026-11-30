@@ -1,3 +1,4 @@
+import { OverloadKind } from '../constants/enums';
 import { enumLabel } from './enum-label';
 import { formatWeight, type WeightUnit } from './units';
 import type { LibraryExercise, LoggedSet, WorkoutRoutine } from '../types';
@@ -66,4 +67,27 @@ export function volumeKg(sets: { reps: number | null; weightKg: number | null }[
 export function loggedTotals(exercises: { sets: LoggedSet[] }[]): { exercises: number; sets: number; volumeKg: number } {
   const sets = exercises.flatMap((e) => e.sets);
   return { exercises: exercises.length, sets: sets.length, volumeKg: volumeKg(sets) };
+}
+
+/**
+ * What improved, in the member's unit: "New best: 62.5 kg", "+40 kg volume", "+2 reps", "+15 s". Used by the
+ * celebration, the summary and history. Null when there's nothing to say (no kind or values).
+ */
+export function formatOverloadGain(
+  progress: { kind: OverloadKind | null; previousValue: number | null; currentValue: number | null },
+  unit: WeightUnit,
+): string | null {
+  const { kind, previousValue, currentValue } = progress;
+  if (kind === null || previousValue === null || currentValue === null) return null;
+  const gain = currentValue - previousValue;
+  switch (kind) {
+    case OverloadKind.WEIGHT:
+      return `New best: ${formatWeight(currentValue, unit)} ${unit}`;
+    case OverloadKind.VOLUME:
+      return `+${formatWeight(gain, unit)} ${unit} volume`;
+    case OverloadKind.REPS:
+      return `+${Math.round(gain)} ${Math.round(gain) === 1 ? 'rep' : 'reps'}`;
+    case OverloadKind.DURATION:
+      return `+${Math.round(gain)} s`;
+  }
 }

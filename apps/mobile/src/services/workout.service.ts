@@ -4,6 +4,7 @@ import type {
   LogWorkoutSessionInput,
   LoggedWorkoutSession,
   SaveWorkoutRoutineInput,
+  WorkoutCalendar,
   WorkoutRoutine,
   WorkoutSessionDetail,
   WorkoutSessionsPage,
@@ -25,6 +26,10 @@ export const workoutService = {
 
   getSession: (gymId: string, sessionId: string) =>
     api.get<WorkoutSessionDetail>(`/gyms/${gymId}/workout-sessions/${sessionId}`),
+
+  /** The member's training days in a month (YYYY-MM, gym timezone). */
+  getCalendar: (gymId: string, month: string) =>
+    api.get<WorkoutCalendar>(`/gyms/${gymId}/workout-sessions/calendar?month=${month}`),
 
   getSummary: (gymId: string) => api.get<WorkoutSummary>(`/gyms/${gymId}/workout-sessions/summary`),
 

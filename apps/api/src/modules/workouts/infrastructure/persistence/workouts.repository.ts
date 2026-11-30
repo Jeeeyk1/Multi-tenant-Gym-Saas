@@ -75,6 +75,15 @@ const ROUTINE_SELECT = {
   },
 } satisfies Prisma.WorkoutRoutineSelect;
 
+export interface CalendarDayRow {
+  date: string;
+  sessions: number;
+  minutes: number;
+  improvedExercises: number;
+  /** startedAt is an ISO string (from json_agg). */
+  sessionList: { id: string; workoutType: string; startedAt: string; durationMinutes: number }[];
+}
+
 export type SetRow = Prisma.WorkoutSetGetPayload<{ select: typeof SET_SELECT }>;
 export type ResultRow = Prisma.WorkoutExerciseResultGetPayload<{ select: typeof RESULT_SELECT }>;
 export type RoutineRow = Prisma.WorkoutRoutineGetPayload<{ select: typeof ROUTINE_SELECT }>;
@@ -230,20 +239,29 @@ export class WorkoutsRepository {
   }
 
   /**
-   * Per local day (YYYY-MM-DD in `timeZone`) of `month`: sessions started, minutes trained, and exercises that beat
-   * last time. Days without a session are absent.
+   * Per local day (YYYY-MM-DD in `timeZone`) of `month`: sessions started, minutes trained, exercises that beat
+   * last time, and the day's sessions (oldest first) so a client can list them without knowing the gym's timezone.
+   * Days without a session are absent.
    */
   summarizeSessionsByDay(
     memberId: string,
     month: string,
     timeZone: string,
-  ): Promise<{ date: string; sessions: number; minutes: number; improvedExercises: number }[]> {
+  ): Promise<CalendarDayRow[]> {
     const { start, end } = localMonthBoundsSql(month, timeZone);
     return this.prisma.$queryRaw`
       SELECT to_char(s.started_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS "date",
              COUNT(*)::int                                               AS "sessions",
              COALESCE(SUM(s.duration_minutes), 0)::int                   AS "minutes",
-             COALESCE(SUM(r.improved), 0)::int                           AS "improvedExercises"
+             COALESCE(SUM(r.improved), 0)::int                           AS "improvedExercises",
+             json_agg(
+               json_build_object(
+                 'id', s.id,
+                 'workoutType', s.workout_type,
+                 'startedAt', s.started_at,
+                 'durationMinutes', s.duration_minutes
+               ) ORDER BY s.started_at
+             )                                                           AS "sessionList"
       FROM workout_sessions s
       LEFT JOIN (
         -- performed_at is the session's start, so this reads only the month's results.

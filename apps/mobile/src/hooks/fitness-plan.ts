@@ -14,6 +14,9 @@ export const fitnessPlanKeys = {
     [...fitnessPlanKeys.all, 'daily', gymId, memberId, date ?? 'today'] as const,
   weights: (gymId: string | undefined, memberId: string | undefined) =>
     [...fitnessPlanKeys.all, 'weights', gymId, memberId] as const,
+  allCalendars: () => [...fitnessPlanKeys.all, 'nutrition-calendar'] as const,
+  calendar: (gymId: string | undefined, memberId: string | undefined, month: string) =>
+    [...fitnessPlanKeys.allCalendars(), { gymId, memberId, month }] as const,
 };
 
 function useIds() {
@@ -66,6 +69,16 @@ export function useDailyNutrition(date?: string) {
   return useQuery({
     queryKey: fitnessPlanKeys.daily(gymId, memberId, date),
     queryFn: () => fitnessPlanService.getDailyNutrition(gymId!, memberId!, date),
+    enabled: Boolean(gymId && memberId),
+  });
+}
+
+/** One month (YYYY-MM, gym timezone) of logged days against their targets, for the progress calendar. */
+export function useNutritionCalendar(month: string) {
+  const { gymId, memberId } = useIds();
+  return useQuery({
+    queryKey: fitnessPlanKeys.calendar(gymId, memberId, month),
+    queryFn: () => fitnessPlanService.getNutritionCalendar(gymId!, memberId!, month),
     enabled: Boolean(gymId && memberId),
   });
 }

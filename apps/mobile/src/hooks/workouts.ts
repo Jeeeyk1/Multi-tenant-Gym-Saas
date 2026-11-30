@@ -33,6 +33,8 @@ export const workoutKeys = {
     [...workoutKeys.all, 'session', { gymId, sessionId }] as const,
   summary: (gymId: string | undefined) => [...workoutKeys.all, 'summary', gymId] as const,
   routines: (gymId: string | undefined) => [...workoutKeys.all, 'routines', gymId] as const,
+  allCalendars: () => [...workoutKeys.all, 'calendar'] as const,
+  calendar: (gymId: string | undefined, month: string) => [...workoutKeys.allCalendars(), { gymId, month }] as const,
   allLastSets: () => [...workoutKeys.all, 'last-sets'] as const,
   lastSets: (gymId: string | undefined, exerciseIds: string[]) =>
     [...workoutKeys.allLastSets(), { gymId, exerciseIds }] as const,
@@ -104,7 +106,20 @@ export function useLogWorkoutSession() {
       queryClient.invalidateQueries({ queryKey: workoutKeys.allSessions() });
       queryClient.invalidateQueries({ queryKey: workoutKeys.summary(gymId) });
       queryClient.invalidateQueries({ queryKey: workoutKeys.allLastSets() });
+      // Every cached month: a session can be saved late, after its month has passed.
+      queryClient.invalidateQueries({ queryKey: workoutKeys.allCalendars() });
     },
+  });
+}
+
+/** One month (YYYY-MM, gym timezone) of training days, for the progress calendar. */
+export function useWorkoutCalendar(month: string) {
+  const { user } = useAuth();
+  const gymId = user?.gymId;
+  return useQuery({
+    queryKey: workoutKeys.calendar(gymId, month),
+    queryFn: () => workoutService.getCalendar(gymId!, month),
+    enabled: Boolean(gymId),
   });
 }
 

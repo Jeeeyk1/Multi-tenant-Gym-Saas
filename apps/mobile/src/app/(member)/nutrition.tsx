@@ -16,24 +16,8 @@ import { EditMealSheet } from '../../components/nutrition/EditMealSheet';
 import { FOOD_LOG_EDIT_WINDOW_DAYS } from '../../constants/nutrition-limits';
 import type { FoodLog } from '../../types';
 import { formatApiError } from '../../lib/format-error';
+import { dayLabel, isIsoDate, shiftDate } from '../../lib/calendar-dates';
 import { useReduceMotion } from '../../components/onboarding/use-reduce-motion';
-
-function shiftDate(isoDate: string, days: number): string {
-  const [y, m, d] = isoDate.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
-}
-
-function dayLabel(date: string, today: string): string {
-  if (date === today) return 'Today';
-  if (date === shiftDate(today, -1)) return 'Yesterday';
-  const [y, m, d] = date.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  });
-}
 
 /** A short confirmation that slides in after logging, then fades away. */
 function useToast() {
@@ -69,13 +53,14 @@ export default function NutritionScreen() {
   const { theme } = useTheme();
   const C = theme.colors;
 
+  // Home's "Log a meal" opens this screen with ?add=1 to go straight to the add sheet; the calendar opens it on a
+  // day with ?date=YYYY-MM-DD.
+  const params = useLocalSearchParams<{ add?: string; date?: string }>();
   // `undefined` = today in the gym's timezone; the API tells us which date that is.
-  const [date, setDate] = useState<string | undefined>(undefined);
+  const [date, setDate] = useState<string | undefined>(isIsoDate(params.date) ? params.date : undefined);
   const dailyQ = useDailyNutrition(date);
-  const [todayDate, setTodayDate] = useState<string | undefined>(undefined);
-  useEffect(() => {
-    if (date === undefined && dailyQ.data?.date) setTodayDate(dailyQ.data.date);
-  }, [date, dailyQ.data?.date]);
+  // Today's query is the same request as the one above when showing today.
+  const todayDate = useDailyNutrition().data?.date;
   const shownDate = date ?? dailyQ.data?.date;
   const isToday = shownDate !== undefined && shownDate === todayDate;
   // UX only: the API enforces the window. Older days can still be viewed, read-only. False until both dates are
@@ -89,8 +74,6 @@ export default function NutritionScreen() {
   const inlineLabel = shownLabel === 'Yesterday' ? 'yesterday' : shownLabel;
 
   const logsQ = useFoodLogs(shownDate);
-  // Home's "Log a meal" opens this screen with ?add=1 to go straight to the add sheet.
-  const params = useLocalSearchParams<{ add?: string }>();
   const [sheet, setSheet] = useState<'add' | 'idea' | null>(params.add ? 'add' : null);
   const [editing, setEditing] = useState<FoodLog | null>(null);
   const toast = useToast();
@@ -105,6 +88,14 @@ export default function NutritionScreen() {
           <Text variant="h2" style={{ color: C.text, flex: 1 }}>
             Nutrition
           </Text>
+          <Pressable
+            onPress={() => router.push('/(member)/calendar?tab=nutrition')}
+            accessibilityRole="button"
+            accessibilityLabel="Progress calendar"
+            hitSlop={10}
+          >
+            <Ionicons name="calendar-outline" size={24} color={C.text} />
+          </Pressable>
         </View>
 
         {shownDate && todayDate && (

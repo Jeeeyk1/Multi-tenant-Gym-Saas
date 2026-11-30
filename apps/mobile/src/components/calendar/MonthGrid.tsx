@@ -1,0 +1,161 @@
+import React, { useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useTheme, type GymTheme } from '../../context/ThemeContext';
+import { FONT, RADIUS, SPACING } from '../../constants/theme';
+import { WEEKDAY_LABELS, dayOfMonth, monthWeeks, spokenDate } from '../../lib/calendar-dates';
+import type { DayMark, DayTone } from '../../lib/progress-calendar';
+import { Text } from '../Text';
+import { PressableScale, Skeleton } from '../ui';
+
+interface MonthGridProps {
+  month: string;
+  /** Today in the gym's timezone (YYYY-MM-DD); highlighted, and later days can't be opened. */
+  today: string | undefined;
+  marks: Map<string, DayMark>;
+  /** Called for a day that has something on it. */
+  onPressDay: (date: string) => void;
+}
+
+/** A month as Monday-first weeks. Days with nothing logged stay plain, never "missed". */
+export function MonthGrid({ month, today, marks, onPressDay }: MonthGridProps) {
+  const { theme } = useTheme();
+  const styles = useMemo(() => makeStyles(theme), [theme]);
+  const weeks = useMemo(() => monthWeeks(month), [month]);
+
+  return (
+    <View style={styles.grid}>
+      <WeekdayRow styles={styles} />
+      {weeks.map((week, w) => (
+        <View key={w} style={styles.week}>
+          {week.map((date, d) =>
+            date ? (
+              <DayCell
+                key={date}
+                date={date}
+                mark={marks.get(date)}
+                isToday={date === today}
+                isFuture={today !== undefined && date > today}
+                onPress={onPressDay}
+                styles={styles}
+              />
+            ) : (
+              <View key={`empty-${d}`} style={styles.cell} />
+            ),
+          )}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Placeholder with the grid's shape while a month loads. */
+export function MonthGridSkeleton() {
+  const { theme } = useTheme();
+  const styles = useMemo(() => makeStyles(theme), [theme]);
+  return (
+    <View style={styles.grid}>
+      <WeekdayRow styles={styles} />
+      {Array.from({ length: 5 }, (_, w) => (
+        <View key={w} style={styles.week}>
+          {WEEKDAY_LABELS.map((label) => (
+            <View key={label} style={styles.cell}>
+              <Skeleton height={36} width={36} radius={RADIUS.lg} />
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function WeekdayRow({ styles }: { styles: ReturnType<typeof makeStyles> }) {
+  return (
+    <View style={styles.week} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      {WEEKDAY_LABELS.map((label) => (
+        <Text key={label} variant="caption" style={styles.weekday}>
+          {label.charAt(0)}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+interface DayCellProps {
+  date: string;
+  mark: DayMark | undefined;
+  isToday: boolean;
+  isFuture: boolean;
+  onPress: (date: string) => void;
+  styles: ReturnType<typeof makeStyles>;
+}
+
+function DayCell({ date, mark, isToday, isFuture, onPress, styles }: DayCellProps) {
+  const { theme } = useTheme();
+  const C = theme.colors;
+  const tones: Record<DayTone, { bg: string; fg: string }> = {
+    good: { bg: C.successBg, fg: C.success },
+    almost: { bg: C.warningBg, fg: C.warning },
+    off: { bg: C.errorBg, fg: C.error },
+    neutral: { bg: C.surface, fg: C.text },
+    active: { bg: theme.primaryMuted, fg: C.text },
+  };
+  const tone = mark ? tones[mark.tone] : null;
+  const label = [spokenDate(date), isToday ? 'today' : null, mark?.label ?? null].filter(Boolean).join(', ');
+
+  const body = (
+    <View
+      style={[
+        styles.day,
+        tone && { backgroundColor: tone.bg },
+        isToday && { borderColor: theme.primary, borderWidth: 2 },
+        isFuture && styles.future,
+      ]}
+    >
+      <Text style={[styles.dayNumber, { color: tone?.fg ?? C.textSecondary }]}>{dayOfMonth(date)}</Text>
+      {mark?.marker === 'dot' ? <View style={[styles.dot, { backgroundColor: C.textMuted }]} /> : null}
+      {mark?.marker === 'improved' ? <Ionicons name="trending-up" size={11} color={C.success} /> : null}
+    </View>
+  );
+
+  if (!mark || isFuture) {
+    return (
+      <View style={styles.cell} accessible accessibilityLabel={label}>
+        {body}
+      </View>
+    );
+  }
+  return (
+    <PressableScale
+      style={styles.cell}
+      onPress={() => onPress(date)}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+    >
+      {body}
+    </PressableScale>
+  );
+}
+
+function makeStyles(theme: GymTheme) {
+  const C = theme.colors;
+  return StyleSheet.create({
+    grid: { gap: SPACING.xs },
+    week: { flexDirection: 'row' },
+    weekday: { flex: 1, textAlign: 'center', color: C.textMuted, ...FONT.semibold },
+    cell: { flex: 1, aspectRatio: 1, maxHeight: 56, alignItems: 'center', justifyContent: 'center', padding: 2 },
+    day: {
+      width: '100%',
+      height: '100%',
+      minHeight: 40,
+      borderRadius: RADIUS.lg,
+      borderWidth: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 1,
+    },
+    future: { opacity: 0.35 },
+    dayNumber: { fontSize: 14, ...FONT.semibold, fontVariant: ['tabular-nums'] },
+    dot: { width: 5, height: 5, borderRadius: 3 },
+  });
+}

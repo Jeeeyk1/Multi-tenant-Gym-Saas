@@ -1,0 +1,266 @@
+import React, { useMemo, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTheme, type GymTheme } from '../../context/ThemeContext';
+import { FONT, RADIUS, SPACING } from '../../constants/theme';
+import { useDailyNutrition, useNutritionCalendar } from '../../hooks/fitness-plan';
+import { useWorkoutCalendar } from '../../hooks/workouts';
+import { monthLabel, monthOf, shiftMonth } from '../../lib/calendar-dates';
+import { nutritionMarks, nutritionSummary, workoutMarks, workoutSummary } from '../../lib/progress-calendar';
+import { usePullToRefresh } from '../../lib/use-pull-to-refresh';
+import { Text } from '../../components/Text';
+import { EmptyState, PressableScale, ScreenHeader } from '../../components/ui';
+import { DaySessionsSheet } from '../../components/calendar/DaySessionsSheet';
+import { MonthGrid, MonthGridSkeleton } from '../../components/calendar/MonthGrid';
+
+type Tab = 'nutrition' | 'workouts';
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'nutrition', label: 'Nutrition' },
+  { id: 'workouts', label: 'Workouts' },
+];
+
+/** This device's date, only until the API has said what today is in the gym's timezone. */
+function deviceToday(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Progress calendar: logged nutrition days coloured by how they went, and training days. Days with nothing logged
+ * stay plain. Opened from Train (?tab=workouts) and the nutrition screen (?tab=nutrition).
+ */
+export default function CalendarScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { theme } = useTheme();
+  const C = theme.colors;
+  const styles = useMemo(() => makeStyles(theme), [theme]);
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<Tab>(params.tab === 'workouts' ? 'workouts' : 'nutrition');
+
+  // Today in the gym's timezone comes from the API (the same query the nutrition screen and Home use).
+  const today = useDailyNutrition().data?.date ?? deviceToday();
+  const currentMonth = monthOf(today);
+  const [pickedMonth, setPickedMonth] = useState<string | null>(null);
+  const month = pickedMonth ?? currentMonth;
+  const isCurrentMonth = month >= currentMonth;
+  const [dayOpen, setDayOpen] = useState<string | null>(null);
+
+  const nutritionQ = useNutritionCalendar(month);
+  const workoutQ = useWorkoutCalendar(month);
+  const activeQ = tab === 'nutrition' ? nutritionQ : workoutQ;
+  const { refreshing, onRefresh } = usePullToRefresh(() => activeQ.refetch());
+
+  const nutritionDays = useMemo(() => nutritionQ.data?.days ?? [], [nutritionQ.data]);
+  const workoutDays = useMemo(() => workoutQ.data?.days ?? [], [workoutQ.data]);
+  const marks = useMemo(
+    () => (tab === 'nutrition' ? nutritionMarks(nutritionDays) : workoutMarks(workoutDays)),
+    [tab, nutritionDays, workoutDays],
+  );
+
+  const goMonth = (delta: number) => {
+    const next = shiftMonth(month, delta);
+    setPickedMonth(next >= currentMonth ? null : next);
+  };
+
+  const openDay = (date: string) => {
+    if (tab === 'nutrition') router.push(`/(member)/nutrition?date=${date}`);
+    else setDayOpen(date);
+  };
+
+  return (
+    <View style={styles.container}>
+      <ScreenHeader title="Progress calendar" onBack={() => router.back()} />
+
+      <View style={styles.tabs} accessibilityRole="tablist">
+        {TABS.map((t) => {
+          const selected = t.id === tab;
+          return (
+            <PressableScale
+              key={t.id}
+              onPress={() => setTab(t.id)}
+              style={[styles.tab, selected && { backgroundColor: C.surface, borderColor: C.border }]}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              accessibilityLabel={t.label}
+            >
+              <Text style={[styles.tabText, { color: selected ? C.text : C.textMuted }]}>{t.label}</Text>
+            </PressableScale>
+          );
+        })}
+      </View>
+
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + SPACING.xl }]}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.monthRow}>
+          <PressableScale
+            onPress={() => goMonth(-1)}
+            style={styles.monthButton}
+            accessibilityRole="button"
+            accessibilityLabel="Previous month"
+          >
+            <Ionicons name="chevron-back" size={22} color={C.text} />
+          </PressableScale>
+          <Text variant="h3" style={{ color: C.text }} accessibilityRole="header">
+            {monthLabel(month)}
+          </Text>
+          <PressableScale
+            onPress={() => goMonth(1)}
+            disabled={isCurrentMonth}
+            style={[styles.monthButton, isCurrentMonth && styles.dimmed]}
+            accessibilityRole="button"
+            accessibilityLabel="Next month"
+            accessibilityState={{ disabled: isCurrentMonth }}
+          >
+            <Ionicons name="chevron-forward" size={22} color={C.text} />
+          </PressableScale>
+        </View>
+
+        <View style={styles.card}>
+          {activeQ.isLoading ? (
+            <MonthGridSkeleton />
+          ) : activeQ.isError ? (
+            <EmptyState
+              icon="cloud-offline-outline"
+              tone="error"
+              title="Couldn't load this month"
+              message="Check your connection and try again."
+              action={{ label: 'Try again', onPress: () => activeQ.refetch() }}
+            />
+          ) : (
+            <Animated.View key={`${tab}-${month}`} entering={FadeIn.duration(180)}>
+              <MonthGrid month={month} today={today} marks={marks} onPressDay={openDay} />
+            </Animated.View>
+          )}
+        </View>
+
+        {!activeQ.isLoading && !activeQ.isError ? (
+          tab === 'nutrition' ? (
+            <NutritionFooter days={nutritionDays} styles={styles} />
+          ) : (
+            <WorkoutFooter days={workoutDays} styles={styles} />
+          )
+        ) : null}
+      </ScrollView>
+
+      <DaySessionsSheet
+        day={workoutDays.find((d) => d.date === dayOpen) ?? null}
+        onClose={() => setDayOpen(null)}
+        onOpenSession={(id) => {
+          setDayOpen(null);
+          router.push(`/(member)/workout-history/${id}`);
+        }}
+      />
+    </View>
+  );
+}
+
+type Styles = ReturnType<typeof makeStyles>;
+
+function Swatch({ color, border, label, styles }: { color: string; border?: string; label: string; styles: Styles }) {
+  const { theme } = useTheme();
+  return (
+    <View style={styles.legendItem}>
+      <View style={[styles.swatch, { backgroundColor: color, borderColor: border ?? color }]} />
+      <Text variant="caption" style={{ color: theme.colors.textSecondary }}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+function NutritionFooter({ days, styles }: { days: Parameters<typeof nutritionSummary>[0]; styles: Styles }) {
+  const { theme } = useTheme();
+  const C = theme.colors;
+  const { logged, onTarget } = nutritionSummary(days);
+  return (
+    <View style={styles.footer}>
+      <Text variant="bodyMed" style={{ color: C.text }}>
+        {logged === 0 ? 'No meals logged this month' : `On target ${onTarget} of ${logged} logged ${logged === 1 ? 'day' : 'days'}`}
+      </Text>
+      <View style={styles.legend} accessible accessibilityLabel="Legend: on target, almost, off target, logged without a target">
+        <Swatch color={C.successBg} border={C.success} label="On target" styles={styles} />
+        <Swatch color={C.warningBg} border={C.warning} label="Almost" styles={styles} />
+        <Swatch color={C.errorBg} border={C.error} label="Off target" styles={styles} />
+        <View style={styles.legendItem}>
+          <View style={[styles.legendDot, { backgroundColor: C.textMuted }]} />
+          <Text variant="caption" style={{ color: C.textSecondary }}>
+            Logged, no target
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function WorkoutFooter({ days, styles }: { days: Parameters<typeof workoutSummary>[0]; styles: Styles }) {
+  const { theme } = useTheme();
+  const C = theme.colors;
+  const { sessions, minutes } = workoutSummary(days);
+  return (
+    <View style={styles.footer}>
+      <Text variant="bodyMed" style={{ color: C.text }}>
+        {sessions === 0
+          ? 'No workouts this month'
+          : `${sessions} ${sessions === 1 ? 'workout' : 'workouts'} · ${minutes} min`}
+      </Text>
+      <View style={styles.legend} accessible accessibilityLabel="Legend: trained, beat last time">
+        <Swatch color={theme.primaryMuted} label="Trained" styles={styles} />
+        <View style={styles.legendItem}>
+          <Ionicons name="trending-up" size={14} color={C.success} />
+          <Text variant="caption" style={{ color: C.textSecondary }}>
+            Beat last time
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function makeStyles(theme: GymTheme) {
+  const C = theme.colors;
+  return StyleSheet.create({
+    container: { flex: 1, backgroundColor: C.background },
+    tabs: {
+      flexDirection: 'row',
+      gap: SPACING.xs,
+      marginHorizontal: SPACING.md,
+      marginBottom: SPACING.md,
+      padding: SPACING.xs,
+      borderRadius: RADIUS.xl,
+      backgroundColor: C.border,
+    },
+    tab: {
+      flex: 1,
+      height: 40,
+      borderRadius: RADIUS.lg,
+      borderWidth: 1,
+      borderColor: 'transparent',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tabText: { fontSize: 14, ...FONT.semibold },
+    content: { paddingHorizontal: SPACING.md, gap: SPACING.md },
+    monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    monthButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+    dimmed: { opacity: 0.3 },
+    card: {
+      padding: SPACING.sm,
+      borderRadius: RADIUS.xl,
+      borderWidth: 1,
+      borderColor: C.border,
+      backgroundColor: C.surface,
+    },
+    footer: { gap: SPACING.sm },
+    legend: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
+    legendItem: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
+    swatch: { width: 14, height: 14, borderRadius: 4, borderWidth: 1 },
+    legendDot: { width: 6, height: 6, borderRadius: 3, marginHorizontal: 4 },
+  });
+}

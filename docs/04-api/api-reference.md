@@ -938,8 +938,10 @@ saved overload result (see POST above), or null for sessions saved before progre
 
 #### GET /gyms/:gymId/workout-sessions/calendar?month=YYYY-MM
 The caller's training days in a month (gym timezone), for the progress calendar:
-`{ month, days: [{ date, sessions, minutes, improvedExercises }] }`. Days without a session are left out.
-`improvedExercises` counts exercises that beat last time (progressive overload).
+`{ month, days: [{ date, sessions, minutes, improvedExercises, sessionList: [{ id, workoutType, startedAt,
+durationMinutes }] }] }`. Days without a session are left out. `improvedExercises` counts exercises that beat last
+time (progressive overload). `sessionList` is the day's sessions, oldest first, so the app can list a day without
+knowing the gym's timezone.
 
 #### GET /gyms/:gymId/workout-sessions/last-sets?exerciseIds=a,b
 What the caller did last time for each exercise (up to 30 ids), to pre-fill reps and weight:

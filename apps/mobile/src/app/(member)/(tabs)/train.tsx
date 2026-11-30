@@ -312,6 +312,20 @@ export default function TrainScreen() {
         <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
       </PressableScale>
 
+      <PressableScale
+        onPress={() => router.push('/(member)/calendar?tab=workouts')}
+        style={s.linkCard}
+        accessibilityRole="button"
+        accessibilityLabel="Progress calendar"
+      >
+        <Ionicons name="calendar-outline" size={22} color={theme.primary} />
+        <View style={{ flex: 1 }}>
+          <Text style={s.resumeTitle}>Progress calendar</Text>
+          <Text style={s.resumeSub}>Your training days and nutrition at a glance</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
+      </PressableScale>
+
       <View style={s.sectionHeader}>
         <Text style={s.sectionTitle} accessibilityRole="header">My workouts</Text>
         {routines.length > 0 && (

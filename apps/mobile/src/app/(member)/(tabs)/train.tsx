@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { View, ScrollView, Pressable, StyleSheet, RefreshControl } from 'react-native';
 import { Text } from '../../../components/Text';
@@ -9,6 +9,10 @@ import { useTheme } from '../../../context/ThemeContext';
 import { AppLoader } from '../../../components/AppLoader';
 import { Button, PressableScale, Skeleton } from '../../../components/ui';
 import { RoutineCard } from '../../../components/workout/RoutineCard';
+import { StartWorkoutSheet } from '../../../components/workout/StartWorkoutSheet';
+import { useStartWorkout } from '../../../components/workout/useStartWorkout';
+import { workoutTitle } from '../../../components/workout/active-workout';
+import { useActiveWorkout } from '../../../context/ActiveWorkoutContext';
 import { useWorkout } from '../../../context/WorkoutContext';
 import { useWorkoutRoutines, useWorkoutSessions, useWorkoutSummary } from '../../../hooks/workouts';
 import { countDayStreak } from '../../../lib/day-streak';
@@ -49,6 +53,9 @@ export default function TrainScreen() {
   const { theme } = useTheme();
   const C = theme.colors;
   const { activeSession } = useWorkout();
+  const { workout: activeWorkout } = useActiveWorkout();
+  const { startRoutine } = useStartWorkout();
+  const [startOpen, setStartOpen] = useState(false);
 
   const sessionsQ = useWorkoutSessions(20);
   const summaryQ = useWorkoutSummary();
@@ -248,19 +255,24 @@ export default function TrainScreen() {
     >
       <Text style={s.pageTitle}>Train</Text>
 
-      {activeSession && (
-        <Pressable
-          style={({ pressed }) => [s.resumeCard, pressed && { opacity: 0.85 }]}
-          onPress={() => router.push('/(member)/workout')}
+      {activeSession || activeWorkout ? (
+        <PressableScale
+          style={s.resumeCard}
+          onPress={() => router.push(activeSession ? '/(member)/workout' : '/(member)/active-workout')}
+          accessibilityRole="button"
         >
           <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.success }} />
           <View style={{ flex: 1 }}>
-            <Text style={s.resumeTitle}>Workout in progress</Text>
-            <Text style={s.resumeSub}>{activeSession.workoutType} · tap to resume</Text>
+            <Text style={s.resumeTitle}>{activeWorkout?.finish ? 'Workout not saved yet' : 'Workout in progress'}</Text>
+            <Text style={s.resumeSub}>
+              {activeSession
+                ? `${activeSession.workoutType} · tap to resume`
+                : `${activeWorkout ? workoutTitle(activeWorkout) : ''} · ${activeWorkout?.finish ? 'tap to retry' : 'tap to resume'}`}
+            </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
-        </Pressable>
-      )}
+        </PressableScale>
+      ) : null}
 
       <View style={s.statsRow}>
         <View style={s.statCard}>
@@ -277,9 +289,12 @@ export default function TrainScreen() {
         </View>
       </View>
 
-      {!activeSession && (
+      {!activeSession && !activeWorkout && (
         <Pressable
-          onPress={() => router.push('/(member)/workout')}
+          onPress={() => setStartOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Start workout"
+          accessibilityHint="Choose a saved workout, today's plan, an empty workout or timer only"
           style={({ pressed }) => [s.startCardWrap, pressed && { opacity: 0.9 }]}
         >
           <LinearGradient
@@ -355,6 +370,7 @@ export default function TrainScreen() {
               key={routine.id}
               routine={routine}
               onPress={() => router.push(`/(member)/routines/${routine.id}`)}
+              onStart={() => startRoutine(routine)}
             />
           ))}
         </View>
@@ -424,6 +440,7 @@ export default function TrainScreen() {
           </View>
         </>
       )}
+      <StartWorkoutSheet visible={startOpen} onClose={() => setStartOpen(false)} />
     </ScrollView>
   );
 }

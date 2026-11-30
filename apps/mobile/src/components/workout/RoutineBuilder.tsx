@@ -18,6 +18,7 @@ import { ExercisePicker } from './ExercisePicker';
 import { RoutineDragHandle, RoutineExerciseRow } from './RoutineExerciseRow';
 import { RoutineExerciseSettingsSheet } from './RoutineExerciseSettingsSheet';
 import { SortableList, useSortableScroll } from './SortableList';
+import { useStartWorkout } from './useStartWorkout';
 import {
   draftFromRoutine,
   draftProblem,
@@ -56,6 +57,7 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
   // Set before leaving on purpose (saved or deleted), so the unsaved-changes prompt stays out of the way.
   const leavingRef = useRef(false);
   const { scroll, scrollViewProps } = useSortableScroll();
+  const { startRoutine } = useStartWorkout();
 
   const isDirty = hasChanges(draft, initial);
   const count = draft.items.length;
@@ -212,7 +214,16 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title={routine ? 'Edit workout' : 'New workout'} onBack={() => router.back()} />
+      <ScreenHeader
+        title={routine ? 'Edit workout' : 'New workout'}
+        onBack={() => router.back()}
+        right={
+          // Starting uses the saved version, so it's only offered when there's nothing unsaved.
+          routine && !isDirty && !isBusy ? (
+            <Button label="Start" icon="play" size="compact" onPress={() => startRoutine(routine)} />
+          ) : undefined
+        }
+      />
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Animated.ScrollView

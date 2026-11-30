@@ -12,7 +12,8 @@ import { useMyMember, useMyProfile } from '../../hooks/members';
 import { AiGeneratingLoader } from '../../components/AiGeneratingLoader';
 import { aiService } from '../../services/ai.service';
 import { formatApiError } from '../../lib/format-error';
-import { useToast } from '../../components/ui';
+import { Button, useToast } from '../../components/ui';
+import { useStartWorkout } from '../../components/workout/useStartWorkout';
 import { MuscleMapClip } from '../../components/workout/MuscleMapClip';
 import { ExercisePhotos } from '../../components/workout/ExercisePhotos';
 import { SPACING, FONT, RADIUS, type ColorPalette } from '../../constants/theme';
@@ -90,6 +91,7 @@ const MUSCLE_CLIP_HEIGHT = 240;
 
 function WorkoutTab({ gymId, memberId, theme }: TabProps) {
   const toast = useToast();
+  const { startAiDay, isPreparing } = useStartWorkout();
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(C, theme.onPrimary), [C, theme.onPrimary]);
   const profileQ = useMyProfile();
@@ -254,6 +256,14 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
                   )}
                 </View>
               </View>
+
+              <Button
+                label={activeDay.day === TODAY_NAME ? "Start today's workout" : `Start ${activeDay.day}'s workout`}
+                icon="play"
+                status={isPreparing ? 'loading' : 'idle'}
+                onPress={() => startAiDay(activeDay)}
+                style={{ marginBottom: SPACING.md }}
+              />
 
               {/* Exercise sections */}
               {activeDay.sections.map((section) => (

@@ -11,10 +11,12 @@ import type { WorkoutRoutine } from '../../types';
 interface RoutineCardProps {
   routine: WorkoutRoutine;
   onPress: () => void;
+  /** Shows a Start button in place of the chevron. */
+  onStart?: () => void;
 }
 
 /** A saved workout in a list: name and what it trains. Opens the builder. */
-export function RoutineCard({ routine, onPress }: RoutineCardProps) {
+export function RoutineCard({ routine, onPress, onStart }: RoutineCardProps) {
   const { theme } = useTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const summary = routineSummary(routine);
@@ -26,6 +28,11 @@ export function RoutineCard({ routine, onPress }: RoutineCardProps) {
       accessibilityRole="button"
       accessibilityLabel={`${routine.name}, ${summary}`}
       accessibilityHint="Opens the workout to edit it"
+      // The card is one element for screen readers, so its Start button is offered as an action.
+      accessibilityActions={onStart ? [{ name: 'start', label: 'Start workout' }] : undefined}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'start') onStart?.();
+      }}
     >
       <View style={[styles.icon, { backgroundColor: theme.primaryMuted }]}>
         <Ionicons name="barbell" size={20} color={theme.primary} />
@@ -38,7 +45,18 @@ export function RoutineCard({ routine, onPress }: RoutineCardProps) {
           {summary}
         </Text>
       </View>
-      <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+      {onStart ? (
+        <PressableScale
+          onPress={onStart}
+          style={[styles.start, { backgroundColor: theme.primary }]}
+          accessibilityRole="button"
+          accessibilityLabel={`Start ${routine.name}`}
+        >
+          <Ionicons name="play" size={18} color={theme.onPrimary} />
+        </PressableScale>
+      ) : (
+        <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+      )}
     </PressableScale>
   );
 }
@@ -61,5 +79,6 @@ function makeStyles(theme: GymTheme) {
     body: { flex: 1, minWidth: 0 },
     name: { fontSize: 15, color: C.text, ...FONT.semibold },
     summary: { color: C.textSecondary, marginTop: 2 },
+    start: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   });
 }

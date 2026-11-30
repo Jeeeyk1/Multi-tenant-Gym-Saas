@@ -1,5 +1,7 @@
 import { api } from './api';
 import type {
+  LastSets,
+  LogWorkoutSessionInput,
   SaveWorkoutRoutineInput,
   WorkoutRoutine,
   WorkoutSession,
@@ -8,18 +10,14 @@ import type {
 } from '../types';
 
 export const workoutService = {
-  logSession: (
-    gymId: string,
-    data: {
-      workoutType: string;
-      startedAt: string;
-      endedAt: string;
-      durationMinutes: number;
-      caloriesBurned?: number;
-      avgHeartRate?: number;
-      notes?: string;
-    },
-  ) => api.post<WorkoutSession>(`/gyms/${gymId}/workout-sessions`, data),
+  logSession: (gymId: string, data: LogWorkoutSessionInput) =>
+    api.post<WorkoutSession>(`/gyms/${gymId}/workout-sessions`, data),
+
+  /** The member's sets the last time they did each exercise. */
+  getLastSets: (gymId: string, exerciseIds: string[]) =>
+    api.get<LastSets[]>(
+      `/gyms/${gymId}/workout-sessions/last-sets?exerciseIds=${exerciseIds.map(encodeURIComponent).join(',')}`,
+    ),
 
   listSessions: (gymId: string, page = 1, limit = 20) =>
     api.get<WorkoutSessionsPage>(`/gyms/${gymId}/workout-sessions?page=${page}&limit=${limit}`),

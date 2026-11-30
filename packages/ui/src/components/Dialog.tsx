@@ -34,6 +34,8 @@ export function Dialog({ open, onClose, title, description, children, footer, si
     if (open && !el.open) {
       setClosing(false);
       el.showModal();
+    } else if (open && el.open) {
+      setClosing(false); // Reopened mid-close.
     } else if (!open && el.open) {
       setClosing(true);
       const t = setTimeout(() => {

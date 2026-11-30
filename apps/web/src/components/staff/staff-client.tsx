@@ -131,7 +131,7 @@ function StaffRow({
           destructive: true,
           confirm: {
             title: `Deactivate ${member.user.fullName}?`,
-            message: 'They will lose access to the gym.',
+            message: 'They lose access to the gym the next time their sign-in refreshes.',
             confirmLabel: 'Deactivate',
             variant: 'destructive',
           },

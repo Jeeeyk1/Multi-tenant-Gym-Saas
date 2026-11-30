@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { updateRoleSetting, type RoleSetting } from '@/lib/actions/role-settings';
 import { roleLabel } from '@/lib/roles';
 import { useToast } from '@/components/ui/toast-provider';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 
 /** The owner's switches for what Staff and Trainers may do in this gym. */
 export function TeamPermissions({ settings }: { settings: RoleSetting[] | null }) {
@@ -32,10 +33,20 @@ function SettingRow({ setting }: { setting: RoleSetting }) {
   const [enabled, setEnabled] = useState(setting.enabled);
   const [pending, setPending] = useState(false);
   const toast = useToast();
+  const confirm = useConfirm();
   const id = `role-setting-${setting.key}`;
 
   async function toggle() {
     const next = !enabled;
+    if (!next) {
+      const ok = await confirm({
+        title: `Turn off "${setting.label}"?`,
+        message: `People with the ${roleLabel(setting.role)} role lose this the next time their sign-in refreshes.`,
+        confirmLabel: 'Turn off',
+        variant: 'destructive',
+      });
+      if (!ok) return;
+    }
     setEnabled(next);
     setPending(true);
     const result = await updateRoleSetting(setting.key, next).catch(() => ({ error: 'Could not save permission. Check your connection and try again.' }));

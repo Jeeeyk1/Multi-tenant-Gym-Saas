@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { deleteMessage } from '@/lib/actions/chat';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { useToast } from '@/components/ui/toast-provider';
 import { BadgeStack } from '@/components/badges/badge-stack';
 import type { ChatMessage, EquippedBadge } from '@/types/api';
@@ -42,12 +43,17 @@ interface Props {
 
 export function ChatFeed({ token, gymId, conversationId, initialMessages, currentUserId, equippedBadges }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([...initialMessages].reverse());
+  const messagesRef = useRef(messages);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
   const [connected, setConnected] = useState(false);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const toast = useToast();
+  const confirm = useConfirm();
   const socketRef = useRef<Socket | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -113,7 +119,13 @@ export function ChatFeed({ token, gymId, conversationId, initialMessages, curren
   );
 
   async function handleDelete(msgId: string) {
-    if (!confirm('Delete this message?')) return;
+    const ok = await confirm({
+      title: 'Delete this message?',
+      message: 'Everyone in the chat will see that it was deleted.',
+      confirmLabel: 'Delete',
+      variant: 'destructive',
+    });
+    if (!ok || messagesRef.current.find((m) => m.id === msgId)?.isDeleted) return;
     setDeletingId(msgId);
     try {
       const socket = socketRef.current;

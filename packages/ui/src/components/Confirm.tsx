@@ -59,6 +59,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const confirm: ConfirmFn = useCallback(
     (options) =>
       new Promise<boolean>((resolve) => {
+        resolver.current?.(null); // Cancel any pending request.
         resolver.current = (v) => resolve(v === true);
         setState({ open: true, options, withInput: false });
       }),
@@ -68,6 +69,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const prompt: PromptFn = useCallback(
     (options) =>
       new Promise<string | null>((resolve) => {
+        resolver.current?.(null);
         resolver.current = (v) => resolve(typeof v === 'string' ? v : null);
         setText('');
         setState({ open: true, options, withInput: true });

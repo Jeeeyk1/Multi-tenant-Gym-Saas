@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { togglePlanActive } from '@/lib/actions/plans';
 import { useToast } from '@/components/ui/toast-provider';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { PlanModal } from './plan-modal';
 import type { MembershipPlan } from '@/types/api';
 
@@ -23,11 +24,21 @@ interface Props {
 
 export function PlansClient({ gymId, plans }: Props) {
   const toast = useToast();
+  const confirm = useConfirm();
   const [createOpen, setCreateOpen] = useState(false);
   const [editPlan, setEditPlan] = useState<MembershipPlan | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
   async function handleToggle(plan: MembershipPlan) {
+    if (plan.isActive) {
+      const ok = await confirm({
+        title: `Deactivate ${plan.name}?`,
+        message: "It won't be offered for new members or renewals.",
+        confirmLabel: 'Deactivate',
+        variant: 'destructive',
+      });
+      if (!ok) return;
+    }
     setTogglingId(plan.id);
     try {
       const result = await togglePlanActive(gymId, plan.id, !plan.isActive);

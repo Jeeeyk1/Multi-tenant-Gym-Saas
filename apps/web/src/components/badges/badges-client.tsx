@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { BadgeCategory, BadgeTier } from '@gym-saas/contracts';
 import { createCustomBadge, saveLadder } from '@/lib/actions/badges';
 import { useToast } from '@/components/ui/toast-provider';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { BadgeMedal } from './badge-medal';
 import { CATEGORY_HINT, CATEGORY_LABEL, CATEGORY_ORDER, LADDER_TIERS, TIER_LABEL } from './badge-labels';
 import type { BadgeLadder, ExerciseMilestoneBadge, GymCustomBadge, LadderWeights } from '@/types/api';
@@ -263,6 +264,7 @@ function LadderRow({ gymId, ladder }: { gymId: string; ladder: BadgeLadder }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
+  const confirm = useConfirm();
 
   const parsed = {
     BRONZE: Number(values.BRONZE),
@@ -274,6 +276,15 @@ function LadderRow({ gymId, ladder }: { gymId: string; ladder: BadgeLadder }) {
   const dirty = !ladder.enabled || LADDER_TIERS.some((t) => parsed[t] !== saved[t]);
 
   async function save(enabled: boolean) {
+    if (!enabled) {
+      const ok = await confirm({
+        title: `Switch off the ${ladder.exercise.name} ladder?`,
+        message: "Members can't earn these badges until it's back on.",
+        confirmLabel: 'Switch off',
+        variant: 'destructive',
+      });
+      if (!ok) return;
+    }
     setError(null);
     setPending(true);
     try {

@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { assignRole, removeRole } from '@/lib/actions/staff';
 import { ROLE_DESCRIPTION, roleLabel } from '@/lib/roles';
 import { useToast } from '@/components/ui/toast-provider';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import type { GymRole, StaffMember } from '@/types/api';
 
 interface Props {
@@ -21,6 +22,7 @@ interface Props {
 /** Tick the roles a staff member should have. Save applies only what changed. */
 export function EditRolesDialog({ gymId, member, roles, canGrantOwner, onClose }: Props) {
   const toast = useToast();
+  const confirm = useConfirm();
   // Roles on the server, updated per change so a retry skips what landed.
   const [original] = useState(() => new Set(member.roles.map((r) => r.role.id)));
   const [saved, setSaved] = useState<Set<string>>(() => new Set(original));
@@ -48,6 +50,17 @@ export function EditRolesDialog({ gymId, member, roles, canGrantOwner, onClose }
     if (toAdd.length === 0 && toRemove.length === 0) {
       onClose();
       return;
+    }
+    if (toRemove.length > 0) {
+      // Not member.roles: it misses roles added in this dialog.
+      const names = roles.filter((r) => toRemove.includes(r.id)).map((r) => roleLabel(r.name));
+      const ok = await confirm({
+        title: `Remove ${new Intl.ListFormat('en', { type: 'conjunction' }).format(names)} from ${member.user.fullName}?`,
+        message: `They lose ${names.length > 1 ? 'these roles' : 'this role'} the next time their sign-in refreshes.`,
+        confirmLabel: 'Remove',
+        variant: 'destructive',
+      });
+      if (!ok) return;
     }
 
     setPending(true);

@@ -201,3 +201,5 @@ Lists with row actions are tables, not cards. Actions go in a ⋮ menu at the en
 - Actions that navigate on success return a result instead of calling `redirect()`. The client toasts, then
   calls `router.push`.
 - No toast where the result shows in place (chat send, AI replies).
+- Actions that remove access, data or availability confirm first with `useConfirm` (`variant: 'destructive'`). The
+  message says what happens. Turning something back on needs no confirm.

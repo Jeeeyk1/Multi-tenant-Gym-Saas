@@ -125,14 +125,16 @@ function roundedNumbers(data: Partial<MealInput>) {
 }
 
 /**
- * After a meal is added, edited or deleted: every day's log and the recent meals, and every day's totals (the
- * nutrition screen, Home's today card, and the meal idea's "kcal left" read these).
+ * After a meal is added, edited or deleted: every day's log and the recent meals, every day's totals (the
+ * nutrition screen, Home's today card, and the meal idea's "kcal left" read these), and the progress calendar.
  */
 function useRefreshMeals() {
   const queryClient = useQueryClient();
   return () => {
     queryClient.invalidateQueries({ queryKey: [...nutritionKeys.all, 'food-logs'] });
     queryClient.invalidateQueries({ queryKey: [...fitnessPlanKeys.all, 'daily'] });
+    // Every cached month of the progress calendar: an edited or deleted meal's day isn't known here as a gym date.
+    queryClient.invalidateQueries({ queryKey: fitnessPlanKeys.allCalendars() });
   };
 }
 

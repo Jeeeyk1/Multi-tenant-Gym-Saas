@@ -14,6 +14,9 @@ export const fitnessPlanKeys = {
     [...fitnessPlanKeys.all, 'daily', gymId, memberId, date ?? 'today'] as const,
   weights: (gymId: string | undefined, memberId: string | undefined) =>
     [...fitnessPlanKeys.all, 'weights', gymId, memberId] as const,
+  allCalendars: () => [...fitnessPlanKeys.all, 'nutrition-calendar'] as const,
+  calendar: (gymId: string | undefined, memberId: string | undefined, month: string) =>
+    [...fitnessPlanKeys.allCalendars(), { gymId, memberId, month }] as const,
 };
 
 function useIds() {
@@ -56,6 +59,8 @@ export function useSaveFitnessPlan() {
       // Options depend on the profile, not on the saved plan, so they stay as they are.
       queryClient.invalidateQueries({ queryKey: [...fitnessPlanKeys.all, 'current'] });
       queryClient.invalidateQueries({ queryKey: [...fitnessPlanKeys.all, 'daily'] });
+      // Targets changed, so every cached calendar month's statuses may have too.
+      queryClient.invalidateQueries({ queryKey: fitnessPlanKeys.allCalendars() });
     },
   });
 }
@@ -67,6 +72,16 @@ export function useDailyNutrition(date?: string) {
     queryKey: fitnessPlanKeys.daily(gymId, memberId, date),
     queryFn: () => fitnessPlanService.getDailyNutrition(gymId!, memberId!, date),
     enabled: Boolean(gymId && memberId),
+  });
+}
+
+/** One month (YYYY-MM, gym timezone) of logged days against their targets, for the progress calendar. */
+export function useNutritionCalendar(month: string, enabled = true) {
+  const { gymId, memberId } = useIds();
+  return useQuery({
+    queryKey: fitnessPlanKeys.calendar(gymId, memberId, month),
+    queryFn: () => fitnessPlanService.getNutritionCalendar(gymId!, memberId!, month),
+    enabled: enabled && Boolean(gymId && memberId),
   });
 }
 
@@ -88,6 +103,8 @@ export function useWeighIn() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [...fitnessPlanKeys.all, 'current'] });
       queryClient.invalidateQueries({ queryKey: [...fitnessPlanKeys.all, 'daily'] });
+      // Targets changed, so every cached calendar month's statuses may have too.
+      queryClient.invalidateQueries({ queryKey: fitnessPlanKeys.allCalendars() });
       queryClient.invalidateQueries({ queryKey: [...fitnessPlanKeys.all, 'weights'] });
       // The API also writes the new weight to the profile; refresh it so screens that
       // prefill from the profile (e.g. onboarding) don't send the old weight back.

@@ -20,13 +20,22 @@ describe('GetWorkoutCalendarUseCase', () => {
   });
 
   it("summarises the caller's month in the gym's timezone", async () => {
-    mockRepo.summarizeSessionsByDay.mockResolvedValue([{ date: '2026-12-01', sessions: 1, minutes: 62, improvedExercises: 2 }]);
+    const day = {
+      date: '2026-12-01',
+      sessions: 1,
+      minutes: 62,
+      improvedExercises: 2,
+      sessionList: [
+        { id: 'session-1', workoutType: 'Strength', startedAt: '2026-12-01T01:00:00+00:00', localTime: '09:00', durationMinutes: 62 },
+      ],
+    };
+    mockRepo.summarizeSessionsByDay.mockResolvedValue([day]);
 
     const result = await useCase.execute('gym-1', '2026-12', memberCaller);
 
     expect(mockRepo.findGymTimezone).toHaveBeenCalledWith('gym-1');
     expect(mockRepo.summarizeSessionsByDay).toHaveBeenCalledWith('member-1', '2026-12', 'Asia/Manila');
-    expect(result).toEqual({ month: '2026-12', days: [{ date: '2026-12-01', sessions: 1, minutes: 62, improvedExercises: 2 }] });
+    expect(result).toEqual({ month: '2026-12', today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), days: [day] });
   });
 
   it('rejects a token for another gym', async () => {

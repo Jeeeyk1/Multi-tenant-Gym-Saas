@@ -184,3 +184,16 @@ export enum FoodLogErrorCode {
   FOOD_LOG_TOO_OLD           = 'FOOD_LOG_TOO_OLD',
   FOOD_LOG_NOT_FOUND         = 'FOOD_LOG_NOT_FOUND',
 }
+
+// Status of a logged day on the progress calendar (apps/api/src/common/enums/nutrition-day-status.enum.ts)
+export enum NutritionDayStatus {
+  /** Calories within the tolerance and protein at or above its minimum. */
+  ON_TARGET  = 'ON_TARGET',
+  /** One of the two hit. */
+  ALMOST     = 'ALMOST',
+  OFF_TARGET = 'OFF_TARGET',
+  /** No plan was active that day, so there was nothing to compare with. */
+  NO_TARGET  = 'NO_TARGET',
+  /** Meals were logged but none has a calorie estimate, so the day can't be judged. */
+  INCOMPLETE = 'INCOMPLETE',
+}

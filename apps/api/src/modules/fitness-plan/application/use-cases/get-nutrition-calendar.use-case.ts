@@ -22,7 +22,11 @@ export interface NutritionCalendarDay extends NutritionDayResult {
 export class GetNutritionCalendarUseCase {
   constructor(private readonly repo: FitnessPlanRepository) {}
 
-  async execute(gymId: string, memberId: string, month: string): Promise<{ month: string; days: NutritionCalendarDay[] }> {
+  async execute(
+    gymId: string,
+    memberId: string,
+    month: string,
+  ): Promise<{ month: string; today: string; days: NutritionCalendarDay[] }> {
     const member = await this.repo.findMember(memberId, gymId);
     if (!member) throw new NotFoundError('Member not found', 'MEMBER_NOT_FOUND');
     const timeZone = member.timezone;
@@ -36,6 +40,8 @@ export class GetNutritionCalendarUseCase {
 
     return {
       month,
+      // Gym-timezone today, so the app needn't guess it from the device clock.
+      today: localDate(new Date(), timeZone),
       days: days.map((day) => {
         const plan = planDays.filter((p) => p.from <= day.date).at(-1) ?? null;
         return {

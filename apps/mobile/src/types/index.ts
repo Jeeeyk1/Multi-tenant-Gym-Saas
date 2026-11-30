@@ -1,4 +1,4 @@
-import type { BadgeCategory, BadgeRarity, BadgeTier, OverloadKind, OverloadResult } from '../constants/enums';
+import type { BadgeCategory, BadgeRarity, BadgeTier, NutritionDayStatus, OverloadKind, OverloadResult } from '../constants/enums';
 // Auth
 export interface ResolveCodeResponse {
   type: 'GYM' | 'ORG';
@@ -823,4 +823,44 @@ export interface AiUsageView {
   assistant: { pool: AiPoolStatus; today: { used: number; limit: number } } | null;
   members: AiPoolStatus | null;
   canAskRevenue: boolean;
+}
+
+// Progress calendar. Dates are YYYY-MM-DD and months YYYY-MM, in the gym's timezone; days with nothing are absent.
+export interface NutritionCalendarDay {
+  date: string;
+  entries: number;
+  /** Meals with a calorie estimate; `kcal` only counts these. */
+  estimatedEntries: number;
+  kcal: number;
+  proteinG: number;
+  /** The plan's targets that day; null when there was no plan. */
+  targetKcal: number | null;
+  targetProteinG: number | null;
+  calorieHit: boolean;
+  proteinHit: boolean;
+  status: NutritionDayStatus;
+}
+
+export interface NutritionCalendar {
+  month: string;
+  /** Today in the gym's timezone. */
+  today: string;
+  days: NutritionCalendarDay[];
+}
+
+export interface WorkoutCalendarDay {
+  date: string;
+  sessions: number;
+  minutes: number;
+  /** Exercises that beat last time that day. */
+  improvedExercises: number;
+  /** The day's sessions, oldest first. `localTime` is HH:MM in the gym's timezone, for display. */
+  sessionList: { id: string; workoutType: string; startedAt: string; localTime: string; durationMinutes: number }[];
+}
+
+export interface WorkoutCalendar {
+  month: string;
+  /** Today in the gym's timezone. */
+  today: string;
+  days: WorkoutCalendarDay[];
 }

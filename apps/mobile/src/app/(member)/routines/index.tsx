@@ -9,6 +9,7 @@ import { RADIUS, SPACING } from '../../../constants/theme';
 import { EmptyState, PressableScale, ScreenHeader, Skeleton } from '../../../components/ui';
 import { RoutineCard } from '../../../components/workout/RoutineCard';
 import { useWorkoutRoutines } from '../../../hooks/workouts';
+import { useStartWorkout } from '../../../components/workout/useStartWorkout';
 
 const SKELETON_ROWS = 3;
 /** Rows past this many appear without the staggered entrance, so long lists don't feel slow. */
@@ -31,6 +32,7 @@ export default function RoutinesScreen() {
   );
 
   const routinesQ = useWorkoutRoutines();
+  const { startRoutine, isReady } = useStartWorkout();
   const routines = routinesQ.data ?? [];
 
   const openNew = () => router.push('/(member)/routines/new');
@@ -76,7 +78,12 @@ export default function RoutinesScreen() {
         }
         renderItem={({ item, index }) => (
           <Animated.View entering={index < STAGGERED_ROWS ? FadeInDown.delay(index * STAGGER_MS).springify().damping(18) : undefined}>
-            <RoutineCard routine={item} onPress={() => router.push(`/(member)/routines/${item.id}`)} />
+            <RoutineCard
+              routine={item}
+              onPress={() => router.push(`/(member)/routines/${item.id}`)}
+              onStart={() => startRoutine(item)}
+              startDisabled={!isReady}
+            />
           </Animated.View>
         )}
       />

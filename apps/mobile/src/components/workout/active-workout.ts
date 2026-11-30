@@ -1,0 +1,408 @@
+import { ROUTINE_LIMITS } from '../../constants/routine-limits';
+import { DEFAULT_SET_COUNT, STRENGTH_WORKOUT_TYPE, WORKOUT_LIMITS } from '../../constants/workout-limits';
+import { randomUuidV4 } from '../../lib/client-id';
+import type { LastSets, LibraryExercise, LogWorkoutSessionInput, LoggedSet } from '../../types';
+
+/** Bump when the stored shape changes; a stored workout with another version is discarded. */
+export const ACTIVE_WORKOUT_VERSION = 1;
+
+export type SetMode = 'reps' | 'time';
+
+export interface ActiveSet {
+  key: string;
+  reps: number | null;
+  durationSeconds: number | null;
+  /** Always kg at full precision; rounded only when saving. */
+  weightKg: number | null;
+  done: boolean;
+  completedAt: string | null;
+}
+
+/** What an AI plan suggested for each set, used as the pre-fill when there is no history. */
+export interface PlanHint {
+  reps: number | null;
+  durationSeconds: number | null;
+}
+
+export interface ActiveExercise {
+  key: string;
+  exercise: LibraryExercise;
+  restSeconds: number;
+  targetSets: number | null;
+  mode: SetMode;
+  usesWeight: boolean;
+  planHint: PlanHint | null;
+  sets: ActiveSet[];
+}
+
+export type WorkoutSource =
+  | { type: 'routine'; routineId: string | null; name: string }
+  | { type: 'ai'; day: string; focus: string }
+  | { type: 'empty' };
+
+/** Running rest between sets. Set and cleared by the rest timer (part 3b). */
+export interface RestState {
+  exerciseKey: string;
+  endsAt: string;
+  totalSeconds: number;
+}
+
+/** Filled in when the member finishes; kept until the save succeeds so it can be retried, even after a restart. */
+export interface FinishState {
+  endedAt: string;
+  caloriesBurned: number | null;
+  avgHeartRate: number | null;
+}
+
+export interface ActiveWorkout {
+  version: typeof ACTIVE_WORKOUT_VERSION;
+  userId: string;
+  /** Sent with every save attempt so a retry can't create a second session. */
+  clientSessionId: string;
+  source: WorkoutSource;
+  startedAt: string;
+  updatedAt: string;
+  exercises: ActiveExercise[];
+  /** AI plan exercises that matched nothing in the library. */
+  unmatchedNames: string[];
+  rest: RestState | null;
+  finish: FinishState | null;
+}
+
+/** An exercise to start the workout with. */
+export interface StartExercise {
+  exercise: LibraryExercise;
+  restSeconds?: number;
+  targetSets?: number | null;
+  mode?: SetMode;
+  planHint?: PlanHint | null;
+}
+
+let lastKey = 0;
+function nextKey(prefix: string): string {
+  lastKey += 1;
+  return `${prefix}-${Date.now().toString(36)}-${lastKey}`;
+}
+
+function emptySet(): ActiveSet {
+  return { key: nextKey('set'), reps: null, durationSeconds: null, weightKg: null, done: false, completedAt: null };
+}
+
+/** Body-weight moves start without a weight column; the member can add one. */
+function usesWeightByDefault(exercise: LibraryExercise): boolean {
+  return exercise.equipment !== null && exercise.equipment !== 'body only';
+}
+
+function toActiveExercise(start: StartExercise): ActiveExercise {
+  const count = Math.min(start.targetSets ?? DEFAULT_SET_COUNT, WORKOUT_LIMITS.maxSetsPerExercise);
+  return {
+    key: nextKey('exercise'),
+    exercise: start.exercise,
+    restSeconds: start.restSeconds ?? ROUTINE_LIMITS.defaultRestSeconds,
+    targetSets: start.targetSets ?? null,
+    mode: start.mode ?? 'reps',
+    usesWeight: usesWeightByDefault(start.exercise),
+    planHint: start.planHint ?? null,
+    sets: Array.from({ length: Math.max(1, count) }, emptySet),
+  };
+}
+
+export function createWorkout(params: {
+  userId: string;
+  source: WorkoutSource;
+  exercises: StartExercise[];
+  unmatchedNames?: string[];
+}): ActiveWorkout {
+  const now = new Date().toISOString();
+  return {
+    version: ACTIVE_WORKOUT_VERSION,
+    userId: params.userId,
+    clientSessionId: randomUuidV4(),
+    source: params.source,
+    startedAt: now,
+    updatedAt: now,
+    exercises: params.exercises.slice(0, WORKOUT_LIMITS.maxExercises).map(toActiveExercise),
+    unmatchedNames: params.unmatchedNames ?? [],
+    rest: null,
+    finish: null,
+  };
+}
+
+export type SetPatch = Partial<Pick<ActiveSet, 'reps' | 'durationSeconds' | 'weightKg'>>;
+
+export type ActiveWorkoutAction =
+  | { type: 'addExercises'; exercises: LibraryExercise[] }
+  | { type: 'removeExercise'; exerciseKey: string }
+  | { type: 'moveExercise'; from: number; to: number }
+  | { type: 'setMode'; exerciseKey: string; mode: SetMode }
+  /** Hiding the weight clears it from unfinished sets; finished sets keep theirs unless `clearFinished`. */
+  | { type: 'setUsesWeight'; exerciseKey: string; usesWeight: boolean; clearFinished?: boolean }
+  | { type: 'addSet'; exerciseKey: string }
+  | { type: 'removeSet'; exerciseKey: string; setKey: string }
+  | { type: 'updateSet'; exerciseKey: string; setKey: string; patch: SetPatch }
+  /** `fill` holds the pre-filled values accepted with the tap; typed values win over them. */
+  | { type: 'completeSet'; exerciseKey: string; setKey: string; fill: SetPatch }
+  | { type: 'uncompleteSet'; exerciseKey: string; setKey: string }
+  | { type: 'dismissUnmatched' }
+  | { type: 'finish'; finish: FinishState }
+  | { type: 'resume' }
+  /** The saved workout it came from was deleted; save the session without linking it. */
+  | { type: 'detachRoutine' };
+
+function updateExercise(
+  workout: ActiveWorkout,
+  exerciseKey: string,
+  update: (exercise: ActiveExercise) => ActiveExercise,
+): ActiveExercise[] {
+  return workout.exercises.map((e) => (e.key === exerciseKey ? update(e) : e));
+}
+
+function updateSet(exercise: ActiveExercise, setKey: string, update: (set: ActiveSet) => ActiveSet): ActiveExercise {
+  return { ...exercise, sets: exercise.sets.map((s) => (s.key === setKey ? update(s) : s)) };
+}
+
+function applyAction(workout: ActiveWorkout, action: ActiveWorkoutAction, at: string): ActiveWorkout {
+  switch (action.type) {
+    case 'addExercises': {
+      const room = WORKOUT_LIMITS.maxExercises - workout.exercises.length;
+      const added = action.exercises.slice(0, room).map((exercise) => toActiveExercise({ exercise }));
+      return { ...workout, exercises: [...workout.exercises, ...added] };
+    }
+    case 'removeExercise':
+      return { ...workout, exercises: workout.exercises.filter((e) => e.key !== action.exerciseKey) };
+    case 'moveExercise': {
+      const exercises = [...workout.exercises];
+      const [moved] = exercises.splice(action.from, 1);
+      exercises.splice(action.to, 0, moved);
+      return { ...workout, exercises };
+    }
+    case 'setMode':
+      // Only unfinished sets switch; a finished set keeps the value it was logged with (see setAmount).
+      return {
+        ...workout,
+        exercises: updateExercise(workout, action.exerciseKey, (e) => ({
+          ...e,
+          mode: action.mode,
+          sets: e.sets.map((s) => (s.done ? s : { ...s, reps: null, durationSeconds: null })),
+        })),
+      };
+    case 'setUsesWeight':
+      return {
+        ...workout,
+        exercises: updateExercise(workout, action.exerciseKey, (e) => ({
+          ...e,
+          usesWeight: action.usesWeight,
+          sets: action.usesWeight
+            ? e.sets
+            : e.sets.map((s) => (s.done && !action.clearFinished ? s : { ...s, weightKg: null })),
+        })),
+      };
+    case 'addSet':
+      return {
+        ...workout,
+        exercises: updateExercise(workout, action.exerciseKey, (e) =>
+          e.sets.length >= WORKOUT_LIMITS.maxSetsPerExercise ? e : { ...e, sets: [...e.sets, emptySet()] },
+        ),
+      };
+    case 'removeSet':
+      return {
+        ...workout,
+        exercises: updateExercise(workout, action.exerciseKey, (e) => ({
+          ...e,
+          sets: e.sets.filter((s) => s.key !== action.setKey),
+        })),
+      };
+    case 'updateSet':
+      return {
+        ...workout,
+        exercises: updateExercise(workout, action.exerciseKey, (e) =>
+          updateSet(e, action.setKey, (s) => ({ ...s, ...action.patch })),
+        ),
+      };
+    case 'completeSet':
+      return {
+        ...workout,
+        exercises: updateExercise(workout, action.exerciseKey, (e) =>
+          updateSet(e, action.setKey, (s) => ({
+            ...s,
+            reps: s.reps ?? action.fill.reps ?? null,
+            durationSeconds: s.durationSeconds ?? action.fill.durationSeconds ?? null,
+            weightKg: s.weightKg ?? action.fill.weightKg ?? null,
+            done: true,
+            completedAt: at,
+          })),
+        ),
+      };
+    case 'uncompleteSet':
+      return {
+        ...workout,
+        exercises: updateExercise(workout, action.exerciseKey, (e) =>
+          updateSet(e, action.setKey, (s) => ({ ...s, done: false, completedAt: null })),
+        ),
+      };
+    case 'dismissUnmatched':
+      return { ...workout, unmatchedNames: [] };
+    case 'finish':
+      return { ...workout, finish: action.finish, rest: null };
+    case 'resume':
+      return { ...workout, finish: null };
+    case 'detachRoutine':
+      return workout.source.type === 'routine'
+        ? { ...workout, source: { ...workout.source, routineId: null } }
+        : workout;
+  }
+}
+
+/** Every change also marks the workout as touched, which is what the stale-workout check looks at. */
+export function activeWorkoutReducer(workout: ActiveWorkout, action: ActiveWorkoutAction): ActiveWorkout {
+  const at = new Date().toISOString();
+  return { ...applyAction(workout, action, at), updatedAt: at };
+}
+
+export function workoutTitle(workout: ActiveWorkout): string {
+  switch (workout.source.type) {
+    case 'routine':
+      return workout.source.name;
+    case 'ai':
+      return workout.source.focus;
+    case 'empty':
+      return 'Workout';
+  }
+}
+
+export function doneSetCount(workout: ActiveWorkout): number {
+  return workout.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
+}
+
+export function openSetCount(workout: ActiveWorkout): number {
+  return workout.exercises.reduce((n, e) => n + e.sets.filter((s) => !s.done).length, 0);
+}
+
+/** When the last set was ticked; a forgotten workout is saved as ending then. */
+export function lastCompletedAt(workout: ActiveWorkout): string | null {
+  const times = workout.exercises.flatMap((e) => e.sets.flatMap((s) => (s.completedAt ? [s.completedAt] : [])));
+  return times.length ? times.reduce((a, b) => (a > b ? a : b)) : null;
+}
+
+/** The first exercise with a set still to do: the one the screen highlights and shows the muscle map for. */
+export function currentExerciseKey(workout: ActiveWorkout): string | null {
+  return workout.exercises.find((e) => e.sets.some((s) => !s.done))?.key ?? null;
+}
+
+/**
+ * The values a set shows greyed out and saves if ticked untouched: the previous set in this workout, else the
+ * same set (or the last one) from last time, else the AI plan's suggestion.
+ */
+export function ghostValues(exercise: ActiveExercise, setIndex: number, lastTime: LastSets | undefined): SetPatch {
+  const previous = exercise.sets
+    .slice(0, setIndex)
+    .reverse()
+    .find((s) => s.done || s.reps !== null || s.durationSeconds !== null);
+  const history: LoggedSet | undefined = lastTime?.sets[setIndex] ?? lastTime?.sets[lastTime.sets.length - 1];
+  const source = previous ?? history;
+  return {
+    reps: source?.reps ?? exercise.planHint?.reps ?? null,
+    durationSeconds: source?.durationSeconds ?? exercise.planHint?.durationSeconds ?? null,
+    weightKg: exercise.usesWeight ? (source?.weightKg ?? null) : null,
+  };
+}
+
+/** Exercises with a timed set last time are timed again. */
+export function modeFromHistory(lastTime: LastSets | undefined): SetMode | null {
+  if (!lastTime?.sets.length) return null;
+  return lastTime.sets.some((s) => s.durationSeconds !== null) ? 'time' : 'reps';
+}
+
+/** "12" → 12 reps, "8-12" → 8 reps, "30 sec" → 30 s, "1 min" → 60 s. Unknown formats give no hint. */
+export function planHintFromReps(reps: string | null): { mode: SetMode; hint: PlanHint | null } {
+  if (!reps) return { mode: 'reps', hint: null };
+  const value = parseInt(reps, 10);
+  const number = Number.isFinite(value) && value > 0 ? value : null;
+  if (/\d\s*(m|mins?|minutes?)\b/i.test(reps)) {
+    return { mode: 'time', hint: { reps: null, durationSeconds: number ? number * 60 : null } };
+  }
+  if (/\d\s*(s|secs?|seconds?)\b/i.test(reps)) return { mode: 'time', hint: { reps: null, durationSeconds: number } };
+  return { mode: 'reps', hint: { reps: number, durationSeconds: null } };
+}
+
+/** How many finished sets have a weight; hiding the weight column asks before clearing them. */
+export function finishedWeightCount(exercise: ActiveExercise): number {
+  return exercise.sets.filter((s) => s.done && s.weightKg !== null).length;
+}
+
+/**
+ * What a set logged: reps or a duration, never both. The exercise's current mode wins when a set has both; a
+ * finished set from before a mode switch keeps the field it was logged with.
+ */
+export function setAmount(
+  set: Pick<ActiveSet, 'reps' | 'durationSeconds'>,
+  mode: SetMode,
+): { reps: number } | { durationSeconds: number } | null {
+  const reps = set.reps !== null ? { reps: set.reps } : null;
+  const duration = set.durationSeconds !== null ? { durationSeconds: set.durationSeconds } : null;
+  return mode === 'time' ? (duration ?? reps) : (reps ?? duration);
+}
+
+/** The mode a set row shows: its own for a finished set, the exercise's for one still to do. */
+export function setRowMode(set: ActiveSet, exerciseMode: SetMode): SetMode {
+  if (!set.done) return exerciseMode;
+  const amount = setAmount(set, exerciseMode);
+  return amount && 'durationSeconds' in amount ? 'time' : 'reps';
+}
+
+/** The sets that get saved: finished, with an amount. The summary counts exactly these. */
+function savedSets(exercise: ActiveExercise) {
+  return exercise.sets
+    .filter((s) => s.done)
+    .slice(0, WORKOUT_LIMITS.maxSetsPerExercise)
+    .flatMap((s) => {
+      const amount = setAmount(s, exercise.mode);
+      return amount ? [{ amount, weightKg: s.weightKg }] : [];
+    });
+}
+
+const MS_PER_MINUTE = 60_000;
+
+/**
+ * The session to save: only ticked sets, exercises with none left out, each set either reps or a duration, weight
+ * rounded to the 2 decimals the API takes, and duration within the API's 1–480 minutes.
+ */
+export function toSessionInput(workout: ActiveWorkout, finish: FinishState): LogWorkoutSessionInput {
+  const minutes = Math.round((new Date(finish.endedAt).getTime() - new Date(workout.startedAt).getTime()) / MS_PER_MINUTE);
+  const exercises = workout.exercises
+    .map((e) => ({
+      exerciseId: e.exercise.id,
+      sets: savedSets(e).map(({ amount, weightKg }) => ({
+        ...amount,
+        ...(weightKg !== null ? { weightKg: Math.round(weightKg * 100) / 100 } : {}),
+      })),
+    }))
+    .filter((e) => e.sets.length > 0)
+    .slice(0, WORKOUT_LIMITS.maxExercises);
+
+  return {
+    workoutType: STRENGTH_WORKOUT_TYPE,
+    startedAt: workout.startedAt,
+    endedAt: finish.endedAt,
+    durationMinutes: Math.min(WORKOUT_LIMITS.maxDurationMinutes, Math.max(1, minutes)),
+    caloriesBurned: finish.caloriesBurned ?? undefined,
+    avgHeartRate: finish.avgHeartRate ?? undefined,
+    routineId: workout.source.type === 'routine' ? (workout.source.routineId ?? undefined) : undefined,
+    clientSessionId: workout.clientSessionId,
+    exercises,
+  };
+}
+
+/** Totals for the summary screen, in kg. Counts exactly what toSessionInput saves. */
+export function workoutTotals(workout: ActiveWorkout) {
+  const saved = workout.exercises
+    .map((e) => savedSets(e))
+    .filter((sets) => sets.length > 0)
+    .slice(0, WORKOUT_LIMITS.maxExercises);
+  const sets = saved.flat();
+  const volumeKg = sets.reduce(
+    (sum, { amount, weightKg }) => sum + ('reps' in amount && weightKg ? weightKg * amount.reps : 0),
+    0,
+  );
+  return { exercises: saved.length, sets: sets.length, volumeKg };
+}

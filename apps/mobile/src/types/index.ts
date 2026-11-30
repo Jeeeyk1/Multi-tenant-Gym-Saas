@@ -582,6 +582,45 @@ export interface SaveWorkoutRoutineInput {
   exercises: { exerciseId: string; restSeconds?: number; targetSets?: number }[];
 }
 
+/** One logged set. Exactly one of reps and durationSeconds is set; weight is optional. */
+export interface LoggedSet {
+  setNumber: number;
+  reps: number | null;
+  durationSeconds: number | null;
+  weightKg: number | null;
+}
+
+/** GET /gyms/:gymId/workout-sessions/last-sets — the member's sets the last time they did each exercise. */
+export interface LastSets {
+  exerciseId: string;
+  performedAt: string;
+  sets: LoggedSet[];
+}
+
+/** POST /exercise-library/resolve — the library exercise for each name, or null when none matches. */
+export interface ResolvedExerciseName {
+  name: string;
+  exercise: LibraryExercise | null;
+}
+
+/** POST /gyms/:gymId/workout-sessions body. */
+export interface LogWorkoutSessionInput {
+  workoutType: string;
+  startedAt: string;
+  endedAt: string;
+  durationMinutes: number;
+  caloriesBurned?: number;
+  avgHeartRate?: number;
+  notes?: string;
+  routineId?: string;
+  /** Picked when the workout starts; a retry with the same id returns the session already saved. */
+  clientSessionId?: string;
+  exercises?: {
+    exerciseId: string;
+    sets: { reps?: number; durationSeconds?: number; weightKg?: number }[];
+  }[];
+}
+
 // Badges
 export interface CustomBadge {
   id: string;

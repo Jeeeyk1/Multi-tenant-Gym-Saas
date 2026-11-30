@@ -1,6 +1,6 @@
 import { api } from './api';
 import type { LibraryMuscle } from '../constants/enums';
-import type { LibraryExercisePage } from '../types';
+import type { LibraryExercisePage, ResolvedExerciseName } from '../types';
 
 export interface ExerciseLibraryQuery {
   search?: string;
@@ -17,4 +17,7 @@ export const exerciseLibraryService = {
     if (primaryMuscle) params.set('primaryMuscle', primaryMuscle);
     return api.get<LibraryExercisePage>(`/exercise-library?${params.toString()}`);
   },
+
+  /** Matches names (e.g. an AI plan day's exercises) to library exercises, in the same order. */
+  resolve: (names: string[]) => api.post<ResolvedExerciseName[]>('/exercise-library/resolve', { names }),
 };

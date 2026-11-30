@@ -31,3 +31,18 @@ export function toNumber(value: number | string | null | undefined): number | nu
   const n = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(n) ? n : null;
 }
+
+export type WeightUnit = 'kg' | 'lb';
+
+/** Up to one decimal, without a trailing ".0": 60 → "60", 61.25 → "61.3". */
+export function formatWeight(kg: number, unit: WeightUnit): string {
+  const value = unit === 'lb' ? kgToLb(kg) : kg;
+  return String(Math.round(value * 10) / 10);
+}
+
+/** What the member typed, in their unit, as kg; null when it isn't a number. */
+export function parseWeight(text: string, unit: WeightUnit): number | null {
+  const value = Number(text.replace(',', '.'));
+  if (!text.trim() || !Number.isFinite(value) || value < 0) return null;
+  return unit === 'lb' ? lbToKg(value) : value;
+}

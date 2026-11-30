@@ -12,7 +12,16 @@ function format(ms: number): string {
 }
 
 /** Live "time since" counter, e.g. 38:12 or 1:04:09. Updates every second. */
-export function ElapsedTime({ since, style }: { since: string; style?: StyleProp<TextStyle> }) {
+export function ElapsedTime({
+  since,
+  style,
+  label = 'In the gym for',
+}: {
+  since: string;
+  style?: StyleProp<TextStyle>;
+  /** Read out before the time by screen readers. */
+  label?: string;
+}) {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -21,7 +30,7 @@ export function ElapsedTime({ since, style }: { since: string; style?: StyleProp
   }, []);
 
   return (
-    <Text style={[{ fontVariant: ['tabular-nums'] }, style]} accessibilityLabel={`In the gym for ${format(now - new Date(since).getTime())}`}>
+    <Text style={[{ fontVariant: ['tabular-nums'] }, style]} accessibilityLabel={`${label} ${format(now - new Date(since).getTime())}`}>
       {format(now - new Date(since).getTime())}
     </Text>
   );

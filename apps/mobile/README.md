@@ -41,6 +41,11 @@ enabling Metro to resolve `workspace:*` packages like `@gym-saas/contracts`.
   (both render `components/workout/RoutineBuilder`). Train shows the first three and links to the list. The
   builder's exercise picker (`ExercisePicker`) is a page-sheet `Modal` owned by the builder, so picked exercises go
   straight into the builder's draft without passing through route params.
+- Workouts are started from Train's "Start workout" sheet (`components/workout/StartWorkoutSheet`), a saved
+  workout's Start button, the builder, or the AI plan day. All of them go through `useStartWorkout`, which allows one
+  workout at a time (timer-only included). Set-by-set workouts run in `(member)/active-workout`; back only minimises
+  it, and Train and Home show "Workout in progress". Timer-only sessions still use `(member)/workout` and
+  `WorkoutContext`, unchanged.
 - Staff work the same way: `src/app/(staff)/_layout.tsx` is a stack (sign-in and staff-only checks), the five staff
   tabs live in `(staff)/(tabs)/` with the dock in fixed staff colours, and detail screens (member detail,
   leaderboard, insights, renewals, plans, badges, chat) are stack screens, e.g. `/(staff)/(tabs)/members` and `/(staff)/member/[id]`.
@@ -65,6 +70,12 @@ Shared building blocks live in `src/components/ui` (import from `components/ui`)
 spring into place, auto-scroll near the edges, haptics on pick-up, each swap and drop). Put it directly inside the
 `Animated.ScrollView` that `useSortableScroll()` sets up. Its rows must also offer move up / move down
 accessibility actions, because the handle is hidden from screen readers.
+
+The set-by-set workout lives in `context/ActiveWorkoutContext.tsx`. The workout itself (exercises, sets, rest and
+finish state) is a pure reducer in `components/workout/active-workout.ts`, which also builds the save request
+(`toSessionInput`). The workout is stored in AsyncStorage per user (`activeWorkout:v1:<userId>`), written 500 ms after
+each change and when the app goes to the background. A finished workout stays stored until the API confirms the save.
+Each workout gets a `clientSessionId` when it starts, so retrying a save can't create a duplicate session.
 
 Animations use Reanimated with the three springs in `src/theme/motion.ts` (`snappy`, `gentle`, `bouncy`). They
 follow the OS "Reduce Motion" setting automatically. Haptics go through `src/lib/haptics.ts`

@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { View, ScrollView, Pressable, StyleSheet, RefreshControl, ActivityIndicator } from 'react-native';
 import { Text } from '../../components/Text';
@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { AppLoader } from '../../components/AppLoader';
 import { useWorkoutSessions } from '../../hooks/workouts';
+import { StartWorkoutSheet } from '../../components/workout/StartWorkoutSheet';
 import { SPACING, RADIUS, FONT } from '../../constants/theme';
 import { workoutTypeIcon, workoutTypeColor } from '../../constants/workout-types';
 import type { WorkoutSession } from '../../types';
@@ -40,6 +41,7 @@ function groupByDay(sessions: WorkoutSession[]): { label: string; items: Workout
 }
 
 export default function WorkoutHistoryScreen() {
+  const [startOpen, setStartOpen] = useState(false);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
@@ -200,7 +202,8 @@ export default function WorkoutHistoryScreen() {
             <Text style={styles.emptySub}>Start a workout to see your history here</Text>
             <Pressable
               style={[styles.emptyBtn, { backgroundColor: theme.primary }]}
-              onPress={() => router.replace('/(member)/workout')}
+              onPress={() => setStartOpen(true)}
+              accessibilityRole="button"
             >
               <Text style={styles.emptyBtnText}>Start workout</Text>
             </Pressable>
@@ -291,6 +294,7 @@ export default function WorkoutHistoryScreen() {
           </>
         )}
       </ScrollView>
+      <StartWorkoutSheet visible={startOpen} onClose={() => setStartOpen(false)} />
     </View>
   );
 }

@@ -1,9 +1,19 @@
-import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
+import {
+  keepPreviousData,
+  queryOptions,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { workoutService } from '../services/workout.service';
 import { RoutineErrorCode } from '../constants/enums';
 import type { ApiErrorFields } from '../services/api';
 import type {
+  LastSets,
+  LogWorkoutSessionInput,
   SaveWorkoutRoutineInput,
   WorkoutRoutine,
   WorkoutSession,
@@ -18,6 +28,9 @@ export const workoutKeys = {
     [...workoutKeys.allSessions(), { gymId, limit }] as const,
   summary: (gymId: string | undefined) => [...workoutKeys.all, 'summary', gymId] as const,
   routines: (gymId: string | undefined) => [...workoutKeys.all, 'routines', gymId] as const,
+  allLastSets: () => [...workoutKeys.all, 'last-sets'] as const,
+  lastSets: (gymId: string | undefined, exerciseIds: string[]) =>
+    [...workoutKeys.allLastSets(), { gymId, exerciseIds }] as const,
 };
 
 const PAGE_SIZE = 20;
@@ -53,29 +66,55 @@ export function useLogWorkoutSession() {
   const { user } = useAuth();
   const gymId = user?.gymId;
   const queryClient = useQueryClient();
-  return useMutation<
-    WorkoutSession,
-    Error,
-    {
-      workoutType: string;
-      startedAt: string;
-      endedAt: string;
-      durationMinutes: number;
-      caloriesBurned?: number;
-      avgHeartRate?: number;
-      notes?: string;
-    }
-  >({
+  return useMutation<WorkoutSession, Error & ApiErrorFields, LogWorkoutSessionInput>({
     mutationFn: (data) => {
       if (!gymId) throw new Error('Not authenticated');
       return workoutService.logSession(gymId, data);
     },
     onSuccess: () => {
-      // Saved workouts don't change when a session is logged, so only the session queries refetch.
+      // Saved workouts don't change when a session is logged, so only session-derived queries refetch.
       queryClient.invalidateQueries({ queryKey: workoutKeys.allSessions() });
       queryClient.invalidateQueries({ queryKey: workoutKeys.summary(gymId) });
+      queryClient.invalidateQueries({ queryKey: workoutKeys.allLastSets() });
     },
   });
+}
+
+function lastSetsQueryOptions(gymId: string | undefined, exerciseIds: string[]) {
+  // Sorted and de-duplicated so reordering the workout doesn't refetch.
+  const ids = [...new Set(exerciseIds)].sort();
+  return queryOptions({
+    queryKey: workoutKeys.lastSets(gymId, ids),
+    queryFn: () => workoutService.getLastSets(gymId!, ids),
+    enabled: Boolean(gymId) && ids.length > 0,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Each exercise's sets from the last time the member did it, keyed by exercise id. */
+export function useLastSets(exerciseIds: string[]) {
+  const { user } = useAuth();
+  return useQuery({
+    ...lastSetsQueryOptions(user?.gymId, exerciseIds),
+    // Adding an exercise refetches the whole set; keep showing what we had meanwhile.
+    placeholderData: keepPreviousData,
+    select: (rows: LastSets[]) => new Map(rows.map((r) => [r.exerciseId, r])),
+  });
+}
+
+/** Loads last time's sets ahead of starting, into the same cache entry the workout screen then reads. */
+export function useFetchLastSets() {
+  const { user } = useAuth();
+  const gymId = user?.gymId;
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (exerciseIds: string[]): Promise<Map<string, LastSets>> => {
+      if (!gymId || exerciseIds.length === 0) return new Map();
+      const rows = await queryClient.fetchQuery(lastSetsQueryOptions(gymId, exerciseIds));
+      return new Map(rows.map((r) => [r.exerciseId, r]));
+    },
+    [gymId, queryClient],
+  );
 }
 
 export type RoutineMutationError = Error & ApiErrorFields;

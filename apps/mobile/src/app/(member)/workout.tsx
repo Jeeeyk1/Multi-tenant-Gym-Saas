@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, ScrollView, Pressable, StyleSheet, Modal, ActivityIndicator } from 'react-native';
+import { View, ScrollView, Pressable, StyleSheet, Modal, ActivityIndicator, Alert } from 'react-native';
 import { Text } from '../../components/Text';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -84,7 +84,13 @@ export default function WorkoutScreen() {
   }, [stage, activeSession]);
 
   async function handleStart(workoutType: WorkoutType) {
-    await startSession(workoutType);
+    if (!(await startSession(workoutType))) {
+      Alert.alert('Workout in progress', 'Finish your current workout before starting a timed one.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Open it', onPress: () => router.replace('/(member)/active-workout') },
+      ]);
+      return;
+    }
     setStage('active');
   }
 

@@ -22,6 +22,7 @@ import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
 import { WorkoutProvider } from '../context/WorkoutContext';
+import { ActiveWorkoutProvider } from '../context/ActiveWorkoutContext';
 import { AppSplash } from '../components/AppSplash';
 import { AppLoader } from '../components/AppLoader';
 import { ToastProvider } from '../components/ui';
@@ -109,12 +110,14 @@ export default function RootLayout() {
           <ThemeProvider>
             <AuthProvider>
               <WorkoutProvider>
-                <ToastProvider>
-                  <BottomSheetModalProvider>
-                    <StatusBar style="light" />
-                    <RootNavigator />
-                  </BottomSheetModalProvider>
-                </ToastProvider>
+                <ActiveWorkoutProvider>
+                  <ToastProvider>
+                    <BottomSheetModalProvider>
+                      <StatusBar style="light" />
+                      <RootNavigator />
+                    </BottomSheetModalProvider>
+                  </ToastProvider>
+                </ActiveWorkoutProvider>
               </WorkoutProvider>
             </AuthProvider>
           </ThemeProvider>

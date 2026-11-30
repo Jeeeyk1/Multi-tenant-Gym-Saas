@@ -12,7 +12,9 @@ import { useMyMember, useMyProfile } from '../../hooks/members';
 import { AiGeneratingLoader } from '../../components/AiGeneratingLoader';
 import { aiService } from '../../services/ai.service';
 import { formatApiError } from '../../lib/format-error';
-import { useToast } from '../../components/ui';
+import { Button, useToast } from '../../components/ui';
+import { useStartWorkout } from '../../components/workout/useStartWorkout';
+import { parseWorkoutPlan, todaysPlanDay, useLatestWorkoutPlan, useSetLatestWorkoutPlan } from '../../hooks/ai-workout-plan';
 import { MuscleMapClip } from '../../components/workout/MuscleMapClip';
 import { ExercisePhotos } from '../../components/workout/ExercisePhotos';
 import { SPACING, FONT, RADIUS, type ColorPalette } from '../../constants/theme';
@@ -90,41 +92,27 @@ const MUSCLE_CLIP_HEIGHT = 240;
 
 function WorkoutTab({ gymId, memberId, theme }: TabProps) {
   const toast = useToast();
+  const { startAiDay, isPreparing, isReady } = useStartWorkout();
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(C, theme.onPrimary), [C, theme.onPrimary]);
   const profileQ = useMyProfile();
-  const [weekPlan, setWeekPlan] = useState<WorkoutWeekPlan | null>(null);
-  const [selectedDay, setSelectedDay] = useState<string | null>(null);
-  const [generatedAt, setGeneratedAt] = useState<string | null>(null);
+  const planQ = useLatestWorkoutPlan();
+  const setPlan = useSetLatestWorkoutPlan();
+  const weekPlan = planQ.data?.plan ?? null;
+  const generatedAt = planQ.data?.generatedAt ?? null;
+  const initialising = planQ.isLoading;
+  // The day the member picked; until then today (or the first day), also after a new plan is generated.
+  const [pickedDay, setPickedDay] = useState<string | null>(null);
+  const selectedDay =
+    (pickedDay && weekPlan?.weekPlan.some((d) => d.day === pickedDay) ? pickedDay : null) ??
+    (todaysPlanDay(weekPlan)?.day ?? weekPlan?.weekPlan[0]?.day ?? null);
   const [loading, setLoading] = useState(false);
-  const [initialising, setInitialising] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [selectedExercise, setSelectedExercise] = useState<WorkoutExercise | null>(null);
   const [swapTarget, setSwapTarget] = useState<{ day: string; sectionTitle: string; ex: WorkoutExercise } | null>(null);
   const [swappingKey, setSwappingKey] = useState<string | null>(null);
   const instructionsCache = useRef<Map<string, ExerciseInstructions>>(new Map());
   const mediaCache = useRef<Map<string, ExerciseMedia | null>>(new Map());
-
-  const applyPlan = (parsed: WorkoutWeekPlan, generatedDate?: string) => {
-    if (!Array.isArray(parsed.weekPlan) || parsed.weekPlan.length === 0) return;
-    setWeekPlan(parsed);
-    const todayEntry = parsed.weekPlan.find((d) => d.day === TODAY_NAME);
-    setSelectedDay(todayEntry ? todayEntry.day : (parsed.weekPlan[0]?.day ?? null));
-    if (generatedDate) setGeneratedAt(generatedDate);
-  };
-
-  useEffect(() => {
-    if (!gymId || !memberId) return;
-    aiService
-      .getLatestWorkoutPlan(gymId, memberId)
-      .then((saved) => {
-        if (saved) {
-          try { applyPlan(JSON.parse(saved.suggestion), saved.generatedAt); } catch { /* stale plan */ }
-        }
-      })
-      .catch(() => {})
-      .finally(() => setInitialising(false));
-  }, [gymId, memberId]);
 
   const generate = useCallback(
     async (params: WorkoutPlanRequest) => {
@@ -133,14 +121,17 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
       setLoading(true);
       try {
         const res = await aiService.getWorkoutSuggestion(gymId, memberId, params);
-        applyPlan(JSON.parse(res.suggestion), new Date().toISOString());
+        const plan = parseWorkoutPlan(res.suggestion);
+        if (!plan) throw new Error('Could not read the generated plan. Try again.');
+        setPickedDay(null);
+        setPlan(() => ({ plan, generatedAt: new Date().toISOString() }));
       } catch (err) {
         toast.show(formatApiError(err, 'Could not generate a workout plan. Try again.'), { tone: 'error' });
       } finally {
         setLoading(false);
       }
     },
-    [gymId, memberId, toast],
+    [gymId, memberId, toast, setPlan],
   );
 
   const swapExercise = useCallback(
@@ -155,14 +146,17 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
           exerciseName: ex.name,
           reason: reason?.trim() || undefined,
         });
-        setWeekPlan((prev) => replaceExercise(prev, dayName, sectionTitle, ex.name, res.exercise));
+        setPlan((saved) => {
+          const plan = saved && replaceExercise(saved.plan, dayName, sectionTitle, ex.name, res.exercise);
+          return saved && plan ? { ...saved, plan } : saved;
+        });
       } catch {
         toast.show('Could not find an alternative right now. Try again.', { tone: 'error' });
       } finally {
         setSwappingKey(null);
       }
     },
-    [gymId, memberId, toast],
+    [gymId, memberId, toast, setPlan],
   );
 
   const profile = profileQ.data;
@@ -222,7 +216,7 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
                     styles.dayPill,
                     isActive && { backgroundColor: theme.primary, borderColor: theme.primary },
                   ]}
-                  onPress={() => setSelectedDay(d.day)}
+                  onPress={() => setPickedDay(d.day)}
                 >
                   <Text style={[styles.dayPillText, isActive && styles.dayPillTextActive]}>
                     {d.day.slice(0, 3)}
@@ -254,6 +248,15 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
                   )}
                 </View>
               </View>
+
+              <Button
+                label={activeDay.day === TODAY_NAME ? "Start today's workout" : `Start ${activeDay.day}'s workout`}
+                icon="play"
+                status={isPreparing ? 'loading' : 'idle'}
+                disabled={!isReady}
+                onPress={() => startAiDay(activeDay)}
+                style={{ marginBottom: SPACING.md }}
+              />
 
               {/* Exercise sections */}
               {activeDay.sections.map((section) => (

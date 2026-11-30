@@ -18,6 +18,7 @@ import { MembershipCard } from '../../../components/MembershipCard';
 import { ElapsedTime } from '../../../components/checkin/ElapsedTime';
 import { Button, EmptyState, PressableScale, Skeleton } from '../../../components/ui';
 import { useWorkout } from '../../../context/WorkoutContext';
+import { useActiveWorkoutSummary } from '../../../context/ActiveWorkoutContext';
 import { SPACING, RADIUS, FONT } from '../../../constants/theme';
 import type { CheckIn, GymMember } from '../../../types';
 import { isToday } from '../../../lib/day-streak';
@@ -37,6 +38,7 @@ export default function DashboardScreen() {
   const { theme } = useTheme();
   const C = theme.colors;
   const { activeSession } = useWorkout();
+  const activeWorkout = useActiveWorkoutSummary();
   // The tab screens hide the header, so keep content clear of the notch / status bar.
   const insets = useSafeAreaInsets();
 
@@ -103,6 +105,14 @@ export default function DashboardScreen() {
               title="Workout in progress"
               subtitle={`${activeSession.workoutType} · Tap to resume`}
               onPress={() => router.push('/(member)/workout')}
+            />
+          )}
+          {!activeSession && activeWorkout.isActive && (
+            <StatusRow
+              icon="barbell"
+              title={activeWorkout.isUnsaved ? 'Workout not saved yet' : 'Workout in progress'}
+              subtitle={`${activeWorkout.title} · ${activeWorkout.isUnsaved ? 'Tap to retry' : 'Tap to resume'}`}
+              onPress={() => router.navigate('/(member)/active-workout')}
             />
           )}
           {activeCheckIn && (

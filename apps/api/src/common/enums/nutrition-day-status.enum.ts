@@ -7,4 +7,6 @@ export enum NutritionDayStatus {
   OFF_TARGET = 'OFF_TARGET',
   /** No plan was active that day, so there was nothing to compare with. */
   NO_TARGET  = 'NO_TARGET',
+  /** Meals were logged but none has a calorie estimate, so the day can't be judged. */
+  INCOMPLETE = 'INCOMPLETE',
 }

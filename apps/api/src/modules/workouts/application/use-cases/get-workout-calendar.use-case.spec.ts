@@ -4,7 +4,7 @@ import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 
 const mockRepo = {
   findMemberByUserId: jest.fn(),
-  monthBounds: jest.fn(),
+  findGymTimezone: jest.fn(),
   summarizeSessionsByDay: jest.fn(),
 } as unknown as jest.Mocked<WorkoutsRepository>;
 
@@ -15,23 +15,22 @@ describe('GetWorkoutCalendarUseCase', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
-    mockRepo.findMemberByUserId.mockResolvedValue({ id: 'member-1', status: 'ACTIVE', gym: { timezone: 'Asia/Manila' } });
+    mockRepo.findMemberByUserId.mockResolvedValue({ id: 'member-1', status: 'ACTIVE' });
+    mockRepo.findGymTimezone.mockResolvedValue('Asia/Manila');
   });
 
   it("summarises the caller's month in the gym's timezone", async () => {
-    const range = { start: new Date('2026-11-30T16:00:00Z'), end: new Date('2026-12-31T16:00:00Z') };
-    mockRepo.monthBounds.mockResolvedValue(range);
     mockRepo.summarizeSessionsByDay.mockResolvedValue([{ date: '2026-12-01', sessions: 1, minutes: 62, improvedExercises: 2 }]);
 
     const result = await useCase.execute('gym-1', '2026-12', memberCaller);
 
-    expect(mockRepo.monthBounds).toHaveBeenCalledWith('2026-12', 'Asia/Manila');
-    expect(mockRepo.summarizeSessionsByDay).toHaveBeenCalledWith('member-1', range, 'Asia/Manila');
+    expect(mockRepo.findGymTimezone).toHaveBeenCalledWith('gym-1');
+    expect(mockRepo.summarizeSessionsByDay).toHaveBeenCalledWith('member-1', '2026-12', 'Asia/Manila');
     expect(result).toEqual({ month: '2026-12', days: [{ date: '2026-12-01', sessions: 1, minutes: 62, improvedExercises: 2 }] });
   });
 
   it('rejects a token for another gym', async () => {
-    await expect(useCase.execute('gym-2', '2026-12', memberCaller)).rejects.toBeDefined();
+    await expect(useCase.execute('gym-2', '2026-12', memberCaller)).rejects.toMatchObject({ code: 'GYM_ACCESS_DENIED' });
     expect(mockRepo.summarizeSessionsByDay).not.toHaveBeenCalled();
   });
 });

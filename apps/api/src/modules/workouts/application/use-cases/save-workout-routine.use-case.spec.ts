@@ -54,7 +54,7 @@ describe('SaveWorkoutRoutineUseCase', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
-    mockRepo.findMemberByUserId.mockResolvedValue({ id: 'member-1', status: 'ACTIVE', gym: { timezone: 'Asia/Manila' } });
+    mockRepo.findMemberByUserId.mockResolvedValue({ id: 'member-1', status: 'ACTIVE' });
     mockRepo.countRoutines.mockResolvedValue(0);
     mockLibrary.byIds.mockResolvedValue(libraryOf('bench', 'raise'));
     mockRepo.createRoutine.mockResolvedValue(routineRow);

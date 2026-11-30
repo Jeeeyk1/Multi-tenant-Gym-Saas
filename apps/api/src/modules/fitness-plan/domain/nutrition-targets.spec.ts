@@ -12,10 +12,18 @@ describe('nutritionDayResult', () => {
     ['protein just under 90%', { kcal: 2000, proteinG: 107 }, true, false, NutritionDayStatus.ALMOST],
     ['both missed', { kcal: 1200, proteinG: 40 }, false, false, NutritionDayStatus.OFF_TARGET],
   ])('%s', (_label, eaten, calorieHit, proteinHit, status) => {
-    expect(nutritionDayResult(eaten, targets)).toEqual({ calorieHit, proteinHit, status });
+    expect(nutritionDayResult({ ...eaten, estimatedEntries: 1 }, targets)).toEqual({ calorieHit, proteinHit, status });
   });
 
   it('has nothing to compare with when no plan was active', () => {
-    expect(nutritionDayResult({ kcal: 1500, proteinG: 90 }, null).status).toBe(NutritionDayStatus.NO_TARGET);
+    expect(nutritionDayResult({ kcal: 1500, proteinG: 90, estimatedEntries: 2 }, null).status).toBe(
+      NutritionDayStatus.NO_TARGET,
+    );
+  });
+
+  it("can't judge a day whose meals have no calorie estimates", () => {
+    expect(nutritionDayResult({ kcal: 0, proteinG: 40, estimatedEntries: 0 }, targets).status).toBe(
+      NutritionDayStatus.INCOMPLETE,
+    );
   });
 });

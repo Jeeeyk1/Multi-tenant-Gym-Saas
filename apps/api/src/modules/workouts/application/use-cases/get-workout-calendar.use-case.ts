@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { NotFoundError } from '../../../../common/errors';
 import { WorkoutsRepository } from '../../infrastructure/persistence/workouts.repository';
 import { resolveCallerMember } from '../caller-member';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
@@ -10,8 +11,8 @@ export class GetWorkoutCalendarUseCase {
 
   async execute(gymId: string, month: string, caller: AuthenticatedUser) {
     const member = await resolveCallerMember(this.repo, gymId, caller);
-    const timeZone = member.gym.timezone;
-    const range = await this.repo.monthBounds(month, timeZone);
-    return { month, days: await this.repo.summarizeSessionsByDay(member.id, range, timeZone) };
+    const timeZone = await this.repo.findGymTimezone(gymId);
+    if (!timeZone) throw new NotFoundError('Gym not found', 'GYM_NOT_FOUND');
+    return { month, days: await this.repo.summarizeSessionsByDay(member.id, month, timeZone) };
   }
 }

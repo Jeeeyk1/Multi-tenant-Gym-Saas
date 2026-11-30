@@ -24,7 +24,7 @@ describe('GetWorkoutSummaryUseCase', () => {
   });
 
   it("returns the member's all-time totals", async () => {
-    mockRepo.findMemberByUserId.mockResolvedValue({ id: 'member-1', status: 'ACTIVE', gym: { timezone: 'Asia/Manila' } } as any);
+    mockRepo.findMemberByUserId.mockResolvedValue({ id: 'member-1', status: 'ACTIVE' } as any);
     mockRepo.summarizeSessions.mockResolvedValue({ totalSessions: 54, totalMinutes: 2810, mostTrainedType: 'Strength' });
 
     await expect(useCase.execute('gym-1', memberCaller)).resolves.toEqual({

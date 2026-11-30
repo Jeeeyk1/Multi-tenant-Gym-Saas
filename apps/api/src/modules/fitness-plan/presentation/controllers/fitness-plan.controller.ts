@@ -3,7 +3,7 @@ import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { MemberSelfGuard } from '../../../../common/guards/member-self.guard';
 import { GetCurrentFitnessPlanUseCase } from '../../application/use-cases/get-current-fitness-plan.use-case';
 import { GetNutritionCalendarUseCase } from '../../application/use-cases/get-nutrition-calendar.use-case';
-import { CalendarMonthQueryDto } from '../dto/calendar-month-query.dto';
+import { CalendarMonthQueryDto } from '../../../../common/dto/calendar-month-query.dto';
 import { GetFitnessPlanOptionsUseCase } from '../../application/use-cases/get-fitness-plan-options.use-case';
 import { SaveFitnessPlanUseCase } from '../../application/use-cases/save-fitness-plan.use-case';
 import { GetDailyNutritionUseCase } from '../../application/use-cases/get-daily-nutrition.use-case';

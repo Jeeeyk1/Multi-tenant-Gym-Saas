@@ -8,6 +8,8 @@ export interface NutritionCalendarDay extends NutritionDayResult {
   /** YYYY-MM-DD in the gym's timezone. */
   date: string;
   entries: number;
+  /** Meals with a calorie estimate; `kcal` only counts these. */
+  estimatedEntries: number;
   kcal: number;
   proteinG: number;
   /** The targets of the plan active that day; null when there was none. */
@@ -25,10 +27,9 @@ export class GetNutritionCalendarUseCase {
     if (!member) throw new NotFoundError('Member not found', 'MEMBER_NOT_FOUND');
     const timeZone = member.timezone;
 
-    const range = await this.repo.monthBounds(month, timeZone);
     const [days, plans] = await Promise.all([
-      this.repo.sumFoodLogsByDay(memberId, range, timeZone),
-      this.repo.listPlanTargetsBefore(memberId, range.end),
+      this.repo.sumFoodLogsByDay(memberId, month, timeZone),
+      this.repo.listPlanTargetsForMonth(memberId, month, timeZone),
     ]);
     // A plan saved during a day applies to that whole day, as on the daily view.
     const planDays = plans.map((p) => ({ from: localDate(p.createdAt, timeZone), kcal: p.targetKcal, proteinG: p.proteinG }));

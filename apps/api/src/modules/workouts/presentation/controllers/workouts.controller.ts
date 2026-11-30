@@ -9,7 +9,7 @@ import { GetLastSetsUseCase } from '../../application/use-cases/get-last-sets.us
 import { GetWorkoutCalendarUseCase } from '../../application/use-cases/get-workout-calendar.use-case';
 import { LogWorkoutSessionDto } from '../dto/log-workout-session.dto';
 import { LastSetsQueryDto } from '../dto/last-sets-query.dto';
-import { CalendarMonthQueryDto } from '../dto/calendar-month-query.dto';
+import { CalendarMonthQueryDto } from '../../../../common/dto/calendar-month-query.dto';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 
 @Controller('gyms/:gymId/workout-sessions')

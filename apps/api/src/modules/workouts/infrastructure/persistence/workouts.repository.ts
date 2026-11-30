@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
-import { localMonthBounds } from '../../../../common/prisma/local-day-bounds';
-import type { MuscleGroup, OverloadKind, OverloadResult } from '../../../../common/enums';
+import { localMonthBoundsSql } from '../../../../common/prisma/local-day-bounds';
+import { OverloadResult } from '../../../../common/enums';
+import type { MuscleGroup, OverloadKind } from '../../../../common/enums';
 
 export interface LoggedSetInput {
   reps: number | null;
@@ -102,7 +103,7 @@ export class WorkoutsRepository {
   findMemberByUserId(gymId: string, userId: string) {
     return this.prisma.gymMember.findUnique({
       where: { gymId_userId: { gymId, userId } },
-      select: { id: true, status: true, gym: { select: { timezone: true } } },
+      select: { id: true, status: true },
     });
   }
 
@@ -223,19 +224,21 @@ export class WorkoutsRepository {
     }));
   }
 
-  monthBounds(month: string, timeZone: string) {
-    return localMonthBounds(this.prisma, month, timeZone);
+  async findGymTimezone(gymId: string): Promise<string | null> {
+    const gym = await this.prisma.gym.findUnique({ where: { id: gymId }, select: { timezone: true } });
+    return gym?.timezone ?? null;
   }
 
   /**
-   * Per local day (YYYY-MM-DD in `timeZone`) within `range`: sessions started, minutes trained, and exercises that beat
+   * Per local day (YYYY-MM-DD in `timeZone`) of `month`: sessions started, minutes trained, and exercises that beat
    * last time. Days without a session are absent.
    */
   summarizeSessionsByDay(
     memberId: string,
-    range: { start: Date; end: Date },
+    month: string,
     timeZone: string,
   ): Promise<{ date: string; sessions: number; minutes: number; improvedExercises: number }[]> {
+    const { start, end } = localMonthBoundsSql(month, timeZone);
     return this.prisma.$queryRaw`
       SELECT to_char(s.started_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS "date",
              COUNT(*)::int                                               AS "sessions",
@@ -243,12 +246,14 @@ export class WorkoutsRepository {
              COALESCE(SUM(r.improved), 0)::int                           AS "improvedExercises"
       FROM workout_sessions s
       LEFT JOIN (
+        -- performed_at is the session's start, so this reads only the month's results.
         SELECT session_id, COUNT(*) AS improved
         FROM workout_exercise_results
-        WHERE member_id = ${memberId}::uuid AND result = 'IMPROVED'
+        WHERE member_id = ${memberId}::uuid AND result = ${OverloadResult.IMPROVED}
+          AND performed_at >= ${start} AND performed_at < ${end}
         GROUP BY session_id
       ) r ON r.session_id = s.id
-      WHERE s.member_id = ${memberId}::uuid AND s.started_at >= ${range.start} AND s.started_at < ${range.end}
+      WHERE s.member_id = ${memberId}::uuid AND s.started_at >= ${start} AND s.started_at < ${end}
       GROUP BY 1
       ORDER BY 1`;
   }

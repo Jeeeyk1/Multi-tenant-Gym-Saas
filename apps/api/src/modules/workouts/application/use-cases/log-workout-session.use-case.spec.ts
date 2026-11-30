@@ -56,7 +56,7 @@ describe('LogWorkoutSessionUseCase', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
-    mockRepo.findMemberByUserId.mockResolvedValue({ id: 'member-1', status: 'ACTIVE', gym: { timezone: 'Asia/Manila' } });
+    mockRepo.findMemberByUserId.mockResolvedValue({ id: 'member-1', status: 'ACTIVE' });
     mockRepo.logSession.mockResolvedValue({ id: 'session-1' } as never);
     mockBadges.checkAuto.mockResolvedValue(undefined as never);
     mockLibrary.byIds.mockResolvedValue(libraryOf('raise', 'plank'));

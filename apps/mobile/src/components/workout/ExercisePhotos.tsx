@@ -5,7 +5,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING, type ColorPalette } from '../../constants/theme';
 
 /** The library's photos are 750×500. */
-const PHOTO_ASPECT_RATIO = 3 / 2;
+export const PHOTO_ASPECT_RATIO = 3 / 2;
 /** free-exercise-db stores the start position first, then the finish position. */
 const PHOTO_LABELS = ['Start', 'Finish'];
 

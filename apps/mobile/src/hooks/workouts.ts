@@ -1,13 +1,23 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { workoutService } from '../services/workout.service';
-import type { WorkoutSession, WorkoutSessionsPage, WorkoutSummary } from '../types';
+import { RoutineErrorCode } from '../constants/enums';
+import type { ApiErrorFields } from '../services/api';
+import type {
+  SaveWorkoutRoutineInput,
+  WorkoutRoutine,
+  WorkoutSession,
+  WorkoutSessionsPage,
+  WorkoutSummary,
+} from '../types';
 
 export const workoutKeys = {
   all: ['workouts'] as const,
+  allSessions: () => [...workoutKeys.all, 'sessions'] as const,
   sessions: (gymId: string | undefined, limit: number) =>
-    [...workoutKeys.all, 'sessions', { gymId, limit }] as const,
+    [...workoutKeys.allSessions(), { gymId, limit }] as const,
   summary: (gymId: string | undefined) => [...workoutKeys.all, 'summary', gymId] as const,
+  routines: (gymId: string | undefined) => [...workoutKeys.all, 'routines', gymId] as const,
 };
 
 const PAGE_SIZE = 20;
@@ -61,7 +71,100 @@ export function useLogWorkoutSession() {
       return workoutService.logSession(gymId, data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: workoutKeys.all });
+      // Saved workouts don't change when a session is logged, so only the session queries refetch.
+      queryClient.invalidateQueries({ queryKey: workoutKeys.allSessions() });
+      queryClient.invalidateQueries({ queryKey: workoutKeys.summary(gymId) });
+    },
+  });
+}
+
+export type RoutineMutationError = Error & ApiErrorFields;
+
+function routinesQueryOptions(gymId: string | undefined) {
+  return queryOptions({
+    queryKey: workoutKeys.routines(gymId),
+    queryFn: () => workoutService.listRoutines(gymId!),
+    enabled: Boolean(gymId),
+  });
+}
+
+/** The member's saved workouts, most recently updated first. */
+export function useWorkoutRoutines() {
+  const { user } = useAuth();
+  return useQuery(routinesQueryOptions(user?.gymId));
+}
+
+/** One saved workout, read from the list (there is no single-routine endpoint; a member has at most 50). */
+export function useWorkoutRoutine(routineId: string) {
+  const { user } = useAuth();
+  return useQuery({
+    ...routinesQueryOptions(user?.gymId),
+    select: (routines: WorkoutRoutine[]) => routines.find((r) => r.id === routineId) ?? null,
+  });
+}
+
+/** Puts a saved routine at the front of the cached list, matching the API's most-recently-updated order. */
+function useCacheSavedRoutine(gymId: string | undefined) {
+  const queryClient = useQueryClient();
+  return (saved: WorkoutRoutine) => {
+    queryClient.setQueryData<WorkoutRoutine[]>(workoutKeys.routines(gymId), (old) => [
+      saved,
+      ...(old ?? []).filter((r) => r.id !== saved.id),
+    ]);
+  };
+}
+
+function useRemoveCachedRoutine(gymId: string | undefined, routineId: string) {
+  const queryClient = useQueryClient();
+  return () => {
+    queryClient.setQueryData<WorkoutRoutine[]>(workoutKeys.routines(gymId), (old) =>
+      old?.filter((r) => r.id !== routineId),
+    );
+  };
+}
+
+export function useCreateRoutine() {
+  const { user } = useAuth();
+  const gymId = user?.gymId;
+  const cacheSaved = useCacheSavedRoutine(gymId);
+  return useMutation<WorkoutRoutine, RoutineMutationError, SaveWorkoutRoutineInput>({
+    mutationFn: (data) => {
+      if (!gymId) throw new Error('Not authenticated');
+      return workoutService.createRoutine(gymId, data);
+    },
+    onSuccess: cacheSaved,
+  });
+}
+
+export function useUpdateRoutine(routineId: string) {
+  const { user } = useAuth();
+  const gymId = user?.gymId;
+  const cacheSaved = useCacheSavedRoutine(gymId);
+  const removeCached = useRemoveCachedRoutine(gymId, routineId);
+  return useMutation<WorkoutRoutine, RoutineMutationError, SaveWorkoutRoutineInput>({
+    mutationFn: (data) => {
+      if (!gymId) throw new Error('Not authenticated');
+      return workoutService.updateRoutine(gymId, routineId, data);
+    },
+    onSuccess: cacheSaved,
+    onError: (err) => {
+      if (err.code === RoutineErrorCode.ROUTINE_NOT_FOUND) removeCached();
+    },
+  });
+}
+
+export function useDeleteRoutine(routineId: string) {
+  const { user } = useAuth();
+  const gymId = user?.gymId;
+  const removeCached = useRemoveCachedRoutine(gymId, routineId);
+  return useMutation<void, RoutineMutationError, void>({
+    mutationFn: () => {
+      if (!gymId) throw new Error('Not authenticated');
+      return workoutService.deleteRoutine(gymId, routineId);
+    },
+    onSuccess: removeCached,
+    onError: (err) => {
+      if (err.code === RoutineErrorCode.ROUTINE_NOT_FOUND) removeCached();
     },
   });
 }

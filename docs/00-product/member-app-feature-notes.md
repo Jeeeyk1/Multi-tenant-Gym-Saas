@@ -47,8 +47,9 @@ Members have two ways to plan workouts:
 - A **rest timer** runs between sets. Members can set their own rest time.
 - A **3D muscle map** shows which muscle the current exercise works. The exercise's main muscle glows red, for
   example the side delts during lateral raises.
-  - **At launch:** pre-rendered 3D animations of a slowly rotating body with the target muscle glowing, played as
-    short looping clips with one clip per muscle group.
+  - **At launch:** pre-rendered looping clips (4 seconds) of the body with the target muscle pulsing red, one clip
+    per muscle group. The camera sways gently instead of spinning, and the head is left out, to keep the look clean
+    and the files small (about 450 KB each).
   - **Later:** a real-time 3D model members can spin with a finger.
   - Only the main muscle is shown for now. Exercises that work several muscles, such as bench press, show the
     primary one.
@@ -113,9 +114,13 @@ are verified at the gym.*
   workouts don't break.
 - **Detailed muscle mapping:** Map the 100–150 most common exercises to specific muscles, such as side delts and
   front delts.
-- **3D muscle clips:** Render one looping clip per muscle group (about 20 clips) from the free
-  [Z-Anatomy](https://github.com/Z-Anatomy/The-blend) Blender model.
-  - Z-Anatomy is licensed CC BY-SA 4.0, so the clips must carry the same license and the app must credit
-    Z-Anatomy (for example, on an About or Credits screen).
+- **3D muscle clips:** Rendered from the free [Z-Anatomy](https://github.com/Z-Anatomy/The-blend) model with the
+  script in `design/muscle-clips/` (21 muscle groups).
+  - **Delivery:** clips are served from the server, not bundled in the app. The phone downloads a clip the first
+    time it's needed and caches it. The API returns each clip's URL from a configurable base URL, so the app never
+    hardcodes where clips live. Storage (for example Cloudflare R2, already used for backups) is still to be set up.
+  - Z-Anatomy is licensed CC BY-SA 4.0, so the clips carry the same license and the app must credit Z-Anatomy and
+    BodyParts3D (for example, on an About or Credits screen). The exact credit line is in
+    `design/muscle-clips/README.md`.
   - The real-time 3D version will likely need a paid, commercially licensed model instead (about $170), because
     shipping a CC BY-SA model inside the app means our edited model must stay openly licensed.

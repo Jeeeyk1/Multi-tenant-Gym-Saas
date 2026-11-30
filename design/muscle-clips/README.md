@@ -68,7 +68,8 @@ Z-Anatomy is licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/
 BodyParts3D (CC BY-SA 2.1 Japan). The rendered clips are adaptations, so:
 
 - the clips must be distributed under CC BY-SA 4.0, and
-- the app must credit both, for example on an About or Credits screen:
+- the app must credit both. The mobile app does this on the Credits screen (`apps/mobile/src/app/(member)/credits.tsx`,
+  linked from Me → About):
   *"3D anatomy: Z-Anatomy (CC BY-SA 4.0), based on BodyParts3D © The Database Center for Life Science
   (CC BY-SA 2.1 JP)."*
 

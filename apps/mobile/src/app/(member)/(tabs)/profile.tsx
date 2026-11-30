@@ -719,6 +719,7 @@ export default function ProfileScreen() {
             Version {APP_VERSION} ·{' '}
             <Text style={s.aboutLink} onPress={() => Linking.openURL(TERMS_URL)}>Terms</Text> ·{' '}
             <Text style={s.aboutLink} onPress={() => Linking.openURL(PRIVACY_URL)}>Privacy</Text> ·{' '}
+            <Text style={s.aboutLink} onPress={() => router.push('/(member)/credits')}>Credits</Text> ·{' '}
             <Text style={s.aboutLink} onPress={() => Linking.openURL(VERSOLUTIONS_URL)}>VerSolutions</Text>
           </Text>
         </View>

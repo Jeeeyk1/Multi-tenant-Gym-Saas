@@ -120,7 +120,6 @@ are verified at the gym.*
     time it's needed and caches it. The API returns each clip's URL from a configurable base URL, so the app never
     hardcodes where clips live. Storage (for example Cloudflare R2, already used for backups) is still to be set up.
   - Z-Anatomy is licensed CC BY-SA 4.0, so the clips carry the same license and the app must credit Z-Anatomy and
-    BodyParts3D (for example, on an About or Credits screen). The exact credit line is in
-    `design/muscle-clips/README.md`.
+    BodyParts3D. The mobile app shows this on Me → Credits.
   - The real-time 3D version will likely need a paid, commercially licensed model instead (about $170), because
     shipping a CC BY-SA model inside the app means our edited model must stay openly licensed.

@@ -17,8 +17,33 @@ PREVIEW=1 ./render-all.sh chest             # a still → previews/chest.png, fo
 The first run downloads the model (about 85 MB) into `.cache/`. `clips/`, `previews/` and `.cache/` are not
 committed.
 
-The app doesn't bundle the clips. They're served from the server and cached on the phone, so after rendering,
-upload `clips/` to the clip storage (not set up yet).
+## Upload
+
+The app doesn't bundle the clips. They're served from the public Cloudflare R2 bucket `fitops-muscle-clips` and
+cached on the phone.
+
+```bash
+brew install awscli                         # once
+./upload.sh v1                              # clips/*.mp4 → fitops-muscle-clips/v1/<key>.mp4
+```
+
+`upload.sh` reads `.env` in this folder (git-ignored, never commit it):
+
+```
+R2_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com   # no bucket name on the end
+R2_ACCESS_KEY_ID=...
+R2_SECRET_ACCESS_KEY=...
+R2_BUCKET=fitops-muscle-clips
+```
+
+Use an R2 API token with Object Read & Write on this bucket only, not the backups token.
+
+Phones cache clips for a year, so a published version is never overwritten and the script refuses to. After
+re-rendering, upload as the next version (`./upload.sh v2`) and point the API's clip base URL at it.
+
+The bucket is public: only put public content in it. The current public URL is the development `r2.dev` link
+(`https://pub-fdc950d481d94ae69f9ac13fbd69c6f2.r2.dev/v1/<key>.mp4`). Before launch it moves to a custom domain.
+Some office networks block `r2.dev`; test playback on mobile data.
 
 ## Files
 

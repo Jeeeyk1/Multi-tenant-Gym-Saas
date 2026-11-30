@@ -327,6 +327,52 @@
         "previousValue": 800,
         "currentValue": 900
       }
+    },
+    {
+      "name": "switching from reps to time starts a new baseline",
+      "previous": [
+        {
+          "reps": 100,
+          "durationSeconds": null,
+          "weightKg": null
+        }
+      ],
+      "current": [
+        {
+          "reps": null,
+          "durationSeconds": 60,
+          "weightKg": null
+        }
+      ],
+      "expected": {
+        "result": "BASELINE",
+        "kind": null,
+        "previousValue": null,
+        "currentValue": null
+      }
+    },
+    {
+      "name": "switching from time to reps starts a new baseline",
+      "previous": [
+        {
+          "reps": null,
+          "durationSeconds": 60,
+          "weightKg": null
+        }
+      ],
+      "current": [
+        {
+          "reps": 30,
+          "durationSeconds": null,
+          "weightKg": null
+        }
+      ],
+      "expected": {
+        "result": "BASELINE",
+        "kind": null,
+        "previousValue": null,
+        "currentValue": null
+      }
     }
   ]
 }

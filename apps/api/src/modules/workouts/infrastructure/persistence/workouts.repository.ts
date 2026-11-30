@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
+import type { MuscleGroup, OverloadKind, OverloadResult } from '../../../../common/enums';
 
 export interface LoggedSetInput {
   reps: number | null;
@@ -15,9 +16,11 @@ export interface LoggedExerciseInput {
 
 export interface ExerciseResultInput {
   exerciseId: string;
-  muscleGroup: string | null;
-  result: string;
-  kind: string | null;
+  /** Where the exercise first appears in the session. */
+  exercisePosition: number;
+  muscleGroup: MuscleGroup | null;
+  result: OverloadResult;
+  kind: OverloadKind | null;
   previousValue: number | null;
   currentValue: number | null;
 }
@@ -52,6 +55,7 @@ const SET_SELECT = {
 
 const RESULT_SELECT = {
   exerciseId: true,
+  exercisePosition: true,
   result: true,
   kind: true,
   previousValue: true,
@@ -115,7 +119,11 @@ export class WorkoutsRepository {
   }
 
   findSessionResults(sessionId: string): Promise<ResultRow[]> {
-    return this.prisma.workoutExerciseResult.findMany({ where: { sessionId }, select: RESULT_SELECT });
+    return this.prisma.workoutExerciseResult.findMany({
+      where: { sessionId },
+      orderBy: { exercisePosition: 'asc' },
+      select: RESULT_SELECT,
+    });
   }
 
   findSessionByClientId(memberId: string, clientSessionId: string) {
@@ -156,7 +164,12 @@ export class WorkoutsRepository {
       );
       if (sets.length) await tx.workoutSet.createMany({ data: sets });
 
-      const results = (input.results ?? []).map((r) => ({ ...r, sessionId: session.id, memberId: input.memberId }));
+      const results = (input.results ?? []).map((r) => ({
+        ...r,
+        sessionId: session.id,
+        memberId: input.memberId,
+        performedAt: input.startedAt,
+      }));
       if (results.length) await tx.workoutExerciseResult.createMany({ data: results });
 
       return session;
@@ -169,23 +182,32 @@ export class WorkoutsRepository {
       select: {
         ...SESSION_SELECT,
         routine: { select: { name: true } },
-        results: { select: RESULT_SELECT },
+        results: { orderBy: { exercisePosition: 'asc' }, select: RESULT_SELECT },
         sets: { orderBy: [{ exercisePosition: 'asc' }, { setNumber: 'asc' }], select: SET_SELECT },
       },
     });
   }
 
   /**
-   * For each exercise, the sets from the most recent session in which the member did it.
-   * "Most recent" follows when the sets were saved, which is when the session was logged.
+   * For each exercise, the sets from the most recent session (by when it was done) in which the member did it.
+   * `before` limits it to sessions started earlier, so a workout saved late is compared with the one before it.
+   * One DISTINCT ON query finds the latest session per exercise, so this stays cheap as history grows.
    */
-  async findLastSets(memberId: string, exerciseIds: string[]): Promise<{ exerciseId: string; performedAt: Date; sets: SetRow[] }[]> {
-    const latest = await this.prisma.workoutSet.findMany({
-      where: { memberId, exerciseId: { in: exerciseIds } },
-      orderBy: { createdAt: 'desc' },
-      distinct: ['exerciseId'],
-      select: { exerciseId: true, sessionId: true, session: { select: { startedAt: true } } },
-    });
+  async findLastSets(
+    memberId: string,
+    exerciseIds: string[],
+    before?: Date,
+  ): Promise<{ exerciseId: string; performedAt: Date; sets: SetRow[] }[]> {
+    if (exerciseIds.length === 0) return [];
+    const latest = await this.prisma.$queryRaw<{ exerciseId: string; sessionId: string; startedAt: Date }[]>`
+      SELECT DISTINCT ON (ws.exercise_id)
+             ws.exercise_id AS "exerciseId", ws.session_id AS "sessionId", s.started_at AS "startedAt"
+      FROM workout_sets ws
+      JOIN workout_sessions s ON s.id = ws.session_id
+      WHERE ws.member_id = ${memberId}::uuid
+        AND ws.exercise_id = ANY(${exerciseIds}::uuid[])
+        ${before ? Prisma.sql`AND s.started_at < ${before}` : Prisma.empty}
+      ORDER BY ws.exercise_id, s.started_at DESC, s.id DESC`;
     if (latest.length === 0) return [];
 
     const sets = await this.prisma.workoutSet.findMany({
@@ -195,7 +217,7 @@ export class WorkoutsRepository {
     });
     return latest.map((l) => ({
       exerciseId: l.exerciseId,
-      performedAt: l.session.startedAt,
+      performedAt: l.startedAt,
       sets: sets.filter((set) => set.sessionId === l.sessionId && set.exerciseId === l.exerciseId),
     }));
   }

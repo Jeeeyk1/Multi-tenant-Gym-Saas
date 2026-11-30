@@ -904,7 +904,10 @@ previous session of that exercise (progressive overload):
 - `result`: `BASELINE` (first time), `IMPROVED` or `NOT_IMPROVED` (`OverloadResult`).
 - `kind`: `WEIGHT` (heaviest weight up with at least as many reps, kg), `VOLUME` (weight × reps, kg), `REPS`
   (bodyweight, total reps) or `DURATION` (timed, total seconds) (`OverloadKind`); null for `BASELINE`.
+Switching an exercise between reps and time starts a new `BASELINE`. "Previous session" means the latest one
+started before this session, so a workout saved late is compared with the one before it.
 The rule is `workouts/domain/progressive-overload.ts`; its cases are in `progressive-overload.cases.json`.
+`409 SESSION_SAVE_CONFLICT`: a retry raced another save and that save isn't visible yet; retry shortly.
 
 #### GET /gyms/:gymId/workout-sessions/:sessionId
 One of the caller's sessions with `routineName` (null when not started from a routine, or the routine was deleted)

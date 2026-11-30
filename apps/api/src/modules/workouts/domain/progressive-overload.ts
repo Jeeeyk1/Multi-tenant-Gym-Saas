@@ -7,7 +7,8 @@ import { OverloadKind, OverloadResult } from '../../../common/enums';
  * - Weighted exercise (any set, now or last time, has a weight): the heaviest weight went up with at least as
  *   many reps at that weight, or total volume (weight × reps) went up.
  * - Bodyweight exercise: total reps went up.
- * - No previous session: BASELINE.
+ * - No previous session, or last time used the other measure (timed vs reps): BASELINE, since there's nothing
+ *   like-for-like to compare.
  *
  * This is the source of truth. The mobile app mirrors it to celebrate during a workout without a network round
  * trip; both run the cases in progressive-overload.cases.json, so keep the two in step when this changes.
@@ -69,7 +70,12 @@ export function compareWithLastTime(current: ComparableSet[], previous: Comparab
     return { result: OverloadResult.BASELINE, kind: null, previousValue: null, currentValue: null };
   }
 
-  if (current.some((s) => s.durationSeconds !== null)) {
+  const timed = current.some((s) => s.durationSeconds !== null);
+  if (timed !== previous.some((s) => s.durationSeconds !== null)) {
+    return { result: OverloadResult.BASELINE, kind: null, previousValue: null, currentValue: null };
+  }
+
+  if (timed) {
     const before = totalSeconds(previous);
     const now = totalSeconds(current);
     return compared(OverloadKind.DURATION, before, now, now > before);

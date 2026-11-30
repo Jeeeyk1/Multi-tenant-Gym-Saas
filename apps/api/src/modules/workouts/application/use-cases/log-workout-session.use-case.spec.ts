@@ -189,11 +189,12 @@ describe('LogWorkoutSessionUseCase', () => {
       memberCaller,
     );
 
-    expect(mockRepo.findLastSets).toHaveBeenCalledWith('member-1', ['raise', 'plank']);
+    // Only sessions done before this one count as "last time".
+    expect(mockRepo.findLastSets).toHaveBeenCalledWith('member-1', ['raise', 'plank'], new Date(base.startedAt));
     const saved = mockRepo.logSession.mock.calls[0][0].results;
     expect(saved).toEqual([
-      { exerciseId: 'raise', muscleGroup: null, result: 'IMPROVED', kind: 'VOLUME', previousValue: 420, currentValue: 487.5 },
-      { exerciseId: 'plank', muscleGroup: null, result: 'BASELINE', kind: null, previousValue: null, currentValue: null },
+      { exerciseId: 'raise', exercisePosition: 0, muscleGroup: null, result: 'IMPROVED', kind: 'VOLUME', previousValue: 420, currentValue: 487.5 },
+      { exerciseId: 'plank', exercisePosition: 1, muscleGroup: null, result: 'BASELINE', kind: null, previousValue: null, currentValue: null },
     ]);
     expect(result).toMatchObject({
       id: 'session-1',
@@ -211,7 +212,18 @@ describe('LogWorkoutSessionUseCase', () => {
       memberCaller,
     );
 
-    expect(mockRepo.findLastSets).toHaveBeenCalledWith('member-1', ['raise']);
-    expect(mockRepo.logSession.mock.calls[0][0].results).toHaveLength(1);
+    expect(mockRepo.findLastSets).toHaveBeenCalledWith('member-1', ['raise'], new Date(base.startedAt));
+    expect(mockRepo.logSession.mock.calls[0][0].results).toEqual([
+      expect.objectContaining({ exerciseId: 'raise', exercisePosition: 0 }),
+    ]);
+  });
+
+  it('reports a conflict instead of an empty response when the winning save cannot be found', async () => {
+    mockRepo.findSessionByClientId.mockResolvedValue(null);
+    mockRepo.logSession.mockResolvedValue(null);
+
+    await expect(useCase.execute('gym-1', { ...base, clientSessionId: 'client-1' }, memberCaller)).rejects.toMatchObject({
+      code: 'SESSION_SAVE_CONFLICT',
+    });
   });
 });

@@ -61,7 +61,7 @@ describe('GetWorkoutSessionUseCase', () => {
       workoutType: 'Strength',
       routine: { name: 'Push Day' },
       results: [
-        { exerciseId: 'bench', result: 'IMPROVED', kind: 'WEIGHT', previousValue: new Prisma.Decimal('60'), currentValue: new Prisma.Decimal('62.5') },
+        { exerciseId: 'bench', exercisePosition: 0, result: 'IMPROVED', kind: 'WEIGHT', previousValue: new Prisma.Decimal('60'), currentValue: new Prisma.Decimal('62.5') },
       ],
       sets: [set('bench', 0, 1, 10, '60.00'), set('bench', 0, 2, 8, '62.50'), set('pushups', 1, 1, 20, null)],
     } as never);
@@ -101,5 +101,19 @@ describe('GetWorkoutSessionUseCase', () => {
     const result = await useCase.execute('gym-1', 'session-2', memberCaller);
 
     expect(result).toMatchObject({ routineName: null, exercises: [] });
+  });
+
+  it('shows an exercise done twice with one progress mark, at its first position', async () => {
+    mockRepo.findSession.mockResolvedValue({
+      id: 'session-3',
+      workoutType: 'Strength',
+      routine: null,
+      results: [{ exerciseId: 'bench', exercisePosition: 0, result: 'BASELINE', kind: null, previousValue: null, currentValue: null }],
+      sets: [set('bench', 0, 1, 10, '60.00'), set('pushups', 1, 1, 20, null), set('bench', 2, 1, 8, '60.00')],
+    } as never);
+
+    const result = await useCase.execute('gym-1', 'session-3', memberCaller);
+
+    expect(result.exercises.map((e) => e.progress?.result ?? null)).toEqual(['BASELINE', null, null]);
   });
 });

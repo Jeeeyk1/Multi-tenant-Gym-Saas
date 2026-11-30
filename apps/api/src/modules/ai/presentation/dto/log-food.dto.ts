@@ -1,31 +1,46 @@
-import { IsISO8601, IsInt, IsNumber, IsOptional, IsString, Length, Matches, Max, Min } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsISO8601, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { ISO_DATE_PATTERN } from '../../../../common/time/local-date';
 
-export class LogFoodDto {
-  @IsString()
-  @Length(1, 500)
-  description!: string;
+/** Limits shared by logging and editing a meal. */
+export const FOOD_LOG_LIMITS = {
+  descriptionMaxLength: 500,
+  maxCalories: 10000,
+  macroDecimals: 1,
+} as const;
 
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+
+/** Calories and macros: optional on both create and edit. */
+class FoodLogNutrientsDto {
   @IsOptional()
   @IsInt()
   @Min(0)
-  @Max(10000)
+  @Max(FOOD_LOG_LIMITS.maxCalories)
   calories?: number;
 
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 1 })
+  @IsNumber({ maxDecimalPlaces: FOOD_LOG_LIMITS.macroDecimals })
   @Min(0)
   proteinG?: number;
 
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 1 })
+  @IsNumber({ maxDecimalPlaces: FOOD_LOG_LIMITS.macroDecimals })
   @Min(0)
   carbsG?: number;
 
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 1 })
+  @IsNumber({ maxDecimalPlaces: FOOD_LOG_LIMITS.macroDecimals })
   @Min(0)
   fatG?: number;
+}
+
+export class LogFoodDto extends FoodLogNutrientsDto {
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(FOOD_LOG_LIMITS.descriptionMaxLength)
+  description!: string;
 
   /** YYYY-MM-DD in the gym's timezone, to add a meal to an earlier day. Omit for now. */
   @IsOptional()
@@ -34,31 +49,13 @@ export class LogFoodDto {
   date?: string;
 }
 
-/** Every field optional: only what's sent changes. The day a meal belongs to can't be changed. */
-export class UpdateFoodLogDto {
-  @IsOptional()
+/** Only what's sent changes. The day a meal belongs to can't be changed. */
+export class UpdateFoodLogDto extends FoodLogNutrientsDto {
+  // Not @IsOptional: that would let `null` through to a NOT NULL column. Omit the field to leave it as is.
+  @ValidateIf((o: UpdateFoodLogDto) => o.description !== undefined)
+  @Transform(trim)
   @IsString()
-  @Length(1, 500)
+  @IsNotEmpty()
+  @MaxLength(FOOD_LOG_LIMITS.descriptionMaxLength)
   description?: string;
-
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  @Max(10000)
-  calories?: number;
-
-  @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 1 })
-  @Min(0)
-  proteinG?: number;
-
-  @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 1 })
-  @Min(0)
-  carbsG?: number;
-
-  @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 1 })
-  @Min(0)
-  fatG?: number;
 }

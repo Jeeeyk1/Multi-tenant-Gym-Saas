@@ -23,15 +23,6 @@ function shiftDate(isoDate: string, days: number): string {
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
-/** Whole days from `earlier` to `later` (both YYYY-MM-DD). */
-function daysBetween(earlier: string, later: string): number {
-  const toUtc = (iso: string) => {
-    const [y, m, d] = iso.split('-').map(Number);
-    return Date.UTC(y, m - 1, d);
-  };
-  return Math.round((toUtc(later) - toUtc(earlier)) / 86_400_000);
-}
-
 function dayLabel(date: string, today: string): string {
   if (date === today) return 'Today';
   if (date === shiftDate(today, -1)) return 'Yesterday';
@@ -87,10 +78,12 @@ export default function NutritionScreen() {
   }, [date, dailyQ.data?.date]);
   const shownDate = date ?? dailyQ.data?.date;
   const isToday = shownDate !== undefined && shownDate === todayDate;
-  const daysBack = shownDate && todayDate ? daysBetween(shownDate, todayDate) : 0;
-  // UX only: the API enforces the window. Older days are read-only.
-  const canEdit = daysBack <= FOOD_LOG_EDIT_WINDOW_DAYS;
-  const atOldestDay = daysBack >= FOOD_LOG_EDIT_WINDOW_DAYS;
+  // UX only: the API enforces the window. Older days can still be viewed, read-only. False until both dates are
+  // known, so nothing editable shows before the screen knows which day it is. ISO dates compare as strings.
+  const canEdit =
+    shownDate !== undefined &&
+    todayDate !== undefined &&
+    shownDate >= shiftDate(todayDate, -FOOD_LOG_EDIT_WINDOW_DAYS);
   const shownLabel = shownDate && todayDate ? dayLabel(shownDate, todayDate) : undefined;
   // For use mid-sentence: "Add a meal to yesterday", "Meal added to Mon, Nov 30."
   const inlineLabel = shownLabel === 'Yesterday' ? 'yesterday' : shownLabel;
@@ -118,13 +111,11 @@ export default function NutritionScreen() {
           <View style={styles.dateRow}>
             <Pressable
               onPress={() => setDate(shiftDate(shownDate, -1))}
-              disabled={atOldestDay}
               accessibilityRole="button"
               accessibilityLabel="Previous day"
-              accessibilityState={{ disabled: atOldestDay }}
               hitSlop={10}
             >
-              <Ionicons name="chevron-back-circle-outline" size={26} color={atOldestDay ? C.border : C.textSecondary} />
+              <Ionicons name="chevron-back-circle-outline" size={26} color={C.textSecondary} />
             </Pressable>
             <Text variant="bodyMed" style={{ color: C.text, minWidth: 120, textAlign: 'center' }}>
               {dayLabel(shownDate, todayDate)}
@@ -163,7 +154,7 @@ export default function NutritionScreen() {
           ) : null}
 
           {/* Log a meal: today, or an earlier day within the edit window. Meal idea is today only (it fills what's left). */}
-          {canEdit && (
+          {canEdit && shownLabel && (
             <View style={styles.actions}>
               <Pressable
                 onPress={() => setSheet('add')}
@@ -200,7 +191,7 @@ export default function NutritionScreen() {
             </View>
           )}
 
-          {!canEdit && (
+          {shownLabel && !canEdit && (
             <View style={styles.gap}>
               <Notice tone="info">{`Meals older than ${FOOD_LOG_EDIT_WINDOW_DAYS} days can't be added or changed.`}</Notice>
             </View>
@@ -276,7 +267,8 @@ export default function NutritionScreen() {
 
       <AddMealSheet
         visible={sheet === 'add'}
-        date={isToday ? undefined : shownDate}
+        // No date until today is known (Home's "Log a meal" can open the sheet first); only today is reachable then.
+        date={isToday || !todayDate ? undefined : shownDate}
         dayLabel={inlineLabel}
         kcalLeftToday={isToday ? (remaining?.kcal ?? null) : null}
         onClose={() => setSheet(null)}

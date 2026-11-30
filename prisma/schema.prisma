@@ -584,6 +584,8 @@ model MemberFoodLog {
   carbsG      Decimal? @map("carbs_g") @db.Decimal(6, 2)
   fatG        Decimal? @map("fat_g") @db.Decimal(6, 2)
   loggedAt    DateTime @default(now()) @map("logged_at") @db.Timestamptz
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz
 
   member GymMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
 

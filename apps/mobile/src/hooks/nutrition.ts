@@ -115,9 +115,8 @@ export interface MealInput {
 
 // The API takes whole calories and macros with at most one decimal; AI estimates and typed values can have more,
 // so round here once for every caller.
-function rounded(data: Partial<MealInput>) {
+function roundedNumbers(data: Partial<MealInput>) {
   return {
-    description: data.description,
     calories: data.calories === undefined ? undefined : Math.round(data.calories),
     proteinG: oneDecimal(data.proteinG),
     carbsG: oneDecimal(data.carbsG),
@@ -143,7 +142,7 @@ export function useLogFood() {
   const refresh = useRefreshMeals();
   return useMutation<FoodLog, Error, MealInput & { date?: string }>({
     mutationFn: ({ date, ...data }) =>
-      aiService.logFood(gymId!, memberId!, { ...rounded(data), description: data.description, date }),
+      aiService.logFood(gymId!, memberId!, { description: data.description, ...roundedNumbers(data), date }),
     onSuccess: refresh,
   });
 }
@@ -152,8 +151,10 @@ export function useUpdateFoodLog() {
   const { gymId, memberId } = useIds();
   const refresh = useRefreshMeals();
   return useMutation<FoodLog, Error, { logId: string; data: Partial<MealInput> }>({
-    mutationFn: ({ logId, data }) => aiService.updateFoodLog(gymId!, memberId!, logId, rounded(data)),
-    onSuccess: refresh,
+    mutationFn: ({ logId, data }) =>
+      aiService.updateFoodLog(gymId!, memberId!, logId, { description: data.description, ...roundedNumbers(data) }),
+    // A 404 means it's gone; refresh either way so the list matches.
+    onSettled: refresh,
   });
 }
 

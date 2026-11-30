@@ -13,10 +13,10 @@ export class LogFoodUseCase {
 
   /** Logs a meal now, or on an earlier day (`dto.date`, gym timezone) within the edit window. */
   async execute(memberId: string, gymId: string, dto: LogFoodDto) {
-    const ctx = await this.aiRepository.findMemberContext(memberId, gymId);
-    if (!ctx) throw new NotFoundError('Member not found', 'MEMBER_NOT_FOUND');
+    const timezone = await this.aiRepository.findMemberGymTimezone(memberId, gymId);
+    if (!timezone) throw new NotFoundError('Member not found', 'MEMBER_NOT_FOUND');
 
-    const today = localDate(new Date(), ctx.timezone);
+    const today = localDate(new Date(), timezone);
     let loggedAt: Date | undefined;
     if (dto.date && dto.date !== today) {
       if (!isEditableFoodLogDate(today, dto.date)) {
@@ -25,7 +25,7 @@ export class LogFoodUseCase {
           'FOOD_LOG_DATE_OUT_OF_RANGE',
         );
       }
-      loggedAt = await this.aiRepository.middayOf(dto.date, ctx.timezone);
+      loggedAt = await this.aiRepository.middayOf(dto.date, timezone);
     }
 
     const log = await this.aiRepository.createFoodLog(memberId, {

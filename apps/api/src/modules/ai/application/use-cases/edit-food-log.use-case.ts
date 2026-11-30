@@ -11,17 +11,21 @@ export class EditFoodLogUseCase {
 
   constructor(private readonly aiRepository: AiRepository) {}
 
-  async update(memberId: string, gymId: string, logId: string, data: UpdateFoodLogData) {
+  /** `actorUserId` is who made the change: the member, or staff with members.edit. */
+  async update(memberId: string, gymId: string, logId: string, data: UpdateFoodLogData, actorUserId: string) {
     await this.findEditable(memberId, gymId, logId);
-    const log = await this.aiRepository.updateFoodLog(logId, data);
-    this.logger.log(`Meal edited: log=${logId} gym=${gymId} member=${memberId}`);
+    const log = await this.aiRepository.updateFoodLog(logId, memberId, data);
+    if (!log) throw notFound();
+    this.logger.log(
+      `Meal edited: log=${logId} gym=${gymId} member=${memberId} by=${actorUserId} fields=${Object.keys(data).join(',')}`,
+    );
     return log;
   }
 
-  async remove(memberId: string, gymId: string, logId: string): Promise<void> {
+  async remove(memberId: string, gymId: string, logId: string, actorUserId: string): Promise<void> {
     await this.findEditable(memberId, gymId, logId);
-    await this.aiRepository.deleteFoodLog(logId);
-    this.logger.log(`Meal deleted: log=${logId} gym=${gymId} member=${memberId}`);
+    if (!(await this.aiRepository.deleteFoodLog(logId, memberId))) throw notFound();
+    this.logger.log(`Meal deleted: log=${logId} gym=${gymId} member=${memberId} by=${actorUserId}`);
   }
 
   private async findEditable(memberId: string, gymId: string, logId: string) {
@@ -29,10 +33,11 @@ export class EditFoodLogUseCase {
     if (!timezone) throw new NotFoundError('Member not found', 'MEMBER_NOT_FOUND');
 
     const log = await this.aiRepository.findFoodLog(logId, memberId);
-    if (!log) throw new NotFoundError('Meal not found', 'FOOD_LOG_NOT_FOUND');
+    if (!log) throw notFound();
 
     const today = localDate(new Date(), timezone);
     if (!isEditableFoodLogDate(today, localDate(log.loggedAt, timezone))) {
+      this.logger.warn(`Meal change refused, too old: log=${logId} gym=${gymId} member=${memberId}`);
       throw new ValidationError(
         `Meals older than ${FOOD_LOG_EDIT_WINDOW_DAYS} days can't be changed`,
         'FOOD_LOG_TOO_OLD',
@@ -40,4 +45,8 @@ export class EditFoodLogUseCase {
     }
     return log;
   }
+}
+
+function notFound() {
+  return new NotFoundError('Meal not found', 'FOOD_LOG_NOT_FOUND');
 }

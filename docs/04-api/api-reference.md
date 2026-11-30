@@ -785,7 +785,9 @@ the 30 days before (`422 FOOD_LOG_DATE_OUT_OF_RANGE`, also for future dates).
 #### PATCH /gyms/:gymId/members/:memberId/food-logs/:logId · DELETE …/food-logs/:logId
 Edit (any of `description`, `calories`, `proteinG`, `carbsG`, `fatG`) or delete (`204`) a meal. Only meals eaten today
 or in the 30 days before can change (`422 FOOD_LOG_TOO_OLD`); the day a meal belongs to can't be changed.
-`404 FOOD_LOG_NOT_FOUND` for another member's meal. Same access rules as the other member routes.
+`404 FOOD_LOG_NOT_FOUND` for another member's meal or one already deleted. Same access rules as the other member
+routes. `description` is trimmed and can't be blank; omit it to leave it unchanged. Meals are listed by `loggedAt`,
+then by entry order (meals added to the same earlier day share midday).
 
 ---
 

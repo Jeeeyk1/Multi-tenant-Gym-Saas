@@ -18,6 +18,8 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { MemberAccessGuard } from '../../../../common/guards/member-access.guard';
+import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
+import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { WorkoutSuggestionUseCase } from '../../application/use-cases/workout-suggestion.use-case';
 import { SwapWorkoutExerciseUseCase } from '../../application/use-cases/swap-workout-exercise.use-case';
 import { MealSuggestionUseCase } from '../../application/use-cases/meal-suggestion.use-case';
@@ -191,8 +193,9 @@ export class AiController {
     @Param('memberId') memberId: string,
     @Param('logId', ParseUUIDPipe) logId: string,
     @Body() dto: UpdateFoodLogDto,
+    @CurrentUser() caller: AuthenticatedUser,
   ) {
-    return this.editFoodLogUseCase.update(memberId, gymId, logId, dto);
+    return this.editFoodLogUseCase.update(memberId, gymId, logId, dto, caller.sub);
   }
 
   /** DELETE .../food-logs/:logId — delete a meal from today or the last 30 days */
@@ -202,7 +205,8 @@ export class AiController {
     @Param('gymId') gymId: string,
     @Param('memberId') memberId: string,
     @Param('logId', ParseUUIDPipe) logId: string,
+    @CurrentUser() caller: AuthenticatedUser,
   ): Promise<void> {
-    await this.editFoodLogUseCase.remove(memberId, gymId, logId);
+    await this.editFoodLogUseCase.remove(memberId, gymId, logId, caller.sub);
   }
 }

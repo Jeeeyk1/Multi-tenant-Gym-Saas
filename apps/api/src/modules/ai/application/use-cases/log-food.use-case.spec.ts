@@ -2,7 +2,7 @@ import { LogFoodUseCase } from './log-food.use-case';
 import type { AiRepository } from '../../infrastructure/persistence/ai.repository';
 
 const mockRepo = {
-  findMemberContext: jest.fn(),
+  findMemberGymTimezone: jest.fn(),
   createFoodLog: jest.fn(),
   middayOf: jest.fn(),
 } as unknown as jest.Mocked<AiRepository>;
@@ -15,7 +15,7 @@ describe('LogFoodUseCase', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     jest.useFakeTimers().setSystemTime(NOW);
-    mockRepo.findMemberContext.mockResolvedValue({ timezone: 'Asia/Manila' } as never);
+    mockRepo.findMemberGymTimezone.mockResolvedValue('Asia/Manila');
     mockRepo.createFoodLog.mockResolvedValue({ id: 'log-1' } as never);
   });
 

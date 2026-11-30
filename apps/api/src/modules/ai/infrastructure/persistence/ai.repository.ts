@@ -233,12 +233,22 @@ export class AiRepository {
     return this.prisma.memberFoodLog.findFirst({ where: { id: logId, memberId }, select: FOOD_LOG_SELECT });
   }
 
-  updateFoodLog(logId: string, data: UpdateFoodLogData) {
-    return this.prisma.memberFoodLog.update({ where: { id: logId }, data, select: FOOD_LOG_SELECT });
+  /**
+   * Scoped by member in the write itself, so a meal deleted meanwhile (or someone else's) is a clean
+   * "not found" (null) rather than an error. The caller has already checked the edit window.
+   */
+  async updateFoodLog(logId: string, memberId: string, data: UpdateFoodLogData) {
+    const { count } = await this.prisma.memberFoodLog.updateMany({
+      where: { id: logId, memberId },
+      data: { ...data, updatedAt: new Date() },
+    });
+    return count === 0 ? null : this.findFoodLog(logId, memberId);
   }
 
-  async deleteFoodLog(logId: string): Promise<void> {
-    await this.prisma.memberFoodLog.delete({ where: { id: logId } });
+  /** False when there was nothing to delete (already gone, or someone else's). */
+  async deleteFoodLog(logId: string, memberId: string): Promise<boolean> {
+    const { count } = await this.prisma.memberFoodLog.deleteMany({ where: { id: logId, memberId } });
+    return count > 0;
   }
 
   /** Midday of a calendar day in `timeZone`: where a meal added to a past day is placed. */
@@ -264,7 +274,8 @@ export class AiRepository {
     }
     return this.prisma.memberFoodLog.findMany({
       where: { memberId, loggedAt },
-      orderBy: { loggedAt: 'desc' },
+      // Meals added to the same earlier day share a logged_at (midday), so entry order breaks the tie.
+      orderBy: [{ loggedAt: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],
       take: limit,
       select: FOOD_LOG_SELECT,
     });

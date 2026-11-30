@@ -4,7 +4,7 @@ import { cloudOfflineOutline, enterOutline } from 'ionicons/icons';
 import { EmptyState, StatCard, StatusPill } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
-import { CheckOutButton } from '@/components/dashboard/check-out-button';
+import { CheckInRowActions } from '@/components/dashboard/check-in-row-actions';
 import { CheckinsTrendChart } from '@/components/dashboard/checkins-trend-chart';
 import { RetryButton } from '@/components/dashboard/retry-button';
 import { cn } from '@/lib/utils';
@@ -229,7 +229,12 @@ export default async function DashboardPage() {
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-foreground">{checkin.member.user.fullName}</p>
+                      <Link
+                        href={`/dashboard/members/${checkin.member.id}`}
+                        className="block truncate text-sm font-medium text-foreground transition hover:text-primary"
+                      >
+                        {checkin.member.user.fullName}
+                      </Link>
                       <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <span className="font-mono">{checkin.member.membershipNumber}</span>
                         {checkin.isOutOfHours && <StatusPill tone="warning">Out of hours</StatusPill>}
@@ -245,7 +250,12 @@ export default async function DashboardPage() {
                     </div>
 
                     <div className="shrink-0">
-                      <CheckOutButton gymId={user.gymId} checkinId={checkin.id} />
+                      <CheckInRowActions
+                        gymId={user.gymId}
+                        checkinId={checkin.id}
+                        memberId={checkin.member.id}
+                        memberName={checkin.member.user.fullName}
+                      />
                     </div>
                   </li>
                 );

@@ -1,6 +1,9 @@
 import { LibraryExerciseCategory, LibraryExerciseLevel } from '../../../common/enums';
 
-/** Names per group in the AI prompt. Keeps the prompt short; the list favours beginner-friendly moves. */
+/**
+ * Names per group in the AI prompt, to keep it short. Common exercises are always included, even past the
+ * cap; other exercises fill the remaining places.
+ */
 export const MAX_EXERCISES_PER_GROUP = 20;
 
 /** Categories the AI may pick main-workout exercises from, grouped by primary muscle. */
@@ -30,6 +33,7 @@ export interface ExerciseOption {
   category: string;
   level: string;
   equipment: string | null;
+  isCommon: boolean;
   primaryMuscles: string[];
 }
 
@@ -40,13 +44,14 @@ function rank(order: string[], value: string | null): number {
 
 /**
  * Groups library exercises for the AI workout prompt: main-workout exercises by primary muscle, plus
- * "warm-up cardio" and "stretches". Within a group, exercises are ordered by level (easier first), then
- * equipment (standard gym equipment first), then name, and each group is capped.
+ * "warm-up cardio" and "stretches". Within a group, common exercises come first, then by level (easier first),
+ * equipment (standard gym equipment first) and name.
  * Olympic lifts and strongman events are left out: they need coaching the app can't give.
  */
 export function groupExerciseOptions(exercises: ExerciseOption[]): Record<string, string[]> {
   const sorted = [...exercises].sort(
     (a, b) =>
+      Number(b.isCommon) - Number(a.isCommon) ||
       rank(LEVEL_ORDER, a.level) - rank(LEVEL_ORDER, b.level) ||
       rank(EQUIPMENT_ORDER, a.equipment) - rank(EQUIPMENT_ORDER, b.equipment) ||
       a.name.localeCompare(b.name),
@@ -57,7 +62,7 @@ export function groupExerciseOptions(exercises: ExerciseOption[]): Record<string
     const group = SECTION_GROUPS[ex.category] ?? (MAIN_CATEGORIES.has(ex.category) ? ex.primaryMuscles[0] : undefined);
     if (!group) continue;
     groups[group] ??= [];
-    if (groups[group].length < MAX_EXERCISES_PER_GROUP) groups[group].push(ex.name);
+    if (ex.isCommon || groups[group].length < MAX_EXERCISES_PER_GROUP) groups[group].push(ex.name);
   }
   return groups;
 }

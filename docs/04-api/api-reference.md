@@ -1441,13 +1441,20 @@ ignored). Members and staff.
 ```json
 {
   "muscleGroup": "middle_back",
-  "muscleClipUrl": "https://pub-….r2.dev/v1/middle_back.mp4"
+  "muscleClipUrl": "https://pub-….r2.dev/v1/middle_back.mp4",
+  "imageUrls": [
+    "https://pub-….r2.dev/exercises/v1/Bent_Over_Barbell_Row/0.jpg",
+    "https://pub-….r2.dev/exercises/v1/Bent_Over_Barbell_Row/1.jpg"
+  ]
 }
 ```
-`muscleGroup` is one of the `MuscleGroup` enum values (`chest`, `side_delts`, `lats`, …), or null when the exercise
-has no muscle-map clip (e.g. neck) or isn't in the library (e.g. a name from an AI plan made before the library
+`muscleGroup` is one of the `MuscleGroup` enum values (`chest`, `side_delts`, `lats`, …). Common exercises get a
+detailed group (side lateral raise → `side_delts`); others get their broad muscle (`shoulders`). It's null when the
+exercise has no muscle-map clip (e.g. neck, cardio machines) or isn't in the library (e.g. a name from an AI plan made before the library
 moved to free-exercise-db). `muscleClipUrl` is the looping muscle-map clip (4 s MP4, safe to cache for a year);
-null when `muscleGroup` is null or `MUSCLE_CLIPS_BASE_URL` isn't set. `400` when `name` is missing.
+null when `muscleGroup` is null or `MUSCLE_CLIPS_BASE_URL` isn't set. `imageUrls` are the start and finish
+position photos (750×500 JPEG, cacheable for a year); empty when the exercise isn't in the library or
+`EXERCISE_IMAGES_BASE_URL` isn't set. `400` when `name` is missing.
 There is no GIF: the old dataset's GIFs are © Gym visual and not licensed to FitOps.
 
 ### Badges v2

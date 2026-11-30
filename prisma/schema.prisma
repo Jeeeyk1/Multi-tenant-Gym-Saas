@@ -673,6 +673,8 @@ model LibraryExercise {
   secondaryMuscles String[] @default([]) @map("secondary_muscles")
   instructions     String[] @default([])
   imagePaths       String[] @default([]) @map("image_paths")
+  isCommon         Boolean  @default(false) @map("is_common")
+  muscleGroup      String?  @map("muscle_group") @db.VarChar(30)
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz
 

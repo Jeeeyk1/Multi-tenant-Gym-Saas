@@ -6,8 +6,9 @@ function ex(
   level: string,
   primaryMuscles: string[],
   equipment: string | null = 'dumbbell',
+  isCommon = false,
 ): ExerciseOption {
-  return { name, category, level, equipment, primaryMuscles };
+  return { name, category, level, equipment, isCommon, primaryMuscles };
 }
 
 describe('groupExerciseOptions', () => {
@@ -54,5 +55,28 @@ describe('groupExerciseOptions', () => {
     );
 
     expect(groupExerciseOptions(many).quadriceps).toHaveLength(MAX_EXERCISES_PER_GROUP);
+  });
+
+  it('lists common exercises first and always includes them, even past the cap', () => {
+    const others = Array.from({ length: MAX_EXERCISES_PER_GROUP }, (_, i) =>
+      ex(`Anti-Gravity Press ${String(i).padStart(2, '0')}`, 'STRENGTH', 'BEGINNER', ['shoulders'], 'barbell'),
+    );
+    const common = [
+      ex('Side Lateral Raise', 'STRENGTH', 'BEGINNER', ['shoulders'], 'dumbbell', true),
+      ex('Face Pull', 'STRENGTH', 'INTERMEDIATE', ['shoulders'], 'cable', true),
+    ];
+
+    const shoulders = groupExerciseOptions([...others, ...common]).shoulders;
+
+    expect(shoulders.slice(0, 2)).toEqual(['Side Lateral Raise', 'Face Pull']);
+    expect(shoulders).toHaveLength(MAX_EXERCISES_PER_GROUP);
+  });
+
+  it('keeps every common exercise when they alone pass the cap', () => {
+    const common = Array.from({ length: MAX_EXERCISES_PER_GROUP + 3 }, (_, i) =>
+      ex(`Press ${String(i).padStart(2, '0')}`, 'STRENGTH', 'BEGINNER', ['shoulders'], 'dumbbell', true),
+    );
+
+    expect(groupExerciseOptions(common).shoulders).toHaveLength(MAX_EXERCISES_PER_GROUP + 3);
   });
 });

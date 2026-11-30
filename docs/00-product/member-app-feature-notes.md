@@ -69,8 +69,9 @@ Members have two ways to plan workouts:
 **Exercise library**
 - Uses `free-exercise-db` (876 exercises), which is public domain and free to use commercially. AI plans and
   custom plans use the same list, so progress carries over when a beginner moves to custom plans.
-- We keep our own detailed muscle mapping (for example, side delts and front delts) for the 100–150 most common
-  exercises. Other exercises show the broad muscle group, such as shoulders.
+- We keep our own list of 186 common exercises (`db/seeds/data/common-exercises.json`) with a detailed muscle
+  group, for example side delts and front delts. The AI lists these first. Other exercises show the broad muscle
+  group, such as shoulders.
 
 ## 5. Badges
 
@@ -112,10 +113,10 @@ are verified at the gym.*
 ## To-Do
 - **Move to `free-exercise-db`:** done (2026-11-30). AI and custom plans share one exercise library
   (`exercise_library`). The old dataset's GIFs were removed: they are © Gym visual and not licensed to us.
-- **Exercise photos:** show the dataset's two photos (start and end position) on the exercise screen. They're
-  public domain; copy them to the R2 bucket like the clips.
-- **Detailed muscle mapping:** Map the 100–150 most common exercises to specific muscles, such as side delts and
-  front delts.
+- **Exercise photos:** done (2026-11-30). The exercise sheet shows the start and finish photos under the muscle
+  clip; 1,746 photos are on R2 under `exercises/v1/` (`design/exercise-images/`).
+- **Detailed muscle mapping:** done (2026-11-30). 178 common exercises map to a specific muscle (side delts, front
+  delts, upper chest, …) in `db/seeds/data/common-exercises.json`; the AI lists these first.
 - **3D muscle clips:** Rendered from the free [Z-Anatomy](https://github.com/Z-Anatomy/The-blend) model with the
   script in `design/muscle-clips/` (21 muscle groups).
   - **Delivery:** clips are served from the server, not bundled in the app. The phone downloads a clip the first

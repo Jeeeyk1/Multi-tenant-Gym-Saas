@@ -14,6 +14,7 @@ import { aiService } from '../../services/ai.service';
 import { formatApiError } from '../../lib/format-error';
 import { useToast } from '../../components/ui';
 import { MuscleMapClip } from '../../components/workout/MuscleMapClip';
+import { ExercisePhotos } from '../../components/workout/ExercisePhotos';
 import { SPACING, FONT, RADIUS, type ColorPalette } from '../../constants/theme';
 import type { FoodLog, MealAnalysis, MealPlan, MealPlanMode, MealPlanRequest, WorkoutWeekPlan, WorkoutDay, WorkoutExercise, ExerciseInstructions, ExerciseMedia, WorkoutPlanRequest, WorkoutFocus, WorkoutEmphasis } from '../../types';
 
@@ -890,6 +891,8 @@ function ExerciseDetailModal({
                 height={MUSCLE_CLIP_HEIGHT}
               />
             ) : null}
+
+            {media ? <ExercisePhotos urls={media.imageUrls} /> : null}
 
             {/* Target muscles */}
             <View style={styles.exSection}>

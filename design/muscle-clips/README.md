@@ -41,7 +41,8 @@ Use an R2 API token with Object Read & Write on this bucket only, not the backup
 Phones cache clips for a year, so a published version is never overwritten and the script refuses to. After
 re-rendering, upload as the next version (`./upload.sh v2`) and point the API's clip base URL at it.
 
-The bucket is public: only put public content in it. The current public URL is the development `r2.dev` link
+The bucket also holds the exercise photos under `exercises/` (see `design/exercise-images/`). It is public: only
+put public content in it. The current public URL is the development `r2.dev` link
 (`https://pub-fdc950d481d94ae69f9ac13fbd69c6f2.r2.dev/v1/<key>.mp4`). Before launch it moves to a custom domain.
 Some office networks block `r2.dev`; test playback on mobile data.
 

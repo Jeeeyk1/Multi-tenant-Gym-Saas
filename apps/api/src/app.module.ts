@@ -78,6 +78,8 @@ import { GymAccessGuard } from './common/guards/gym-access.guard';
         WEB_URL: Joi.string().uri().default('http://localhost:9002'),
         // Public folder of the muscle-map clips, e.g. https://<bucket>.r2.dev/v1. Unset → no clip URLs.
         MUSCLE_CLIPS_BASE_URL: Joi.string().uri().optional(),
+        // Public folder of the exercise photos, e.g. https://<bucket>.r2.dev/exercises/v1. Unset → no photo URLs.
+        EXERCISE_IMAGES_BASE_URL: Joi.string().uri().optional(),
       }),
     }),
     JwtModule.registerAsync({

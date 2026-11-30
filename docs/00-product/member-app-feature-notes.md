@@ -113,6 +113,9 @@ are verified at the gym.*
   workouts don't break.
 - **Detailed muscle mapping:** Map the 100–150 most common exercises to specific muscles, such as side delts and
   front delts.
-- **3D muscle clips:** Buy a commercially licensed 3D anatomy model with each muscle as a separate part. Render
-  one looping clip per muscle group (about 20 clips) from it. The same model is reused later for the real-time
-  3D version.
+- **3D muscle clips:** Render one looping clip per muscle group (about 20 clips) from the free
+  [Z-Anatomy](https://github.com/Z-Anatomy/The-blend) Blender model.
+  - Z-Anatomy is licensed CC BY-SA 4.0, so the clips must carry the same license and the app must credit
+    Z-Anatomy (for example, on an About or Credits screen).
+  - The real-time 3D version will likely need a paid, commercially licensed model instead (about $170), because
+    shipping a CC BY-SA model inside the app means our edited model must stay openly licensed.

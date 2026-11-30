@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { api } from '@/lib/api';
+import { formatApiError } from '@/lib/format-error';
 import type { MembershipPlan } from '@/types/api';
 
 export async function createPlan(
@@ -60,8 +61,7 @@ export async function updatePlan(
     revalidatePath('/dashboard/plans');
     return {};
   } catch (err: unknown) {
-    const e = err as { message?: string };
-    return { error: e.message ?? 'Failed to update plan.' };
+    return { error: formatApiError(err, 'Failed to update plan.') };
   }
 }
 
@@ -75,7 +75,6 @@ export async function togglePlanActive(
     revalidatePath('/dashboard/plans');
     return {};
   } catch (err: unknown) {
-    const e = err as { message?: string };
-    return { error: e.message ?? 'Failed to update plan.' };
+    return { error: formatApiError(err, 'Failed to update plan.') };
   }
 }

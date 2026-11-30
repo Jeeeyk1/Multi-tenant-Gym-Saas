@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { createAnnouncement, updateAnnouncement } from '@/lib/actions/announcements';
+import { useToast } from '@/components/ui/toast-provider';
 import type { StaffAnnouncement } from '@/types/api';
 
 function toDatetimeLocal(iso: string | null | undefined): string {
@@ -17,6 +18,7 @@ interface Props {
 }
 
 export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
+  const toast = useToast();
   const isEdit = !!announcement;
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,10 +40,16 @@ export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
 
       if (result.error) {
         setError(result.error);
+        toast.error(result.error);
       } else {
+        toast.success(isEdit ? 'Announcement saved.' : 'Announcement created.');
         setSuccess(true);
         setTimeout(onClose, 800);
       }
+    } catch {
+      const message = 'Could not save announcement. Check your connection and try again.';
+      setError(message);
+      toast.error(message);
     } finally {
       setIsPending(false);
     }

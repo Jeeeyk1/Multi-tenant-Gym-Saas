@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { togglePlanActive } from '@/lib/actions/plans';
+import { useToast } from '@/components/ui/toast-provider';
 import { PlanModal } from './plan-modal';
 import type { MembershipPlan } from '@/types/api';
 
@@ -21,6 +22,7 @@ interface Props {
 }
 
 export function PlansClient({ gymId, plans }: Props) {
+  const toast = useToast();
   const [createOpen, setCreateOpen] = useState(false);
   const [editPlan, setEditPlan] = useState<MembershipPlan | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -28,7 +30,11 @@ export function PlansClient({ gymId, plans }: Props) {
   async function handleToggle(plan: MembershipPlan) {
     setTogglingId(plan.id);
     try {
-      await togglePlanActive(gymId, plan.id, !plan.isActive);
+      const result = await togglePlanActive(gymId, plan.id, !plan.isActive);
+      if (result.error) toast.error(result.error);
+      else toast.success(`${plan.name} ${plan.isActive ? 'deactivated' : 'activated'}.`);
+    } catch {
+      toast.error('Could not update plan. Check your connection and try again.');
     } finally {
       setTogglingId(null);
     }

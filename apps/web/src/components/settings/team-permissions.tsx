@@ -38,11 +38,13 @@ function SettingRow({ setting }: { setting: RoleSetting }) {
     const next = !enabled;
     setEnabled(next);
     setPending(true);
-    const result = await updateRoleSetting(setting.key, next);
+    const result = await updateRoleSetting(setting.key, next).catch(() => ({ error: 'Could not save permission. Check your connection and try again.' }));
     setPending(false);
     if (result.error) {
       setEnabled(!next);
       toast.error(result.error);
+    } else {
+      toast.success('Permission saved.');
     }
   }
 

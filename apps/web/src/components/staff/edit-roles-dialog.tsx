@@ -54,8 +54,11 @@ export function EditRolesDialog({ gymId, member, roles, canGrantOwner, onClose }
     setError(null);
     // So a failure can say whether earlier changes landed.
     let landed = saved.size !== original.size || [...saved].some((id) => !original.has(id)) ? 1 : 0;
-    const fail = (message: string) =>
-      setError(landed > 0 ? `${message} Your other changes were saved.` : message);
+    const fail = (message: string) => {
+      const text = landed > 0 ? `${message} Your other changes were saved.` : message;
+      setError(text);
+      toast.error(text);
+    };
     try {
       // Add first so they never have zero roles.
       for (const roleId of toAdd) {

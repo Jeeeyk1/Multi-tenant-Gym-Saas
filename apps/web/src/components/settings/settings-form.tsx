@@ -4,6 +4,7 @@ import { useRef, useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { updateGymProfile, uploadGymLogo } from '@/lib/actions/settings';
 import { formatApiError } from '@/lib/format-error';
+import { useToast } from '@/components/ui/toast-provider';
 import type { GymDetail } from '@/types/api';
 import { onAccent } from '@/lib/accent';
 
@@ -34,6 +35,7 @@ interface Props {
 }
 
 export function SettingsForm({ gymId, gymDetail }: Props) {
+  const toast = useToast();
   const profile = gymDetail.profile;
 
   const [primaryColor, setPrimaryColor] = useState(profile?.primaryColor ?? '#6EE7B7');
@@ -124,10 +126,13 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
         ...(facebookUrl ? { facebookUrl } : {}),
         ...(instagramUrl ? { instagramUrl } : {}),
       });
+      toast.success('Settings saved.');
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
     } catch (e: unknown) {
-      setError(formatApiError(e, 'Failed to save settings'));
+      const message = formatApiError(e, 'Failed to save settings');
+      setError(message);
+      toast.error(message);
     } finally {
       setSaving(false);
       setUploadingLogo(false);

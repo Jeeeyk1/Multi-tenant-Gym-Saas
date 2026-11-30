@@ -4,6 +4,7 @@ import { addOutline } from 'ionicons/icons';
 import { Icon, buttonClasses } from '@gym-saas/ui';
 import { useState, useMemo } from 'react';
 import { loadMembers, checkInMember } from '@/lib/actions/checkins';
+import { useToast } from '@/components/ui/toast-provider';
 import { cn, enumLabel } from '@/lib/utils';
 import type { MemberListItem } from '@/types/api';
 
@@ -24,6 +25,7 @@ interface Props {
 }
 
 export function CheckInDialog({ gymId }: Props) {
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const [members, setMembers] = useState<MemberListItem[]>([]);
   const [loadingMembers, setLoadingMembers] = useState(false);
@@ -76,10 +78,16 @@ export function CheckInDialog({ gymId }: Props) {
       const result = await checkInMember(gymId, member.id);
       if (result.error) {
         setError(result.error);
+        toast.error(result.error);
       } else {
+        toast.success(`${member.user.fullName} checked in.`);
         setSuccessId(member.id);
         setTimeout(handleClose, 900);
       }
+    } catch {
+      const message = 'Check-in failed. Check your connection and try again.';
+      setError(message);
+      toast.error(message);
     } finally {
       setCheckingInId(null);
     }

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { createPlan, updatePlan } from '@/lib/actions/plans';
+import { useToast } from '@/components/ui/toast-provider';
 import type { MembershipPlan } from '@/types/api';
 
 const PLAN_TYPES = [
@@ -20,6 +21,7 @@ interface Props {
 }
 
 export function PlanModal({ gymId, plan, onClose }: Props) {
+  const toast = useToast();
   const isEdit = !!plan;
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,10 +39,16 @@ export function PlanModal({ gymId, plan, onClose }: Props) {
 
       if (result.error) {
         setError(result.error);
+        toast.error(result.error);
       } else {
+        toast.success(isEdit ? 'Plan saved.' : 'Plan created.');
         setSuccess(true);
         setTimeout(onClose, 800);
       }
+    } catch {
+      const message = 'Could not save plan. Check your connection and try again.';
+      setError(message);
+      toast.error(message);
     } finally {
       setIsPending(false);
     }

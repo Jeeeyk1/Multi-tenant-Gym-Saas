@@ -191,3 +191,13 @@ Lists with row actions are tables, not cards. Actions go in a ⋮ menu at the en
 - Use `StatusPill`, and colour only what needs action. `success`: active. `warning`: suspended, out of hours, auto
   checkout. `danger`: expired membership. `info`: scheduled, checked in. `neutral`: normal or finished states.
 - A status word keeps one meaning and colour on every screen. Don't dim rows.
+
+---
+
+## 8. Action Feedback — Toasts
+
+- Every save, change or delete shows a toast for its result, network failures included.
+- Forms and modals also keep the inline error.
+- Actions that navigate on success return a result instead of calling `redirect()`. The client toasts, then
+  calls `router.push`.
+- No toast where the result shows in place (chat send, AI replies).

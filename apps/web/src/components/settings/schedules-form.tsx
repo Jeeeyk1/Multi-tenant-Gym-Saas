@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { updateGymSchedules } from '@/lib/actions/settings';
 import { formatApiError } from '@/lib/format-error';
+import { useToast } from '@/components/ui/toast-provider';
 import type { GymSchedule } from '@/types/api';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -32,6 +33,7 @@ export function SchedulesForm({ gymId, schedules: initial }: Props) {
   const [rows, setRows] = useState<GymSchedule[]>(() => mergeWithDefaults(initial));
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
+  const toast = useToast();
   const [error, setError] = useState<string | null>(null);
 
   const update = (dayOfWeek: number, patch: Partial<GymSchedule>) => {
@@ -46,10 +48,13 @@ export function SchedulesForm({ gymId, schedules: initial }: Props) {
     setSuccess(false);
     try {
       await updateGymSchedules(gymId, rows);
+      toast.success('Schedules saved.');
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
     } catch (e: unknown) {
-      setError(formatApiError(e, 'Failed to save schedules'));
+      const message = formatApiError(e, 'Failed to save schedules');
+      setError(message);
+      toast.error(message);
     } finally {
       setSaving(false);
     }

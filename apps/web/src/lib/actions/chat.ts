@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { api } from '@/lib/api';
+import { formatApiError } from '@/lib/format-error';
 import type { ChatMessage } from '@/types/api';
 
 export async function sendMessage(
@@ -36,7 +37,6 @@ export async function deleteMessage(
     revalidatePath('/dashboard/chat');
     return {};
   } catch (err: unknown) {
-    const e = err as { message?: string };
-    return { error: e.message ?? 'Failed to delete message.' };
+    return { error: formatApiError(err, 'Failed to delete message.') };
   }
 }

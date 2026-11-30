@@ -16,3 +16,19 @@ export async function localDayBounds(
   `;
   return bounds;
 }
+
+/**
+ * The instants where a calendar month (YYYY-MM) starts and ends in `timeZone`, as a half-open range [start, end).
+ */
+export async function localMonthBounds(
+  prisma: PrismaService,
+  month: string,
+  timeZone: string,
+): Promise<{ start: Date; end: Date }> {
+  const first = `${month}-01`;
+  const [bounds] = await prisma.$queryRaw<{ start: Date; end: Date }[]>`
+    SELECT (${first}::date::timestamp AT TIME ZONE ${timeZone})                         AS "start",
+           ((${first}::date + INTERVAL '1 month')::timestamp AT TIME ZONE ${timeZone}) AS "end"
+  `;
+  return bounds;
+}

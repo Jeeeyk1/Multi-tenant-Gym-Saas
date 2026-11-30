@@ -2,6 +2,8 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, UseGua
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { MemberSelfGuard } from '../../../../common/guards/member-self.guard';
 import { GetCurrentFitnessPlanUseCase } from '../../application/use-cases/get-current-fitness-plan.use-case';
+import { GetNutritionCalendarUseCase } from '../../application/use-cases/get-nutrition-calendar.use-case';
+import { CalendarMonthQueryDto } from '../dto/calendar-month-query.dto';
 import { GetFitnessPlanOptionsUseCase } from '../../application/use-cases/get-fitness-plan-options.use-case';
 import { SaveFitnessPlanUseCase } from '../../application/use-cases/save-fitness-plan.use-case';
 import { GetDailyNutritionUseCase } from '../../application/use-cases/get-daily-nutrition.use-case';
@@ -23,6 +25,7 @@ export class FitnessPlanController {
     private readonly saveFitnessPlanUseCase: SaveFitnessPlanUseCase,
     private readonly getDailyNutritionUseCase: GetDailyNutritionUseCase,
     private readonly recordWeighInUseCase: RecordWeighInUseCase,
+    private readonly getNutritionCalendarUseCase: GetNutritionCalendarUseCase,
   ) {}
 
   /** GET .../fitness-plan — the active plan, or null. */
@@ -70,5 +73,15 @@ export class FitnessPlanController {
     @Query() query: DailyNutritionQueryDto,
   ) {
     return this.getDailyNutritionUseCase.execute(gymId, memberId, query.date);
+  }
+
+  /** GET .../fitness-plan/nutrition-calendar?month=YYYY-MM — each logged day of a month against its targets. */
+  @Get('nutrition-calendar')
+  getNutritionCalendar(
+    @Param('gymId') gymId: string,
+    @Param('memberId') memberId: string,
+    @Query() query: CalendarMonthQueryDto,
+  ) {
+    return this.getNutritionCalendarUseCase.execute(gymId, memberId, query.month);
   }
 }

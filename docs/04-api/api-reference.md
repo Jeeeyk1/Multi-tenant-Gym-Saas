@@ -791,6 +791,13 @@ then by entry order (meals added to the same earlier day share midday).
 
 ---
 
+#### GET /gyms/:gymId/members/:memberId/fitness-plan/nutrition-calendar?month=YYYY-MM
+Member only. Each day of a month (gym timezone) the member logged meals, against the targets of the plan active that
+day: `{ month, days: [{ date, entries, kcal, proteinG, targetKcal, targetProteinG, calorieHit, proteinHit, status }] }`.
+A day hits calories within ±10% of the target and protein at 90% or more (`fitness-plan/domain/nutrition-targets.ts`,
+shared with the nutrition badges). `status` is `ON_TARGET` (both), `ALMOST` (one), `OFF_TARGET` or `NO_TARGET` (no
+plan that day) — `NutritionDayStatus`. Days without meals are left out.
+
 ### Check-ins
 
 #### POST /gyms/:gymId/checkins
@@ -926,6 +933,11 @@ One of the caller's sessions with `routineName` (null when not started from a ro
 and `exercises: [{ exercise, sets: [{ setNumber, reps, durationSeconds, weightKg }], progress }]`. `progress` is the
 saved overload result (see POST above), or null for sessions saved before progress tracking.
 `exercise` is a library exercise (see below). `404 SESSION_NOT_FOUND` for anyone else's session.
+
+#### GET /gyms/:gymId/workout-sessions/calendar?month=YYYY-MM
+The caller's training days in a month (gym timezone), for the progress calendar:
+`{ month, days: [{ date, sessions, minutes, improvedExercises }] }`. Days without a session are left out.
+`improvedExercises` counts exercises that beat last time (progressive overload).
 
 #### GET /gyms/:gymId/workout-sessions/last-sets?exerciseIds=a,b
 What the caller did last time for each exercise (up to 30 ids), to pre-fill reps and weight:

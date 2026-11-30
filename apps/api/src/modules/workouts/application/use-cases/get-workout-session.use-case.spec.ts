@@ -51,7 +51,7 @@ describe('GetWorkoutSessionUseCase', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
-    mockRepo.findMemberByUserId.mockResolvedValue({ id: 'member-1', status: 'ACTIVE' });
+    mockRepo.findMemberByUserId.mockResolvedValue({ id: 'member-1', status: 'ACTIVE', gym: { timezone: 'Asia/Manila' } });
     mockLibrary.byIds.mockResolvedValue(libraryOf('bench', 'pushups'));
   });
 

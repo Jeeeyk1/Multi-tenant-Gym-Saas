@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
+import { localMonthBounds } from '../../../../common/prisma/local-day-bounds';
 import type { MuscleGroup, OverloadKind, OverloadResult } from '../../../../common/enums';
 
 export interface LoggedSetInput {
@@ -101,7 +102,7 @@ export class WorkoutsRepository {
   findMemberByUserId(gymId: string, userId: string) {
     return this.prisma.gymMember.findUnique({
       where: { gymId_userId: { gymId, userId } },
-      select: { id: true, status: true },
+      select: { id: true, status: true, gym: { select: { timezone: true } } },
     });
   }
 
@@ -220,6 +221,36 @@ export class WorkoutsRepository {
       performedAt: l.startedAt,
       sets: sets.filter((set) => set.sessionId === l.sessionId && set.exerciseId === l.exerciseId),
     }));
+  }
+
+  monthBounds(month: string, timeZone: string) {
+    return localMonthBounds(this.prisma, month, timeZone);
+  }
+
+  /**
+   * Per local day (YYYY-MM-DD in `timeZone`) within `range`: sessions started, minutes trained, and exercises that beat
+   * last time. Days without a session are absent.
+   */
+  summarizeSessionsByDay(
+    memberId: string,
+    range: { start: Date; end: Date },
+    timeZone: string,
+  ): Promise<{ date: string; sessions: number; minutes: number; improvedExercises: number }[]> {
+    return this.prisma.$queryRaw`
+      SELECT to_char(s.started_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS "date",
+             COUNT(*)::int                                               AS "sessions",
+             COALESCE(SUM(s.duration_minutes), 0)::int                   AS "minutes",
+             COALESCE(SUM(r.improved), 0)::int                           AS "improvedExercises"
+      FROM workout_sessions s
+      LEFT JOIN (
+        SELECT session_id, COUNT(*) AS improved
+        FROM workout_exercise_results
+        WHERE member_id = ${memberId}::uuid AND result = 'IMPROVED'
+        GROUP BY session_id
+      ) r ON r.session_id = s.id
+      WHERE s.member_id = ${memberId}::uuid AND s.started_at >= ${range.start} AND s.started_at < ${range.end}
+      GROUP BY 1
+      ORDER BY 1`;
   }
 
   // --- Routines ---------------------------------------------------------------------------

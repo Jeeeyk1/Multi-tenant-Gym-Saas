@@ -5,6 +5,7 @@ import { ListWorkoutSessionsUseCase } from './application/use-cases/list-workout
 import { GetWorkoutSummaryUseCase } from './application/use-cases/get-workout-summary.use-case';
 import { GetWorkoutSessionUseCase } from './application/use-cases/get-workout-session.use-case';
 import { GetLastSetsUseCase } from './application/use-cases/get-last-sets.use-case';
+import { GetWorkoutCalendarUseCase } from './application/use-cases/get-workout-calendar.use-case';
 import { ListWorkoutRoutinesUseCase } from './application/use-cases/list-workout-routines.use-case';
 import { SaveWorkoutRoutineUseCase } from './application/use-cases/save-workout-routine.use-case';
 import { DeleteWorkoutRoutineUseCase } from './application/use-cases/delete-workout-routine.use-case';
@@ -23,6 +24,7 @@ import { ExerciseLibraryModule } from '../exercise-library/exercise-library.modu
     GetWorkoutSummaryUseCase,
     GetWorkoutSessionUseCase,
     GetLastSetsUseCase,
+    GetWorkoutCalendarUseCase,
     ListWorkoutRoutinesUseCase,
     SaveWorkoutRoutineUseCase,
     DeleteWorkoutRoutineUseCase,

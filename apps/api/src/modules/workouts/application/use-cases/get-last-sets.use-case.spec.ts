@@ -18,7 +18,7 @@ describe('GetLastSetsUseCase', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
-    mockRepo.findMemberByUserId.mockResolvedValue({ id: 'member-1', status: 'ACTIVE' });
+    mockRepo.findMemberByUserId.mockResolvedValue({ id: 'member-1', status: 'ACTIVE', gym: { timezone: 'Asia/Manila' } });
   });
 
   it("returns last time's sets for each exercise, once per id", async () => {

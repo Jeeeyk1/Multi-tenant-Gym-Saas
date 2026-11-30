@@ -6,8 +6,10 @@ import { ListWorkoutSessionsUseCase } from '../../application/use-cases/list-wor
 import { GetWorkoutSummaryUseCase } from '../../application/use-cases/get-workout-summary.use-case';
 import { GetWorkoutSessionUseCase } from '../../application/use-cases/get-workout-session.use-case';
 import { GetLastSetsUseCase } from '../../application/use-cases/get-last-sets.use-case';
+import { GetWorkoutCalendarUseCase } from '../../application/use-cases/get-workout-calendar.use-case';
 import { LogWorkoutSessionDto } from '../dto/log-workout-session.dto';
 import { LastSetsQueryDto } from '../dto/last-sets-query.dto';
+import { CalendarMonthQueryDto } from '../dto/calendar-month-query.dto';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 
 @Controller('gyms/:gymId/workout-sessions')
@@ -19,6 +21,7 @@ export class WorkoutsController {
     private readonly getSummary: GetWorkoutSummaryUseCase,
     private readonly getSession: GetWorkoutSessionUseCase,
     private readonly getLastSets: GetLastSetsUseCase,
+    private readonly getCalendar: GetWorkoutCalendarUseCase,
   ) {}
 
   /** POST /gyms/:gymId/workout-sessions — member saves a completed session, with its sets when logged */
@@ -46,6 +49,16 @@ export class WorkoutsController {
     @CurrentUser() caller: AuthenticatedUser,
   ) {
     return this.getLastSets.execute(gymId, query.exerciseIds, caller);
+  }
+
+  /** GET /gyms/:gymId/workout-sessions/calendar?month=YYYY-MM — the member's training days in a month */
+  @Get('calendar')
+  async calendar(
+    @Param('gymId') gymId: string,
+    @Query() query: CalendarMonthQueryDto,
+    @CurrentUser() caller: AuthenticatedUser,
+  ) {
+    return this.getCalendar.execute(gymId, query.month, caller);
   }
 
   /** GET /gyms/:gymId/workout-sessions/:sessionId — one of the member's sessions with its sets */

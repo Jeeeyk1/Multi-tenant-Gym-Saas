@@ -21,6 +21,7 @@ export function CheckInRowActions({ gymId, checkinId, memberId, memberName }: Pr
   async function handleCheckOut() {
     try {
       await checkOutMember(gymId, checkinId);
+      toast.success(`${memberName} checked out.`);
     } catch {
       toast.error('Check-out failed. Please try again.');
     }

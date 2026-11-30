@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { updateLeaderboardConfig } from '@/lib/actions/leaderboard';
+import { useToast } from '@/components/ui/toast-provider';
 import type { Exercise, LeaderboardConfigItem } from '@/types/api';
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -53,6 +54,7 @@ export function LeaderboardConfigClient({
   );
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const toast = useToast();
   const [error, setError] = useState<string | null>(null);
 
   function toggle(exerciseId: string) {
@@ -77,10 +79,15 @@ export function LeaderboardConfigClient({
         displayOrder: idx,
       }));
 
-    const res = await updateLeaderboardConfig(gymId, payload);
+    const res = await updateLeaderboardConfig(gymId, payload).catch(() => ({ error: 'Could not save leaderboard. Check your connection and try again.' }));
     setSaving(false);
-    if (res.error) setError(res.error);
-    else setSaved(true);
+    if (res.error) {
+      setError(res.error);
+      toast.error(res.error);
+    } else {
+      toast.success('Leaderboard saved.');
+      setSaved(true);
+    }
   }
 
   const byCategory = exercises.reduce<Record<string, ExerciseState[]>>((acc, ex) => {

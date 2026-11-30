@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { registerMember } from '@/lib/actions/members';
+import { useToast } from '@/components/ui/toast-provider';
 import type { MembershipPlan } from '@/types/api';
 
 interface Props {
@@ -12,6 +13,7 @@ interface Props {
 
 export function RegisterMemberForm({ gymId, plans }: Props) {
   const router = useRouter();
+  const toast = useToast();
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedPlanId, setSelectedPlanId] = useState('');
@@ -26,12 +28,21 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
     try {
       const fd = new FormData(e.currentTarget);
       const result = await registerMember(gymId, {}, fd);
-      if (result?.error) setError(result.error);
+      if (result.memberId) {
+        // Stay pending while navigating, so it can't submit twice.
+        toast.success('Member registered.');
+        router.push(`/dashboard/members/${result.memberId}`);
+        return;
+      }
+      const message = result.error ?? 'Registration failed. Please try again.';
+      setError(message);
+      toast.error(message);
     } catch {
-      // redirect() throws — that means success, let Next.js handle navigation
-    } finally {
-      setIsPending(false);
+      const message = 'Registration failed. Check your connection and try again.';
+      setError(message);
+      toast.error(message);
     }
+    setIsPending(false);
   }
 
   return (

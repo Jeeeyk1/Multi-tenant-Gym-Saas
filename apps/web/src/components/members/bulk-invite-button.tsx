@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useToast } from '@/components/ui/toast-provider';
 import {
   validateBulkInvite,
   bulkInviteMembers,
@@ -28,6 +29,7 @@ const STATUS_LABEL: Record<BulkInviteRowStatus, string> = {
 
 export function BulkInviteButton() {
   const router = useRouter();
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>('upload');
   const [pending, setPending] = useState(false);
@@ -75,12 +77,24 @@ export function BulkInviteButton() {
       .map((r) => ({ email: r.email, fullName: r.fullName, expiryDate: r.expiryDate }));
     setPending(true);
     setError(null);
-    const res = await bulkInviteMembers(ready);
-    setPending(false);
+    let res: Awaited<ReturnType<typeof bulkInviteMembers>>;
+    try {
+      res = await bulkInviteMembers(ready);
+    } catch {
+      res = { error: 'Could not create members. Check your connection and try again.' };
+    } finally {
+      setPending(false);
+    }
     if (res.error || !res.result) {
-      setError(res.error ?? 'Could not create members');
+      const message = res.error ?? 'Could not create members';
+      setError(message);
+      toast.error(message);
       return;
     }
+    const { created, skipped } = res.result;
+    const skippedText = skipped.length > 0 ? `${skipped.length} row${skipped.length !== 1 ? 's' : ''} skipped` : '';
+    if (created === 0) toast.warning(skippedText ? `No members added: ${skippedText}.` : 'No members added.');
+    else toast.success(`${created} member${created !== 1 ? 's' : ''} added${skippedText ? `, ${skippedText}` : ''}.`);
     setResult(res.result);
     setStep('done');
     router.refresh();

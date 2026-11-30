@@ -67,11 +67,16 @@ function CustomBadgesSection({
       });
       if (result.error) {
         setError(result.error);
+        toast.error(result.error);
       } else {
         toast.success('Custom badge created.');
         setOpen(false);
         setForm(emptyForm);
       }
+    } catch {
+      const message = 'Could not create badge. Check your connection and try again.';
+      setError(message);
+      toast.error(message);
     } finally {
       setPending(false);
     }
@@ -273,8 +278,14 @@ function LadderRow({ gymId, ladder }: { gymId: string; ladder: BadgeLadder }) {
     setPending(true);
     try {
       const result = await saveLadder(gymId, ladder.exercise.id, enabled ? { enabled, weights: parsed } : { enabled });
-      if (result.error) setError(result.error);
-      else toast.success(enabled ? `${ladder.exercise.name} ladder saved.` : `${ladder.exercise.name} ladder switched off.`);
+      if (result.error) {
+        setError(result.error);
+        toast.error(result.error);
+      } else toast.success(enabled ? `${ladder.exercise.name} ladder saved.` : `${ladder.exercise.name} ladder switched off.`);
+    } catch {
+      const message = 'Could not save ladder. Check your connection and try again.';
+      setError(message);
+      toast.error(message);
     } finally {
       setPending(false);
     }

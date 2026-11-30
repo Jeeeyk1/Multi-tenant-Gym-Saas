@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { suspendMember, reactivateMember, renewMember, removeMember } from '@/lib/actions/members';
 import { useToast } from '@/components/ui/toast-provider';
 import { useConfirm } from '@/components/ui/confirm-dialog';
@@ -13,6 +14,7 @@ interface Props {
 
 export function MemberActions({ member, plans }: Props) {
   const toast = useToast();
+  const router = useRouter();
   const confirm = useConfirm();
 
   const [actionPending, setActionPending] = useState<string | null>(null);
@@ -37,6 +39,8 @@ export function MemberActions({ member, plans }: Props) {
       const result = await suspendMember(member.gymId, member.id);
       if (result.error) toast.error(result.error);
       else toast.success('Member suspended.');
+    } catch {
+      toast.error('Could not suspend member. Check your connection and try again.');
     } finally {
       setActionPending(null);
     }
@@ -48,6 +52,8 @@ export function MemberActions({ member, plans }: Props) {
       const result = await reactivateMember(member.gymId, member.id);
       if (result.error) toast.error(result.error);
       else toast.success('Member reactivated.');
+    } catch {
+      toast.error('Could not reactivate member. Check your connection and try again.');
     } finally {
       setActionPending(null);
     }
@@ -57,10 +63,17 @@ export function MemberActions({ member, plans }: Props) {
     setActionPending('remove');
     try {
       const result = await removeMember(member.gymId, member.id);
-      if (result?.error) toast.error(result.error);
-    } finally {
-      setActionPending(null);
+      if (!result.error) {
+        // Stay pending while navigating.
+        toast.success('Member removed.');
+        router.push('/dashboard/members');
+        return;
+      }
+      toast.error(result.error);
+    } catch {
+      toast.error('Could not remove member. Check your connection and try again.');
     }
+    setActionPending(null);
   }
 
   async function handleRenewSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -72,6 +85,7 @@ export function MemberActions({ member, plans }: Props) {
       const result = await renewMember(member.gymId, member.id, {}, fd);
       if (result.error) {
         setRenewError(result.error);
+        toast.error(result.error);
       } else {
         setRenewSuccess(true);
         toast.success('Membership renewed successfully.');
@@ -80,6 +94,10 @@ export function MemberActions({ member, plans }: Props) {
           setRenewSuccess(false);
         }, 1000);
       }
+    } catch {
+      const message = 'Could not renew membership. Check your connection and try again.';
+      setRenewError(message);
+      toast.error(message);
     } finally {
       setRenewPending(false);
     }

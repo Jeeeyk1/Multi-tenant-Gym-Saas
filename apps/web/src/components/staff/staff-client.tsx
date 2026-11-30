@@ -170,6 +170,7 @@ function StaffRow({
 const INVITE_ROLES = [StaffRole.STAFF, StaffRole.TRAINER, StaffRole.OWNER];
 
 function InviteModal({ gymId, canGrantOwner, onClose }: { gymId: string; canGrantOwner: boolean; onClose: () => void }) {
+  const toast = useToast();
   const [role, setRole] = useState<StaffRole>(StaffRole.STAFF);
   const roleChoices = INVITE_ROLES.filter((r) => r !== StaffRole.OWNER || canGrantOwner);
   const [isPending, setIsPending] = useState(false);
@@ -183,8 +184,17 @@ function InviteModal({ gymId, canGrantOwner, onClose }: { gymId: string; canGran
     try {
       const fd = new FormData(e.currentTarget);
       const result = await inviteStaff(gymId, {}, fd);
-      if (result.error) setError(result.error);
-      else if (result.inviteToken) setInviteToken(result.inviteToken);
+      if (result.error) {
+        setError(result.error);
+        toast.error(result.error);
+      } else if (result.inviteToken) {
+        toast.success('Invitation created.');
+        setInviteToken(result.inviteToken);
+      }
+    } catch {
+      const message = 'Could not send invite. Check your connection and try again.';
+      setError(message);
+      toast.error(message);
     } finally {
       setIsPending(false);
     }

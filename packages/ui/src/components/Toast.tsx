@@ -68,7 +68,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div aria-live="polite" className="pointer-events-none fixed bottom-4 right-4 z-[300] flex flex-col items-end gap-2">
+      {/* Below the header (--toast-top). Newest on top. */}
+      <div aria-live="polite" className="pointer-events-none fixed top-[var(--toast-top,4rem)] right-4 z-[300] flex flex-col-reverse items-end gap-2">
         {toasts.map((t) => (
           <Toast key={t.id} toast={t} onDone={remove} />
         ))}
@@ -97,7 +98,7 @@ function Toast({ toast, onDone }: { toast: ToastItem; onDone: (id: number) => vo
       role={toast.type === 'error' ? 'alert' : 'status'}
       className={cn(
         'pointer-events-auto flex min-w-72 max-w-sm items-center gap-3 rounded-xl bg-surface-inverse px-4 py-3 text-sm text-inverse-foreground shadow-1',
-        leaving ? 'animate-pop-out' : 'animate-toast-in',
+        leaving ? 'animate-toast-out' : 'animate-toast-in',
       )}
     >
       <span className={cn('h-2 w-2 shrink-0 rounded-full', style.dot)} aria-label={style.label} />

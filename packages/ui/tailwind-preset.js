@@ -135,6 +135,7 @@ module.exports = {
         'pop-in': 'fo-pop-in var(--duration-bouncy) var(--ease-bouncy) both',
         'pop-out': 'fo-pop-out 140ms ease-in both',
         'toast-in': 'fo-toast-in var(--duration-bouncy) var(--ease-bouncy) both',
+        'toast-out': 'fo-toast-out 140ms ease-in both',
         shimmer: 'fo-shimmer 1.6s ease-in-out infinite',
         'spin-fast': 'fo-spin 0.7s linear infinite',
       },

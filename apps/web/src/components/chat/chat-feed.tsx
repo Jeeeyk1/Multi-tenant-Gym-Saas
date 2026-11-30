@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { deleteMessage } from '@/lib/actions/chat';
+import { useToast } from '@/components/ui/toast-provider';
 import { BadgeStack } from '@/components/badges/badge-stack';
 import type { ChatMessage, EquippedBadge } from '@/types/api';
 
@@ -46,6 +47,7 @@ export function ChatFeed({ token, gymId, conversationId, initialMessages, curren
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const toast = useToast();
   const socketRef = useRef<Socket | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -114,11 +116,32 @@ export function ChatFeed({ token, gymId, conversationId, initialMessages, curren
     if (!confirm('Delete this message?')) return;
     setDeletingId(msgId);
     try {
-      if (socketRef.current?.connected) {
-        socketRef.current.emit('message.delete', { conversationId, messageId: msgId });
+      const socket = socketRef.current;
+      if (socket?.connected) {
+        // The result comes back in the ack.
+        await new Promise<void>((resolve) => {
+          socket
+            .timeout(10_000)
+            .emit('message.delete', { conversationId, messageId: msgId }, (err: Error | null, ack?: { error?: string; message?: string }) => {
+              // No reply: it may still have been deleted.
+              if (err) toast.warning('No response from the server. Refresh to check whether the message was deleted.');
+              else if (ack?.error) toast.error(ack.message ?? 'Failed to delete message.');
+              else toast.success('Message deleted.');
+              resolve();
+            });
+        });
       } else {
-        await deleteMessage(gymId, conversationId, msgId);
+        const result = await deleteMessage(gymId, conversationId, msgId);
+        if (result.error) {
+          toast.error(result.error);
+        } else {
+          // Only the socket event updates the list.
+          setMessages((prev) => prev.map((m) => (m.id === msgId ? { ...m, isDeleted: true, content: '' } : m)));
+          toast.success('Message deleted.');
+        }
       }
+    } catch {
+      toast.error('Could not delete message. Check your connection and try again.');
     } finally {
       setDeletingId(null);
     }

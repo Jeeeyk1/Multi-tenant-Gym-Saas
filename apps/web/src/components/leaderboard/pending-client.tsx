@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { approveSubmission, rejectSubmission } from '@/lib/actions/leaderboard';
+import { useToast } from '@/components/ui/toast-provider';
 import type { PrSubmission } from '@/types/api';
 import { enumLabel } from '@/lib/utils';
 
@@ -22,6 +23,7 @@ function SubmissionCard({
   onResolved: (id: string) => void;
 }) {
   const [rejecting, setRejecting] = useState(false);
+  const toast = useToast();
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,18 +31,18 @@ function SubmissionCard({
   async function handleApprove() {
     setBusy(true);
     setError(null);
-    const res = await approveSubmission(gymId, submission.id);
-    if (res.error) { setError(res.error); setBusy(false); }
-    else onResolved(submission.id);
+    const res = await approveSubmission(gymId, submission.id).catch(() => ({ error: 'Could not approve. Check your connection and try again.' }));
+    if (res.error) { setError(res.error); toast.error(res.error); setBusy(false); }
+    else { toast.success('Submission approved.'); onResolved(submission.id); }
   }
 
   async function handleReject() {
     if (!reason.trim()) { setError('Please provide a rejection reason.'); return; }
     setBusy(true);
     setError(null);
-    const res = await rejectSubmission(gymId, submission.id, reason.trim());
-    if (res.error) { setError(res.error); setBusy(false); }
-    else onResolved(submission.id);
+    const res = await rejectSubmission(gymId, submission.id, reason.trim()).catch(() => ({ error: 'Could not reject. Check your connection and try again.' }));
+    if (res.error) { setError(res.error); toast.error(res.error); setBusy(false); }
+    else { toast.success('Submission rejected.'); onResolved(submission.id); }
   }
 
   return (

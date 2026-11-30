@@ -33,6 +33,7 @@ export function AwardBadgeDialog({ gymId, memberId, customBadges }: Props) {
       });
       if (result.error) {
         setError(result.error);
+        toast.error(result.error);
       } else {
         toast.success('Badge awarded!');
         setOpen(false);
@@ -40,6 +41,10 @@ export function AwardBadgeDialog({ gymId, memberId, customBadges }: Props) {
         setProofNotes('');
         router.refresh();
       }
+    } catch {
+      const message = 'Could not award badge. Check your connection and try again.';
+      setError(message);
+      toast.error(message);
     } finally {
       setPending(false);
     }

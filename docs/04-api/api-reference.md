@@ -1433,6 +1433,22 @@ that pool off).
 Returns the plan with `assistantAiCapUsdMicros` and `memberAiCapUsdMicros`. `GET /admin/billing-plans` now includes
 both caps. `400` for a non-UUID id, `404 PLAN_NOT_FOUND` for an unknown plan. The change is logged old → new.
 
+### Exercise media
+
+#### GET /gyms/:gymId/members/:memberId/ai/exercise-media?name=…
+Media for one exercise, looked up by name (case and surrounding spaces ignored). Members and staff.
+```json
+{
+  "gifUrl": "https://…/barbell-bench-press.gif",
+  "muscleGroup": "chest",
+  "muscleClipUrl": "https://pub-….r2.dev/v1/chest.mp4"
+}
+```
+`muscleGroup` is one of the `MuscleGroup` enum values (`chest`, `side_delts`, `lats`, …), or null when the exercise
+has no muscle-map clip (e.g. cardio). `muscleClipUrl` is the looping muscle-map clip (4 s MP4, safe to cache for a
+year); null when `muscleGroup` is null or `MUSCLE_CLIPS_BASE_URL` isn't set. Every field is null for an unknown
+exercise. `400` when `name` is missing.
+
 ### Badges v2
 
 Badges belong to one of three categories: `CONSISTENCY`, `LOYALTY` or `STRENGTH`. A member can equip

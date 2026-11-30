@@ -1,5 +1,6 @@
 import type { ConfigService } from '@nestjs/config';
 import { GetExerciseMediaUseCase } from './get-exercise-media.use-case';
+import { ExerciseMediaUrls } from '../../../exercise-library/application/exercise-media-urls';
 import type { AiRepository } from '../../infrastructure/persistence/ai.repository';
 import { MuscleGroup } from '../../../../common/enums';
 
@@ -11,7 +12,7 @@ function useCase(clipsBaseUrl?: string, imagesBaseUrl?: string) {
     EXERCISE_IMAGES_BASE_URL: imagesBaseUrl,
   };
   const config = { get: (key: string) => values[key] } as unknown as ConfigService;
-  return new GetExerciseMediaUseCase(mockRepo, config);
+  return new GetExerciseMediaUseCase(mockRepo, new ExerciseMediaUrls(config));
 }
 
 describe('GetExerciseMediaUseCase', () => {

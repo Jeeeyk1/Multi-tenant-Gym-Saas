@@ -1,5 +1,59 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
+
+export interface LoggedSetInput {
+  reps: number | null;
+  durationSeconds: number | null;
+  weightKg: number | null;
+}
+
+export interface LoggedExerciseInput {
+  exerciseId: string;
+  sets: LoggedSetInput[];
+}
+
+export interface RoutineExerciseInput {
+  exerciseId: string;
+  restSeconds: number;
+  targetSets: number | null;
+}
+
+const SESSION_SELECT = {
+  id: true,
+  workoutType: true,
+  startedAt: true,
+  endedAt: true,
+  durationMinutes: true,
+  caloriesBurned: true,
+  avgHeartRate: true,
+  source: true,
+  routineId: true,
+  createdAt: true,
+} satisfies Prisma.WorkoutSessionSelect;
+
+const SET_SELECT = {
+  exerciseId: true,
+  exercisePosition: true,
+  setNumber: true,
+  reps: true,
+  durationSeconds: true,
+  weightKg: true,
+} satisfies Prisma.WorkoutSetSelect;
+
+const ROUTINE_SELECT = {
+  id: true,
+  name: true,
+  createdAt: true,
+  updatedAt: true,
+  exercises: {
+    orderBy: { position: 'asc' },
+    select: { exerciseId: true, position: true, restSeconds: true, targetSets: true },
+  },
+} satisfies Prisma.WorkoutRoutineSelect;
+
+export type SetRow = Prisma.WorkoutSetGetPayload<{ select: typeof SET_SELECT }>;
+export type RoutineRow = Prisma.WorkoutRoutineGetPayload<{ select: typeof ROUTINE_SELECT }>;
 
 export interface LogSessionInput {
   memberId: string;
@@ -11,6 +65,8 @@ export interface LogSessionInput {
   caloriesBurned?: number;
   avgHeartRate?: number;
   notes?: string;
+  routineId?: string;
+  exercises?: LoggedExerciseInput[];
 }
 
 @Injectable()
@@ -24,32 +80,124 @@ export class WorkoutsRepository {
     });
   }
 
+  /** Saves the session and its sets together: a workout is never stored half-logged. */
   async logSession(input: LogSessionInput) {
-    return this.prisma.workoutSession.create({
-      data: {
-        memberId: input.memberId,
-        gymId: input.gymId,
-        workoutType: input.workoutType,
-        startedAt: input.startedAt,
-        endedAt: input.endedAt,
-        durationMinutes: input.durationMinutes,
-        caloriesBurned: input.caloriesBurned ?? null,
-        avgHeartRate: input.avgHeartRate ?? null,
-        notes: input.notes ?? null,
-        source: 'manual',
-      },
-      select: {
-        id: true,
-        workoutType: true,
-        startedAt: true,
-        endedAt: true,
-        durationMinutes: true,
-        caloriesBurned: true,
-        avgHeartRate: true,
-        source: true,
-        createdAt: true,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const session = await tx.workoutSession.create({
+        data: {
+          memberId: input.memberId,
+          gymId: input.gymId,
+          workoutType: input.workoutType,
+          startedAt: input.startedAt,
+          endedAt: input.endedAt,
+          durationMinutes: input.durationMinutes,
+          caloriesBurned: input.caloriesBurned ?? null,
+          avgHeartRate: input.avgHeartRate ?? null,
+          notes: input.notes ?? null,
+          routineId: input.routineId ?? null,
+          source: 'manual',
+        },
+        select: SESSION_SELECT,
+      });
+
+      const sets = (input.exercises ?? []).flatMap((exercise, exercisePosition) =>
+        exercise.sets.map((set, i) => ({
+          sessionId: session.id,
+          memberId: input.memberId,
+          exerciseId: exercise.exerciseId,
+          exercisePosition,
+          setNumber: i + 1,
+          reps: set.reps,
+          durationSeconds: set.durationSeconds,
+          weightKg: set.weightKg,
+        })),
+      );
+      if (sets.length) await tx.workoutSet.createMany({ data: sets });
+
+      return session;
     });
+  }
+
+  findSession(sessionId: string, memberId: string) {
+    return this.prisma.workoutSession.findFirst({
+      where: { id: sessionId, memberId },
+      select: { ...SESSION_SELECT, sets: { orderBy: [{ exercisePosition: 'asc' }, { setNumber: 'asc' }], select: SET_SELECT } },
+    });
+  }
+
+  /**
+   * For each exercise, the sets from the most recent session in which the member did it.
+   * "Most recent" follows when the sets were saved, which is when the session was logged.
+   */
+  async findLastSets(memberId: string, exerciseIds: string[]): Promise<{ exerciseId: string; performedAt: Date; sets: SetRow[] }[]> {
+    const latest = await this.prisma.workoutSet.findMany({
+      where: { memberId, exerciseId: { in: exerciseIds } },
+      orderBy: { createdAt: 'desc' },
+      distinct: ['exerciseId'],
+      select: { exerciseId: true, sessionId: true, session: { select: { startedAt: true } } },
+    });
+    if (latest.length === 0) return [];
+
+    const sets = await this.prisma.workoutSet.findMany({
+      where: { OR: latest.map((l) => ({ sessionId: l.sessionId, exerciseId: l.exerciseId })) },
+      orderBy: [{ exercisePosition: 'asc' }, { setNumber: 'asc' }],
+      select: { ...SET_SELECT, sessionId: true },
+    });
+    return latest.map((l) => ({
+      exerciseId: l.exerciseId,
+      performedAt: l.session.startedAt,
+      sets: sets.filter((set) => set.sessionId === l.sessionId && set.exerciseId === l.exerciseId),
+    }));
+  }
+
+  // --- Routines ---------------------------------------------------------------------------
+
+  listRoutines(memberId: string): Promise<RoutineRow[]> {
+    return this.prisma.workoutRoutine.findMany({
+      where: { memberId },
+      orderBy: { updatedAt: 'desc' },
+      select: ROUTINE_SELECT,
+    });
+  }
+
+  countRoutines(memberId: string) {
+    return this.prisma.workoutRoutine.count({ where: { memberId } });
+  }
+
+  findRoutine(routineId: string, memberId: string): Promise<RoutineRow | null> {
+    return this.prisma.workoutRoutine.findFirst({ where: { id: routineId, memberId }, select: ROUTINE_SELECT });
+  }
+
+  createRoutine(input: { gymId: string; memberId: string; name: string; exercises: RoutineExerciseInput[] }): Promise<RoutineRow> {
+    return this.prisma.workoutRoutine.create({
+      data: {
+        gymId: input.gymId,
+        memberId: input.memberId,
+        name: input.name,
+        exercises: { create: input.exercises.map((e, position) => ({ ...e, position })) },
+      },
+      select: ROUTINE_SELECT,
+    });
+  }
+
+  /** Replaces the name and the whole exercise list. */
+  updateRoutine(routineId: string, input: { name: string; exercises: RoutineExerciseInput[] }): Promise<RoutineRow> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.workoutRoutineExercise.deleteMany({ where: { routineId } });
+      return tx.workoutRoutine.update({
+        where: { id: routineId },
+        data: {
+          name: input.name,
+          updatedAt: new Date(),
+          exercises: { create: input.exercises.map((e, position) => ({ ...e, position })) },
+        },
+        select: ROUTINE_SELECT,
+      });
+    });
+  }
+
+  deleteRoutine(routineId: string) {
+    return this.prisma.workoutRoutine.delete({ where: { id: routineId } });
   }
 
   listSessions(memberId: string, skip: number, take: number) {
@@ -58,17 +206,7 @@ export class WorkoutsRepository {
       orderBy: { startedAt: 'desc' },
       skip,
       take,
-      select: {
-        id: true,
-        workoutType: true,
-        startedAt: true,
-        endedAt: true,
-        durationMinutes: true,
-        caloriesBurned: true,
-        avgHeartRate: true,
-        source: true,
-        createdAt: true,
-      },
+      select: SESSION_SELECT,
     });
   }
 

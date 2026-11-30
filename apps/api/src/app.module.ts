@@ -31,6 +31,7 @@ import { AdminModule } from './modules/admin/admin.module';
 import { PublicModule } from './modules/public/public.module';
 import { EmailModule } from './common/email/email.module';
 import { WorkoutsModule } from './modules/workouts/workouts.module';
+import { ExerciseLibraryModule } from './modules/exercise-library/exercise-library.module';
 import { BadgesModule } from './modules/badges/badges.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { AiInsightsModule } from './modules/ai-insights/ai-insights.module';
@@ -116,6 +117,7 @@ import { GymAccessGuard } from './common/guards/gym-access.guard';
     PublicModule,
     EmailModule,
     WorkoutsModule,
+    ExerciseLibraryModule,
     BadgesModule,
     ReportsModule,
     AiInsightsModule,

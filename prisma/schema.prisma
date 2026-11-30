@@ -185,6 +185,7 @@ model Gym {
   mealPlans            MemberMealPlan[]
   fitnessPlans         MemberFitnessPlan[]
   workoutSessions      WorkoutSession[]
+  workoutRoutines      WorkoutRoutine[]
   badgeSettings        GymBadgeSetting[]
   customBadges         GymCustomBadge[]
   milestoneBadges      ExerciseMilestoneBadge[]
@@ -513,6 +514,8 @@ model GymMember {
   workoutPlan     MemberWorkoutPlan?
   mealPlan        MemberMealPlan?
   workoutSessions WorkoutSession[]
+  workoutRoutines WorkoutRoutine[]
+  workoutSets     WorkoutSet[]
   memberBadges    MemberBadge[]
 
   @@unique([gymId, userId])
@@ -677,6 +680,9 @@ model LibraryExercise {
   muscleGroup      String?  @map("muscle_group") @db.VarChar(30)
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  routineExercises WorkoutRoutineExercise[]
+  sets             WorkoutSet[]
 
   @@map("exercise_library")
 }
@@ -976,14 +982,70 @@ model WorkoutSession {
   avgHeartRate    Int?     @map("avg_heart_rate")
   source          String   @default("manual") @db.VarChar(20)
   notes           String?  @db.Text
+  routineId       String?  @map("routine_id") @db.Uuid
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  member GymMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  gym    Gym       @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  member  GymMember       @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  gym     Gym             @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  routine WorkoutRoutine? @relation(fields: [routineId], references: [id], onDelete: SetNull)
+  sets    WorkoutSet[]
 
   @@index([memberId])
   @@index([gymId])
   @@map("workout_sessions")
+}
+
+model WorkoutRoutine {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  gymId     String   @map("gym_id") @db.Uuid
+  memberId  String   @map("member_id") @db.Uuid
+  name      String   @db.VarChar(80)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  gym       Gym                      @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  member    GymMember                @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  exercises WorkoutRoutineExercise[]
+  sessions  WorkoutSession[]
+
+  @@index([memberId, updatedAt(sort: Desc)], map: "idx_workout_routines_member")
+  @@map("workout_routines")
+}
+
+model WorkoutRoutineExercise {
+  id          String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  routineId   String @map("routine_id") @db.Uuid
+  exerciseId  String @map("exercise_id") @db.Uuid
+  position    Int    @db.SmallInt
+  restSeconds Int    @default(90) @map("rest_seconds") @db.SmallInt
+  targetSets  Int?   @map("target_sets") @db.SmallInt
+
+  routine  WorkoutRoutine  @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  exercise LibraryExercise @relation(fields: [exerciseId], references: [id])
+
+  @@unique([routineId, position], map: "workout_routine_exercises_position_unique")
+  @@map("workout_routine_exercises")
+}
+
+model WorkoutSet {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sessionId        String   @map("session_id") @db.Uuid
+  memberId         String   @map("member_id") @db.Uuid
+  exerciseId       String   @map("exercise_id") @db.Uuid
+  exercisePosition Int      @map("exercise_position") @db.SmallInt
+  setNumber        Int      @map("set_number") @db.SmallInt
+  reps             Int?     @db.SmallInt
+  durationSeconds  Int?     @map("duration_seconds")
+  weightKg         Decimal? @map("weight_kg") @db.Decimal(6, 2)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  session  WorkoutSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  member   GymMember       @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  exercise LibraryExercise @relation(fields: [exerciseId], references: [id])
+
+  @@unique([sessionId, exercisePosition, setNumber], map: "workout_sets_order_unique")
+  @@index([memberId, exerciseId, createdAt(sort: Desc)], map: "idx_workout_sets_member_exercise")
+  @@map("workout_sets")
 }
 
 model SystemAdmin {

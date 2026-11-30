@@ -1,0 +1,20 @@
+/** Primary muscles used by the exercise library (free-exercise-db names). Used to filter library searches. */
+export enum LibraryMuscle {
+  ABDOMINALS  = 'abdominals',
+  ABDUCTORS   = 'abductors',
+  ADDUCTORS   = 'adductors',
+  BICEPS      = 'biceps',
+  CALVES      = 'calves',
+  CHEST       = 'chest',
+  FOREARMS    = 'forearms',
+  GLUTES      = 'glutes',
+  HAMSTRINGS  = 'hamstrings',
+  LATS        = 'lats',
+  LOWER_BACK  = 'lower back',
+  MIDDLE_BACK = 'middle back',
+  NECK        = 'neck',
+  QUADRICEPS  = 'quadriceps',
+  SHOULDERS   = 'shoulders',
+  TRAPS       = 'traps',
+  TRICEPS     = 'triceps',
+}

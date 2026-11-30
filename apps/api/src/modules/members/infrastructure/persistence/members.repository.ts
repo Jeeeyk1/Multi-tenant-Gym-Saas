@@ -273,7 +273,9 @@ export class MembersRepository {
       await tx.memberFitnessPlan.deleteMany(byMember);
       await tx.memberWorkoutPlan.deleteMany(byMember);
       await tx.memberMealPlan.deleteMany(byMember);
+      await tx.workoutSet.deleteMany(byMember);
       await tx.workoutSession.deleteMany(byMember);
+      await tx.workoutRoutine.deleteMany(byMember);
       await tx.memberPrSubmission.deleteMany(byMember);
       await tx.memberBadge.deleteMany(byMember);
       await tx.checkIn.updateMany({ where: { memberId, checkedOutAt: null }, data: { checkedOutAt: now } });

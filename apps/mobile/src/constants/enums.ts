@@ -154,5 +154,26 @@ export enum RoutineErrorCode {
 
 // Error codes the workout-sessions endpoints return (apps/api/src/modules/workouts/application/use-cases)
 export enum SessionErrorCode {
-  SESSION_NOT_FOUND = 'SESSION_NOT_FOUND',
+  SESSION_NOT_FOUND     = 'SESSION_NOT_FOUND',
+  /** 409: a retry raced another save of the same workout that isn't visible yet. Retry shortly. */
+  SESSION_SAVE_CONFLICT = 'SESSION_SAVE_CONFLICT',
+}
+
+// Progressive overload (apps/api/src/common/enums/progressive-overload.enum.ts)
+export enum OverloadResult {
+  /** First time (or switched between reps and time): nothing like-for-like to compare. */
+  BASELINE     = 'BASELINE',
+  IMPROVED     = 'IMPROVED',
+  NOT_IMPROVED = 'NOT_IMPROVED',
+}
+
+export enum OverloadKind {
+  /** Heaviest weight went up with at least as many reps (kg). */
+  WEIGHT   = 'WEIGHT',
+  /** Total weight × reps went up (kg). */
+  VOLUME   = 'VOLUME',
+  /** Bodyweight exercise: total reps went up. */
+  REPS     = 'REPS',
+  /** Timed exercise: total seconds went up. */
+  DURATION = 'DURATION',
 }

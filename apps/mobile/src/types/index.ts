@@ -1,4 +1,4 @@
-import type { BadgeCategory, BadgeRarity, BadgeTier } from '../constants/enums';
+import type { BadgeCategory, BadgeRarity, BadgeTier, OverloadKind, OverloadResult } from '../constants/enums';
 // Auth
 export interface ResolveCodeResponse {
   type: 'GYM' | 'ORG';
@@ -526,6 +526,24 @@ export interface WorkoutSession {
   createdAt: string;
 }
 
+/** How an exercise compared with the member's previous session of it, as the API stored it. */
+export interface ExerciseProgress {
+  exerciseId: string;
+  /** First position of the exercise in the session; an exercise done twice is compared as one. */
+  exercisePosition: number;
+  result: OverloadResult;
+  /** Null for BASELINE. */
+  kind: OverloadKind | null;
+  /** In the kind's unit: kg, reps or seconds. */
+  previousValue: number | null;
+  currentValue: number | null;
+}
+
+/** POST /gyms/:gymId/workout-sessions response: the session plus one progress entry per exercise. */
+export interface LoggedWorkoutSession extends WorkoutSession {
+  progress: ExerciseProgress[];
+}
+
 /** GET /gyms/:gymId/workout-sessions/:sessionId — one session with its exercises in the order they were done. */
 export interface WorkoutSessionDetail extends WorkoutSession {
   routineId: string | null;
@@ -535,6 +553,8 @@ export interface WorkoutSessionDetail extends WorkoutSession {
     /** Null when the exercise has since left the library. */
     exercise: LibraryExercise | null;
     sets: LoggedSet[];
+    /** Null for sessions saved before progress tracking. */
+    progress: ExerciseProgress | null;
   }[];
 }
 

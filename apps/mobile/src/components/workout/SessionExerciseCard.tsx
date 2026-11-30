@@ -6,7 +6,8 @@ import { exerciseMeta, formatLoggedSet } from '../../lib/exercise-format';
 import type { WeightUnit } from '../../lib/units';
 import { Text } from '../Text';
 import { ExerciseThumbnail } from './ExerciseThumbnail';
-import type { LibraryExercise, LoggedSet } from '../../types';
+import { ProgressNote } from './ProgressNote';
+import type { ExerciseProgress, LibraryExercise, LoggedSet } from '../../types';
 
 const THUMBNAIL_WIDTH = 54;
 
@@ -14,11 +15,13 @@ interface SessionExerciseCardProps {
   /** Null when the exercise has since left the library; its sets still show. */
   exercise: LibraryExercise | null;
   sets: LoggedSet[];
+  /** The API's comparison with last time; null for sessions saved before progress tracking. */
+  progress: ExerciseProgress | null;
   unit: WeightUnit;
 }
 
 /** One exercise in a logged session: name, muscle and equipment, and its sets. Read-only. */
-export function SessionExerciseCard({ exercise, sets, unit }: SessionExerciseCardProps) {
+export function SessionExerciseCard({ exercise, sets, progress, unit }: SessionExerciseCardProps) {
   const { theme } = useTheme();
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(theme), [theme]);
@@ -39,6 +42,8 @@ export function SessionExerciseCard({ exercise, sets, unit }: SessionExerciseCar
           ) : null}
         </View>
       </View>
+
+      <ProgressNote progress={progress} unit={unit} />
 
       <View style={styles.sets}>
         {sets.map((set) => (

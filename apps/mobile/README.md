@@ -89,6 +89,14 @@ Ticking a set starts rest (`rest` in the stored workout, an absolute `endsAt`) f
   also removes a delivered "Rest over" from the tray.
 - It re-applies the notification when alert permission changes.
 
+Progressive overload: `lib/progressive-overload.ts` mirrors the API rule (`compareWithLastTime`, same cases file as
+the API). On every set tick the active workout compares the exercise's ticked sets (all entries of it, as the API
+does) with last time's from `useLastSets`. The first time it beats last time, a "Great job!" overlay shows
+(`OverloadCelebration`); the exercise id is then kept in the stored workout (`celebratedExerciseIds`), so it shows once
+per exercise per workout, also after a restore. The summary after saving and the session detail show the API's
+stored result instead (`ProgressNote`). `formatOverloadGain` in `lib/exercise-format.ts` writes the "what improved"
+text everywhere.
+
 The global handler in `services/push.service.ts` hides the banner only while the workout screen is focused; elsewhere
 in the app it shows. A tap opens the workout only for a signed-in member with a workout running, and waits for the
 navigator on a cold start. Permission is asked at a workout start whenever the system still allows it (Android 13+

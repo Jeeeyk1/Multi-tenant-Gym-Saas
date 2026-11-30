@@ -15,9 +15,9 @@ import type { ApiErrorFields } from '../services/api';
 import type {
   LastSets,
   LogWorkoutSessionInput,
+  LoggedWorkoutSession,
   SaveWorkoutRoutineInput,
   WorkoutRoutine,
-  WorkoutSession,
   WorkoutSessionDetail,
   WorkoutSessionsPage,
   WorkoutSummary,
@@ -94,7 +94,7 @@ export function useLogWorkoutSession() {
   const { user } = useAuth();
   const gymId = user?.gymId;
   const queryClient = useQueryClient();
-  return useMutation<WorkoutSession, Error & ApiErrorFields, LogWorkoutSessionInput>({
+  return useMutation<LoggedWorkoutSession, Error & ApiErrorFields, LogWorkoutSessionInput>({
     mutationFn: (data) => {
       if (!gymId) throw new Error('Not authenticated');
       return workoutService.logSession(gymId, data);

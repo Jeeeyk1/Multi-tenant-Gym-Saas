@@ -143,7 +143,13 @@ export default function WorkoutSessionScreen() {
           </View>
         ) : (
           session.exercises.map((entry, i) => (
-            <SessionExerciseCard key={`${entry.exercise?.id ?? 'missing'}-${i}`} exercise={entry.exercise} sets={entry.sets} unit={unit} />
+            <SessionExerciseCard
+              key={`${entry.exercise?.id ?? 'missing'}-${i}`}
+              exercise={entry.exercise}
+              sets={entry.sets}
+              progress={entry.progress}
+              unit={unit}
+            />
           ))
         )}
       </ScrollView>

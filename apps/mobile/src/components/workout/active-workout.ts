@@ -2,6 +2,8 @@ import { ROUTINE_LIMITS } from '../../constants/routine-limits';
 import { DEFAULT_SET_COUNT, STRENGTH_WORKOUT_TYPE, WORKOUT_LIMITS } from '../../constants/workout-limits';
 import { randomUuidV4 } from '../../lib/client-id';
 import { volumeKg } from '../../lib/exercise-format';
+import { compareWithLastTime, type ComparableSet, type OverloadComparison } from '../../lib/progressive-overload';
+import { OverloadResult } from '../../constants/enums';
 import type { LastSets, LibraryExercise, LogWorkoutSessionInput, LoggedSet } from '../../types';
 
 /** Bump when the stored shape changes; a stored workout with another version is discarded. */
@@ -71,6 +73,8 @@ export interface ActiveWorkout {
   unmatchedNames: string[];
   rest: RestState | null;
   finish: FinishState | null;
+  /** Library exercises that already got the "beat last time" celebration in this workout, so it shows once. */
+  celebratedExerciseIds: string[];
 }
 
 /** An exercise to start the workout with. */
@@ -129,6 +133,7 @@ export function createWorkout(params: {
     unmatchedNames: params.unmatchedNames ?? [],
     rest: null,
     finish: null,
+    celebratedExerciseIds: [],
   };
 }
 
@@ -155,6 +160,7 @@ export type ActiveWorkoutAction =
   | { type: 'skipRest' }
   /** The countdown ran out on its own. Not activity, so it doesn't hold off the stale-workout check. */
   | { type: 'expireRest' }
+  | { type: 'markCelebrated'; exerciseId: string }
   | { type: 'finish'; finish: FinishState }
   | { type: 'resume' }
   /** The saved workout it came from was deleted; save the session without linking it. */
@@ -283,6 +289,10 @@ function applyAction(workout: ActiveWorkout, action: ActiveWorkoutAction, at: st
     case 'skipRest':
     case 'expireRest':
       return { ...workout, rest: null };
+    case 'markCelebrated':
+      return workout.celebratedExerciseIds.includes(action.exerciseId)
+        ? workout
+        : { ...workout, celebratedExerciseIds: [...workout.celebratedExerciseIds, action.exerciseId] };
     case 'dismissUnmatched':
       return { ...workout, unmatchedNames: [] };
     case 'finish':
@@ -436,9 +446,15 @@ const MS_PER_MINUTE = 60_000;
  * The session to save: only ticked sets, exercises with none left out, each set either reps or a duration, weight
  * rounded to the 2 decimals the API takes, and duration within the API's 1–480 minutes.
  */
-export function toSessionInput(workout: ActiveWorkout, finish: FinishState): LogWorkoutSessionInput {
-  const minutes = Math.round((new Date(finish.endedAt).getTime() - new Date(workout.startedAt).getTime()) / MS_PER_MINUTE);
-  const exercises = workout.exercises
+type SessionExerciseInput = NonNullable<LogWorkoutSessionInput['exercises']>[number];
+
+/**
+ * The exercises exactly as they are sent: ticked sets only, each reps or a duration, weight rounded to the 2
+ * decimals the API takes, the per-exercise and per-session caps, and exercises with nothing ticked left out.
+ * The celebration compares these same numbers (see comparableSets).
+ */
+function sessionExercises(workout: ActiveWorkout): SessionExerciseInput[] {
+  return workout.exercises
     .map((e) => ({
       exerciseId: e.exercise.id,
       sets: savedSets(e).map(({ amount, weightKg }) => ({
@@ -448,6 +464,11 @@ export function toSessionInput(workout: ActiveWorkout, finish: FinishState): Log
     }))
     .filter((e) => e.sets.length > 0)
     .slice(0, WORKOUT_LIMITS.maxExercises);
+}
+
+export function toSessionInput(workout: ActiveWorkout, finish: FinishState): LogWorkoutSessionInput {
+  const minutes = Math.round((new Date(finish.endedAt).getTime() - new Date(workout.startedAt).getTime()) / MS_PER_MINUTE);
+  const exercises = sessionExercises(workout);
 
   return {
     workoutType: STRENGTH_WORKOUT_TYPE,
@@ -471,4 +492,48 @@ export function workoutTotals(workout: ActiveWorkout) {
   const sets = saved.flat();
   const volume = volumeKg(sets.map(({ amount, weightKg }) => ({ reps: 'reps' in amount ? amount.reps : null, weightKg })));
   return { exercises: saved.length, sets: sets.length, volumeKg: volume };
+}
+
+/**
+ * The sets an exercise would be saved with, across every entry of it in the workout: the API compares an exercise
+ * done twice in one session as one.
+ */
+export function comparableSets(workout: ActiveWorkout, exerciseId: string): ComparableSet[] {
+  return sessionExercises(workout)
+    .filter((e) => e.exerciseId === exerciseId)
+    .flatMap((e) => e.sets)
+    .map((s) => ({ reps: s.reps ?? null, durationSeconds: s.durationSeconds ?? null, weightKg: s.weightKg ?? null }));
+}
+
+/**
+ * The comparison to celebrate when this exercise now beats last time and hasn't been celebrated in this workout;
+ * otherwise null (BASELINE never celebrates). Uses the mobile mirror of the API rule.
+ */
+export function celebrationFor(
+  workout: ActiveWorkout,
+  exerciseId: string,
+  lastTime: LastSets | undefined,
+): OverloadComparison | null {
+  if (!lastTime || workout.celebratedExerciseIds.includes(exerciseId)) return null;
+  const comparison = compareWithLastTime(comparableSets(workout, exerciseId), lastTime.sets);
+  return comparison.result === OverloadResult.IMPROVED ? comparison : null;
+}
+
+/**
+ * A stored workout as the app can use it, or null if it isn't one (another version or user, or corrupt). The one
+ * place stored workouts are read: fields added after a workout was stored get their defaults here, so in-progress
+ * workouts survive app updates without a version bump.
+ */
+export function migrateStoredWorkout(value: unknown, userId: string): ActiveWorkout | null {
+  const w = value as Partial<ActiveWorkout> | null;
+  if (!w || typeof w !== 'object' || w.version !== ACTIVE_WORKOUT_VERSION || w.userId !== userId) return null;
+  if (!Array.isArray(w.exercises) || typeof w.startedAt !== 'string' || typeof w.clientSessionId !== 'string') return null;
+  return {
+    ...(w as ActiveWorkout),
+    unmatchedNames: w.unmatchedNames ?? [],
+    rest: w.rest ?? null,
+    finish: w.finish ?? null,
+    // Added with the progressive-overload celebration.
+    celebratedExerciseIds: w.celebratedExerciseIds ?? [],
+  };
 }

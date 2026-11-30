@@ -22,6 +22,8 @@ export function toSetView(set: SetRow): SetView {
 /** How an exercise compared with the member's previous session of it (see domain/progressive-overload.ts). */
 export interface ProgressView {
   exerciseId: string;
+  /** Where the exercise first appears in the session. */
+  exercisePosition: number;
   result: OverloadResult;
   kind: OverloadKind | null;
   previousValue: number | null;
@@ -31,6 +33,7 @@ export interface ProgressView {
 export function toProgressView(row: ResultRow): ProgressView {
   return {
     exerciseId: row.exerciseId,
+    exercisePosition: row.exercisePosition,
     // The table's CHECK constraints only allow these values.
     result: row.result as OverloadResult,
     kind: row.kind as OverloadKind | null,

@@ -26,6 +26,7 @@ interface ActiveExerciseCardProps {
   onOpenOptions: (exerciseKey: string) => void;
   onAddSet: (exerciseKey: string) => void;
   onChangeSet: (exerciseKey: string, setKey: string, patch: SetPatch) => void;
+  onEditSetEnd: (exerciseKey: string, setKey: string) => void;
   onCompleteSet: (exerciseKey: string, setKey: string, fill: SetPatch) => void;
   onUncompleteSet: (exerciseKey: string, setKey: string) => void;
   onRemoveSet: (exerciseKey: string, setKey: string) => void;
@@ -44,6 +45,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({
   onOpenOptions,
   onAddSet,
   onChangeSet,
+  onEditSetEnd,
   onCompleteSet,
   onUncompleteSet,
   onRemoveSet,
@@ -119,6 +121,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({
               lastTime={lastTime?.sets[i]}
               unit={unit}
               onChange={onChangeSet}
+              onEditEnd={onEditSetEnd}
               onComplete={onCompleteSet}
               onUncomplete={onUncompleteSet}
               onRemove={onRemoveSet}

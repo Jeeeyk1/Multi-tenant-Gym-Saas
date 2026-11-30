@@ -8,7 +8,8 @@ import { useWorkout } from './WorkoutContext';
 import { useLogWorkoutSession } from '../hooks/workouts';
 import { healthKitService } from '../services/healthkit.service';
 import type { ApiErrorFields } from '../services/api';
-import { RoutineErrorCode } from '../constants/enums';
+import type { ExerciseProgress } from '../types';
+import { RoutineErrorCode, SessionErrorCode } from '../constants/enums';
 import { STALE_WORKOUT_HOURS, STALE_WORKOUT_MAX_HOURS } from '../constants/workout-limits';
 import { formatApiError, isRetryableError } from '../lib/format-error';
 import { haptic } from '../lib/haptics';
@@ -20,12 +21,12 @@ import {
   type AlertPermission,
 } from '../lib/rest-timer-notification';
 import {
-  ACTIVE_WORKOUT_VERSION,
   activeWorkoutReducer,
   createWorkout,
   currentExerciseKey,
   doneSetCount,
   lastCompletedAt,
+  migrateStoredWorkout,
   restRemainingSeconds,
   toSessionInput,
   workoutTitle,
@@ -44,6 +45,8 @@ const WRITE_DEBOUNCE_MS = 500;
 const HEALTH_READ_TIMEOUT_MS = 5_000;
 const MS_PER_HOUR = 3_600_000;
 const ACTIVE_WORKOUT_PATH = '/(member)/active-workout';
+/** After a SESSION_SAVE_CONFLICT (another save of this workout is finishing), check again this much later. */
+const SAVE_CONFLICT_RETRY_MS = 2000;
 /** How long "Rest over" shows on the bar before the rest clears. */
 const REST_OVER_HOLD_MS = 1500;
 /** A rest that ended longer ago than this (the app was in the background) gets no in-app cue; its alert already went. */
@@ -64,6 +67,8 @@ export interface CompletedWorkout {
   volumeKg: number;
   caloriesBurned: number | null;
   avgHeartRate: number | null;
+  /** The API's comparison for each exercise (authoritative), with the exercise's name for display. */
+  progress: (ExerciseProgress & { exerciseName: string })[];
 }
 
 /** `finishing`: reading HealthKit and saving. The screen locks editing and Discard meanwhile. */
@@ -134,11 +139,6 @@ function rootReducer(workout: ActiveWorkout | null, root: RootAction): ActiveWor
   return workout ? activeWorkoutReducer(workout, root.action) : null;
 }
 
-function isStoredWorkout(value: unknown, userId: string): value is ActiveWorkout {
-  const w = value as Partial<ActiveWorkout> | null;
-  return Boolean(w && w.version === ACTIVE_WORKOUT_VERSION && w.userId === userId && Array.isArray(w.exercises));
-}
-
 async function readHealthMetrics(startedAt: string, endedAt: string) {
   const none = { caloriesBurned: null, avgHeartRate: null };
   if (!healthKitService.isAvailable()) return none;
@@ -203,8 +203,15 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
     [userId, writeNow],
   );
 
+  const conflictRetryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveWorkoutRef = useRef<((finished: ActiveWorkout, attempt?: number) => Promise<void>) | null>(null);
+  const clearConflictRetry = useCallback(() => {
+    if (conflictRetryRef.current) clearTimeout(conflictRetryRef.current);
+    conflictRetryRef.current = null;
+  }, []);
+
   const saveWorkout = useCallback(
-    async (finished: ActiveWorkout) => {
+    async (finished: ActiveWorkout, attempt = 0) => {
       if (!finished.finish || busyRef.current) return;
       busyRef.current = true;
       setSaveStatus('finishing');
@@ -231,28 +238,49 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
           volumeKg: totals.volumeKg,
           caloriesBurned: finished.finish.caloriesBurned,
           avgHeartRate: finished.finish.avgHeartRate,
+          progress: (saved.progress ?? []).map((p) => ({
+            ...p,
+            exerciseName: finished.exercises.find((e) => e.exercise.id === p.exerciseId)?.exercise.name ?? 'Exercise',
+          })),
         });
         replace(null);
         setSaveStatus('idle');
         haptic.success();
       } catch (err) {
         const e = err as Error & ApiErrorFields;
+        const conflict = e.code === SessionErrorCode.SESSION_SAVE_CONFLICT;
+        // Another save of this workout is still finishing: keep showing "Saving" and check once more shortly.
+        if (conflict && attempt === 0) {
+          clearConflictRetry();
+          conflictRetryRef.current = setTimeout(() => {
+            conflictRetryRef.current = null;
+            const latest = workoutRef.current;
+            if (latest?.finish && latest.clientSessionId === finished.clientSessionId) saveWorkoutRef.current?.(latest, 1);
+          }, SAVE_CONFLICT_RETRY_MS);
+          return;
+        }
         const retryable = isRetryableError(e);
         autoRetryRef.current = retryable;
         setCanRetry(retryable);
         setSaveStatus('error');
         setSaveError(
-          retryable
-            ? "Couldn't reach FitOps. Your workout is kept on this phone; we'll try again when the app reopens."
-            : formatApiError(e, "Couldn't save the workout."),
+          conflict
+            ? "Still saving, one moment. We'll check again when the app reopens, or tap Try again."
+            : retryable
+              ? "Couldn't reach FitOps. Your workout is kept on this phone; we'll try again when the app reopens."
+              : formatApiError(e, "Couldn't save the workout."),
         );
         haptic.error();
       } finally {
         busyRef.current = false;
       }
     },
-    [logSessionAsync, replace],
+    [logSessionAsync, replace, clearConflictRetry],
   );
+  useEffect(() => {
+    saveWorkoutRef.current = saveWorkout;
+  }, [saveWorkout]);
+  useEffect(() => clearConflictRetry, [clearConflictRetry]);
 
   const finish = useCallback(
     async (endedAt?: string) => {
@@ -284,11 +312,12 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
 
   const discard = useCallback(() => {
     if (busyRef.current) return;
+    clearConflictRetry();
     replace(null);
     setSaveStatus('idle');
     setSaveError(null);
     setCanRetry(true);
-  }, [replace]);
+  }, [replace, clearConflictRetry]);
 
   // A workout left open for hours is almost always forgotten. Never drop logged sets without asking.
   const checkStale = useCallback(
@@ -345,8 +374,8 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
       .then((raw) => {
         if (cancelled) return;
         const parsed: unknown = raw ? JSON.parse(raw) : null;
-        if (parsed && !isStoredWorkout(parsed, userId)) AsyncStorage.removeItem(storageKey(userId)).catch(() => {});
-        const stored = isStoredWorkout(parsed, userId) ? parsed : null;
+        const stored = migrateStoredWorkout(parsed, userId);
+        if (parsed && !stored) AsyncStorage.removeItem(storageKey(userId)).catch(() => {});
         const restored = stored && withExpiredRestCleared(stored, Date.now());
         replaceForRestore(restored);
         setRestoredFor(userId);

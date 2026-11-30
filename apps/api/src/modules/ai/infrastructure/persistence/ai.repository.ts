@@ -38,7 +38,21 @@ export interface CreateFoodLogData {
   proteinG?: number;
   carbsG?: number;
   fatG?: number;
+  /** When the meal counts as eaten. Defaults to now. */
+  loggedAt?: Date;
 }
+
+export type UpdateFoodLogData = Partial<Omit<CreateFoodLogData, 'loggedAt'>>;
+
+const FOOD_LOG_SELECT = {
+  id: true,
+  description: true,
+  calories: true,
+  proteinG: true,
+  carbsG: true,
+  fatG: true,
+  loggedAt: true,
+} as const;
 
 @Injectable()
 export class AiRepository {
@@ -209,17 +223,38 @@ export class AiRepository {
         proteinG: data.proteinG,
         carbsG: data.carbsG,
         fatG: data.fatG,
+        ...(data.loggedAt && { loggedAt: data.loggedAt }),
       },
-      select: {
-        id: true,
-        description: true,
-        calories: true,
-        proteinG: true,
-        carbsG: true,
-        fatG: true,
-        loggedAt: true,
-      },
+      select: FOOD_LOG_SELECT,
     });
+  }
+
+  findFoodLog(logId: string, memberId: string) {
+    return this.prisma.memberFoodLog.findFirst({ where: { id: logId, memberId }, select: FOOD_LOG_SELECT });
+  }
+
+  /**
+   * Scoped by member in the write itself, so a meal deleted meanwhile (or someone else's) is a clean
+   * "not found" (null) rather than an error. The caller has already checked the edit window.
+   */
+  async updateFoodLog(logId: string, memberId: string, data: UpdateFoodLogData) {
+    const { count } = await this.prisma.memberFoodLog.updateMany({
+      where: { id: logId, memberId },
+      data: { ...data, updatedAt: new Date() },
+    });
+    return count === 0 ? null : this.findFoodLog(logId, memberId);
+  }
+
+  /** False when there was nothing to delete (already gone, or someone else's). */
+  async deleteFoodLog(logId: string, memberId: string): Promise<boolean> {
+    const { count } = await this.prisma.memberFoodLog.deleteMany({ where: { id: logId, memberId } });
+    return count > 0;
+  }
+
+  /** Midday of a calendar day in `timeZone`: where a meal added to a past day is placed. */
+  async middayOf(date: string, timeZone: string): Promise<Date> {
+    const { start } = await localDayBounds(this.prisma, date, timeZone);
+    return new Date(start.getTime() + 12 * 60 * 60 * 1000);
   }
 
   /** The timezone of the member's gym, or null if the member is not in this gym. */
@@ -239,17 +274,10 @@ export class AiRepository {
     }
     return this.prisma.memberFoodLog.findMany({
       where: { memberId, loggedAt },
-      orderBy: { loggedAt: 'desc' },
+      // Meals added to the same earlier day share a logged_at (midday), so entry order breaks the tie.
+      orderBy: [{ loggedAt: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],
       take: limit,
-      select: {
-        id: true,
-        description: true,
-        calories: true,
-        proteinG: true,
-        carbsG: true,
-        fatG: true,
-        loggedAt: true,
-      },
+      select: FOOD_LOG_SELECT,
     });
   }
 

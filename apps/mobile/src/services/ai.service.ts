@@ -1,6 +1,14 @@
 import { api } from './api';
 import type { WorkoutSuggestion, WorkoutPlanRequest, WorkoutExercise, MealSuggestion, MealPlanRequest, MealAnalysis, FoodLog, ExerciseInstructions, ExerciseMedia, AiUsage } from '../types';
 
+/** The numbers a logged meal can carry: whole calories, macros with at most one decimal. */
+interface FoodLogFields {
+  calories?: number;
+  proteinG?: number;
+  carbsG?: number;
+  fatG?: number;
+}
+
 export const aiService = {
   getLatestWorkoutPlan: (gymId: string, memberId: string) =>
     api.get<{ suggestion: string; generatedAt: string } | null>(
@@ -40,17 +48,16 @@ export const aiService = {
     return api.upload<{ url: string }>(`/gyms/${gymId}/members/${memberId}/ai/food-photo`, formData);
   },
 
-  logFood: (
-    gymId: string,
-    memberId: string,
-    data: {
-      description: string;
-      calories?: number;
-      proteinG?: number;
-      carbsG?: number;
-      fatG?: number;
-    },
-  ) => api.post<FoodLog>(`/gyms/${gymId}/members/${memberId}/food-logs`, data),
+  /** `date` (YYYY-MM-DD, gym timezone) adds the meal to an earlier day, up to 30 days back; omit for now. */
+  logFood: (gymId: string, memberId: string, data: FoodLogFields & { description: string; date?: string }) =>
+    api.post<FoodLog>(`/gyms/${gymId}/members/${memberId}/food-logs`, data),
+
+  /** Only what's sent changes. Meals from today and the 30 days before only. */
+  updateFoodLog: (gymId: string, memberId: string, logId: string, data: FoodLogFields & { description?: string }) =>
+    api.patch<FoodLog>(`/gyms/${gymId}/members/${memberId}/food-logs/${logId}`, data),
+
+  deleteFoodLog: (gymId: string, memberId: string, logId: string) =>
+    api.delete<void>(`/gyms/${gymId}/members/${memberId}/food-logs/${logId}`),
 
   /** `date` (YYYY-MM-DD, gym timezone) limits the list to that day. */
   listFoodLogs: (gymId: string, memberId: string, limit = 20, date?: string) =>

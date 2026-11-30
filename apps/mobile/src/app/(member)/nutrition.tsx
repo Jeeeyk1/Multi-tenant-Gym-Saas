@@ -12,6 +12,9 @@ import { SetupPlanCard } from '../../components/dashboard/SetupPlanCard';
 import { Notice, TextButton } from '../../components/onboarding/controls';
 import { AddMealSheet } from '../../components/nutrition/AddMealSheet';
 import { MealIdeaSheet } from '../../components/nutrition/MealIdeaSheet';
+import { EditMealSheet } from '../../components/nutrition/EditMealSheet';
+import { FOOD_LOG_EDIT_WINDOW_DAYS } from '../../constants/nutrition-limits';
+import type { FoodLog } from '../../types';
 import { formatApiError } from '../../lib/format-error';
 import { useReduceMotion } from '../../components/onboarding/use-reduce-motion';
 
@@ -75,11 +78,21 @@ export default function NutritionScreen() {
   }, [date, dailyQ.data?.date]);
   const shownDate = date ?? dailyQ.data?.date;
   const isToday = shownDate !== undefined && shownDate === todayDate;
+  // UX only: the API enforces the window. Older days can still be viewed, read-only. False until both dates are
+  // known, so nothing editable shows before the screen knows which day it is. ISO dates compare as strings.
+  const canEdit =
+    shownDate !== undefined &&
+    todayDate !== undefined &&
+    shownDate >= shiftDate(todayDate, -FOOD_LOG_EDIT_WINDOW_DAYS);
+  const shownLabel = shownDate && todayDate ? dayLabel(shownDate, todayDate) : undefined;
+  // For use mid-sentence: "Add a meal to yesterday", "Meal added to Mon, Nov 30."
+  const inlineLabel = shownLabel === 'Yesterday' ? 'yesterday' : shownLabel;
 
   const logsQ = useFoodLogs(shownDate);
   // Home's "Log a meal" opens this screen with ?add=1 to go straight to the add sheet.
   const params = useLocalSearchParams<{ add?: string }>();
   const [sheet, setSheet] = useState<'add' | 'idea' | null>(params.add ? 'add' : null);
+  const [editing, setEditing] = useState<FoodLog | null>(null);
   const toast = useToast();
   const remaining = dailyQ.data?.remaining ?? null;
 
@@ -140,8 +153,8 @@ export default function NutritionScreen() {
             />
           ) : null}
 
-          {/* Log a meal / meal idea — today only (meals are logged at the current time) */}
-          {isToday && (
+          {/* Log a meal: today, or an earlier day within the edit window. Meal idea is today only (it fills what's left). */}
+          {canEdit && shownLabel && (
             <View style={styles.actions}>
               <Pressable
                 onPress={() => setSheet('add')}
@@ -151,14 +164,14 @@ export default function NutritionScreen() {
                 <Ionicons name="add-circle" size={24} color={theme.onPrimary} />
                 <View style={{ flex: 1 }}>
                   <Text variant="bodyMed" style={{ color: theme.onPrimary, fontFamily: 'Inter_600SemiBold' }}>
-                    Log a meal
+                    {isToday ? 'Log a meal' : `Add a meal to ${inlineLabel}`}
                   </Text>
                   <Text variant="caption" style={{ color: theme.onPrimary, opacity: 0.85 }}>
                     Snap, describe or re-log
                   </Text>
                 </View>
               </Pressable>
-              {remaining && (
+              {isToday && remaining && (
                 <Pressable
                   onPress={() => setSheet('idea')}
                   accessibilityRole="button"
@@ -175,6 +188,12 @@ export default function NutritionScreen() {
                   </Text>
                 </Pressable>
               )}
+            </View>
+          )}
+
+          {shownLabel && !canEdit && (
+            <View style={styles.gap}>
+              <Notice tone="info">{`Meals older than ${FOOD_LOG_EDIT_WINDOW_DAYS} days can't be added or changed.`}</Notice>
             </View>
           )}
 
@@ -196,9 +215,17 @@ export default function NutritionScreen() {
           ) : (
             <View style={[styles.list, { backgroundColor: C.surface, borderColor: C.border }]}>
               {logsQ.data!.map((log, i) => (
-                <View
+                <Pressable
                   key={log.id}
-                  style={[styles.logRow, i > 0 && { borderTopWidth: 1, borderTopColor: C.border }]}
+                  onPress={() => setEditing(log)}
+                  disabled={!canEdit}
+                  accessibilityRole={canEdit ? 'button' : undefined}
+                  accessibilityHint={canEdit ? 'Edit or delete this meal' : undefined}
+                  style={({ pressed }) => [
+                    styles.logRow,
+                    i > 0 && { borderTopWidth: 1, borderTopColor: C.border },
+                    pressed && { opacity: 0.7 },
+                  ]}
                 >
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text variant="bodyMed" style={{ color: C.text }} numberOfLines={2}>
@@ -212,7 +239,8 @@ export default function NutritionScreen() {
                   <Text variant="bodyMed" style={{ color: C.text }}>
                     {log.calories ?? '—'} kcal
                   </Text>
-                </View>
+                  {canEdit && <Ionicons name="chevron-forward" size={16} color={C.textMuted} />}
+                </Pressable>
               ))}
             </View>
           )}
@@ -239,10 +267,14 @@ export default function NutritionScreen() {
 
       <AddMealSheet
         visible={sheet === 'add'}
-        kcalLeftToday={remaining?.kcal ?? null}
+        // No date until today is known (Home's "Log a meal" can open the sheet first); only today is reachable then.
+        date={isToday || !todayDate ? undefined : shownDate}
+        dayLabel={inlineLabel}
+        kcalLeftToday={isToday ? (remaining?.kcal ?? null) : null}
         onClose={() => setSheet(null)}
         onLogged={toast.show}
       />
+      <EditMealSheet log={editing} onClose={() => setEditing(null)} onDone={toast.show} />
       {remaining && (
         <MealIdeaSheet
           visible={sheet === 'idea'}

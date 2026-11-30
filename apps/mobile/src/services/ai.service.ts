@@ -1,5 +1,5 @@
 import { api } from './api';
-import type { WorkoutSuggestion, WorkoutPlanRequest, WorkoutExercise, MealSuggestion, MealPlanRequest, MealAnalysis, FoodLog, ExerciseInstructions, AiUsage } from '../types';
+import type { WorkoutSuggestion, WorkoutPlanRequest, WorkoutExercise, MealSuggestion, MealPlanRequest, MealAnalysis, FoodLog, ExerciseInstructions, ExerciseMedia, AiUsage } from '../types';
 
 export const aiService = {
   getLatestWorkoutPlan: (gymId: string, memberId: string) =>
@@ -66,7 +66,7 @@ export const aiService = {
     api.post<ExerciseInstructions>(`/gyms/${gymId}/members/${memberId}/ai/exercise-instructions`, { exerciseName }),
 
   getExerciseMedia: (gymId: string, memberId: string, exerciseName: string) =>
-    api.get<{ gifUrl: string | null }>(
+    api.get<ExerciseMedia>(
       `/gyms/${gymId}/members/${memberId}/ai/exercise-media?name=${encodeURIComponent(exerciseName)}`,
     ),
 };

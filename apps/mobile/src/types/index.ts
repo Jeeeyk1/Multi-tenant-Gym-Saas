@@ -365,6 +365,14 @@ export interface WorkoutWeekPlan {
   weekPlan: WorkoutDay[];
 }
 
+/** GET …/ai/exercise-media. Clip and GIF URLs are null when the exercise has none. */
+export interface ExerciseMedia {
+  gifUrl: string | null;
+  /** Muscle-map clip key, e.g. "side_delts". */
+  muscleGroup: string | null;
+  muscleClipUrl: string | null;
+}
+
 export interface ExerciseInstructions {
   targetMuscles: string[];
   steps: string[];

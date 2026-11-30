@@ -13,8 +13,9 @@ import { AiGeneratingLoader } from '../../components/AiGeneratingLoader';
 import { aiService } from '../../services/ai.service';
 import { formatApiError } from '../../lib/format-error';
 import { useToast } from '../../components/ui';
+import { MuscleMapClip } from '../../components/workout/MuscleMapClip';
 import { SPACING, FONT, RADIUS, type ColorPalette } from '../../constants/theme';
-import type { FoodLog, MealAnalysis, MealPlan, MealPlanMode, MealPlanRequest, WorkoutWeekPlan, WorkoutDay, WorkoutExercise, ExerciseInstructions, WorkoutPlanRequest, WorkoutFocus, WorkoutEmphasis } from '../../types';
+import type { FoodLog, MealAnalysis, MealPlan, MealPlanMode, MealPlanRequest, WorkoutWeekPlan, WorkoutDay, WorkoutExercise, ExerciseInstructions, ExerciseMedia, WorkoutPlanRequest, WorkoutFocus, WorkoutEmphasis } from '../../types';
 
 type Tab = 'workout' | 'nutrition' | 'diary';
 
@@ -84,6 +85,7 @@ export default function AIScreen() {
 // ─── Workout Tab ──────────────────────────────────────────────────────────────
 
 const TODAY_NAME = new Date().toLocaleDateString('en-US', { weekday: 'long' });
+const MUSCLE_CLIP_HEIGHT = 240;
 
 function WorkoutTab({ gymId, memberId, theme }: TabProps) {
   const toast = useToast();
@@ -100,7 +102,7 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
   const [swapTarget, setSwapTarget] = useState<{ day: string; sectionTitle: string; ex: WorkoutExercise } | null>(null);
   const [swappingKey, setSwappingKey] = useState<string | null>(null);
   const instructionsCache = useRef<Map<string, ExerciseInstructions>>(new Map());
-  const gifCache = useRef<Map<string, string | null>>(new Map());
+  const mediaCache = useRef<Map<string, ExerciseMedia | null>>(new Map());
 
   const applyPlan = (parsed: WorkoutWeekPlan, generatedDate?: string) => {
     if (!Array.isArray(parsed.weekPlan) || parsed.weekPlan.length === 0) return;
@@ -343,7 +345,7 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
           memberId={memberId}
           theme={theme}
           cache={instructionsCache}
-          gifCache={gifCache}
+          mediaCache={mediaCache}
           onClose={() => setSelectedExercise(null)}
         />
       )}
@@ -800,7 +802,7 @@ function ExerciseDetailModal({
   memberId,
   theme,
   cache,
-  gifCache,
+  mediaCache,
   onClose,
 }: {
   exercise: WorkoutExercise;
@@ -808,7 +810,7 @@ function ExerciseDetailModal({
   memberId: string;
   theme: ReturnType<typeof useTheme>['theme'];
   cache: React.RefObject<Map<string, ExerciseInstructions>>;
-  gifCache: React.RefObject<Map<string, string | null>>;
+  mediaCache: React.RefObject<Map<string, ExerciseMedia | null>>;
   onClose: () => void;
 }) {
   const C = theme.colors;
@@ -817,9 +819,7 @@ function ExerciseDetailModal({
     cache.current.get(exercise.name) ?? null,
   );
   const [loading, setLoading] = useState(!cache.current.has(exercise.name));
-  const [gifUrl, setGifUrl] = useState<string | null>(
-    gifCache.current.has(exercise.name) ? (gifCache.current.get(exercise.name) ?? null) : null,
-  );
+  const [media, setMedia] = useState<ExerciseMedia | null>(mediaCache.current.get(exercise.name) ?? null);
 
   useEffect(() => {
     if (cache.current.has(exercise.name)) return;
@@ -834,15 +834,15 @@ function ExerciseDetailModal({
   }, [exercise.name, gymId, memberId, cache]);
 
   useEffect(() => {
-    if (gifCache.current.has(exercise.name)) return;
+    if (mediaCache.current.has(exercise.name)) return;
     aiService
       .getExerciseMedia(gymId, memberId, exercise.name)
-      .then(({ gifUrl: url }) => {
-        gifCache.current.set(exercise.name, url);
-        setGifUrl(url);
+      .then((data) => {
+        mediaCache.current.set(exercise.name, data);
+        setMedia(data);
       })
-      .catch(() => gifCache.current.set(exercise.name, null));
-  }, [exercise.name, gymId, memberId, gifCache]);
+      .catch(() => mediaCache.current.set(exercise.name, null));
+  }, [exercise.name, gymId, memberId, mediaCache]);
 
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
@@ -882,10 +882,16 @@ function ExerciseDetailModal({
         ) : (
           <ScrollView contentContainerStyle={styles.exModalBody}>
 
-            {/* Exercise GIF */}
-            {gifUrl ? (
+            {/* Muscle map, or the exercise GIF when there's no clip */}
+            {media?.muscleClipUrl && media.muscleGroup ? (
+              <MuscleMapClip
+                uri={media.muscleClipUrl}
+                muscleLabel={media.muscleGroup.replace(/_/g, ' ')}
+                height={MUSCLE_CLIP_HEIGHT}
+              />
+            ) : media?.gifUrl ? (
               <Image
-                source={{ uri: gifUrl }}
+                source={{ uri: media.gifUrl }}
                 style={styles.exModalGif}
                 resizeMode="contain"
               />

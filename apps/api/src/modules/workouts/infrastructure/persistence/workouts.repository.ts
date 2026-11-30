@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
-import type { MuscleGroup, OverloadKind, OverloadResult } from '../../../../common/enums';
+import { localMonthBoundsSql } from '../../../../common/prisma/local-day-bounds';
+import { OverloadResult } from '../../../../common/enums';
+import type { MuscleGroup, OverloadKind } from '../../../../common/enums';
 
 export interface LoggedSetInput {
   reps: number | null;
@@ -220,6 +222,40 @@ export class WorkoutsRepository {
       performedAt: l.startedAt,
       sets: sets.filter((set) => set.sessionId === l.sessionId && set.exerciseId === l.exerciseId),
     }));
+  }
+
+  async findGymTimezone(gymId: string): Promise<string | null> {
+    const gym = await this.prisma.gym.findUnique({ where: { id: gymId }, select: { timezone: true } });
+    return gym?.timezone ?? null;
+  }
+
+  /**
+   * Per local day (YYYY-MM-DD in `timeZone`) of `month`: sessions started, minutes trained, and exercises that beat
+   * last time. Days without a session are absent.
+   */
+  summarizeSessionsByDay(
+    memberId: string,
+    month: string,
+    timeZone: string,
+  ): Promise<{ date: string; sessions: number; minutes: number; improvedExercises: number }[]> {
+    const { start, end } = localMonthBoundsSql(month, timeZone);
+    return this.prisma.$queryRaw`
+      SELECT to_char(s.started_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS "date",
+             COUNT(*)::int                                               AS "sessions",
+             COALESCE(SUM(s.duration_minutes), 0)::int                   AS "minutes",
+             COALESCE(SUM(r.improved), 0)::int                           AS "improvedExercises"
+      FROM workout_sessions s
+      LEFT JOIN (
+        -- performed_at is the session's start, so this reads only the month's results.
+        SELECT session_id, COUNT(*) AS improved
+        FROM workout_exercise_results
+        WHERE member_id = ${memberId}::uuid AND result = ${OverloadResult.IMPROVED}
+          AND performed_at >= ${start} AND performed_at < ${end}
+        GROUP BY session_id
+      ) r ON r.session_id = s.id
+      WHERE s.member_id = ${memberId}::uuid AND s.started_at >= ${start} AND s.started_at < ${end}
+      GROUP BY 1
+      ORDER BY 1`;
   }
 
   // --- Routines ---------------------------------------------------------------------------

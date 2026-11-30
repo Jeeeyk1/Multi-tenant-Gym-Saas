@@ -38,3 +38,4 @@ export { MuscleGroup } from './muscle-group.enum';
 export { LibraryExerciseCategory, LibraryExerciseLevel } from './library-exercise.enum';
 export { LibraryMuscle } from './library-muscle.enum';
 export { OverloadResult, OverloadKind } from './progressive-overload.enum';
+export { NutritionDayStatus } from './nutrition-day-status.enum';

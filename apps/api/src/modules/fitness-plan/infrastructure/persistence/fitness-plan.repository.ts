@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
-import { localDayBounds } from '../../../../common/prisma/local-day-bounds';
+import { localDayBounds, localMonthBoundsSql } from '../../../../common/prisma/local-day-bounds';
 
 export interface FitnessPlanMember {
   memberId: string;
@@ -179,5 +179,49 @@ export class FitnessPlanRepository {
       carbsG: Math.round(Number(result._sum.carbsG ?? 0)),
       fatG: Math.round(Number(result._sum.fatG ?? 0)),
     };
+  }
+
+  /**
+   * Calories and protein eaten per local day (YYYY-MM-DD in `timeZone`) of `month`; days without meals are absent.
+   * `estimatedEntries` counts meals with a calorie estimate (a meal logged without one adds nothing to kcal).
+   */
+  sumFoodLogsByDay(
+    memberId: string,
+    month: string,
+    timeZone: string,
+  ): Promise<{ date: string; entries: number; estimatedEntries: number; kcal: number; proteinG: number }[]> {
+    const { start, end } = localMonthBoundsSql(month, timeZone);
+    return this.prisma.$queryRaw`
+      SELECT to_char(logged_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS "date",
+             COUNT(*)::int                                            AS "entries",
+             COUNT(calories)::int                                     AS "estimatedEntries",
+             COALESCE(SUM(calories), 0)::int                          AS "kcal",
+             ROUND(COALESCE(SUM(protein_g), 0))::int                  AS "proteinG"
+      FROM member_food_logs
+      WHERE member_id = ${memberId}::uuid AND logged_at >= ${start} AND logged_at < ${end}
+      GROUP BY 1
+      ORDER BY 1`;
+  }
+
+  /**
+   * The plans that can apply to `month`, oldest first: the one active when the month starts, plus any saved during
+   * it. The targets on a day are the latest of these saved by then.
+   */
+  listPlanTargetsForMonth(
+    memberId: string,
+    month: string,
+    timeZone: string,
+  ): Promise<{ createdAt: Date; targetKcal: number; proteinG: number }[]> {
+    const { start, end } = localMonthBoundsSql(month, timeZone);
+    return this.prisma.$queryRaw`
+      SELECT created_at AS "createdAt", target_kcal AS "targetKcal", protein_g AS "proteinG"
+      FROM member_fitness_plans
+      WHERE member_id = ${memberId}::uuid
+        AND created_at < ${end}
+        AND created_at >= COALESCE(
+          (SELECT MAX(created_at) FROM member_fitness_plans WHERE member_id = ${memberId}::uuid AND created_at < ${start}),
+          '-infinity'::timestamptz
+        )
+      ORDER BY created_at`;
   }
 }

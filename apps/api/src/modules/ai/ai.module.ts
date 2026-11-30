@@ -9,6 +9,7 @@ import { SwapWorkoutExerciseUseCase } from './application/use-cases/swap-workout
 import { MealSuggestionUseCase } from './application/use-cases/meal-suggestion.use-case';
 import { AnalyseMealUseCase } from './application/use-cases/analyse-meal.use-case';
 import { LogFoodUseCase } from './application/use-cases/log-food.use-case';
+import { EditFoodLogUseCase } from './application/use-cases/edit-food-log.use-case';
 import { ListFoodLogsUseCase } from './application/use-cases/list-food-logs.use-case';
 import { UploadFoodPhotoUseCase } from './application/use-cases/upload-food-photo.use-case';
 import { GetLatestWorkoutPlanUseCase } from './application/use-cases/get-latest-workout-plan.use-case';
@@ -32,6 +33,7 @@ import { AiUsageModule } from '../ai-usage/ai-usage.module';
     MealSuggestionUseCase,
     AnalyseMealUseCase,
     LogFoodUseCase,
+    EditFoodLogUseCase,
     ListFoodLogsUseCase,
     UploadFoodPhotoUseCase,
     GetLatestWorkoutPlanUseCase,

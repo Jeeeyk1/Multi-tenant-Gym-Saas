@@ -38,7 +38,21 @@ export interface CreateFoodLogData {
   proteinG?: number;
   carbsG?: number;
   fatG?: number;
+  /** When the meal counts as eaten. Defaults to now. */
+  loggedAt?: Date;
 }
+
+export type UpdateFoodLogData = Partial<Omit<CreateFoodLogData, 'loggedAt'>>;
+
+const FOOD_LOG_SELECT = {
+  id: true,
+  description: true,
+  calories: true,
+  proteinG: true,
+  carbsG: true,
+  fatG: true,
+  loggedAt: true,
+} as const;
 
 @Injectable()
 export class AiRepository {
@@ -209,17 +223,28 @@ export class AiRepository {
         proteinG: data.proteinG,
         carbsG: data.carbsG,
         fatG: data.fatG,
+        ...(data.loggedAt && { loggedAt: data.loggedAt }),
       },
-      select: {
-        id: true,
-        description: true,
-        calories: true,
-        proteinG: true,
-        carbsG: true,
-        fatG: true,
-        loggedAt: true,
-      },
+      select: FOOD_LOG_SELECT,
     });
+  }
+
+  findFoodLog(logId: string, memberId: string) {
+    return this.prisma.memberFoodLog.findFirst({ where: { id: logId, memberId }, select: FOOD_LOG_SELECT });
+  }
+
+  updateFoodLog(logId: string, data: UpdateFoodLogData) {
+    return this.prisma.memberFoodLog.update({ where: { id: logId }, data, select: FOOD_LOG_SELECT });
+  }
+
+  async deleteFoodLog(logId: string): Promise<void> {
+    await this.prisma.memberFoodLog.delete({ where: { id: logId } });
+  }
+
+  /** Midday of a calendar day in `timeZone`: where a meal added to a past day is placed. */
+  async middayOf(date: string, timeZone: string): Promise<Date> {
+    const { start } = await localDayBounds(this.prisma, date, timeZone);
+    return new Date(start.getTime() + 12 * 60 * 60 * 1000);
   }
 
   /** The timezone of the member's gym, or null if the member is not in this gym. */
@@ -241,15 +266,7 @@ export class AiRepository {
       where: { memberId, loggedAt },
       orderBy: { loggedAt: 'desc' },
       take: limit,
-      select: {
-        id: true,
-        description: true,
-        calories: true,
-        proteinG: true,
-        carbsG: true,
-        fatG: true,
-        loggedAt: true,
-      },
+      select: FOOD_LOG_SELECT,
     });
   }
 

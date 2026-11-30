@@ -2,10 +2,13 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   UploadedFile,
@@ -21,13 +24,14 @@ import { MealSuggestionUseCase } from '../../application/use-cases/meal-suggesti
 import { AnalyseMealUseCase } from '../../application/use-cases/analyse-meal.use-case';
 import { LogFoodUseCase } from '../../application/use-cases/log-food.use-case';
 import { ListFoodLogsUseCase } from '../../application/use-cases/list-food-logs.use-case';
+import { EditFoodLogUseCase } from '../../application/use-cases/edit-food-log.use-case';
 import { UploadFoodPhotoUseCase } from '../../application/use-cases/upload-food-photo.use-case';
 import { GetLatestWorkoutPlanUseCase } from '../../application/use-cases/get-latest-workout-plan.use-case';
 import { GetLatestMealPlanUseCase } from '../../application/use-cases/get-latest-meal-plan.use-case';
 import { GetExerciseInstructionsUseCase } from '../../application/use-cases/get-exercise-instructions.use-case';
 import { GetExerciseMediaUseCase } from '../../application/use-cases/get-exercise-media.use-case';
 import { GetMemberAiUsageUseCase } from '../../application/use-cases/get-member-ai-usage.use-case';
-import { LogFoodDto } from '../dto/log-food.dto';
+import { LogFoodDto, UpdateFoodLogDto } from '../dto/log-food.dto';
 import { ExerciseInstructionsDto } from '../dto/exercise-instructions.dto';
 import { AnalyseMealDto } from '../dto/analyse-meal.dto';
 import { GenerateMealPlanDto } from '../dto/generate-meal-plan.dto';
@@ -42,6 +46,7 @@ export class AiController {
     private readonly workoutSuggestionUseCase: WorkoutSuggestionUseCase,
     private readonly swapWorkoutExerciseUseCase: SwapWorkoutExerciseUseCase,
     private readonly mealSuggestionUseCase: MealSuggestionUseCase,
+    private readonly editFoodLogUseCase: EditFoodLogUseCase,
     private readonly analyseMealUseCase: AnalyseMealUseCase,
     private readonly logFoodUseCase: LogFoodUseCase,
     private readonly listFoodLogsUseCase: ListFoodLogsUseCase,
@@ -177,5 +182,27 @@ export class AiController {
     @Query() query: ListFoodLogsQueryDto,
   ) {
     return this.listFoodLogsUseCase.execute(memberId, gymId, query.limit ?? 20, query.date);
+  }
+
+  /** PATCH .../food-logs/:logId — edit a meal from today or the last 30 days */
+  @Patch('food-logs/:logId')
+  updateFoodLog(
+    @Param('gymId') gymId: string,
+    @Param('memberId') memberId: string,
+    @Param('logId', ParseUUIDPipe) logId: string,
+    @Body() dto: UpdateFoodLogDto,
+  ) {
+    return this.editFoodLogUseCase.update(memberId, gymId, logId, dto);
+  }
+
+  /** DELETE .../food-logs/:logId — delete a meal from today or the last 30 days */
+  @Delete('food-logs/:logId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deleteFoodLog(
+    @Param('gymId') gymId: string,
+    @Param('memberId') memberId: string,
+    @Param('logId', ParseUUIDPipe) logId: string,
+  ): Promise<void> {
+    await this.editFoodLogUseCase.remove(memberId, gymId, logId);
   }
 }

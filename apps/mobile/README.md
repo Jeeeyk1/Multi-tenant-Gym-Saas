@@ -46,6 +46,10 @@ enabling Metro to resolve `workspace:*` packages like `@gym-saas/contracts`.
   workout at a time (timer-only included). Set-by-set workouts run in `(member)/active-workout`; back only minimises
   it, and Train and Home show "Workout in progress". Timer-only sessions still use `(member)/workout` and
   `WorkoutContext`, unchanged.
+- Nutrition (`(member)/nutrition`) moves between days. Meals can be added to, edited or deleted on today and the
+  30 days before (`FOOD_LOG_EDIT_WINDOW_DAYS` in `constants/nutrition-limits.ts`, mirroring the API for the UI only);
+  older days are read-only. `AddMealSheet` and `EditMealSheet` share `NutritionSheet`, and every meal change
+  refreshes the day logs and daily totals through the existing query keys.
 - Logged sessions: `(member)/workout-history/index` (the list, still linked as `/(member)/workout-history`) and
   `workout-history/[sessionId]` (one session with its exercises and sets). Rows in the list and in Train's "Recent
   sessions" open the detail.

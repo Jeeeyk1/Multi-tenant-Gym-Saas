@@ -105,23 +105,64 @@ export function useMealIdea() {
 
 const oneDecimal = (n: number | undefined) => (n === undefined ? undefined : Math.round(n * 10) / 10);
 
+export interface MealInput {
+  description: string;
+  calories?: number;
+  proteinG?: number;
+  carbsG?: number;
+  fatG?: number;
+}
+
+// The API takes whole calories and macros with at most one decimal; AI estimates and typed values can have more,
+// so round here once for every caller.
+function rounded(data: Partial<MealInput>) {
+  return {
+    description: data.description,
+    calories: data.calories === undefined ? undefined : Math.round(data.calories),
+    proteinG: oneDecimal(data.proteinG),
+    carbsG: oneDecimal(data.carbsG),
+    fatG: oneDecimal(data.fatG),
+  };
+}
+
+/**
+ * After a meal is added, edited or deleted: every day's log and the recent meals, and every day's totals (the
+ * nutrition screen, Home's today card, and the meal idea's "kcal left" read these).
+ */
+function useRefreshMeals() {
+  const queryClient = useQueryClient();
+  return () => {
+    queryClient.invalidateQueries({ queryKey: [...nutritionKeys.all, 'food-logs'] });
+    queryClient.invalidateQueries({ queryKey: [...fitnessPlanKeys.all, 'daily'] });
+  };
+}
+
+/** Logs a meal now, or on an earlier day (`date`, YYYY-MM-DD in the gym's timezone, within the edit window). */
 export function useLogFood() {
   const { gymId, memberId } = useIds();
-  const queryClient = useQueryClient();
-  return useMutation({
-    // The API takes whole calories and macros with at most one decimal; AI estimates
-    // and typed values can have more, so round here once for every caller.
-    mutationFn: (data: { description: string; calories?: number; proteinG?: number; carbsG?: number; fatG?: number }) =>
-      aiService.logFood(gymId!, memberId!, {
-        description: data.description,
-        calories: data.calories === undefined ? undefined : Math.round(data.calories),
-        proteinG: oneDecimal(data.proteinG),
-        carbsG: oneDecimal(data.carbsG),
-        fatG: oneDecimal(data.fatG),
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [...nutritionKeys.all, 'food-logs'] });
-      queryClient.invalidateQueries({ queryKey: [...fitnessPlanKeys.all, 'daily'] });
-    },
+  const refresh = useRefreshMeals();
+  return useMutation<FoodLog, Error, MealInput & { date?: string }>({
+    mutationFn: ({ date, ...data }) =>
+      aiService.logFood(gymId!, memberId!, { ...rounded(data), description: data.description, date }),
+    onSuccess: refresh,
+  });
+}
+
+export function useUpdateFoodLog() {
+  const { gymId, memberId } = useIds();
+  const refresh = useRefreshMeals();
+  return useMutation<FoodLog, Error, { logId: string; data: Partial<MealInput> }>({
+    mutationFn: ({ logId, data }) => aiService.updateFoodLog(gymId!, memberId!, logId, rounded(data)),
+    onSuccess: refresh,
+  });
+}
+
+export function useDeleteFoodLog() {
+  const { gymId, memberId } = useIds();
+  const refresh = useRefreshMeals();
+  return useMutation<void, Error, string>({
+    mutationFn: (logId) => aiService.deleteFoodLog(gymId!, memberId!, logId),
+    // A 404 means it was already gone; refresh either way so the list matches.
+    onSettled: refresh,
   });
 }

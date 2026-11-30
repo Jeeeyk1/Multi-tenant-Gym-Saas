@@ -1,15 +1,5 @@
 import { useState } from 'react';
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
@@ -18,9 +8,11 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAiUsage, useAnalyseMeal, useAnalyseMealPhoto, useLogFood, useRecentFoods } from '../../hooks/nutrition';
 import { NumberField, Notice, PrimaryButton, TextButton } from '../onboarding/controls';
 import { formatApiError } from '../../lib/format-error';
+import { foodLogErrorMessage } from '../../lib/food-log-errors';
 import { toNumber } from '../../lib/units';
 import { AiThinking } from './AiThinking';
 import { MealEstimateCard, type MealNumbers } from './MealEstimateCard';
+import { NutritionSheet } from './NutritionSheet';
 
 // ai_usage_log feature keys (apps/api AiFeature)
 const FEATURE_MEAL_TEXT = 'analyse_meal_text';
@@ -80,11 +72,18 @@ function Tile({
 /** Bottom sheet for logging a meal: photo, description or numbers, plus one-tap recents. */
 export function AddMealSheet({
   visible,
+  date,
+  dayLabel,
   kcalLeftToday,
   onClose,
   onLogged,
 }: {
   visible: boolean;
+  /** An earlier day (YYYY-MM-DD, gym timezone) to add the meal to; omit for now. */
+  date?: string;
+  /** "Yesterday", "Mon, Nov 30": used in the confirmation for an earlier day. */
+  dayLabel?: string;
+  /** Only for today: the confirmation says how much is left. */
   kcalLeftToday: number | null;
   onClose: () => void;
   /** Called after a successful save with a short confirmation to show. */
@@ -192,26 +191,39 @@ export function AddMealSheet({
         proteinG: meal.proteinG ?? undefined,
         carbsG: meal.carbsG ?? undefined,
         fatG: meal.fatG ?? undefined,
+        date,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      const after = kcalLeftToday === null ? null : kcalLeftToday - meal.calories;
+      const after = date || kcalLeftToday === null ? null : kcalLeftToday - meal.calories;
       onLogged(
-        after === null
-          ? 'Meal logged.'
-          : after < 0
-            ? `Meal logged · ${Math.abs(after).toLocaleString()} kcal over today`
-            : `Meal logged · ${after.toLocaleString()} kcal left today`,
+        date
+          ? `Meal added to ${dayLabel ?? date}.`
+          : after === null
+            ? 'Meal logged.'
+            : after < 0
+              ? `Meal logged · ${Math.abs(after).toLocaleString()} kcal over today`
+              : `Meal logged · ${after.toLocaleString()} kcal left today`,
       );
       close();
     } catch (err) {
-      setError(formatApiError(err, 'Could not save this meal.'));
+      setError(foodLogErrorMessage(err, 'Could not save this meal.'));
     }
   }
 
   const textLeft = left(FEATURE_MEAL_TEXT);
   const photoLeft = left(FEATURE_MEAL_PHOTO);
   const title =
-    step === 'describe' ? 'Describe your meal' : step === 'photo' ? 'Snap your meal' : step === 'quick' ? 'Quick add' : step === 'result' ? 'Looks right?' : 'Log a meal';
+    step === 'describe'
+      ? 'Describe your meal'
+      : step === 'photo'
+        ? 'Snap your meal'
+        : step === 'quick'
+          ? 'Quick add'
+          : step === 'result'
+            ? 'Looks right?'
+            : date
+              ? `Add to ${dayLabel ?? date}`
+              : 'Log a meal';
 
   let body: React.ReactNode;
   switch (step) {
@@ -381,41 +393,19 @@ export function AddMealSheet({
 
   return (
     // Back can't dismiss while thinking: the request is already being charged, so show its result.
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={step === 'thinking' ? () => undefined : close}>
-      <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={step === 'thinking' ? undefined : close} accessibilityLabel="Close" />
-        <View style={[styles.sheet, { backgroundColor: C.background }]}>
-          <View style={[styles.grabber, { backgroundColor: C.border }]} />
-          <View style={styles.header}>
-            {step !== 'menu' && step !== 'thinking' ? (
-              <Pressable onPress={() => setStep('menu')} accessibilityRole="button" accessibilityLabel="Back" hitSlop={10}>
-                <Ionicons name="chevron-back" size={22} color={C.text} />
-              </Pressable>
-            ) : null}
-            <Text variant="h2" style={{ color: C.text, flex: 1 }}>
-              {title}
-            </Text>
-            {step !== 'thinking' && (
-              <Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}>
-                <Ionicons name="close" size={22} color={C.textSecondary} />
-              </Pressable>
-            )}
-          </View>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-            {body}
-          </ScrollView>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    <NutritionSheet
+      visible={visible}
+      title={title}
+      onClose={close}
+      onBack={step !== 'menu' && step !== 'thinking' ? () => setStep('menu') : undefined}
+      closable={step !== 'thinking'}
+    >
+      {body}
+    </NutritionSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },
-  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '90%', paddingBottom: 28 },
-  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginTop: 8 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 },
-  content: { paddingHorizontal: 20, paddingBottom: 12 },
   gap: { gap: 12 },
   tiles: { flexDirection: 'row', gap: 10 },
   tile: { flex: 1, borderWidth: 1, borderRadius: 16, padding: 12, alignItems: 'center', gap: 6 },

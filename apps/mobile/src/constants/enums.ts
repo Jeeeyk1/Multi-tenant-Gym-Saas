@@ -177,3 +177,10 @@ export enum OverloadKind {
   /** Timed exercise: total seconds went up. */
   DURATION = 'DURATION',
 }
+
+// Error codes the food-log endpoints return (apps/api/src/modules/ai/application/use-cases)
+export enum FoodLogErrorCode {
+  FOOD_LOG_DATE_OUT_OF_RANGE = 'FOOD_LOG_DATE_OUT_OF_RANGE',
+  FOOD_LOG_TOO_OLD           = 'FOOD_LOG_TOO_OLD',
+  FOOD_LOG_NOT_FOUND         = 'FOOD_LOG_NOT_FOUND',
+}

@@ -32,10 +32,13 @@ interface SetRowProps {
   exerciseKey: string;
   index: number;
   set: ActiveSet;
+  /** The row's own mode: a finished set keeps the field it was logged with after the exercise switches. */
   mode: SetMode;
   usesWeight: boolean;
-  /** Pre-filled values shown greyed out and saved if the set is ticked untouched. */
-  ghost: SetPatch;
+  /** Pre-filled values shown greyed out and saved if the set is ticked untouched. Primitives, so memo works. */
+  ghostReps: number | null;
+  ghostDurationSeconds: number | null;
+  ghostWeightKg: number | null;
   lastTime: LoggedSet | undefined;
   unit: WeightUnit;
   onChange: (exerciseKey: string, setKey: string, patch: SetPatch) => void;
@@ -63,7 +66,9 @@ export const SetRow = memo(function SetRow({
   set,
   mode,
   usesWeight,
-  ghost,
+  ghostReps,
+  ghostDurationSeconds,
+  ghostWeightKg,
   lastTime,
   unit,
   onChange,
@@ -74,6 +79,7 @@ export const SetRow = memo(function SetRow({
   const { theme } = useTheme();
   const C = theme.colors;
   const styles = stylesFor(theme);
+  const ghost: SetPatch = { reps: ghostReps, durationSeconds: ghostDurationSeconds, weightKg: ghostWeightKg };
   const amountRef = useRef<TextInput>(null);
   // The text being typed, so "62." survives until it's a full number.
   const [editing, setEditing] = useState<{ field: Field; text: string } | null>(null);

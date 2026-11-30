@@ -67,9 +67,12 @@ export function StartWorkoutSheet({ visible, onClose }: StartWorkoutSheetProps) 
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const routinesQ = useWorkoutRoutines();
   const planQ = useLatestWorkoutPlan();
-  const { startRoutine, startAiDay, startEmpty, startTimer, isPreparing } = useStartWorkout({ onNavigate: onClose });
+  const { startRoutine, startAiDay, startEmpty, startTimer, isPreparing, isReady } = useStartWorkout({
+    onNavigate: onClose,
+  });
+  const unavailable = isPreparing || !isReady;
 
-  const today = todaysPlanDay(planQ.data);
+  const today = todaysPlanDay(planQ.data?.plan);
   const aiSubtitle = planQ.isLoading
     ? 'Loading your plan…'
     : today
@@ -94,7 +97,7 @@ export function StartWorkoutSheet({ visible, onClose }: StartWorkoutSheetProps) 
             setPendingId(AI_OPTION);
             startAiDay(today);
           }}
-          disabled={!today || isPreparing}
+          disabled={!today || unavailable}
           busy={isBusy(AI_OPTION)}
           styles={styles}
         />
@@ -106,7 +109,7 @@ export function StartWorkoutSheet({ visible, onClose }: StartWorkoutSheetProps) 
             setPendingId(EMPTY_OPTION);
             startEmpty();
           }}
-          disabled={isPreparing}
+          disabled={unavailable}
           busy={isBusy(EMPTY_OPTION)}
           styles={styles}
         />
@@ -115,6 +118,7 @@ export function StartWorkoutSheet({ visible, onClose }: StartWorkoutSheetProps) 
           title="Timer only"
           subtitle="Cardio, yoga and other timed sessions"
           onPress={startTimer}
+          disabled={unavailable}
           styles={styles}
         />
       </View>
@@ -153,7 +157,7 @@ export function StartWorkoutSheet({ visible, onClose }: StartWorkoutSheetProps) 
                 setPendingId(routine.id);
                 startRoutine(routine);
               }}
-              disabled={isPreparing}
+              disabled={unavailable}
               busy={isBusy(routine.id)}
               styles={styles}
             />

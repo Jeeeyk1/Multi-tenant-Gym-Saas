@@ -6,7 +6,11 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
-import { useActiveWorkout } from '../../context/ActiveWorkoutContext';
+import {
+  useActiveWorkoutActions,
+  useActiveWorkoutState,
+  useActiveWorkoutSummary,
+} from '../../context/ActiveWorkoutContext';
 import { UnitSystem } from '../../constants/enums';
 import { WORKOUT_LIMITS } from '../../constants/workout-limits';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
@@ -26,6 +30,7 @@ import { WorkoutSummary } from '../../components/workout/WorkoutSummary';
 import {
   currentExerciseKey,
   doneSetCount,
+  finishedWeightCount,
   openSetCount,
   toSessionInput,
   workoutTitle,
@@ -48,19 +53,9 @@ export default function ActiveWorkoutScreen() {
   const { theme } = useTheme();
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(theme), [theme]);
-  const {
-    workout,
-    isRestored,
-    dispatch,
-    discard,
-    finish,
-    resume,
-    retrySave,
-    saveStatus,
-    saveError,
-    completed,
-    clearCompleted,
-  } = useActiveWorkout();
+  const { isRestored } = useActiveWorkoutSummary();
+  const { workout, saveStatus, saveError, canRetry, completed } = useActiveWorkoutState();
+  const { dispatch, discard, finish, resume, retrySave, clearCompleted } = useActiveWorkoutActions();
 
   const profileQ = useMyProfile();
   const unit: WeightUnit = profileQ.data?.unitSystem === UnitSystem.IMPERIAL ? 'lb' : 'kg';
@@ -133,6 +128,32 @@ export default function ActiveWorkoutScreen() {
     if (exercises.length === 0) return;
     haptic.success();
     dispatch({ type: 'addExercises', exercises });
+  };
+
+  // Hiding the weight never drops logged weights silently.
+  const handleToggleWeight = (exercise: ActiveExercise) => {
+    if (!exercise.usesWeight) {
+      dispatch({ type: 'setUsesWeight', exerciseKey: exercise.key, usesWeight: true });
+      return;
+    }
+    const logged = finishedWeightCount(exercise);
+    if (logged === 0) {
+      dispatch({ type: 'setUsesWeight', exerciseKey: exercise.key, usesWeight: false });
+      return;
+    }
+    Alert.alert(
+      `Remove the weight from ${logged} finished ${logged === 1 ? 'set' : 'sets'}?`,
+      'Those sets will be saved without a weight.',
+      [
+        { text: 'Keep weights', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: () =>
+            dispatch({ type: 'setUsesWeight', exerciseKey: exercise.key, usesWeight: false, clearFinished: true }),
+        },
+      ],
+    );
   };
 
   const handleRemoveExercise = (exercise: ActiveExercise) => {
@@ -221,16 +242,18 @@ export default function ActiveWorkoutScreen() {
     );
   }
 
-  if (workout.finish) {
+  // While finishing (HealthKit, then the save) and after a failed save, the workout can't be edited.
+  if (workout.finish || saveStatus === 'finishing') {
+    const end = workout.finish ?? { endedAt: new Date().toISOString(), caloriesBurned: null, avgHeartRate: null };
     const totals = workoutTotals(workout);
     const stats = {
       title: workoutTitle(workout),
-      durationMinutes: toSessionInput(workout, workout.finish).durationMinutes,
+      durationMinutes: toSessionInput(workout, end).durationMinutes,
       exercises: totals.exercises,
       sets: totals.sets,
       volumeKg: totals.volumeKg,
-      caloriesBurned: workout.finish.caloriesBurned,
-      avgHeartRate: workout.finish.avgHeartRate,
+      caloriesBurned: end.caloriesBurned,
+      avgHeartRate: end.avgHeartRate,
     };
     return (
       <View style={styles.container}>
@@ -243,7 +266,7 @@ export default function ActiveWorkoutScreen() {
               ? {
                   status: 'error',
                   message: saveError ?? "Couldn't save the workout.",
-                  onRetry: retrySave,
+                  onRetry: canRetry ? retrySave : undefined,
                   onKeepEditing: resume,
                   onDiscard: confirmDiscard,
                 }
@@ -410,7 +433,7 @@ export default function ActiveWorkoutScreen() {
       </Animated.ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + SPACING.sm }]}>
-        <Button label="Finish workout" icon="flag-outline" onPress={handleFinish} status={saveStatus === 'saving' ? 'loading' : 'idle'} />
+        <Button label="Finish workout" icon="flag-outline" onPress={handleFinish} />
       </View>
 
       <ExercisePicker
@@ -424,7 +447,7 @@ export default function ActiveWorkoutScreen() {
         exercise={optionsExercise}
         onClose={() => setOptionsKey(null)}
         onToggleMode={(e) => dispatch({ type: 'setMode', exerciseKey: e.key, mode: e.mode === 'time' ? 'reps' : 'time' })}
-        onToggleWeight={(e) => dispatch({ type: 'setUsesWeight', exerciseKey: e.key, usesWeight: !e.usesWeight })}
+        onToggleWeight={handleToggleWeight}
         onRemove={handleRemoveExercise}
       />
       <Sheet visible={menuOpen} onClose={() => setMenuOpen(false)} title="Workout">

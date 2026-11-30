@@ -18,8 +18,7 @@ import { MembershipCard } from '../../../components/MembershipCard';
 import { ElapsedTime } from '../../../components/checkin/ElapsedTime';
 import { Button, EmptyState, PressableScale, Skeleton } from '../../../components/ui';
 import { useWorkout } from '../../../context/WorkoutContext';
-import { useActiveWorkout } from '../../../context/ActiveWorkoutContext';
-import { workoutTitle } from '../../../components/workout/active-workout';
+import { useActiveWorkoutSummary } from '../../../context/ActiveWorkoutContext';
 import { SPACING, RADIUS, FONT } from '../../../constants/theme';
 import type { CheckIn, GymMember } from '../../../types';
 import { isToday } from '../../../lib/day-streak';
@@ -39,7 +38,7 @@ export default function DashboardScreen() {
   const { theme } = useTheme();
   const C = theme.colors;
   const { activeSession } = useWorkout();
-  const { workout: activeWorkout } = useActiveWorkout();
+  const activeWorkout = useActiveWorkoutSummary();
   // The tab screens hide the header, so keep content clear of the notch / status bar.
   const insets = useSafeAreaInsets();
 
@@ -108,12 +107,12 @@ export default function DashboardScreen() {
               onPress={() => router.push('/(member)/workout')}
             />
           )}
-          {!activeSession && activeWorkout && (
+          {!activeSession && activeWorkout.isActive && (
             <StatusRow
               icon="barbell"
-              title={activeWorkout.finish ? 'Workout not saved yet' : 'Workout in progress'}
-              subtitle={`${workoutTitle(activeWorkout)} · ${activeWorkout.finish ? 'Tap to retry' : 'Tap to resume'}`}
-              onPress={() => router.push('/(member)/active-workout')}
+              title={activeWorkout.isUnsaved ? 'Workout not saved yet' : 'Workout in progress'}
+              subtitle={`${activeWorkout.title} · ${activeWorkout.isUnsaved ? 'Tap to retry' : 'Tap to resume'}`}
+              onPress={() => router.navigate('/(member)/active-workout')}
             />
           )}
           {activeCheckIn && (

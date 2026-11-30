@@ -57,7 +57,7 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
   // Set before leaving on purpose (saved or deleted), so the unsaved-changes prompt stays out of the way.
   const leavingRef = useRef(false);
   const { scroll, scrollViewProps } = useSortableScroll();
-  const { startRoutine } = useStartWorkout();
+  const { startRoutine, isReady } = useStartWorkout();
 
   const isDirty = hasChanges(draft, initial);
   const count = draft.items.length;
@@ -220,7 +220,7 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
         right={
           // Starting uses the saved version, so it's only offered when there's nothing unsaved.
           routine && !isDirty && !isBusy ? (
-            <Button label="Start" icon="play" size="compact" onPress={() => startRoutine(routine)} />
+            <Button label="Start" icon="play" size="compact" disabled={!isReady} onPress={() => startRoutine(routine)} />
           ) : undefined
         }
       />

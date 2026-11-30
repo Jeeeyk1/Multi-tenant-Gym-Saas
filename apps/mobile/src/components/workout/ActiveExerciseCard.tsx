@@ -12,7 +12,7 @@ import { Text } from '../Text';
 import { PressableScale } from '../ui';
 import { MuscleMapClip } from './MuscleMapClip';
 import { SET_COLUMNS, SetRow } from './SetRow';
-import { ghostValues, type ActiveExercise, type SetPatch } from './active-workout';
+import { ghostValues, setRowMode, type ActiveExercise, type SetPatch } from './active-workout';
 import type { LastSets } from '../../types';
 
 const CLIP_HEIGHT = 150;
@@ -54,6 +54,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({
   const { exercise: library } = exercise;
   const canAddSet = exercise.sets.length < WORKOUT_LIMITS.maxSetsPerExercise;
   const meta = [exerciseMeta(library), `Rest ${formatRest(exercise.restSeconds)}`].filter(Boolean).join(' · ');
+  const ghosts = useMemo(() => exercise.sets.map((_, i) => ghostValues(exercise, i, lastTime)), [exercise, lastTime]);
 
   return (
     <View style={[styles.card, isCurrent && { borderColor: theme.primary }]}>
@@ -110,9 +111,11 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({
               exerciseKey={exercise.key}
               index={i}
               set={set}
-              mode={exercise.mode}
+              mode={setRowMode(set, exercise.mode)}
               usesWeight={exercise.usesWeight}
-              ghost={ghostValues(exercise, i, lastTime)}
+              ghostReps={ghosts[i].reps ?? null}
+              ghostDurationSeconds={ghosts[i].durationSeconds ?? null}
+              ghostWeightKg={ghosts[i].weightKg ?? null}
               lastTime={lastTime?.sets[i]}
               unit={unit}
               onChange={onChangeSet}

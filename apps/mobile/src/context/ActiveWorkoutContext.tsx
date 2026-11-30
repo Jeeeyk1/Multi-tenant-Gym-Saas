@@ -3,6 +3,7 @@ import { Alert, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import { useAuth } from './AuthContext';
+import { useWorkout } from './WorkoutContext';
 import { useLogWorkoutSession } from '../hooks/workouts';
 import { healthKitService } from '../services/healthkit.service';
 import type { ApiErrorFields } from '../services/api';
@@ -31,6 +32,9 @@ const WRITE_DEBOUNCE_MS = 500;
 /** Finishing waits this long for HealthKit's calories and heart rate before saving without them. */
 const HEALTH_READ_TIMEOUT_MS = 5_000;
 const MS_PER_HOUR = 3_600_000;
+const REQUEST_TIMEOUT = 408;
+const TOO_MANY_REQUESTS = 429;
+const ACTIVE_WORKOUT_PATH = '/(member)/active-workout';
 
 function storageKey(userId: string) {
   return `${STORAGE_PREFIX}${userId}`;
@@ -49,13 +53,22 @@ export interface CompletedWorkout {
   avgHeartRate: number | null;
 }
 
-export type SaveStatus = 'idle' | 'saving' | 'error';
+/** `finishing`: reading HealthKit and saving. The screen locks editing and Discard meanwhile. */
+export type SaveStatus = 'idle' | 'finishing' | 'error';
 
-interface ActiveWorkoutContextValue {
-  workout: ActiveWorkout | null;
-  /** False until the stored workout (if any) has been read, so screens don't flash "no workout". */
+/** The little that Train, Home and the start buttons need; it doesn't change while sets are typed. */
+export interface ActiveWorkoutSummary {
+  /** False until the stored workout (if any) has been read. Start buttons wait for it. */
   isRestored: boolean;
-  start: (params: { source: WorkoutSource; exercises: StartExercise[]; unmatchedNames?: string[] }) => void;
+  isActive: boolean;
+  title: string | null;
+  /** Finished, but the save hasn't succeeded yet. */
+  isUnsaved: boolean;
+}
+
+interface ActiveWorkoutActions {
+  /** Returns false when nothing started (not restored yet, or a timed workout is running). */
+  start: (params: { source: WorkoutSource; exercises: StartExercise[]; unmatchedNames?: string[] }) => boolean;
   dispatch: (action: ActiveWorkoutAction) => void;
   discard: () => void;
   /** Ends the workout now (or at `endedAt`), reads HealthKit, and saves. */
@@ -63,18 +76,38 @@ interface ActiveWorkoutContextValue {
   /** Back to logging after a failed save. */
   resume: () => void;
   retrySave: () => void;
-  saveStatus: SaveStatus;
-  saveError: string | null;
-  completed: CompletedWorkout | null;
   clearCompleted: () => void;
 }
 
-const ActiveWorkoutContext = createContext<ActiveWorkoutContextValue | null>(null);
+interface ActiveWorkoutState {
+  workout: ActiveWorkout | null;
+  saveStatus: SaveStatus;
+  saveError: string | null;
+  /** False after an error that a retry can't fix (a 4xx); the member can keep editing or discard. */
+  canRetry: boolean;
+  completed: CompletedWorkout | null;
+}
 
-export function useActiveWorkout() {
-  const ctx = useContext(ActiveWorkoutContext);
-  if (!ctx) throw new Error('useActiveWorkout must be used within ActiveWorkoutProvider');
-  return ctx;
+const SummaryContext = createContext<ActiveWorkoutSummary | null>(null);
+const ActionsContext = createContext<ActiveWorkoutActions | null>(null);
+const StateContext = createContext<ActiveWorkoutState | null>(null);
+
+function required<T>(value: T | null, name: string): T {
+  if (!value) throw new Error(`${name} must be used within ActiveWorkoutProvider`);
+  return value;
+}
+
+export function useActiveWorkoutSummary() {
+  return required(useContext(SummaryContext), 'useActiveWorkoutSummary');
+}
+
+export function useActiveWorkoutActions() {
+  return required(useContext(ActionsContext), 'useActiveWorkoutActions');
+}
+
+/** The full workout. Re-renders on every change, so only the active workout screen uses it. */
+export function useActiveWorkoutState() {
+  return required(useContext(StateContext), 'useActiveWorkoutState');
 }
 
 type RootAction = { type: 'replace'; workout: ActiveWorkout | null } | { type: 'edit'; action: ActiveWorkoutAction };
@@ -96,9 +129,15 @@ async function readHealthMetrics(startedAt: string, endedAt: string) {
   return Promise.race([healthKitService.readSessionMetrics(startedAt, endedAt), timeout]);
 }
 
-/** Offline and server errors are worth retrying; a 4xx means the request itself is wrong. */
+/** Offline, timeouts, rate limits and server errors can pass on a retry; other 4xx won't. */
 function isRetryable(err: ApiErrorFields) {
-  return err.statusCode === undefined || err.statusCode >= 500;
+  const status = err.statusCode;
+  return status === undefined || status >= 500 || status === REQUEST_TIMEOUT || status === TOO_MANY_REQUESTS;
+}
+
+/** `navigate` returns to the screen if it's already showing instead of stacking a second copy. */
+function openActiveWorkout() {
+  router.navigate(ACTIVE_WORKOUT_PATH);
 }
 
 /**
@@ -108,23 +147,31 @@ function isRetryable(err: ApiErrorFields) {
 export function ActiveWorkoutProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
-  const logSession = useLogWorkoutSession();
-  const { mutateAsync: logSessionAsync } = logSession;
+  const { activeSession, setOtherWorkoutActive } = useWorkout();
+  const { mutateAsync: logSessionAsync } = useLogWorkoutSession();
 
   const [workout, rootDispatch] = useReducer(rootReducer, null);
   const [restoredFor, setRestoredFor] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [canRetry, setCanRetry] = useState(true);
   const [completed, setCompleted] = useState<CompletedWorkout | null>(null);
 
   const workoutRef = useRef(workout);
-  const savingRef = useRef(false);
+  const busyRef = useRef(false);
+  // Stops automatic retries after an error a retry can't fix.
+  const autoRetryRef = useRef(true);
   const stalePromptOpenRef = useRef(false);
   const writeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isRestored = restoredFor !== null && restoredFor === userId;
 
   useEffect(() => {
     workoutRef.current = workout;
   }, [workout]);
+
+  useEffect(() => {
+    setOtherWorkoutActive(workout !== null);
+  }, [workout, setOtherWorkoutActive]);
 
   const writeNow = useCallback((next: ActiveWorkout | null, forUser: string) => {
     if (writeTimerRef.current) clearTimeout(writeTimerRef.current);
@@ -135,6 +182,7 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
 
   const replace = useCallback(
     (next: ActiveWorkout | null) => {
+      workoutRef.current = next;
       rootDispatch({ type: 'replace', workout: next });
       if (userId) writeNow(next, userId);
     },
@@ -143,9 +191,9 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
 
   const saveWorkout = useCallback(
     async (finished: ActiveWorkout) => {
-      if (!finished.finish || savingRef.current) return;
-      savingRef.current = true;
-      setSaveStatus('saving');
+      if (!finished.finish || busyRef.current) return;
+      busyRef.current = true;
+      setSaveStatus('finishing');
       setSaveError(null);
       try {
         const input = toSessionInput(finished, finished.finish);
@@ -175,15 +223,18 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
         haptic.success();
       } catch (err) {
         const e = err as Error & ApiErrorFields;
+        const retryable = isRetryable(e);
+        autoRetryRef.current = retryable;
+        setCanRetry(retryable);
         setSaveStatus('error');
         setSaveError(
-          isRetryable(e)
+          retryable
             ? "Couldn't reach FitOps. Your workout is kept on this phone; we'll try again when the app reopens."
             : formatApiError(e, "Couldn't save the workout."),
         );
         haptic.error();
       } finally {
-        savingRef.current = false;
+        busyRef.current = false;
       }
     },
     [logSessionAsync, replace],
@@ -191,26 +242,38 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
 
   const finish = useCallback(
     async (endedAt?: string) => {
-      const current = workoutRef.current;
-      if (!current || savingRef.current) return;
-      // Held through the HealthKit read too, so a double tap on Finish can't start two saves.
-      savingRef.current = true;
-      setSaveStatus('saving');
+      const snapshot = workoutRef.current;
+      if (!snapshot || snapshot.finish || busyRef.current) return;
+      // Held through the HealthKit wait: the screen locks editing and Discard, and a second tap does nothing.
+      busyRef.current = true;
+      setSaveStatus('finishing');
+      setSaveError(null);
       const end = endedAt ?? new Date().toISOString();
-      const metrics = await readHealthMetrics(current.startedAt, end);
-      savingRef.current = false;
+      const metrics = await readHealthMetrics(snapshot.startedAt, end);
+      busyRef.current = false;
+
+      // Apply the end to the workout as it is now, not the snapshot; if it went away meanwhile, leave it gone.
+      const current = workoutRef.current;
+      if (!current || current.clientSessionId !== snapshot.clientSessionId) {
+        setSaveStatus('idle');
+        return;
+      }
       const finishState: FinishState = { endedAt: end, ...metrics };
       const finished = activeWorkoutReducer(current, { type: 'finish', finish: finishState });
       replace(finished);
+      autoRetryRef.current = true;
+      setCanRetry(true);
       await saveWorkout(finished);
     },
     [replace, saveWorkout],
   );
 
   const discard = useCallback(() => {
+    if (busyRef.current) return;
     replace(null);
     setSaveStatus('idle');
     setSaveError(null);
+    setCanRetry(true);
   }, [replace]);
 
   // A workout left open for hours is almost always forgotten. Never drop logged sets without asking.
@@ -245,7 +308,7 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
             text: 'Save',
             onPress: () => {
               stalePromptOpenRef.current = false;
-              router.push('/(member)/active-workout');
+              openActiveWorkout();
               finish(endedAt);
             },
           },
@@ -258,7 +321,7 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
 
   // Restore for whoever is signed in. Each user has their own stored workout.
   useEffect(() => {
-    rootDispatch({ type: 'replace', workout: null });
+    replaceForRestore(null);
     setRestoredFor(null);
     setCompleted(null);
     setSaveStatus('idle');
@@ -270,7 +333,7 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
         const parsed: unknown = raw ? JSON.parse(raw) : null;
         if (parsed && !isStoredWorkout(parsed, userId)) AsyncStorage.removeItem(storageKey(userId)).catch(() => {});
         const restored = isStoredWorkout(parsed, userId) ? parsed : null;
-        rootDispatch({ type: 'replace', workout: restored });
+        replaceForRestore(restored);
         setRestoredFor(userId);
         if (restored?.finish) saveWorkout(restored);
         else if (restored) checkStale(restored);
@@ -281,11 +344,18 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
     return () => {
       cancelled = true;
     };
+
+    // Sets state without writing it back to storage (it came from there, or the user changed).
+    function replaceForRestore(next: ActiveWorkout | null) {
+      workoutRef.current = next;
+      rootDispatch({ type: 'replace', workout: next });
+    }
     // Only re-run for a different user; the callbacks read the latest state through refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
-  // Debounced write after every change, once the stored copy has been read (so it is never overwritten by null).
+  // Debounced write after each change, once the stored copy has been read (so it is never overwritten by null).
+  // It only touches storage and a ref, so it never causes a render.
   useEffect(() => {
     if (!userId || restoredFor !== userId) return;
     if (writeTimerRef.current) clearTimeout(writeTimerRef.current);
@@ -301,23 +371,29 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
         return;
       }
       if (!current) return;
-      if (current.finish) saveWorkout(current);
-      else checkStale(current);
+      if (current.finish) {
+        if (autoRetryRef.current) saveWorkout(current);
+      } else {
+        checkStale(current);
+      }
     });
     return () => sub.remove();
   }, [userId, restoredFor, writeNow, saveWorkout, checkStale]);
 
-  const start = useCallback<ActiveWorkoutContextValue['start']>(
+  const start = useCallback<ActiveWorkoutActions['start']>(
     (params) => {
-      // Until the stored workout has been read, starting could overwrite it.
-      if (!userId || restoredFor !== userId) return;
+      // Until the stored workout has been read, starting could overwrite it; a timed workout blocks it too.
+      if (!userId || restoredFor !== userId || activeSession || workoutRef.current) return false;
       setCompleted(null);
       setSaveStatus('idle');
       setSaveError(null);
+      setCanRetry(true);
+      autoRetryRef.current = true;
       healthKitService.requestPermissions();
       replace(createWorkout({ userId, ...params }));
+      return true;
     },
-    [userId, restoredFor, replace],
+    [userId, restoredFor, activeSession, replace],
   );
 
   const dispatch = useCallback((action: ActiveWorkoutAction) => rootDispatch({ type: 'edit', action }), []);
@@ -329,25 +405,30 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
     rootDispatch({ type: 'edit', action: { type: 'resume' } });
     setSaveStatus('idle');
     setSaveError(null);
+    setCanRetry(true);
   }, []);
 
-  const value = useMemo<ActiveWorkoutContextValue>(
-    () => ({
-      workout,
-      isRestored: restoredFor !== null && restoredFor === userId,
-      start,
-      dispatch,
-      discard,
-      finish,
-      resume,
-      retrySave,
-      saveStatus,
-      saveError,
-      completed,
-      clearCompleted,
-    }),
-    [workout, restoredFor, userId, start, dispatch, discard, finish, resume, retrySave, saveStatus, saveError, completed, clearCompleted],
+  const title = workout ? workoutTitle(workout) : null;
+  const isUnsaved = Boolean(workout?.finish);
+  const isActive = workout !== null;
+  const summary = useMemo<ActiveWorkoutSummary>(
+    () => ({ isRestored, isActive, title, isUnsaved }),
+    [isRestored, isActive, title, isUnsaved],
+  );
+  const actions = useMemo<ActiveWorkoutActions>(
+    () => ({ start, dispatch, discard, finish, resume, retrySave, clearCompleted }),
+    [start, dispatch, discard, finish, resume, retrySave, clearCompleted],
+  );
+  const state = useMemo<ActiveWorkoutState>(
+    () => ({ workout, saveStatus, saveError, canRetry, completed }),
+    [workout, saveStatus, saveError, canRetry, completed],
   );
 
-  return <ActiveWorkoutContext.Provider value={value}>{children}</ActiveWorkoutContext.Provider>;
+  return (
+    <SummaryContext.Provider value={summary}>
+      <ActionsContext.Provider value={actions}>
+        <StateContext.Provider value={state}>{children}</StateContext.Provider>
+      </ActionsContext.Provider>
+    </SummaryContext.Provider>
+  );
 }

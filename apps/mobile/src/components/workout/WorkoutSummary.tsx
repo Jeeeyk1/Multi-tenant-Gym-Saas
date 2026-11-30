@@ -21,7 +21,8 @@ export interface SummaryStats {
 type SummaryState =
   | { status: 'saved'; onDone: () => void }
   | { status: 'saving' }
-  | { status: 'error'; message: string; onRetry: () => void; onKeepEditing: () => void; onDiscard: () => void };
+  /** No `onRetry` when a retry can't help (the API rejected the workout); then only Keep editing and Discard. */
+  | { status: 'error'; message: string; onRetry?: () => void; onKeepEditing: () => void; onDiscard: () => void };
 
 interface WorkoutSummaryProps {
   stats: SummaryStats;
@@ -96,8 +97,12 @@ export function WorkoutSummary({ stats, unit, state }: WorkoutSummaryProps) {
         {state.status === 'saved' ? <Button label="Done" onPress={state.onDone} /> : null}
         {state.status === 'error' ? (
           <>
-            <Button label="Try again" icon="refresh" onPress={state.onRetry} />
-            <Button label="Keep editing" variant="secondary" onPress={state.onKeepEditing} />
+            {state.onRetry ? <Button label="Try again" icon="refresh" onPress={state.onRetry} /> : null}
+            <Button
+              label="Keep editing"
+              variant={state.onRetry ? 'secondary' : 'primary'}
+              onPress={state.onKeepEditing}
+            />
             <Button label="Discard workout" variant="ghost" onPress={state.onDiscard} />
           </>
         ) : null}

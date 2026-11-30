@@ -135,7 +135,8 @@ export type ActiveWorkoutAction =
   | { type: 'removeExercise'; exerciseKey: string }
   | { type: 'moveExercise'; from: number; to: number }
   | { type: 'setMode'; exerciseKey: string; mode: SetMode }
-  | { type: 'setUsesWeight'; exerciseKey: string; usesWeight: boolean }
+  /** Hiding the weight clears it from unfinished sets; finished sets keep theirs unless `clearFinished`. */
+  | { type: 'setUsesWeight'; exerciseKey: string; usesWeight: boolean; clearFinished?: boolean }
   | { type: 'addSet'; exerciseKey: string }
   | { type: 'removeSet'; exerciseKey: string; setKey: string }
   | { type: 'updateSet'; exerciseKey: string; setKey: string; patch: SetPatch }
@@ -176,7 +177,7 @@ function applyAction(workout: ActiveWorkout, action: ActiveWorkoutAction, at: st
       return { ...workout, exercises };
     }
     case 'setMode':
-      // Values typed for the other mode would make a set both reps and a duration, so unfinished sets reset.
+      // Only unfinished sets switch; a finished set keeps the value it was logged with (see setAmount).
       return {
         ...workout,
         exercises: updateExercise(workout, action.exerciseKey, (e) => ({
@@ -191,7 +192,9 @@ function applyAction(workout: ActiveWorkout, action: ActiveWorkoutAction, at: st
         exercises: updateExercise(workout, action.exerciseKey, (e) => ({
           ...e,
           usesWeight: action.usesWeight,
-          sets: action.usesWeight ? e.sets : e.sets.map((s) => ({ ...s, weightKg: null })),
+          sets: action.usesWeight
+            ? e.sets
+            : e.sets.map((s) => (s.done && !action.clearFinished ? s : { ...s, weightKg: null })),
         })),
       };
     case 'addSet':
@@ -322,6 +325,42 @@ export function planHintFromReps(reps: string | null): { mode: SetMode; hint: Pl
   return { mode: 'reps', hint: { reps: number, durationSeconds: null } };
 }
 
+/** How many finished sets have a weight; hiding the weight column asks before clearing them. */
+export function finishedWeightCount(exercise: ActiveExercise): number {
+  return exercise.sets.filter((s) => s.done && s.weightKg !== null).length;
+}
+
+/**
+ * What a set logged: reps or a duration, never both. The exercise's current mode wins when a set has both; a
+ * finished set from before a mode switch keeps the field it was logged with.
+ */
+export function setAmount(
+  set: Pick<ActiveSet, 'reps' | 'durationSeconds'>,
+  mode: SetMode,
+): { reps: number } | { durationSeconds: number } | null {
+  const reps = set.reps !== null ? { reps: set.reps } : null;
+  const duration = set.durationSeconds !== null ? { durationSeconds: set.durationSeconds } : null;
+  return mode === 'time' ? (duration ?? reps) : (reps ?? duration);
+}
+
+/** The mode a set row shows: its own for a finished set, the exercise's for one still to do. */
+export function setRowMode(set: ActiveSet, exerciseMode: SetMode): SetMode {
+  if (!set.done) return exerciseMode;
+  const amount = setAmount(set, exerciseMode);
+  return amount && 'durationSeconds' in amount ? 'time' : 'reps';
+}
+
+/** The sets that get saved: finished, with an amount. The summary counts exactly these. */
+function savedSets(exercise: ActiveExercise) {
+  return exercise.sets
+    .filter((s) => s.done)
+    .slice(0, WORKOUT_LIMITS.maxSetsPerExercise)
+    .flatMap((s) => {
+      const amount = setAmount(s, exercise.mode);
+      return amount ? [{ amount, weightKg: s.weightKg }] : [];
+    });
+}
+
 const MS_PER_MINUTE = 60_000;
 
 /**
@@ -333,17 +372,10 @@ export function toSessionInput(workout: ActiveWorkout, finish: FinishState): Log
   const exercises = workout.exercises
     .map((e) => ({
       exerciseId: e.exercise.id,
-      sets: e.sets
-        .filter((s) => s.done)
-        .slice(0, WORKOUT_LIMITS.maxSetsPerExercise)
-        .flatMap((s) => {
-          const amount =
-            e.mode === 'time'
-              ? s.durationSeconds !== null ? { durationSeconds: s.durationSeconds } : null
-              : s.reps !== null ? { reps: s.reps } : null;
-          if (!amount) return [];
-          return [{ ...amount, ...(e.usesWeight && s.weightKg !== null ? { weightKg: Math.round(s.weightKg * 100) / 100 } : {}) }];
-        }),
+      sets: savedSets(e).map(({ amount, weightKg }) => ({
+        ...amount,
+        ...(weightKg !== null ? { weightKg: Math.round(weightKg * 100) / 100 } : {}),
+      })),
     }))
     .filter((e) => e.sets.length > 0)
     .slice(0, WORKOUT_LIMITS.maxExercises);
@@ -361,13 +393,16 @@ export function toSessionInput(workout: ActiveWorkout, finish: FinishState): Log
   };
 }
 
-/** Totals for the summary screen, in kg. */
+/** Totals for the summary screen, in kg. Counts exactly what toSessionInput saves. */
 export function workoutTotals(workout: ActiveWorkout) {
-  const done = workout.exercises.flatMap((e) => e.sets.filter((s) => s.done).map((s) => ({ e, s })));
-  const volumeKg = done.reduce((sum, { e, s }) => sum + (e.mode === 'reps' && s.weightKg && s.reps ? s.weightKg * s.reps : 0), 0);
-  return {
-    exercises: new Set(done.map(({ e }) => e.key)).size,
-    sets: done.length,
-    volumeKg,
-  };
+  const saved = workout.exercises
+    .map((e) => savedSets(e))
+    .filter((sets) => sets.length > 0)
+    .slice(0, WORKOUT_LIMITS.maxExercises);
+  const sets = saved.flat();
+  const volumeKg = sets.reduce(
+    (sum, { amount, weightKg }) => sum + ('reps' in amount && weightKg ? weightKg * amount.reps : 0),
+    0,
+  );
+  return { exercises: saved.length, sets: sets.length, volumeKg };
 }

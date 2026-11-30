@@ -32,7 +32,7 @@ export default function RoutinesScreen() {
   );
 
   const routinesQ = useWorkoutRoutines();
-  const { startRoutine } = useStartWorkout();
+  const { startRoutine, isReady } = useStartWorkout();
   const routines = routinesQ.data ?? [];
 
   const openNew = () => router.push('/(member)/routines/new');
@@ -82,6 +82,7 @@ export default function RoutinesScreen() {
               routine={item}
               onPress={() => router.push(`/(member)/routines/${item.id}`)}
               onStart={() => startRoutine(item)}
+              startDisabled={!isReady}
             />
           </Animated.View>
         )}

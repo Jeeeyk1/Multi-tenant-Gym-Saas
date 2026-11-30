@@ -11,8 +11,7 @@ import { Button, PressableScale, Skeleton } from '../../../components/ui';
 import { RoutineCard } from '../../../components/workout/RoutineCard';
 import { StartWorkoutSheet } from '../../../components/workout/StartWorkoutSheet';
 import { useStartWorkout } from '../../../components/workout/useStartWorkout';
-import { workoutTitle } from '../../../components/workout/active-workout';
-import { useActiveWorkout } from '../../../context/ActiveWorkoutContext';
+import { useActiveWorkoutSummary } from '../../../context/ActiveWorkoutContext';
 import { useWorkout } from '../../../context/WorkoutContext';
 import { useWorkoutRoutines, useWorkoutSessions, useWorkoutSummary } from '../../../hooks/workouts';
 import { countDayStreak } from '../../../lib/day-streak';
@@ -53,8 +52,8 @@ export default function TrainScreen() {
   const { theme } = useTheme();
   const C = theme.colors;
   const { activeSession } = useWorkout();
-  const { workout: activeWorkout } = useActiveWorkout();
-  const { startRoutine } = useStartWorkout();
+  const activeWorkout = useActiveWorkoutSummary();
+  const { startRoutine, isReady } = useStartWorkout();
   const [startOpen, setStartOpen] = useState(false);
 
   const sessionsQ = useWorkoutSessions(20);
@@ -255,19 +254,19 @@ export default function TrainScreen() {
     >
       <Text style={s.pageTitle}>Train</Text>
 
-      {activeSession || activeWorkout ? (
+      {activeSession || activeWorkout.isActive ? (
         <PressableScale
           style={s.resumeCard}
-          onPress={() => router.push(activeSession ? '/(member)/workout' : '/(member)/active-workout')}
+          onPress={() => (activeSession ? router.push('/(member)/workout') : router.navigate('/(member)/active-workout'))}
           accessibilityRole="button"
         >
           <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.success }} />
           <View style={{ flex: 1 }}>
-            <Text style={s.resumeTitle}>{activeWorkout?.finish ? 'Workout not saved yet' : 'Workout in progress'}</Text>
+            <Text style={s.resumeTitle}>{activeWorkout.isUnsaved ? 'Workout not saved yet' : 'Workout in progress'}</Text>
             <Text style={s.resumeSub}>
               {activeSession
                 ? `${activeSession.workoutType} · tap to resume`
-                : `${activeWorkout ? workoutTitle(activeWorkout) : ''} · ${activeWorkout?.finish ? 'tap to retry' : 'tap to resume'}`}
+                : `${activeWorkout.title} · ${activeWorkout.isUnsaved ? 'tap to retry' : 'tap to resume'}`}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
@@ -289,7 +288,7 @@ export default function TrainScreen() {
         </View>
       </View>
 
-      {!activeSession && !activeWorkout && (
+      {!activeSession && !activeWorkout.isActive && (
         <Pressable
           onPress={() => setStartOpen(true)}
           accessibilityRole="button"
@@ -371,6 +370,7 @@ export default function TrainScreen() {
               routine={routine}
               onPress={() => router.push(`/(member)/routines/${routine.id}`)}
               onStart={() => startRoutine(routine)}
+              startDisabled={!isReady}
             />
           ))}
         </View>

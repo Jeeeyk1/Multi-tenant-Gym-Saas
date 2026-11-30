@@ -13,10 +13,12 @@ interface RoutineCardProps {
   onPress: () => void;
   /** Shows a Start button in place of the chevron. */
   onStart?: () => void;
+  /** Start shown but unavailable, e.g. until a stored workout has been read. */
+  startDisabled?: boolean;
 }
 
 /** A saved workout in a list: name and what it trains. Opens the builder. */
-export function RoutineCard({ routine, onPress, onStart }: RoutineCardProps) {
+export function RoutineCard({ routine, onPress, onStart, startDisabled = false }: RoutineCardProps) {
   const { theme } = useTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const summary = routineSummary(routine);
@@ -31,7 +33,7 @@ export function RoutineCard({ routine, onPress, onStart }: RoutineCardProps) {
       // The card is one element for screen readers, so its Start button is offered as an action.
       accessibilityActions={onStart ? [{ name: 'start', label: 'Start workout' }] : undefined}
       onAccessibilityAction={(e) => {
-        if (e.nativeEvent.actionName === 'start') onStart?.();
+        if (e.nativeEvent.actionName === 'start' && !startDisabled) onStart?.();
       }}
     >
       <View style={[styles.icon, { backgroundColor: theme.primaryMuted }]}>
@@ -48,7 +50,8 @@ export function RoutineCard({ routine, onPress, onStart }: RoutineCardProps) {
       {onStart ? (
         <PressableScale
           onPress={onStart}
-          style={[styles.start, { backgroundColor: theme.primary }]}
+          disabled={startDisabled}
+          style={[styles.start, { backgroundColor: theme.primary }, startDisabled && styles.dimmed]}
           accessibilityRole="button"
           accessibilityLabel={`Start ${routine.name}`}
         >
@@ -80,5 +83,6 @@ function makeStyles(theme: GymTheme) {
     name: { fontSize: 15, color: C.text, ...FONT.semibold },
     summary: { color: C.textSecondary, marginTop: 2 },
     start: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+    dimmed: { opacity: 0.5 },
   });
 }

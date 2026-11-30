@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Alert } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useActiveWorkout } from '../../context/ActiveWorkoutContext';
+import { useActiveWorkoutActions, useActiveWorkoutSummary } from '../../context/ActiveWorkoutContext';
 import { useWorkout } from '../../context/WorkoutContext';
 import { useResolveExerciseNames } from '../../hooks/exercise-library';
 import { useFetchLastSets } from '../../hooks/workouts';
 import { WORKOUT_LIMITS } from '../../constants/workout-limits';
 import { useToast } from '../ui';
-import { modeFromHistory, planHintFromReps, workoutTitle, type StartExercise, type WorkoutSource } from './active-workout';
+import { modeFromHistory, planHintFromReps, type StartExercise, type WorkoutSource } from './active-workout';
 import type { LastSets, WorkoutDay, WorkoutRoutine } from '../../types';
 
 /** The resolve endpoint takes at most this many names. */
@@ -21,15 +21,17 @@ export function useStartWorkout({ onNavigate }: { onNavigate?: () => void } = {}
   const router = useRouter();
   const toast = useToast();
   const { activeSession } = useWorkout();
-  const { workout, start, discard } = useActiveWorkout();
+  const summary = useActiveWorkoutSummary();
+  const { start, discard } = useActiveWorkoutActions();
   const resolveNames = useResolveExerciseNames();
   const fetchLastSets = useFetchLastSets();
   const [isPreparing, setIsPreparing] = useState(false);
 
-  // Lets a sheet close itself first, so it isn't left open over the next screen.
+  // Lets a sheet close itself first, so it isn't left open over the next screen. `navigate` returns to the
+  // workout screen if it's already in the stack instead of opening a second one.
   const openActive = () => {
     onNavigate?.();
-    router.push('/(member)/active-workout');
+    router.navigate('/(member)/active-workout');
   };
   const openTimer = () => {
     onNavigate?.();
@@ -44,15 +46,16 @@ export function useStartWorkout({ onNavigate }: { onNavigate?: () => void } = {}
       ]);
       return;
     }
-    if (workout?.finish) {
+    if (!summary.isRestored) return;
+    if (summary.isUnsaved) {
       Alert.alert('Last workout not saved yet', 'Save it before starting another, so its sets are kept.', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Open it', onPress: openActive },
       ]);
       return;
     }
-    if (workout) {
-      Alert.alert('Workout in progress', `${workoutTitle(workout)} is still going.`, [
+    if (summary.isActive) {
+      Alert.alert('Workout in progress', `${summary.title} is still going.`, [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Discard it and start',
@@ -84,8 +87,9 @@ export function useStartWorkout({ onNavigate }: { onNavigate?: () => void } = {}
     setIsPreparing(true);
     try {
       const { exercises, unmatched } = await load();
-      start({ source, exercises: await withHistory(exercises), unmatchedNames: unmatched });
-      openActive();
+      const started = start({ source, exercises: await withHistory(exercises), unmatchedNames: unmatched });
+      if (started) openActive();
+      else toast.show("Couldn't start the workout. Try again.", { tone: 'error' });
     } catch {
       toast.show("Couldn't load the exercises. Check your connection and try again.", { tone: 'error' });
     } finally {
@@ -133,5 +137,6 @@ export function useStartWorkout({ onNavigate }: { onNavigate?: () => void } = {}
   // An open timed workout is resumed rather than blocked.
   const startTimer = () => (activeSession ? openTimer() : whenFree(openTimer));
 
-  return { startRoutine, startAiDay, startEmpty, startTimer, isPreparing };
+  /** False until the stored workout has been read; start buttons show as unavailable until then. */
+  return { startRoutine, startAiDay, startEmpty, startTimer, isPreparing, isReady: summary.isRestored };
 }

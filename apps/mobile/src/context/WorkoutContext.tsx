@@ -15,7 +15,10 @@ interface ActiveSession {
 interface WorkoutContextValue {
   activeSession: ActiveSession | null;
   showIdlePrompt: boolean;
-  startSession: (workoutType: string) => Promise<void>;
+  /** Resolves false, without starting, while a set-by-set workout is in progress (one workout at a time). */
+  startSession: (workoutType: string) => Promise<boolean>;
+  /** Set by ActiveWorkoutProvider so the timer flow can't start alongside a set-by-set workout. */
+  setOtherWorkoutActive: (active: boolean) => void;
   confirmStillWorking: () => void;
   endSession: () => { startedAt: string; endedAt: string; durationMinutes: number; workoutType: string };
   dismissIdlePrompt: () => void;
@@ -32,6 +35,10 @@ export function useWorkout() {
 export function WorkoutProvider({ children }: { children: React.ReactNode }) {
   const [activeSession, setActiveSession] = useState<ActiveSession | null>(null);
   const [showIdlePrompt, setShowIdlePrompt] = useState(false);
+  const otherWorkoutActiveRef = useRef(false);
+  const setOtherWorkoutActive = useCallback((active: boolean) => {
+    otherWorkoutActiveRef.current = active;
+  }, []);
 
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoStopRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -92,11 +99,13 @@ export function WorkoutProvider({ children }: { children: React.ReactNode }) {
   }
 
   const startSession = useCallback(async (workoutType: string) => {
+    if (otherWorkoutActiveRef.current) return false;
     const session: ActiveSession = { workoutType, startedAt: new Date().toISOString() };
     await SecureStore.setItemAsync(STORE_KEY, JSON.stringify(session));
     setActiveSession(session);
     setShowIdlePrompt(false);
     scheduleIdleCheck(session.startedAt);
+    return true;
   }, []);
 
   const endSession = useCallback(() => {
@@ -134,7 +143,7 @@ export function WorkoutProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <WorkoutContext.Provider value={{ activeSession, showIdlePrompt, startSession, confirmStillWorking, endSession, dismissIdlePrompt }}>
+    <WorkoutContext.Provider value={{ activeSession, showIdlePrompt, startSession, setOtherWorkoutActive, confirmStillWorking, endSession, dismissIdlePrompt }}>
       {children}
     </WorkoutContext.Provider>
   );

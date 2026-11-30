@@ -46,6 +46,9 @@ enabling Metro to resolve `workspace:*` packages like `@gym-saas/contracts`.
   workout at a time (timer-only included). Set-by-set workouts run in `(member)/active-workout`; back only minimises
   it, and Train and Home show "Workout in progress". Timer-only sessions still use `(member)/workout` and
   `WorkoutContext`, unchanged.
+- Logged sessions: `(member)/workout-history/index` (the list, still linked as `/(member)/workout-history`) and
+  `workout-history/[sessionId]` (one session with its exercises and sets). Rows in the list and in Train's "Recent
+  sessions" open the detail.
 - Staff work the same way: `src/app/(staff)/_layout.tsx` is a stack (sign-in and staff-only checks), the five staff
   tabs live in `(staff)/(tabs)/` with the dock in fixed staff colours, and detail screens (member detail,
   leaderboard, insights, renewals, plans, badges, chat) are stack screens, e.g. `/(staff)/(tabs)/members` and `/(staff)/member/[id]`.

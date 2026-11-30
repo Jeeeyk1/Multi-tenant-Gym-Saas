@@ -397,9 +397,13 @@ export default function TrainScreen() {
             const meta = workoutTypeMeta(session.workoutType);
             const iconColor = meta?.color ?? DEFAULT_WORKOUT_COLOR;
             return (
-              <View
+              <PressableScale
                 key={session.id}
+                onPress={() => router.push(`/(member)/workout-history/${session.id}`)}
                 style={[s.sessionRow, idx > 0 && s.sessionRowBorder]}
+                accessibilityRole="button"
+                accessibilityLabel={`${session.workoutType}, ${relativeDay(session.startedAt)}, ${session.durationMinutes} minutes`}
+                accessibilityHint="Opens the session"
               >
                 <View style={[s.sessionIconBubble, { backgroundColor: iconColor + '22' }]}>
                   <Ionicons name={meta?.icon ?? DEFAULT_WORKOUT_ICON} size={18} color={iconColor} />
@@ -413,7 +417,7 @@ export default function TrainScreen() {
                 <Text style={[s.sessionDuration, { color: theme.primary }]}>
                   {session.durationMinutes} min
                 </Text>
-              </View>
+              </PressableScale>
             );
           })}
         </View>

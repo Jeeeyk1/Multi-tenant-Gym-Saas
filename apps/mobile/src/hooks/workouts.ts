@@ -17,6 +17,7 @@ import type {
   SaveWorkoutRoutineInput,
   WorkoutRoutine,
   WorkoutSession,
+  WorkoutSessionDetail,
   WorkoutSessionsPage,
   WorkoutSummary,
 } from '../types';
@@ -26,6 +27,9 @@ export const workoutKeys = {
   allSessions: () => [...workoutKeys.all, 'sessions'] as const,
   sessions: (gymId: string | undefined, limit: number) =>
     [...workoutKeys.allSessions(), { gymId, limit }] as const,
+  // Under allSessions, so logging a session refreshes open details too.
+  session: (gymId: string | undefined, sessionId: string) =>
+    [...workoutKeys.allSessions(), 'detail', { gymId, sessionId }] as const,
   summary: (gymId: string | undefined) => [...workoutKeys.all, 'summary', gymId] as const,
   routines: (gymId: string | undefined) => [...workoutKeys.all, 'routines', gymId] as const,
   allLastSets: () => [...workoutKeys.all, 'last-sets'] as const,
@@ -48,6 +52,24 @@ export function useWorkoutSessions(limit = PAGE_SIZE) {
         ? lastPage.meta.page + 1
         : undefined,
     enabled: Boolean(gymId),
+  });
+}
+
+/** One session with its sets, or null when it isn't the member's (404 SESSION_NOT_FOUND). */
+export function useWorkoutSession(sessionId: string) {
+  const { user } = useAuth();
+  const gymId = user?.gymId;
+  return useQuery<WorkoutSessionDetail | null>({
+    queryKey: workoutKeys.session(gymId, sessionId),
+    queryFn: async () => {
+      try {
+        return await workoutService.getSession(gymId!, sessionId);
+      } catch (err) {
+        if ((err as ApiErrorFields).statusCode === 404) return null;
+        throw err;
+      }
+    },
+    enabled: Boolean(gymId && sessionId),
   });
 }
 
@@ -131,6 +153,12 @@ function routinesQueryOptions(gymId: string | undefined) {
 export function useWorkoutRoutines() {
   const { user } = useAuth();
   return useQuery(routinesQueryOptions(user?.gymId));
+}
+
+/** Saved workouts already in the cache, without fetching (for showing a name where it isn't worth a request). */
+export function useCachedWorkoutRoutines() {
+  const { user } = useAuth();
+  return useQuery({ ...routinesQueryOptions(user?.gymId), enabled: false });
 }
 
 /** One saved workout, read from the list (there is no single-routine endpoint; a member has at most 50). */

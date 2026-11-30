@@ -1,5 +1,6 @@
 import { enumLabel } from './enum-label';
-import type { LibraryExercise, WorkoutRoutine } from '../types';
+import { formatWeight, type WeightUnit } from './units';
+import type { LibraryExercise, LoggedSet, WorkoutRoutine } from '../types';
 
 const SECONDS_PER_MINUTE = 60;
 /** How many muscles a routine summary names before it stops. */
@@ -40,4 +41,25 @@ export function routineSummary(routine: WorkoutRoutine): string {
   const countLabel = `${count} ${count === 1 ? 'exercise' : 'exercises'}`;
   if (muscles.length === 0) return countLabel;
   return `${countLabel} · ${enumLabel(muscles.join(', '))}`;
+}
+
+/**
+ * "60 × 8", "× 12", "45 s": a logged set in the member's unit. With `withUnit`, "60 kg × 8" and "12 reps", for
+ * places without a unit column.
+ */
+export function formatLoggedSet(set: LoggedSet | undefined, unit: WeightUnit, withUnit = false): string {
+  if (!set) return '–';
+  if (set.durationSeconds !== null) {
+    return set.weightKg === null ? `${set.durationSeconds} s` : `${formatWeight(set.weightKg, unit)}${withUnit ? ` ${unit}` : ''} × ${set.durationSeconds} s`;
+  }
+  const reps = set.reps ?? '';
+  if (set.weightKg === null) return withUnit ? `${reps} ${set.reps === 1 ? 'rep' : 'reps'}` : `× ${reps}`;
+  return `${formatWeight(set.weightKg, unit)}${withUnit ? ` ${unit}` : ''} × ${reps}`;
+}
+
+/** Sets and volume (weight × reps, in kg) across a session's logged sets. */
+export function loggedTotals(exercises: { sets: LoggedSet[] }[]): { sets: number; volumeKg: number } {
+  const sets = exercises.flatMap((e) => e.sets);
+  const volumeKg = sets.reduce((sum, s) => sum + (s.weightKg && s.reps ? s.weightKg * s.reps : 0), 0);
+  return { sets: sets.length, volumeKg };
 }

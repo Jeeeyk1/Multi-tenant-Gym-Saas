@@ -14,6 +14,7 @@ import Animated, { ZoomIn } from 'react-native-reanimated';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
 import { WORKOUT_LIMITS } from '../../constants/workout-limits';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
+import { formatLoggedSet } from '../../lib/exercise-format';
 import { formatWeight, parseWeight, type WeightUnit } from '../../lib/units';
 import { haptic } from '../../lib/haptics';
 import { Text } from '../Text';
@@ -49,14 +50,6 @@ interface SetRowProps {
 
 function formatAmount(value: number | null | undefined): string {
   return value === null || value === undefined ? '' : String(value);
-}
-
-/** "60 × 8", "× 12", "45 s" — last time's set in the member's unit. */
-export function formatLoggedSet(set: LoggedSet | undefined, unit: WeightUnit): string {
-  if (!set) return '–';
-  const amount = set.durationSeconds !== null ? `${set.durationSeconds} s` : `${set.reps ?? ''}`;
-  if (set.weightKg === null) return set.durationSeconds !== null ? amount : `× ${amount}`;
-  return `${formatWeight(set.weightKg, unit)} × ${amount}`;
 }
 
 /** One set: weight and reps (or seconds), with the tick that logs it. Swipe left to delete. */

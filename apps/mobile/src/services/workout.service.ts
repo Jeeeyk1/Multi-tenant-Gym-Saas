@@ -5,6 +5,7 @@ import type {
   SaveWorkoutRoutineInput,
   WorkoutRoutine,
   WorkoutSession,
+  WorkoutSessionDetail,
   WorkoutSessionsPage,
   WorkoutSummary,
 } from '../types';
@@ -21,6 +22,9 @@ export const workoutService = {
 
   listSessions: (gymId: string, page = 1, limit = 20) =>
     api.get<WorkoutSessionsPage>(`/gyms/${gymId}/workout-sessions?page=${page}&limit=${limit}`),
+
+  getSession: (gymId: string, sessionId: string) =>
+    api.get<WorkoutSessionDetail>(`/gyms/${gymId}/workout-sessions/${sessionId}`),
 
   getSummary: (gymId: string) => api.get<WorkoutSummary>(`/gyms/${gymId}/workout-sessions/summary`),
 

@@ -1,31 +1,19 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { View, ScrollView, Pressable, StyleSheet, RefreshControl, ActivityIndicator } from 'react-native';
-import { Text } from '../../components/Text';
+import { Text } from '../../../components/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '../../context/ThemeContext';
-import { AppLoader } from '../../components/AppLoader';
-import { useWorkoutSessions } from '../../hooks/workouts';
-import { StartWorkoutSheet } from '../../components/workout/StartWorkoutSheet';
-import { SPACING, RADIUS, FONT } from '../../constants/theme';
-import { workoutTypeIcon, workoutTypeColor } from '../../constants/workout-types';
-import type { WorkoutSession } from '../../types';
-
-function formatTime(iso: string) {
-  return new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-}
-
-function formatDate(iso: string) {
-  const d = new Date(iso);
-  const today = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  if (d.toDateString() === today.toDateString()) return 'Today';
-  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
-  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-}
+import { useTheme } from '../../../context/ThemeContext';
+import { AppLoader } from '../../../components/AppLoader';
+import { useWorkoutSessions } from '../../../hooks/workouts';
+import { StartWorkoutSheet } from '../../../components/workout/StartWorkoutSheet';
+import { SPACING, RADIUS, FONT } from '../../../constants/theme';
+import { workoutTypeIcon, workoutTypeColor } from '../../../constants/workout-types';
+import { formatSessionDay, formatSessionTime } from '../../../lib/session-dates';
+import { PressableScale } from '../../../components/ui';
+import type { WorkoutSession } from '../../../types';
 
 function groupByDay(sessions: WorkoutSession[]): { label: string; items: WorkoutSession[] }[] {
   const map = new Map<string, WorkoutSession[]>();
@@ -35,7 +23,7 @@ function groupByDay(sessions: WorkoutSession[]): { label: string; items: Workout
     map.get(key)!.push(s);
   }
   return Array.from(map.entries()).map(([, items]) => ({
-    label: formatDate(items[0].startedAt),
+    label: formatSessionDay(items[0].startedAt),
     items,
   }));
 }
@@ -237,9 +225,13 @@ export default function WorkoutHistoryScreen() {
                 <Text style={styles.groupLabel}>{group.label}</Text>
                 <View style={styles.groupCard}>
                   {group.items.map((session, idx) => (
-                    <View
+                    <PressableScale
                       key={session.id}
+                      onPress={() => router.push(`/(member)/workout-history/${session.id}`)}
                       style={[styles.sessionRow, idx > 0 && styles.sessionRowBorder]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${session.workoutType}, ${formatSessionTime(session.startedAt)}, ${session.durationMinutes} minutes`}
+                      accessibilityHint="Opens the session"
                     >
                       <View
                         style={[
@@ -257,7 +249,7 @@ export default function WorkoutHistoryScreen() {
                       <View style={styles.sessionMeta}>
                         <Text style={styles.sessionType}>{session.workoutType}</Text>
                         <Text style={styles.sessionTime}>
-                          {formatTime(session.startedAt)} — {formatTime(session.endedAt)}
+                          {formatSessionTime(session.startedAt)} — {formatSessionTime(session.endedAt)}
                         </Text>
                       </View>
 
@@ -271,7 +263,8 @@ export default function WorkoutHistoryScreen() {
                           </Text>
                         )}
                       </View>
-                    </View>
+                      <Ionicons name="chevron-forward" size={16} color={C.textMuted} />
+                    </PressableScale>
                   ))}
                 </View>
               </View>

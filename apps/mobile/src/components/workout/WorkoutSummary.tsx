@@ -27,7 +27,9 @@ interface WorkoutSummaryProps {
   unit: WeightUnit;
   state: SummaryState;
   /** The API's comparison per exercise, once saved. */
-  progress?: (Pick<ExerciseProgress, 'result' | 'kind' | 'previousValue' | 'currentValue'> & { exerciseName: string })[];
+  progress?: (Pick<ExerciseProgress, 'exerciseId' | 'result' | 'kind' | 'previousValue' | 'currentValue'> & {
+    exerciseName: string;
+  })[];
 }
 
 /** After Finish: saving, saved, or not saved yet (with Retry). */
@@ -81,7 +83,7 @@ export function WorkoutSummary({ stats, unit, state, progress = [] }: WorkoutSum
       {improved.length > 0 || baselines.length > 0 ? (
         <Animated.View entering={FadeInDown.delay(200).springify().damping(18)} style={styles.progress}>
           {improved.map((p) => (
-            <View key={p.exerciseName} style={styles.progressRow}>
+            <View key={p.exerciseId} style={styles.progressRow}>
               <Text style={styles.progressName} numberOfLines={1}>
                 {p.exerciseName}
               </Text>
@@ -90,7 +92,7 @@ export function WorkoutSummary({ stats, unit, state, progress = [] }: WorkoutSum
           ))}
           {baselines.length > 0 ? (
             <Text variant="caption" style={{ color: C.textMuted }}>
-              {`First time, baseline set: ${baselines.map((p) => p.exerciseName).join(', ')}`}
+              {`New baseline (next time is compared with this): ${baselines.map((p) => p.exerciseName).join(', ')}`}
             </Text>
           ) : null}
         </Animated.View>

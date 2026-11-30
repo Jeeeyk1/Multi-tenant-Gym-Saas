@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, {
   Easing,
@@ -12,7 +13,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
-import { FONT, RADIUS, SPACING } from '../../constants/theme';
+import { FONT, RADIUS, SHADOW_1, SPACING } from '../../constants/theme';
 import { haptic } from '../../lib/haptics';
 import { Text } from '../Text';
 
@@ -21,8 +22,12 @@ const BURST_PIECES = 14;
 const BURST_RADIUS = 150;
 const BURST_MS = 900;
 const PIECE_SIZE = 8;
+/** Below the screen header, so the title and back button stay visible. */
+const TOP_OFFSET = 64;
 
 export interface Celebration {
+  /** Library exercise id; the component is keyed on it so each celebration plays from the start. */
+  exerciseId: string;
   exerciseName: string;
   /** "New best: 62.5 kg", "+40 kg volume", …; null when there's nothing specific to say. */
   gain: string | null;
@@ -51,14 +56,16 @@ function BurstPiece({ angle, color }: { angle: number; color: string }) {
 }
 
 /**
- * "Great job!" when an exercise first beats last time. Sits over the workout without stopping it (the rest timer
- * keeps running) and goes away on a tap or by itself. With Reduce Motion there's no burst and no zoom.
+ * "Great job!" when an exercise first beats last time. A card near the top that doesn't block the workout: taps
+ * anywhere else (set ticks, the rest bar) go through. Tapping the card, or waiting 2.5 s, dismisses it. With Reduce
+ * Motion there's no burst and no zoom. It announces itself once; the screen skips its own "done" announcement.
  */
 export function OverloadCelebration({ celebration, onDismiss }: OverloadCelebrationProps) {
   const { theme } = useTheme();
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const reduceMotion = useReducedMotion();
+  const insets = useSafeAreaInsets();
   const message = `You beat your last ${celebration.exerciseName} workout. Keep going!`;
 
   useEffect(() => {
@@ -71,26 +78,28 @@ export function OverloadCelebration({ celebration, onDismiss }: OverloadCelebrat
   const colors = [theme.primary, theme.gradient[1], C.success];
 
   return (
-    <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(200)} style={styles.overlay}>
-      <Pressable
-        style={StyleSheet.absoluteFill}
-        onPress={onDismiss}
-        accessibilityRole="button"
-        accessibilityLabel="Dismiss"
-      />
-      <View style={styles.center} pointerEvents="none">
-        {reduceMotion
-          ? null
-          : Array.from({ length: BURST_PIECES }, (_, i) => (
+    <Animated.View
+      entering={FadeIn.duration(150)}
+      exiting={FadeOut.duration(200)}
+      style={[styles.layer, { paddingTop: insets.top + TOP_OFFSET }]}
+      pointerEvents="box-none"
+    >
+      <View style={styles.anchor} pointerEvents="box-none">
+        {reduceMotion ? null : (
+          <View style={styles.burst} pointerEvents="none">
+            {Array.from({ length: BURST_PIECES }, (_, i) => (
               <BurstPiece key={i} angle={(i / BURST_PIECES) * Math.PI * 2} color={colors[i % colors.length]} />
             ))}
-        <Animated.View
-          entering={reduceMotion ? FadeIn : ZoomIn.springify().damping(14)}
-          style={styles.card}
-          accessible
-          accessibilityViewIsModal
-          accessibilityLabel={`Great job! ${message} ${celebration.gain ?? ''}`}
-        >
+          </View>
+        )}
+        <Animated.View entering={reduceMotion ? FadeIn : ZoomIn.springify().damping(14)}>
+          <Pressable
+            onPress={onDismiss}
+            style={styles.card}
+            accessibilityRole="button"
+            accessibilityLabel={`Great job! ${message} ${celebration.gain ?? ''}`}
+            accessibilityHint="Dismisses the message"
+          >
           <View style={[styles.badge, { backgroundColor: theme.primary }]}>
             <Ionicons name="trophy" size={32} color={theme.onPrimary} />
           </View>
@@ -106,6 +115,7 @@ export function OverloadCelebration({ celebration, onDismiss }: OverloadCelebrat
               <Text style={styles.gainText}>{celebration.gain}</Text>
             </View>
           ) : null}
+          </Pressable>
         </Animated.View>
       </View>
     </Animated.View>
@@ -119,9 +129,11 @@ const burstStyles = StyleSheet.create({
 function makeStyles(theme: GymTheme) {
   const C = theme.colors;
   return StyleSheet.create({
-    overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: `${C.background}E6`, zIndex: 10 },
-    center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: SPACING.lg },
+    layer: { ...StyleSheet.absoluteFillObject, zIndex: 10, paddingHorizontal: SPACING.md },
+    anchor: { alignItems: 'center' },
+    burst: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
     card: {
+      ...SHADOW_1,
       alignItems: 'center',
       gap: SPACING.sm,
       padding: SPACING.lg,

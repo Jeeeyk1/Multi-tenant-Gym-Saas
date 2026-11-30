@@ -15,7 +15,10 @@ interface ProgressNoteProps {
   unit: WeightUnit;
 }
 
-/** "Beat last time · +40 kg volume" for an improved exercise, a quiet "First time" for a baseline. */
+/**
+ * "Beat last time · +40 kg volume" for an improved exercise; a quiet note for a baseline, which means either the
+ * first time or a switch between reps and time, so the wording covers both.
+ */
 export function ProgressNote({ progress, unit }: ProgressNoteProps) {
   const { theme } = useTheme();
   const C = theme.colors;
@@ -24,7 +27,7 @@ export function ProgressNote({ progress, unit }: ProgressNoteProps) {
   if (progress.result === OverloadResult.BASELINE) {
     return (
       <Text variant="caption" style={{ color: C.textMuted }}>
-        First time, so this sets your baseline
+        New baseline: next time is compared with this
       </Text>
     );
   }

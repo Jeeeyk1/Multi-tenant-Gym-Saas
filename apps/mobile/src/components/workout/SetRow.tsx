@@ -43,6 +43,8 @@ interface SetRowProps {
   lastTime: LoggedSet | undefined;
   unit: WeightUnit;
   onChange: (exerciseKey: string, setKey: string, patch: SetPatch) => void;
+  /** A field lost focus after editing. */
+  onEditEnd: (exerciseKey: string, setKey: string) => void;
   onComplete: (exerciseKey: string, setKey: string, fill: SetPatch) => void;
   onUncomplete: (exerciseKey: string, setKey: string) => void;
   onRemove: (exerciseKey: string, setKey: string) => void;
@@ -65,6 +67,7 @@ export const SetRow = memo(function SetRow({
   lastTime,
   unit,
   onChange,
+  onEditEnd,
   onComplete,
   onUncomplete,
   onRemove,
@@ -153,6 +156,7 @@ export const SetRow = memo(function SetRow({
     onBlur: () => {
       setFocused(null);
       setEditing(null);
+      onEditEnd(exerciseKey, set.key);
     },
     inputAccessoryViewID: Platform.OS === 'ios' ? accessoryId : undefined,
     selectTextOnFocus: true,

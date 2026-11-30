@@ -446,9 +446,15 @@ const MS_PER_MINUTE = 60_000;
  * The session to save: only ticked sets, exercises with none left out, each set either reps or a duration, weight
  * rounded to the 2 decimals the API takes, and duration within the API's 1–480 minutes.
  */
-export function toSessionInput(workout: ActiveWorkout, finish: FinishState): LogWorkoutSessionInput {
-  const minutes = Math.round((new Date(finish.endedAt).getTime() - new Date(workout.startedAt).getTime()) / MS_PER_MINUTE);
-  const exercises = workout.exercises
+type SessionExerciseInput = NonNullable<LogWorkoutSessionInput['exercises']>[number];
+
+/**
+ * The exercises exactly as they are sent: ticked sets only, each reps or a duration, weight rounded to the 2
+ * decimals the API takes, the per-exercise and per-session caps, and exercises with nothing ticked left out.
+ * The celebration compares these same numbers (see comparableSets).
+ */
+function sessionExercises(workout: ActiveWorkout): SessionExerciseInput[] {
+  return workout.exercises
     .map((e) => ({
       exerciseId: e.exercise.id,
       sets: savedSets(e).map(({ amount, weightKg }) => ({
@@ -458,6 +464,11 @@ export function toSessionInput(workout: ActiveWorkout, finish: FinishState): Log
     }))
     .filter((e) => e.sets.length > 0)
     .slice(0, WORKOUT_LIMITS.maxExercises);
+}
+
+export function toSessionInput(workout: ActiveWorkout, finish: FinishState): LogWorkoutSessionInput {
+  const minutes = Math.round((new Date(finish.endedAt).getTime() - new Date(workout.startedAt).getTime()) / MS_PER_MINUTE);
+  const exercises = sessionExercises(workout);
 
   return {
     workoutType: STRENGTH_WORKOUT_TYPE,
@@ -488,14 +499,10 @@ export function workoutTotals(workout: ActiveWorkout) {
  * done twice in one session as one.
  */
 export function comparableSets(workout: ActiveWorkout, exerciseId: string): ComparableSet[] {
-  return workout.exercises
-    .filter((e) => e.exercise.id === exerciseId)
-    .flatMap((e) => savedSets(e))
-    .map(({ amount, weightKg }) => ({
-      reps: 'reps' in amount ? amount.reps : null,
-      durationSeconds: 'durationSeconds' in amount ? amount.durationSeconds : null,
-      weightKg,
-    }));
+  return sessionExercises(workout)
+    .filter((e) => e.exerciseId === exerciseId)
+    .flatMap((e) => e.sets)
+    .map((s) => ({ reps: s.reps ?? null, durationSeconds: s.durationSeconds ?? null, weightKg: s.weightKg ?? null }));
 }
 
 /**
@@ -510,4 +517,23 @@ export function celebrationFor(
   if (!lastTime || workout.celebratedExerciseIds.includes(exerciseId)) return null;
   const comparison = compareWithLastTime(comparableSets(workout, exerciseId), lastTime.sets);
   return comparison.result === OverloadResult.IMPROVED ? comparison : null;
+}
+
+/**
+ * A stored workout as the app can use it, or null if it isn't one (another version or user, or corrupt). The one
+ * place stored workouts are read: fields added after a workout was stored get their defaults here, so in-progress
+ * workouts survive app updates without a version bump.
+ */
+export function migrateStoredWorkout(value: unknown, userId: string): ActiveWorkout | null {
+  const w = value as Partial<ActiveWorkout> | null;
+  if (!w || typeof w !== 'object' || w.version !== ACTIVE_WORKOUT_VERSION || w.userId !== userId) return null;
+  if (!Array.isArray(w.exercises) || typeof w.startedAt !== 'string' || typeof w.clientSessionId !== 'string') return null;
+  return {
+    ...(w as ActiveWorkout),
+    unmatchedNames: w.unmatchedNames ?? [],
+    rest: w.rest ?? null,
+    finish: w.finish ?? null,
+    // Added with the progressive-overload celebration.
+    celebratedExerciseIds: w.celebratedExerciseIds ?? [],
+  };
 }

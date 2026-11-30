@@ -3,7 +3,7 @@ import { NotFoundError } from '../../../../common/errors';
 import { WorkoutsRepository } from '../../infrastructure/persistence/workouts.repository';
 import { LibraryExerciseLookup } from '../../../exercise-library/application/library-exercise-lookup';
 import { resolveCallerMember } from '../caller-member';
-import { toSetView } from '../workout-views';
+import { toProgressView, toSetView } from '../workout-views';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 
 /** One of the caller's sessions with its exercises and sets, in the order they were done. */
@@ -19,7 +19,9 @@ export class GetWorkoutSessionUseCase {
     const session = await this.repo.findSession(sessionId, member.id);
     if (!session) throw new NotFoundError('Workout session not found', 'SESSION_NOT_FOUND');
 
-    const { sets, routine, ...rest } = session;
+    const { sets, routine, results, ...rest } = session;
+    // One result per exercise, shown on the first position it appears at (an exercise done twice is one result).
+    const progress = new Map(results.map((r) => [`${r.exerciseId}@${r.exercisePosition}`, toProgressView(r)]));
     const library = await this.library.byIds(sets.map((s) => s.exerciseId));
     const positions = [...new Set(sets.map((s) => s.exercisePosition))];
     return {
@@ -28,7 +30,13 @@ export class GetWorkoutSessionUseCase {
       routineName: routine?.name ?? null,
       exercises: positions.map((position) => {
         const exerciseSets = sets.filter((s) => s.exercisePosition === position);
-        return { exercise: library.get(exerciseSets[0].exerciseId) ?? null, sets: exerciseSets.map(toSetView) };
+        const exerciseId = exerciseSets[0].exerciseId;
+        return {
+          exercise: library.get(exerciseId) ?? null,
+          sets: exerciseSets.map(toSetView),
+          // Null for sessions saved before progress tracking.
+          progress: progress.get(`${exerciseId}@${position}`) ?? null,
+        };
       }),
     };
   }

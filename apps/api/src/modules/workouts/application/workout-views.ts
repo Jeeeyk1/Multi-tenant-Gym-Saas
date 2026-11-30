@@ -1,6 +1,7 @@
 import { ValidationError } from '../../../common/errors';
+import type { OverloadKind, OverloadResult } from '../../../common/enums';
 import type { LibraryExerciseView } from '../../exercise-library/application/library-exercise.view';
-import type { RoutineRow, SetRow } from '../infrastructure/persistence/workouts.repository';
+import type { ResultRow, RoutineRow, SetRow } from '../infrastructure/persistence/workouts.repository';
 
 export interface SetView {
   setNumber: number;
@@ -15,6 +16,26 @@ export function toSetView(set: SetRow): SetView {
     reps: set.reps,
     durationSeconds: set.durationSeconds,
     weightKg: set.weightKg === null ? null : Number(set.weightKg),
+  };
+}
+
+/** How an exercise compared with the member's previous session of it (see domain/progressive-overload.ts). */
+export interface ProgressView {
+  exerciseId: string;
+  result: OverloadResult;
+  kind: OverloadKind | null;
+  previousValue: number | null;
+  currentValue: number | null;
+}
+
+export function toProgressView(row: ResultRow): ProgressView {
+  return {
+    exerciseId: row.exerciseId,
+    // The table's CHECK constraints only allow these values.
+    result: row.result as OverloadResult,
+    kind: row.kind as OverloadKind | null,
+    previousValue: row.previousValue === null ? null : Number(row.previousValue),
+    currentValue: row.currentValue === null ? null : Number(row.currentValue),
   };
 }
 

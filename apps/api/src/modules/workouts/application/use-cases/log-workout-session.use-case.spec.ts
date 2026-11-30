@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { LogWorkoutSessionUseCase, type LogSessionInput } from './log-workout-session.use-case';
 import type { WorkoutsRepository } from '../../infrastructure/persistence/workouts.repository';
 import type { BadgesService } from '../../../badges/badges.service';
@@ -37,6 +38,8 @@ const mockRepo = {
   findRoutine: jest.fn(),
   logSession: jest.fn(),
   findSessionByClientId: jest.fn(),
+  findLastSets: jest.fn(),
+  findSessionResults: jest.fn(),
 } as unknown as jest.Mocked<WorkoutsRepository>;
 const mockBadges = { checkAuto: jest.fn() } as unknown as jest.Mocked<BadgesService>;
 const mockLibrary = { byIds: jest.fn() } as unknown as jest.Mocked<LibraryExerciseLookup>;
@@ -57,6 +60,8 @@ describe('LogWorkoutSessionUseCase', () => {
     mockRepo.logSession.mockResolvedValue({ id: 'session-1' } as never);
     mockBadges.checkAuto.mockResolvedValue(undefined as never);
     mockLibrary.byIds.mockResolvedValue(libraryOf('raise', 'plank'));
+    mockRepo.findLastSets.mockResolvedValue([]);
+    mockRepo.findSessionResults.mockResolvedValue([]);
   });
 
   it('saves a timer-only session without sets', async () => {
@@ -143,7 +148,7 @@ describe('LogWorkoutSessionUseCase', () => {
 
     const result = await useCase.execute('gym-1', { ...base, clientSessionId: 'client-1' }, memberCaller);
 
-    expect(result).toEqual({ id: 'session-1' });
+    expect(result).toEqual({ id: 'session-1', progress: [] });
     expect(mockRepo.findSessionByClientId).toHaveBeenCalledWith('member-1', 'client-1');
     expect(mockRepo.logSession).not.toHaveBeenCalled();
     expect(mockBadges.checkAuto).not.toHaveBeenCalled();
@@ -155,7 +160,70 @@ describe('LogWorkoutSessionUseCase', () => {
 
     const result = await useCase.execute('gym-1', { ...base, clientSessionId: 'client-1' }, memberCaller);
 
-    expect(result).toEqual({ id: 'session-1' });
+    expect(result).toEqual({ id: 'session-1', progress: [] });
     expect(mockBadges.checkAuto).not.toHaveBeenCalled();
+  });
+
+  it('compares each exercise with last time and saves the results with the session', async () => {
+    mockRepo.findLastSets.mockResolvedValue([
+      {
+        exerciseId: 'raise',
+        performedAt: new Date('2026-11-23T09:00:00Z'),
+        sets: [
+          { exerciseId: 'raise', exercisePosition: 0, setNumber: 1, reps: 12, durationSeconds: null, weightKg: new Prisma.Decimal('10') },
+          { exerciseId: 'raise', exercisePosition: 0, setNumber: 2, reps: 15, durationSeconds: null, weightKg: new Prisma.Decimal('10') },
+          { exerciseId: 'raise', exercisePosition: 0, setNumber: 3, reps: 12, durationSeconds: null, weightKg: new Prisma.Decimal('12.5') },
+        ],
+      },
+    ]);
+
+    const result = await useCase.execute(
+      'gym-1',
+      {
+        ...base,
+        exercises: [
+          { exerciseId: 'raise', sets: [{ reps: 15, weightKg: 10 }, { reps: 12, weightKg: 12.5 }, { reps: 15, weightKg: 12.5 }] },
+          { exerciseId: 'plank', sets: [{ durationSeconds: 60 }] },
+        ],
+      },
+      memberCaller,
+    );
+
+    // Only sessions done before this one count as "last time".
+    expect(mockRepo.findLastSets).toHaveBeenCalledWith('member-1', ['raise', 'plank'], new Date(base.startedAt));
+    const saved = mockRepo.logSession.mock.calls[0][0].results;
+    expect(saved).toEqual([
+      { exerciseId: 'raise', exercisePosition: 0, muscleGroup: null, result: 'IMPROVED', kind: 'VOLUME', previousValue: 420, currentValue: 487.5 },
+      { exerciseId: 'plank', exercisePosition: 1, muscleGroup: null, result: 'BASELINE', kind: null, previousValue: null, currentValue: null },
+    ]);
+    expect(result).toMatchObject({
+      id: 'session-1',
+      progress: [
+        { exerciseId: 'raise', result: 'IMPROVED', kind: 'VOLUME', previousValue: 420, currentValue: 487.5 },
+        { exerciseId: 'plank', result: 'BASELINE' },
+      ],
+    });
+  });
+
+  it('compares an exercise done twice in one session as one', async () => {
+    await useCase.execute(
+      'gym-1',
+      { ...base, exercises: [{ exerciseId: 'raise', sets: [{ reps: 10 }] }, { exerciseId: 'raise', sets: [{ reps: 8 }] }] },
+      memberCaller,
+    );
+
+    expect(mockRepo.findLastSets).toHaveBeenCalledWith('member-1', ['raise'], new Date(base.startedAt));
+    expect(mockRepo.logSession.mock.calls[0][0].results).toEqual([
+      expect.objectContaining({ exerciseId: 'raise', exercisePosition: 0 }),
+    ]);
+  });
+
+  it('reports a conflict instead of an empty response when the winning save cannot be found', async () => {
+    mockRepo.findSessionByClientId.mockResolvedValue(null);
+    mockRepo.logSession.mockResolvedValue(null);
+
+    await expect(useCase.execute('gym-1', { ...base, clientSessionId: 'client-1' }, memberCaller)).rejects.toMatchObject({
+      code: 'SESSION_SAVE_CONFLICT',
+    });
   });
 });

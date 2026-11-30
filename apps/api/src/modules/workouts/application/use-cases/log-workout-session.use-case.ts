@@ -1,10 +1,13 @@
-import { Injectable } from '@nestjs/common';
-import { ForbiddenError, NotFoundError, ValidationError } from '../../../../common/errors';
-import { WorkoutsRepository } from '../../infrastructure/persistence/workouts.repository';
+import { Injectable, Logger } from '@nestjs/common';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../../common/errors';
+import { WorkoutsRepository, type ExerciseResultInput, type LoggedExerciseInput } from '../../infrastructure/persistence/workouts.repository';
 import { BadgesService } from '../../../badges/badges.service';
 import { LibraryExerciseLookup } from '../../../exercise-library/application/library-exercise-lookup';
 import { resolveCallerMember } from '../caller-member';
-import { assertKnownExercises } from '../workout-views';
+import { assertKnownExercises, toProgressView } from '../workout-views';
+import { compareWithLastTime, type ComparableSet } from '../../domain/progressive-overload';
+import { OverloadResult } from '../../../../common/enums';
+import type { LibraryExerciseView } from '../../../exercise-library/application/library-exercise.view';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 
 export interface LoggedSet {
@@ -31,6 +34,8 @@ export interface LogSessionInput {
 
 @Injectable()
 export class LogWorkoutSessionUseCase {
+  private readonly logger = new Logger(LogWorkoutSessionUseCase.name);
+
   constructor(
     private readonly repo: WorkoutsRepository,
     private readonly badges: BadgesService,
@@ -42,7 +47,10 @@ export class LogWorkoutSessionUseCase {
 
     if (input.clientSessionId) {
       const saved = await this.repo.findSessionByClientId(member.id, input.clientSessionId);
-      if (saved) return saved;
+      if (saved) {
+        this.logger.log(`Workout save retried: session=${saved.id} gym=${gymId} member=${member.id} (returned the saved one)`);
+        return this.withProgress(saved);
+      }
     }
 
     const startedAt = new Date(input.startedAt);
@@ -62,10 +70,22 @@ export class LogWorkoutSessionUseCase {
         throw new ValidationError('Each set needs reps or a duration', 'INVALID_SET');
       }
     }
-    if (exercises.length) {
-      const ids = exercises.map((e) => e.exerciseId);
-      assertKnownExercises(ids, await this.library.byIds(ids));
-    }
+    const ids = [...new Set(exercises.map((e) => e.exerciseId))];
+    // Independent reads: the library check and "last time" (only sessions done before this one).
+    const [library, lastSets] = ids.length
+      ? await Promise.all([this.library.byIds(ids), this.repo.findLastSets(member.id, ids, startedAt)])
+      : [new Map<string, LibraryExerciseView>(), []];
+    assertKnownExercises(ids, library);
+
+    const logged: LoggedExerciseInput[] = exercises.map((e) => ({
+      exerciseId: e.exerciseId,
+      sets: e.sets.map((set) => ({
+        reps: set.reps ?? null,
+        durationSeconds: set.durationSeconds ?? null,
+        weightKg: set.weightKg ?? null,
+      })),
+    }));
+    const results = compareExercises(logged, lastSets, library);
 
     const session = await this.repo.logSession({
       memberId: member.id,
@@ -79,22 +99,68 @@ export class LogWorkoutSessionUseCase {
       notes: input.notes,
       routineId: input.routineId,
       clientSessionId: input.clientSessionId,
-      exercises: exercises.map((e) => ({
-        exerciseId: e.exerciseId,
-        sets: e.sets.map((set) => ({
-          reps: set.reps ?? null,
-          durationSeconds: set.durationSeconds ?? null,
-          weightKg: set.weightKg ?? null,
-        })),
-      })),
+      exercises: logged,
+      results,
     });
 
     // A concurrent retry saved it first: return that session, and don't count it twice for badges.
-    if (!session) return this.repo.findSessionByClientId(member.id, input.clientSessionId!);
+    if (!session) {
+      const winner = await this.repo.findSessionByClientId(member.id, input.clientSessionId!);
+      if (!winner) {
+        this.logger.error(`Workout save conflict with no saved session: gym=${gymId} member=${member.id}`);
+        throw new ConflictError('This workout is being saved already. Try again in a moment.', 'SESSION_SAVE_CONFLICT');
+      }
+      this.logger.log(`Workout save raced: session=${winner.id} gym=${gymId} member=${member.id} (returned the winner)`);
+      return this.withProgress(winner);
+    }
+
+    this.logger.log(
+      `Workout logged: session=${session.id} gym=${gymId} member=${member.id} exercises=${logged.length} ` +
+        `sets=${logged.reduce((n, e) => n + e.sets.length, 0)} ` +
+        `improved=${results.filter((r) => r.result === OverloadResult.IMPROVED).length}`,
+    );
 
     // Fire-and-forget: badge errors must not fail the session log
     void this.badges.checkAuto(member.id, gymId);
 
-    return session;
+    return { ...session, progress: results.map(toProgress) };
   }
+
+  private async withProgress<T extends { id: string }>(session: T) {
+    const results = await this.repo.findSessionResults(session.id);
+    return { ...session, progress: results.map(toProgressView) };
+  }
+}
+
+/** One result per exercise; an exercise done twice in the session is compared as one, at its first position. */
+function compareExercises(
+  logged: LoggedExerciseInput[],
+  lastSets: Awaited<ReturnType<WorkoutsRepository['findLastSets']>>,
+  library: Map<string, LibraryExerciseView>,
+): ExerciseResultInput[] {
+  const current = new Map<string, { position: number; sets: ComparableSet[] }>();
+  logged.forEach((e, position) => {
+    const entry = current.get(e.exerciseId);
+    if (entry) entry.sets.push(...e.sets);
+    else current.set(e.exerciseId, { position, sets: [...e.sets] });
+  });
+
+  const previous = new Map(
+    lastSets.map((l) => [
+      l.exerciseId,
+      l.sets.map((s) => ({ reps: s.reps, durationSeconds: s.durationSeconds, weightKg: s.weightKg === null ? null : Number(s.weightKg) })),
+    ]),
+  );
+
+  return [...current.entries()].map(([exerciseId, { position, sets }]) => ({
+    exerciseId,
+    exercisePosition: position,
+    muscleGroup: library.get(exerciseId)?.muscleGroup ?? null,
+    ...compareWithLastTime(sets, previous.get(exerciseId) ?? null),
+  }));
+}
+
+/** The progress returned to the app: what the stored result says, without the badge-only muscle group. */
+function toProgress({ muscleGroup: _muscleGroup, ...rest }: ExerciseResultInput) {
+  return rest;
 }

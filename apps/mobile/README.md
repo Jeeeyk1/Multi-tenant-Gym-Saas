@@ -37,6 +37,10 @@ enabling Metro to resolve `workspace:*` packages like `@gym-saas/contracts`.
 - `src/app/(member)/(tabs)/_layout.tsx` holds the five tabs: Home, Train, Check In, Chat, Me. The tab bar is
   `components/navigation/DockTabBar.tsx` (floating dock; icons come from each screen's `tabBarIcon`).
 - Link to tabs with the group in the path, e.g. `/(member)/(tabs)/chat`; detail screens stay `/(member)/leaderboard`.
+- Saved workouts ("My workouts") live in `src/app/(member)/routines/`: `index` (list), `new` and `[routineId]`
+  (both render `components/workout/RoutineBuilder`). Train shows the first three and links to the list. The
+  builder's exercise picker (`ExercisePicker`) is a page-sheet `Modal` owned by the builder, so picked exercises go
+  straight into the builder's draft without passing through route params.
 - Staff work the same way: `src/app/(staff)/_layout.tsx` is a stack (sign-in and staff-only checks), the five staff
   tabs live in `(staff)/(tabs)/` with the dock in fixed staff colours, and detail screens (member detail,
   leaderboard, insights, renewals, plans, badges, chat) are stack screens, e.g. `/(staff)/(tabs)/members` and `/(staff)/member/[id]`.
@@ -56,6 +60,11 @@ Shared building blocks live in `src/components/ui` (import from `components/ui`)
 | `Skeleton` | Loading placeholders shaped like the content, instead of a centred spinner. |
 | `EmptyState` | Empty lists, and failed loads with a "Try again" action (`tone="error"`). |
 | `ScreenHeader` | Member screen headers with a 44pt back button and safe-area padding. Staff screens keep `StaffHeader`. |
+
+`components/workout/SortableList` is drag-to-reorder by a handle, built on Gesture Handler and Reanimated (lift,
+spring into place, auto-scroll near the edges, haptics on pick-up, each swap and drop). Put it directly inside the
+`Animated.ScrollView` that `useSortableScroll()` sets up. Its rows must also offer move up / move down
+accessibility actions, because the handle is hidden from screen readers.
 
 Animations use Reanimated with the three springs in `src/theme/motion.ts` (`snappy`, `gentle`, `bouncy`). They
 follow the OS "Reduce Motion" setting automatically. Haptics go through `src/lib/haptics.ts`

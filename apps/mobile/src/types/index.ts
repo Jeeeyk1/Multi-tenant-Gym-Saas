@@ -538,6 +538,50 @@ export interface WorkoutSessionsPage {
   meta: { total: number; page: number; limit: number; totalPages: number };
 }
 
+/** GET /exercise-library. Photos are [start, finish]; the clip and photos are empty when the exercise has none. */
+export interface LibraryExercise {
+  id: string;
+  /** Title Case from the dataset, e.g. "Barbell Bench Press - Medium Grip". Shown as-is. */
+  name: string;
+  category: string;
+  level: string;
+  /** Lowercase from the dataset, e.g. "barbell", "body only". */
+  equipment: string | null;
+  /** Lowercase LibraryMuscle values. */
+  primaryMuscles: string[];
+  isCommon: boolean;
+  muscleGroup: string | null;
+  muscleClipUrl: string | null;
+  imageUrls: string[];
+}
+
+export interface LibraryExercisePage {
+  data: LibraryExercise[];
+  meta: { total: number; page: number; limit: number };
+}
+
+export interface WorkoutRoutineExercise {
+  /** Null when the exercise has since been removed from the library. */
+  exercise: LibraryExercise | null;
+  restSeconds: number;
+  targetSets: number | null;
+}
+
+/** GET /gyms/:gymId/workout-routines. Members see these as "My workouts". */
+export interface WorkoutRoutine {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  exercises: WorkoutRoutineExercise[];
+}
+
+/** Body of POST and PUT /gyms/:gymId/workout-routines. PUT replaces the whole routine. */
+export interface SaveWorkoutRoutineInput {
+  name: string;
+  exercises: { exerciseId: string; restSeconds?: number; targetSets?: number }[];
+}
+
 // Badges
 export interface CustomBadge {
   id: string;

@@ -7,13 +7,17 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../../context/ThemeContext';
 import { AppLoader } from '../../../components/AppLoader';
-import { PressableScale } from '../../../components/ui';
+import { Button, PressableScale, Skeleton } from '../../../components/ui';
+import { RoutineCard } from '../../../components/workout/RoutineCard';
 import { useWorkout } from '../../../context/WorkoutContext';
-import { useWorkoutSessions, useWorkoutSummary } from '../../../hooks/workouts';
+import { useWorkoutRoutines, useWorkoutSessions, useWorkoutSummary } from '../../../hooks/workouts';
 import { countDayStreak } from '../../../lib/day-streak';
 import { SPACING, RADIUS, FONT } from '../../../constants/theme';
 import { workoutTypeMeta, DEFAULT_WORKOUT_ICON, DEFAULT_WORKOUT_COLOR } from '../../../constants/workout-types';
 import type { WorkoutSession } from '../../../types';
+
+/** How many saved workouts Train shows before "See all". */
+const TRAIN_ROUTINES = 3;
 
 function startOfWeek(): Date {
   const d = new Date();
@@ -48,7 +52,9 @@ export default function TrainScreen() {
 
   const sessionsQ = useWorkoutSessions(20);
   const summaryQ = useWorkoutSummary();
+  const routinesQ = useWorkoutRoutines();
   const summary = summaryQ.data;
+  const routines = routinesQ.data ?? [];
   const sessions: WorkoutSession[] = sessionsQ.data?.pages[0]?.data ?? [];
   const isLoading = sessionsQ.isLoading;
   const refreshing = sessionsQ.isRefetching;
@@ -141,6 +147,30 @@ export default function TrainScreen() {
       ...FONT.semibold,
     },
     sectionLink: { fontSize: 13, ...FONT.semibold },
+    routineList: { gap: SPACING.sm, marginBottom: SPACING.lg },
+    routineEmpty: {
+      backgroundColor: C.surface,
+      borderRadius: RADIUS.xl,
+      borderWidth: 1,
+      borderColor: C.border,
+      padding: SPACING.lg,
+      alignItems: 'center',
+      gap: SPACING.xs,
+      marginBottom: SPACING.lg,
+    },
+    routineEmptyButton: { marginTop: SPACING.sm },
+    routineError: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: C.surface,
+      borderRadius: RADIUS.xl,
+      borderWidth: 1,
+      borderColor: C.border,
+      paddingLeft: SPACING.md,
+      paddingVertical: SPACING.xs,
+      marginBottom: SPACING.lg,
+    },
     sessionList: {
       backgroundColor: C.surface,
       borderRadius: RADIUS.xl,
@@ -212,7 +242,7 @@ export default function TrainScreen() {
       style={s.container}
       contentContainerStyle={[s.content, { paddingTop: insets.top + SPACING.sm }]}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={() => { sessionsQ.refetch(); summaryQ.refetch(); }} tintColor={theme.primary} />
+        <RefreshControl refreshing={refreshing} onRefresh={() => { sessionsQ.refetch(); summaryQ.refetch(); routinesQ.refetch(); }} tintColor={theme.primary} />
       }
       showsVerticalScrollIndicator={false}
     >
@@ -284,6 +314,51 @@ export default function TrainScreen() {
         </View>
         <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
       </PressableScale>
+
+      <View style={s.sectionHeader}>
+        <Text style={s.sectionTitle} accessibilityRole="header">My workouts</Text>
+        {routines.length > 0 && (
+          <PressableScale onPress={() => router.push('/(member)/routines')} hitSlop={12} accessibilityRole="button">
+            <Text style={[s.sectionLink, { color: theme.primary }]}>See all</Text>
+          </PressableScale>
+        )}
+      </View>
+
+      {routinesQ.isLoading ? (
+        <View style={s.routineList}>
+          <Skeleton height={70} radius={RADIUS.xl} />
+          <Skeleton height={70} radius={RADIUS.xl} />
+        </View>
+      ) : routinesQ.isError ? (
+        <View style={s.routineError}>
+          <Text style={s.resumeSub}>Couldn&apos;t load your workouts</Text>
+          <Button label="Try again" variant="ghost" size="compact" onPress={() => routinesQ.refetch()} />
+        </View>
+      ) : routines.length === 0 ? (
+        <View style={s.routineEmpty}>
+          <Ionicons name="albums-outline" size={32} color={theme.primary} style={s.emptyIcon} />
+          <Text style={s.emptyTitle}>Build your first workout</Text>
+          <Text style={s.emptySub}>Save your go-to exercises, like Push day, and reuse them any day.</Text>
+          <Button
+            label="Create a workout"
+            icon="add"
+            variant="secondary"
+            size="compact"
+            onPress={() => router.push('/(member)/routines/new')}
+            style={s.routineEmptyButton}
+          />
+        </View>
+      ) : (
+        <View style={s.routineList}>
+          {routines.slice(0, TRAIN_ROUTINES).map((routine) => (
+            <RoutineCard
+              key={routine.id}
+              routine={routine}
+              onPress={() => router.push(`/(member)/routines/${routine.id}`)}
+            />
+          ))}
+        </View>
+      )}
 
       <View style={s.sectionHeader}>
         <Text style={s.sectionTitle}>Recent sessions</Text>

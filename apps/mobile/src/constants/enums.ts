@@ -122,3 +122,32 @@ export enum CheckInErrorCode {
   MEMBER_NOT_ACTIVE  = 'MEMBER_NOT_ACTIVE',
   MEMBER_NOT_FOUND   = 'MEMBER_NOT_FOUND',
 }
+
+// Values of `primaryMuscle` on GET /exercise-library (apps/api/src/common/enums/library-muscle.enum.ts)
+export enum LibraryMuscle {
+  ABDOMINALS  = 'abdominals',
+  ABDUCTORS   = 'abductors',
+  ADDUCTORS   = 'adductors',
+  BICEPS      = 'biceps',
+  CALVES      = 'calves',
+  CHEST       = 'chest',
+  FOREARMS    = 'forearms',
+  GLUTES      = 'glutes',
+  HAMSTRINGS  = 'hamstrings',
+  LATS        = 'lats',
+  LOWER_BACK  = 'lower back',
+  MIDDLE_BACK = 'middle back',
+  NECK        = 'neck',
+  QUADRICEPS  = 'quadriceps',
+  SHOULDERS   = 'shoulders',
+  TRAPS       = 'traps',
+  TRICEPS     = 'triceps',
+}
+
+// Error codes the workout-routines endpoints return (apps/api/src/modules/workouts/application/use-cases)
+export enum RoutineErrorCode {
+  UNKNOWN_EXERCISE      = 'UNKNOWN_EXERCISE',
+  ROUTINE_NAME_REQUIRED = 'ROUTINE_NAME_REQUIRED',
+  ROUTINE_LIMIT_REACHED = 'ROUTINE_LIMIT_REACHED',
+  ROUTINE_NOT_FOUND     = 'ROUTINE_NOT_FOUND',
+}

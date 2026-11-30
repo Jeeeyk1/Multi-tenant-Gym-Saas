@@ -1,5 +1,11 @@
 import { api } from './api';
-import type { WorkoutSession, WorkoutSessionsPage, WorkoutSummary } from '../types';
+import type {
+  SaveWorkoutRoutineInput,
+  WorkoutRoutine,
+  WorkoutSession,
+  WorkoutSessionsPage,
+  WorkoutSummary,
+} from '../types';
 
 export const workoutService = {
   logSession: (
@@ -19,4 +25,16 @@ export const workoutService = {
     api.get<WorkoutSessionsPage>(`/gyms/${gymId}/workout-sessions?page=${page}&limit=${limit}`),
 
   getSummary: (gymId: string) => api.get<WorkoutSummary>(`/gyms/${gymId}/workout-sessions/summary`),
+
+  /** Most recently updated first. */
+  listRoutines: (gymId: string) => api.get<WorkoutRoutine[]>(`/gyms/${gymId}/workout-routines`),
+
+  createRoutine: (gymId: string, data: SaveWorkoutRoutineInput) =>
+    api.post<WorkoutRoutine>(`/gyms/${gymId}/workout-routines`, data),
+
+  updateRoutine: (gymId: string, routineId: string, data: SaveWorkoutRoutineInput) =>
+    api.put<WorkoutRoutine>(`/gyms/${gymId}/workout-routines/${routineId}`, data),
+
+  deleteRoutine: (gymId: string, routineId: string) =>
+    api.delete<void>(`/gyms/${gymId}/workout-routines/${routineId}`),
 };

@@ -1,0 +1,427 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, Modal, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTheme, type GymTheme } from '../../context/ThemeContext';
+import { LibraryMuscle } from '../../constants/enums';
+import { ROUTINE_LIMITS } from '../../constants/routine-limits';
+import { FONT, RADIUS, SIZE, SPACING } from '../../constants/theme';
+import { useExerciseLibrarySearch } from '../../hooks/exercise-library';
+import { enumLabel } from '../../lib/enum-label';
+import { exerciseMeta } from '../../lib/exercise-format';
+import { haptic } from '../../lib/haptics';
+import { Text } from '../Text';
+import { Button, EmptyState, PressableScale, Skeleton } from '../ui';
+import { ExerciseThumbnail, PHOTO_ASPECT_RATIO } from './ExerciseThumbnail';
+import type { LibraryExercise } from '../../types';
+
+const SEARCH_DEBOUNCE_MS = 300;
+const SEARCH_MAX_LENGTH = 80;
+const SKELETON_ROWS = 7;
+const THUMBNAIL_WIDTH = 66;
+const MUSCLES = Object.values(LibraryMuscle);
+
+function useDebouncedValue<T>(value: T, delayMs: number): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const id = setTimeout(() => setDebounced(value), delayMs);
+    return () => clearTimeout(id);
+  }, [value, delayMs]);
+  return debounced;
+}
+
+interface ExercisePickerProps {
+  visible: boolean;
+  onClose: () => void;
+  /** Called with the picked exercises in the order they were picked. */
+  onAdd: (exercises: LibraryExercise[]) => void;
+  /** Exercises already in the workout, tagged "Added" (they can still be added again). */
+  addedIds: ReadonlySet<string>;
+  /** How many more exercises the workout can hold. */
+  remaining: number;
+}
+
+/**
+ * Full-screen sheet for picking library exercises: search, muscle filter, multi-select.
+ * The Modal unmounts its content when closed, so each opening starts with a clean search and selection.
+ */
+export function ExercisePicker({ visible, onClose, onAdd, addedIds, remaining }: ExercisePickerProps) {
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      {/* A page sheet has its own safe area (no notch at the top), so it measures its own insets. */}
+      <SafeAreaProvider>
+        <PickerContent onClose={onClose} onAdd={onAdd} addedIds={addedIds} remaining={remaining} />
+      </SafeAreaProvider>
+    </Modal>
+  );
+}
+
+function PickerContent({ onClose, onAdd, addedIds, remaining }: Omit<ExercisePickerProps, 'visible'>) {
+  const { theme } = useTheme();
+  const C = theme.colors;
+  const styles = useMemo(() => makeStyles(theme), [theme]);
+  const insets = useSafeAreaInsets();
+
+  const [searchText, setSearchText] = useState('');
+  const [muscle, setMuscle] = useState<LibraryMuscle | null>(null);
+  const [selected, setSelected] = useState<LibraryExercise[]>([]);
+  const search = useDebouncedValue(searchText.trim(), SEARCH_DEBOUNCE_MS);
+
+  const libraryQ = useExerciseLibrarySearch({ search, primaryMuscle: muscle });
+  const exercises = useMemo(() => libraryQ.data?.pages.flatMap((p) => p.data) ?? [], [libraryQ.data]);
+  const hasFilters = search !== '' || muscle !== null;
+  const isFull = selected.length >= remaining;
+
+  const toggle = (exercise: LibraryExercise) => {
+    if (selected.some((e) => e.id === exercise.id)) {
+      setSelected(selected.filter((e) => e.id !== exercise.id));
+      return;
+    }
+    if (isFull) {
+      haptic.error();
+      return;
+    }
+    haptic.tap();
+    setSelected([...selected, exercise]);
+  };
+
+  const clearFilters = () => {
+    setSearchText('');
+    setMuscle(null);
+  };
+
+  const loadMore = () => {
+    if (libraryQ.hasNextPage && !libraryQ.isFetchingNextPage && !libraryQ.isFetchNextPageError) {
+      libraryQ.fetchNextPage();
+    }
+  };
+
+  const renderItem = ({ item, index }: { item: LibraryExercise; index: number }) => {
+    const order = selected.findIndex((e) => e.id === item.id);
+    // The API returns common exercises first, so a heading marks where each group starts.
+    const heading =
+      index === 0 && item.isCommon
+        ? 'Popular'
+        : !item.isCommon && index > 0 && exercises[index - 1].isCommon
+          ? 'All exercises'
+          : null;
+    return (
+      <>
+        {heading ? (
+          <Text variant="label" style={styles.groupHeading} accessibilityRole="header">
+            {heading}
+          </Text>
+        ) : null}
+        <ExercisePickerRow
+          exercise={item}
+          order={order === -1 ? null : order + 1}
+          added={addedIds.has(item.id)}
+          onToggle={toggle}
+        />
+      </>
+    );
+  };
+
+  const renderBody = () => {
+    if (libraryQ.isLoading) {
+      return (
+        <View style={styles.listContent}>
+          {Array.from({ length: SKELETON_ROWS }, (_, i) => (
+            <View key={i} style={styles.skeletonRow}>
+              <Skeleton width={THUMBNAIL_WIDTH} height={THUMBNAIL_WIDTH / PHOTO_ASPECT_RATIO} radius={RADIUS.sm} />
+              <View style={styles.skeletonText}>
+                <Skeleton width="75%" height={14} radius={RADIUS.sm} />
+                <Skeleton width="40%" height={12} radius={RADIUS.sm} />
+              </View>
+            </View>
+          ))}
+        </View>
+      );
+    }
+    if (libraryQ.isError && exercises.length === 0) {
+      return (
+        <EmptyState
+          icon="cloud-offline-outline"
+          tone="error"
+          title="Couldn't load exercises"
+          message="Check your connection and try again."
+          action={{ label: 'Try again', onPress: () => libraryQ.refetch() }}
+        />
+      );
+    }
+    if (exercises.length === 0) {
+      return (
+        <EmptyState
+          icon="search-outline"
+          title="No exercises found"
+          message="Try another name or muscle."
+          action={hasFilters ? { label: 'Clear filters', onPress: clearFilters } : undefined}
+        />
+      );
+    }
+    return (
+      <FlatList
+        data={exercises}
+        keyExtractor={(e) => e.id}
+        renderItem={renderItem}
+        contentContainerStyle={[styles.listContent, { paddingBottom: insets.bottom + FOOTER_SPACE }]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
+        initialNumToRender={12}
+        ListFooterComponent={
+          libraryQ.isFetchingNextPage ? (
+            <ActivityIndicator style={styles.footerSpinner} color={theme.primary} />
+          ) : libraryQ.isFetchNextPageError ? (
+            <View style={styles.footerError}>
+              <Text variant="label" style={{ color: C.textMuted }}>
+                Couldn&apos;t load more exercises
+              </Text>
+              <Button label="Try again" variant="secondary" size="compact" onPress={() => libraryQ.fetchNextPage()} />
+            </View>
+          ) : null
+        }
+      />
+    );
+  };
+
+  return (
+    <View style={[styles.container, { paddingTop: insets.top + SPACING.md }]}>
+      <View style={styles.header}>
+        <Text variant="h2" style={{ color: C.text }} accessibilityRole="header">
+          Add exercises
+        </Text>
+        <PressableScale onPress={onClose} style={styles.close} accessibilityRole="button" accessibilityLabel="Close">
+          <Ionicons name="close" size={24} color={C.text} />
+        </PressableScale>
+      </View>
+
+      <View style={styles.searchBox}>
+        <Ionicons name="search" size={18} color={C.textMuted} />
+        <TextInput
+          value={searchText}
+          onChangeText={setSearchText}
+          placeholder="Search exercises"
+          placeholderTextColor={C.textMuted}
+          style={styles.searchInput}
+          maxLength={SEARCH_MAX_LENGTH}
+          returnKeyType="search"
+          autoCapitalize="none"
+          autoCorrect={false}
+          accessibilityLabel="Search exercises"
+        />
+        {libraryQ.isPlaceholderData ? <ActivityIndicator size="small" color={C.textMuted} /> : null}
+        {searchText ? (
+          <PressableScale onPress={() => setSearchText('')} style={styles.clear} accessibilityRole="button" accessibilityLabel="Clear search">
+            <Ionicons name="close-circle" size={18} color={C.textMuted} />
+          </PressableScale>
+        ) : null}
+      </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chips}
+        style={styles.chipsScroll}
+        keyboardShouldPersistTaps="handled"
+      >
+        <MuscleChip label="All" selected={muscle === null} onPress={() => setMuscle(null)} />
+        {MUSCLES.map((m) => (
+          <MuscleChip key={m} label={enumLabel(m)} selected={muscle === m} onPress={() => setMuscle(muscle === m ? null : m)} />
+        ))}
+      </ScrollView>
+
+      <View style={styles.body}>{renderBody()}</View>
+
+      {selected.length > 0 ? (
+        <Animated.View
+          entering={FadeInDown.springify().damping(18)}
+          exiting={FadeOutDown}
+          style={[styles.footer, { paddingBottom: insets.bottom + SPACING.sm }]}
+        >
+          {isFull ? (
+            <Text variant="caption" style={styles.fullNote}>
+              {`A workout can hold up to ${ROUTINE_LIMITS.maxExercises} exercises`}
+            </Text>
+          ) : null}
+          <Button
+            label={`Add ${selected.length} ${selected.length === 1 ? 'exercise' : 'exercises'}`}
+            icon="add"
+            onPress={() => onAdd(selected)}
+          />
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Room left under the list so the last row can scroll above the floating Add button. */
+const FOOTER_SPACE = SIZE.buttonMember + SPACING.xl;
+
+function MuscleChip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  const { theme } = useTheme();
+  const C = theme.colors;
+  return (
+    <PressableScale
+      onPress={() => {
+        haptic.tap();
+        onPress();
+      }}
+      style={[
+        chipStyles.chip,
+        { borderColor: selected ? theme.primary : C.border, backgroundColor: selected ? theme.primary : C.surface },
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
+    >
+      <Text style={[chipStyles.text, { color: selected ? theme.onPrimary : C.text }]}>{label}</Text>
+    </PressableScale>
+  );
+}
+
+const chipStyles = StyleSheet.create({
+  chip: {
+    height: 36,
+    paddingHorizontal: SPACING.md - 2,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  text: { fontSize: 13, ...FONT.semibold },
+});
+
+interface ExercisePickerRowProps {
+  exercise: LibraryExercise;
+  /** 1-based pick order when selected, shown in the check circle. */
+  order: number | null;
+  added: boolean;
+  onToggle: (exercise: LibraryExercise) => void;
+}
+
+function ExercisePickerRow({ exercise, order, added, onToggle }: ExercisePickerRowProps) {
+  const { theme } = useTheme();
+  const C = theme.colors;
+  const styles = useMemo(() => makeStyles(theme), [theme]);
+  const selected = order !== null;
+  const meta = exerciseMeta(exercise);
+
+  return (
+    <PressableScale
+      onPress={() => onToggle(exercise)}
+      style={[styles.row, selected && { borderColor: theme.primary, backgroundColor: theme.primaryMuted }]}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: selected }}
+      accessibilityLabel={[exercise.name, meta, added ? 'already in this workout' : null].filter(Boolean).join(', ')}
+    >
+      <ExerciseThumbnail uri={exercise.imageUrls[0]} width={THUMBNAIL_WIDTH} />
+      <View style={styles.rowBody}>
+        <Text style={styles.rowName} numberOfLines={2}>
+          {exercise.name}
+        </Text>
+        <View style={styles.rowMetaLine}>
+          <Text variant="caption" style={{ color: C.textMuted, flexShrink: 1 }} numberOfLines={1}>
+            {meta}
+          </Text>
+          {added ? (
+            <View style={styles.addedTag}>
+              <Text style={styles.addedText}>Added</Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+      <View
+        style={[
+          styles.check,
+          selected ? { backgroundColor: theme.primary, borderColor: theme.primary } : { borderColor: C.border },
+        ]}
+      >
+        {selected ? <Text style={[styles.checkText, { color: theme.onPrimary }]}>{order}</Text> : null}
+      </View>
+    </PressableScale>
+  );
+}
+
+function makeStyles(theme: GymTheme) {
+  const C = theme.colors;
+  return StyleSheet.create({
+    container: { flex: 1, backgroundColor: C.background },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: SPACING.md,
+      marginBottom: SPACING.sm,
+    },
+    close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -SPACING.sm },
+    searchBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.sm,
+      height: SIZE.input,
+      marginHorizontal: SPACING.md,
+      paddingHorizontal: SPACING.sm + 4,
+      borderRadius: RADIUS.control,
+      borderWidth: 1,
+      borderColor: C.border,
+      backgroundColor: C.surface,
+    },
+    searchInput: { flex: 1, height: '100%', fontSize: 15, color: C.text, ...FONT.regular },
+    clear: { width: 32, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -SPACING.xs },
+    chipsScroll: { flexGrow: 0 },
+    chips: { gap: SPACING.sm, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm + 4 },
+    body: { flex: 1 },
+    listContent: { paddingHorizontal: SPACING.md, gap: SPACING.sm },
+    groupHeading: { color: C.textMuted, marginTop: SPACING.sm, marginBottom: SPACING.xs },
+    skeletonRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.sm + 4,
+      padding: SPACING.sm,
+      borderRadius: RADIUS.xl,
+      backgroundColor: C.surface,
+    },
+    skeletonText: { flex: 1, gap: SPACING.sm },
+    footerSpinner: { paddingVertical: SPACING.lg },
+    footerError: { alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.lg },
+    footer: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      paddingHorizontal: SPACING.md,
+      paddingTop: SPACING.sm,
+      gap: SPACING.xs,
+      backgroundColor: C.background,
+    },
+    fullNote: { color: C.textMuted, textAlign: 'center' },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.sm + 4,
+      padding: SPACING.sm,
+      paddingRight: SPACING.md,
+      borderRadius: RADIUS.xl,
+      borderWidth: 1,
+      borderColor: C.border,
+      backgroundColor: C.surface,
+    },
+    rowBody: { flex: 1, minWidth: 0, gap: 2 },
+    rowName: { fontSize: 15, lineHeight: 20, color: C.text, ...FONT.semibold },
+    rowMetaLine: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+    addedTag: { paddingHorizontal: SPACING.sm - 2, paddingVertical: 1, borderRadius: RADIUS.pill, backgroundColor: theme.primaryMuted },
+    addedText: { fontSize: 11, color: C.text, ...FONT.semibold },
+    check: {
+      width: 26,
+      height: 26,
+      borderRadius: 13,
+      borderWidth: 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    checkText: { fontSize: 13, ...FONT.bold, fontVariant: ['tabular-nums'] },
+  });
+}

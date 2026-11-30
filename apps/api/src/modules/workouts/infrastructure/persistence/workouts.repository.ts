@@ -139,7 +139,11 @@ export class WorkoutsRepository {
   findSession(sessionId: string, memberId: string) {
     return this.prisma.workoutSession.findFirst({
       where: { id: sessionId, memberId },
-      select: { ...SESSION_SELECT, sets: { orderBy: [{ exercisePosition: 'asc' }, { setNumber: 'asc' }], select: SET_SELECT } },
+      select: {
+        ...SESSION_SELECT,
+        routine: { select: { name: true } },
+        sets: { orderBy: [{ exercisePosition: 'asc' }, { setNumber: 'asc' }], select: SET_SELECT },
+      },
     });
   }
 

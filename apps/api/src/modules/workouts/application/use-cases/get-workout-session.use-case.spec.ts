@@ -59,10 +59,14 @@ describe('GetWorkoutSessionUseCase', () => {
     mockRepo.findSession.mockResolvedValue({
       id: 'session-1',
       workoutType: 'Strength',
+      routine: { name: 'Push Day' },
       sets: [set('bench', 0, 1, 10, '60.00'), set('bench', 0, 2, 8, '62.50'), set('pushups', 1, 1, 20, null)],
     } as never);
 
     const result = await useCase.execute('gym-1', 'session-1', memberCaller);
+
+    expect(result.routineName).toBe('Push Day');
+    expect(result).not.toHaveProperty('routine');
 
     expect(mockRepo.findSession).toHaveBeenCalledWith('session-1', 'member-1');
     expect(result.exercises).toEqual([
@@ -84,5 +88,13 @@ describe('GetWorkoutSessionUseCase', () => {
     mockRepo.findSession.mockResolvedValue(null);
 
     await expect(useCase.execute('gym-1', 'session-9', memberCaller)).rejects.toMatchObject({ code: 'SESSION_NOT_FOUND' });
+  });
+
+  it('returns no routine name for a session not started from a routine', async () => {
+    mockRepo.findSession.mockResolvedValue({ id: 'session-2', workoutType: 'Yoga', routine: null, sets: [] } as never);
+
+    const result = await useCase.execute('gym-1', 'session-2', memberCaller);
+
+    expect(result).toMatchObject({ routineName: null, exercises: [] });
   });
 });

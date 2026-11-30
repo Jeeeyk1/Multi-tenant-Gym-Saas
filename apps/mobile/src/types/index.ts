@@ -526,6 +526,18 @@ export interface WorkoutSession {
   createdAt: string;
 }
 
+/** GET /gyms/:gymId/workout-sessions/:sessionId — one session with its exercises in the order they were done. */
+export interface WorkoutSessionDetail extends WorkoutSession {
+  routineId: string | null;
+  /** The saved workout it was started from; null when there wasn't one or it has been deleted. */
+  routineName: string | null;
+  exercises: {
+    /** Null when the exercise has since left the library. */
+    exercise: LibraryExercise | null;
+    sets: LoggedSet[];
+  }[];
+}
+
 /** GET /workout-sessions/summary — totals across all of the member's sessions. */
 export interface WorkoutSummary {
   totalSessions: number;

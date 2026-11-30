@@ -6,7 +6,6 @@ import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { exerciseMeta, formatRest, spokenRest } from '../../lib/exercise-format';
 import { Text } from '../Text';
 import { PressableScale } from '../ui';
-import { PHOTO_ASPECT_RATIO } from './ExercisePhotos';
 import { ExerciseThumbnail } from './ExerciseThumbnail';
 import type { RoutineDraftItem } from './routine-draft';
 
@@ -73,13 +72,7 @@ export function RoutineExerciseRow({ item, index, count, dragHandle, onEdit, onR
     >
       <View style={styles.handle}>{dragHandle}</View>
 
-      {exercise ? (
-        <ExerciseThumbnail uri={exercise.imageUrls[0]} width={THUMBNAIL_WIDTH} />
-      ) : (
-        <View style={[styles.missingIcon, { backgroundColor: C.errorBg }]}>
-          <Ionicons name="alert-circle-outline" size={20} color={C.error} />
-        </View>
-      )}
+      <ExerciseThumbnail uri={exercise?.imageUrls[0]} width={THUMBNAIL_WIDTH} />
 
       <View style={styles.body}>
         <Text style={styles.name} numberOfLines={1}>
@@ -139,13 +132,6 @@ function makeStyles(theme: GymTheme) {
       paddingRight: SPACING.xs,
     },
     handle: { marginLeft: SPACING.xs },
-    missingIcon: {
-      width: THUMBNAIL_WIDTH,
-      height: THUMBNAIL_WIDTH / PHOTO_ASPECT_RATIO,
-      borderRadius: RADIUS.sm,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
     body: { flex: 1, minWidth: 0, gap: 2 },
     name: { fontSize: 15, lineHeight: 20, color: C.text, ...FONT.semibold },
     chips: { flexDirection: 'row', gap: SPACING.xs + 2, marginTop: SPACING.xs },

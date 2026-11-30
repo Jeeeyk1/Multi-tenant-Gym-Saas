@@ -1,10 +1,10 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { View, ScrollView, Pressable, StyleSheet, RefreshControl } from 'react-native';
 import { Text } from '../../../components/Text';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useTheme } from '../../../context/ThemeContext';
 import { AppLoader } from '../../../components/AppLoader';
 import { Button, PressableScale, Skeleton } from '../../../components/ui';
@@ -17,6 +17,8 @@ import { useWorkoutRoutines, useWorkoutSessions, useWorkoutSummary } from '../..
 import { countDayStreak } from '../../../lib/day-streak';
 import { SPACING, RADIUS, FONT } from '../../../constants/theme';
 import { workoutTypeMeta, DEFAULT_WORKOUT_ICON, DEFAULT_WORKOUT_COLOR } from '../../../constants/workout-types';
+import { formatSessionDay, formatSessionTime } from '../../../lib/session-dates';
+import { usePullToRefresh } from '../../../lib/use-pull-to-refresh';
 import type { WorkoutSession } from '../../../types';
 
 /** How many saved workouts Train shows before "See all". */
@@ -29,21 +31,6 @@ function startOfWeek(): Date {
   return d;
 }
 
-
-function formatTime(iso: string) {
-  return new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-}
-
-function relativeDay(iso: string) {
-  const d = new Date(iso);
-  d.setHours(0, 0, 0, 0);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const diff = today.getTime() - d.getTime();
-  if (diff === 0) return 'Today';
-  if (diff === 86_400_000) return 'Yesterday';
-  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-}
 
 export default function TrainScreen() {
   const router = useRouter();
@@ -63,14 +50,10 @@ export default function TrainScreen() {
   const routines = routinesQ.data ?? [];
   const sessions: WorkoutSession[] = sessionsQ.data?.pages[0]?.data ?? [];
   const isLoading = sessionsQ.isLoading;
-  const refreshing = sessionsQ.isRefetching;
-
-  // Depend on the stable `refetch` — not the whole query object, whose identity changes every
-  // render. Depending on `sessionsQ` made the callback new each render, so useFocusEffect re-ran
-  // it on every render while focused, and each refetch re-rendered → an unbounded request loop.
-  const { refetch: refetchSessions } = sessionsQ;
-  const { refetch: refetchSummary } = summaryQ;
-  useFocusEffect(useCallback(() => { refetchSessions(); refetchSummary(); }, [refetchSessions, refetchSummary]));
+  // No refetch on focus: logging a session invalidates these, and they refetch when stale anyway.
+  const { refreshing, onRefresh } = usePullToRefresh(() =>
+    Promise.all([sessionsQ.refetch(), summaryQ.refetch(), routinesQ.refetch()]),
+  );
 
   const weekStart = startOfWeek();
   const weekSessions = sessions.filter((s) => new Date(s.startedAt) >= weekStart);
@@ -248,7 +231,7 @@ export default function TrainScreen() {
       style={s.container}
       contentContainerStyle={[s.content, { paddingTop: insets.top + SPACING.sm }]}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={() => { sessionsQ.refetch(); summaryQ.refetch(); routinesQ.refetch(); }} tintColor={theme.primary} />
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />
       }
       showsVerticalScrollIndicator={false}
     >
@@ -397,9 +380,13 @@ export default function TrainScreen() {
             const meta = workoutTypeMeta(session.workoutType);
             const iconColor = meta?.color ?? DEFAULT_WORKOUT_COLOR;
             return (
-              <View
+              <PressableScale
                 key={session.id}
+                onPress={() => router.push(`/(member)/workout-history/${session.id}`)}
                 style={[s.sessionRow, idx > 0 && s.sessionRowBorder]}
+                accessibilityRole="button"
+                accessibilityLabel={`${session.workoutType}, ${formatSessionDay(session.startedAt)}, ${session.durationMinutes} minutes`}
+                accessibilityHint="Opens the session"
               >
                 <View style={[s.sessionIconBubble, { backgroundColor: iconColor + '22' }]}>
                   <Ionicons name={meta?.icon ?? DEFAULT_WORKOUT_ICON} size={18} color={iconColor} />
@@ -407,13 +394,13 @@ export default function TrainScreen() {
                 <View style={s.sessionMeta}>
                   <Text style={s.sessionType}>{session.workoutType}</Text>
                   <Text style={s.sessionTime}>
-                    {relativeDay(session.startedAt)} · {formatTime(session.startedAt)}
+                    {formatSessionDay(session.startedAt)} · {formatSessionTime(session.startedAt)}
                   </Text>
                 </View>
                 <Text style={[s.sessionDuration, { color: theme.primary }]}>
                   {session.durationMinutes} min
                 </Text>
-              </View>
+              </PressableScale>
             );
           })}
         </View>

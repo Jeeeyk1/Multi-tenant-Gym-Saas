@@ -19,11 +19,13 @@ export class GetWorkoutSessionUseCase {
     const session = await this.repo.findSession(sessionId, member.id);
     if (!session) throw new NotFoundError('Workout session not found', 'SESSION_NOT_FOUND');
 
-    const { sets, ...rest } = session;
+    const { sets, routine, ...rest } = session;
     const library = await this.library.byIds(sets.map((s) => s.exerciseId));
     const positions = [...new Set(sets.map((s) => s.exercisePosition))];
     return {
       ...rest,
+      // Null when the session wasn't started from a routine, or the routine has since been deleted.
+      routineName: routine?.name ?? null,
       exercises: positions.map((position) => {
         const exerciseSets = sets.filter((s) => s.exercisePosition === position);
         return { exercise: library.get(exerciseSets[0].exerciseId) ?? null, sets: exerciseSets.map(toSetView) };

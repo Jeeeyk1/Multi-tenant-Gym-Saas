@@ -10,7 +10,7 @@ import { healthKitService } from '../services/healthkit.service';
 import type { ApiErrorFields } from '../services/api';
 import { RoutineErrorCode } from '../constants/enums';
 import { STALE_WORKOUT_HOURS, STALE_WORKOUT_MAX_HOURS } from '../constants/workout-limits';
-import { formatApiError } from '../lib/format-error';
+import { formatApiError, isRetryableError } from '../lib/format-error';
 import { haptic } from '../lib/haptics';
 import {
   getAlertPermission,
@@ -43,8 +43,6 @@ const WRITE_DEBOUNCE_MS = 500;
 /** Finishing waits this long for HealthKit's calories and heart rate before saving without them. */
 const HEALTH_READ_TIMEOUT_MS = 5_000;
 const MS_PER_HOUR = 3_600_000;
-const REQUEST_TIMEOUT = 408;
-const TOO_MANY_REQUESTS = 429;
 const ACTIVE_WORKOUT_PATH = '/(member)/active-workout';
 /** How long "Rest over" shows on the bar before the rest clears. */
 const REST_OVER_HOLD_MS = 1500;
@@ -148,12 +146,6 @@ async function readHealthMetrics(startedAt: string, endedAt: string) {
   return Promise.race([healthKitService.readSessionMetrics(startedAt, endedAt), timeout]);
 }
 
-/** Offline, timeouts, rate limits and server errors can pass on a retry; other 4xx won't. */
-function isRetryable(err: ApiErrorFields) {
-  const status = err.statusCode;
-  return status === undefined || status >= 500 || status === REQUEST_TIMEOUT || status === TOO_MANY_REQUESTS;
-}
-
 /** `navigate` returns to the screen if it's already showing instead of stacking a second copy. */
 function openActiveWorkout() {
   router.navigate(ACTIVE_WORKOUT_PATH);
@@ -245,7 +237,7 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
         haptic.success();
       } catch (err) {
         const e = err as Error & ApiErrorFields;
-        const retryable = isRetryable(e);
+        const retryable = isRetryableError(e);
         autoRetryRef.current = retryable;
         setCanRetry(retryable);
         setSaveStatus('error');

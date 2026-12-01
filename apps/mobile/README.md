@@ -54,6 +54,9 @@ enabling Metro to resolve `workspace:*` packages like `@gym-saas/contracts`.
   screen's top bar. Tapping a nutrition day opens `(member)/nutrition?date=YYYY-MM-DD`; a workout day opens a sheet
   of that day's sessions. Calendar dates are gym-timezone strings handled by `lib/calendar-dates.ts`, never through
   the device's timezone.
+- Deload weeks: `DeloadWeekCard` on Train marks this or last week as a deload week, or undoes this week's. It
+  pauses the overload streak, one every 4 weeks. The workout calendar shades deload weeks. State and copy are in
+  `lib/deload.ts`.
 - Logged sessions: `(member)/workout-history/index` (the list, still linked as `/(member)/workout-history`) and
   `workout-history/[sessionId]` (one session with its exercises and sets). Rows in the list and in Train's "Recent
   sessions" open the detail.

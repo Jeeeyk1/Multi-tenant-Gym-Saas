@@ -9,6 +9,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import { AppLoader } from '../../../components/AppLoader';
 import { Button, PressableScale, Skeleton } from '../../../components/ui';
 import { RoutineCard } from '../../../components/workout/RoutineCard';
+import { DeloadWeekCard } from '../../../components/workout/DeloadWeekCard';
 import { StartWorkoutSheet } from '../../../components/workout/StartWorkoutSheet';
 import { useStartWorkout } from '../../../components/workout/useStartWorkout';
 import { useActiveWorkoutSummary } from '../../../context/ActiveWorkoutContext';
@@ -372,6 +373,8 @@ export default function TrainScreen() {
           ))}
         </View>
       )}
+
+      <DeloadWeekCard />
 
       <View style={s.sectionHeader}>
         <Text style={s.sectionTitle}>Recent sessions</Text>

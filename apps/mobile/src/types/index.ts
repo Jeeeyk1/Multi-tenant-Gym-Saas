@@ -680,7 +680,16 @@ export interface MemberBadge {
   seenAt: string | null;
   cycleId: string | null;
   isEquipped: boolean;
-  badgeCatalog: { id: string; key: string; name: string; description: string | null; icon: string; color: string } | null;
+  /** `tier` is set for tiered catalog badges (e.g. the nutrition and overload ones). */
+  badgeCatalog: {
+    id: string;
+    key: string;
+    name: string;
+    description: string | null;
+    icon: string;
+    color: string;
+    tier: BadgeTier | null;
+  } | null;
   customBadge: { id: string; name: string; icon: string; color: string; description: string | null } | null;
   milestoneBadge: {
     id: string;
@@ -717,6 +726,8 @@ export interface EquippedBadgeRow {
 
 export interface CollectionBadge {
   key: string;
+  /** The catalog badge's rule (a BadgeCriteriaType, possibly one the app doesn't list); null for milestone and custom badges. */
+  criteriaType: string | null;
   category: BadgeCategory;
   name: string;
   description: string | null;
@@ -863,4 +874,16 @@ export interface WorkoutCalendar {
   /** Today in the gym's timezone. */
   today: string;
   days: WorkoutCalendarDay[];
+  /** Mondays (YYYY-MM-DD) of deload weeks that overlap the month. */
+  deloadWeeks: string[];
+}
+
+/** GET /gyms/:gymId/deload-weeks (also what marking and unmarking return). Weeks are Mondays, gym timezone. */
+export interface DeloadWeeks {
+  currentWeek: string;
+  previousWeek: string;
+  /** The member's deload weeks around now (recent ones and any ahead). */
+  weeks: string[];
+  canMarkCurrent: boolean;
+  canMarkPrevious: boolean;
 }

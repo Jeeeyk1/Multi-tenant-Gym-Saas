@@ -1,5 +1,7 @@
 import { api } from './api';
+import type { DeloadWeekChoice } from '../constants/enums';
 import type {
+  DeloadWeeks,
   LastSets,
   LogWorkoutSessionInput,
   LoggedWorkoutSession,
@@ -26,6 +28,15 @@ export const workoutService = {
 
   getSession: (gymId: string, sessionId: string) =>
     api.get<WorkoutSessionDetail>(`/gyms/${gymId}/workout-sessions/${sessionId}`),
+
+  getDeloadWeeks: (gymId: string) => api.get<DeloadWeeks>(`/gyms/${gymId}/deload-weeks`),
+
+  /** One deload week in any 4; this week or last week. */
+  markDeloadWeek: (gymId: string, week: DeloadWeekChoice) =>
+    api.post<DeloadWeeks>(`/gyms/${gymId}/deload-weeks`, { week }),
+
+  /** Only this week can be unmarked. */
+  unmarkCurrentDeloadWeek: (gymId: string) => api.delete<DeloadWeeks>(`/gyms/${gymId}/deload-weeks/current`),
 
   /** The member's training days in a month (YYYY-MM, gym timezone). */
   getCalendar: (gymId: string, month: string) =>

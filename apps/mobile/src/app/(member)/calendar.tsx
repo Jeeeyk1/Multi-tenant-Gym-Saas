@@ -58,6 +58,7 @@ export default function CalendarScreen() {
 
   const nutritionDays = useMemo(() => nutritionQ.data?.days ?? [], [nutritionQ.data]);
   const workoutDays = useMemo(() => workoutQ.data?.days ?? [], [workoutQ.data]);
+  const deloadMondays = useMemo(() => new Set(workoutQ.data?.deloadWeeks ?? []), [workoutQ.data]);
   const marks = useMemo(
     () => (tab === 'nutrition' ? nutritionMarks(nutritionDays) : workoutMarks(workoutDays)),
     [tab, nutritionDays, workoutDays],
@@ -150,7 +151,13 @@ export default function CalendarScreen() {
             />
           ) : (
             <Animated.View key={`${tab}-${month}`} entering={FadeIn.duration(180)}>
-              <MonthGrid month={month} today={today} marks={marks} onPressDay={openDay} />
+              <MonthGrid
+                month={month}
+                today={today}
+                marks={marks}
+                onPressDay={openDay}
+                bandedWeeks={tab === 'workouts' ? { mondays: deloadMondays, label: 'deload week' } : undefined}
+              />
             </Animated.View>
           )}
         </View>
@@ -225,8 +232,9 @@ function WorkoutFooter({ days, styles }: { days: Parameters<typeof workoutSummar
           ? 'No workouts this month'
           : `${sessions} ${sessions === 1 ? 'workout' : 'workouts'} · ${minutes} min`}
       </Text>
-      <View style={styles.legend} accessible accessibilityLabel="Legend: trained, beat last time">
+      <View style={styles.legend} accessible accessibilityLabel="Legend: trained, deload week, beat last time">
         <Swatch color={theme.primaryMuted} label="Trained" styles={styles} />
+        <Swatch color={C.border} label="Deload week" styles={styles} />
         <View style={styles.legendItem}>
           <Ionicons name="trending-up" size={14} color={C.success} />
           <Text variant="caption" style={{ color: C.textSecondary }}>

@@ -1590,7 +1590,10 @@ Response `200`: `{ earnedCount, totalCount, categories: [{ category, equipped, b
 Each badge has:
 - `key` (`catalog:<id>`, `milestone:<id>` or `custom:<id>`);
 - `category`, `name`, `description`, `icon`, `color`;
-- `tier` (BRONZE / SILVER / GOLD for ladder rungs and cycle wins);
+- `tier` (BRONZE / SILVER / GOLD for ladder rungs, cycle wins and tiered catalog badges such as nutrition and
+  overload);
+- `criteriaType` (catalog badges: the `BadgeCriteriaType` rule, e.g. `NUTRITION_MONTHS`, `OVERLOAD_WEEKS`; null
+  otherwise);
 - `exercise` (for ladders and milestones);
 - `earned` (`{ memberBadgeId, awardedAt, expiresAt, expired, isEquipped, seenAt }`, or `null` when locked);
 - `timesEarned`;

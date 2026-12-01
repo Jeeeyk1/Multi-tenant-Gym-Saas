@@ -5,6 +5,7 @@ import { useTheme, type GymTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { WEEKDAY_LABELS, dayOfMonth, monthWeeks, spokenDate } from '../../lib/calendar-dates';
 import type { DayMark, DayTone } from '../../lib/progress-calendar';
+import { weekMonday } from '../../lib/deload';
 import { Text } from '../Text';
 import { PressableScale, Skeleton } from '../ui';
 
@@ -15,10 +16,12 @@ interface MonthGridProps {
   marks: Map<string, DayMark>;
   /** Called for a day that has something on it. */
   onPressDay: (date: string) => void;
+  /** Weeks (by Monday) drawn as a shaded band, e.g. deload weeks; `label` is read with each of their days. */
+  bandedWeeks?: { mondays: ReadonlySet<string>; label: string };
 }
 
 /** A month as Monday-first weeks. Days with nothing logged stay plain, never "missed". */
-export function MonthGrid({ month, today, marks, onPressDay }: MonthGridProps) {
+export function MonthGrid({ month, today, marks, onPressDay, bandedWeeks }: MonthGridProps) {
   const { theme } = useTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const weeks = useMemo(() => monthWeeks(month), [month]);
@@ -26,25 +29,30 @@ export function MonthGrid({ month, today, marks, onPressDay }: MonthGridProps) {
   return (
     <View style={styles.grid}>
       <WeekdayRow styles={styles} />
-      {weeks.map((week, w) => (
-        <View key={w} style={styles.week}>
-          {week.map((date, d) =>
-            date ? (
-              <DayCell
-                key={date}
-                date={date}
-                mark={marks.get(date)}
-                isToday={date === today}
-                isFuture={today !== undefined && date > today}
-                onPress={onPressDay}
-                styles={styles}
-              />
-            ) : (
-              <View key={`empty-${d}`} style={styles.cell} />
-            ),
-          )}
-        </View>
-      ))}
+      {weeks.map((week, w) => {
+        const monday = weekMonday(week);
+        const banded = Boolean(bandedWeeks && monday && bandedWeeks.mondays.has(monday));
+        return (
+          <View key={w} style={[styles.week, banded && [styles.band, { backgroundColor: theme.colors.border }]]}>
+            {week.map((date, d) =>
+              date ? (
+                <DayCell
+                  key={date}
+                  date={date}
+                  mark={marks.get(date)}
+                  isToday={date === today}
+                  isFuture={today !== undefined && date > today}
+                  weekLabel={banded ? bandedWeeks?.label : undefined}
+                  onPress={onPressDay}
+                  styles={styles}
+                />
+              ) : (
+                <View key={`empty-${d}`} style={styles.cell} />
+              ),
+            )}
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -86,11 +94,13 @@ interface DayCellProps {
   mark: DayMark | undefined;
   isToday: boolean;
   isFuture: boolean;
+  /** Said after the day's own label, e.g. "deload week". */
+  weekLabel?: string;
   onPress: (date: string) => void;
   styles: ReturnType<typeof makeStyles>;
 }
 
-function DayCell({ date, mark, isToday, isFuture, onPress, styles }: DayCellProps) {
+function DayCell({ date, mark, isToday, isFuture, weekLabel, onPress, styles }: DayCellProps) {
   const { theme } = useTheme();
   const C = theme.colors;
   const tones: Record<DayTone, { bg: string; fg: string }> = {
@@ -101,7 +111,9 @@ function DayCell({ date, mark, isToday, isFuture, onPress, styles }: DayCellProp
     active: { bg: theme.primaryMuted, fg: C.text },
   };
   const tone = mark ? tones[mark.tone] : null;
-  const label = [spokenDate(date), isToday ? 'today' : null, mark?.label ?? null].filter(Boolean).join(', ');
+  const label = [spokenDate(date), isToday ? 'today' : null, mark?.label ?? null, weekLabel ?? null]
+    .filter(Boolean)
+    .join(', ');
 
   const body = (
     <View
@@ -142,6 +154,7 @@ function makeStyles(theme: GymTheme) {
   return StyleSheet.create({
     grid: { gap: SPACING.xs },
     week: { flexDirection: 'row' },
+    band: { borderRadius: RADIUS.lg },
     weekday: { flex: 1, textAlign: 'center', color: C.textMuted, ...FONT.semibold },
     cell: { flex: 1, aspectRatio: 1, maxHeight: 56, alignItems: 'center', justifyContent: 'center', padding: 2 },
     day: {

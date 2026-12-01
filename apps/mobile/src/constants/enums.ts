@@ -197,3 +197,23 @@ export enum NutritionDayStatus {
   /** Meals were logged but none has a calorie estimate, so the day can't be judged. */
   INCOMPLETE = 'INCOMPLETE',
 }
+
+// Deload weeks (apps/api/src/common/enums/deload-week.enum.ts and the deload-weeks use case)
+export enum DeloadWeekChoice {
+  CURRENT  = 'CURRENT',
+  PREVIOUS = 'PREVIOUS',
+}
+
+export enum DeloadErrorCode {
+  /** One deload week in any 4. */
+  DELOAD_LIMIT_REACHED  = 'DELOAD_LIMIT_REACHED',
+  /** Unmarking, but this week isn't a deload week. */
+  DELOAD_WEEK_NOT_FOUND = 'DELOAD_WEEK_NOT_FOUND',
+}
+
+// Badge rules the app explains (apps/api/src/common/enums/badge-criteria-type.enum.ts). A subset: other values
+// can arrive and are shown without a rule line.
+export enum BadgeCriteriaType {
+  NUTRITION_MONTHS = 'NUTRITION_MONTHS',
+  OVERLOAD_WEEKS   = 'OVERLOAD_WEEKS',
+}

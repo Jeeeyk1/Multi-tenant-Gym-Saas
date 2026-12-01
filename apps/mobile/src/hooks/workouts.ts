@@ -9,10 +9,12 @@ import {
 } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { workoutService } from '../services/workout.service';
-import { RoutineErrorCode, SessionErrorCode } from '../constants/enums';
+import { RoutineErrorCode, SessionErrorCode, type DeloadWeekChoice } from '../constants/enums';
+import { badgesKeys } from './badges';
 import { isUuid } from '../lib/client-id';
 import type { ApiErrorFields } from '../services/api';
 import type {
+  DeloadWeeks,
   LastSets,
   LogWorkoutSessionInput,
   LoggedWorkoutSession,
@@ -34,6 +36,7 @@ export const workoutKeys = {
   summary: (gymId: string | undefined) => [...workoutKeys.all, 'summary', gymId] as const,
   routines: (gymId: string | undefined) => [...workoutKeys.all, 'routines', gymId] as const,
   allCalendars: () => [...workoutKeys.all, 'calendar'] as const,
+  deloadWeeks: (gymId: string | undefined) => [...workoutKeys.all, 'deload-weeks', gymId] as const,
   calendar: (gymId: string | undefined, month: string) => [...workoutKeys.allCalendars(), { gymId, month }] as const,
   allLastSets: () => [...workoutKeys.all, 'last-sets'] as const,
   lastSets: (gymId: string | undefined, exerciseIds: string[]) =>
@@ -109,6 +112,49 @@ export function useLogWorkoutSession() {
       // Every cached month: a session can be saved late, after its month has passed.
       queryClient.invalidateQueries({ queryKey: workoutKeys.allCalendars() });
     },
+  });
+}
+
+export function useDeloadWeeks() {
+  const { user } = useAuth();
+  const gymId = user?.gymId;
+  return useQuery({
+    queryKey: workoutKeys.deloadWeeks(gymId),
+    queryFn: () => workoutService.getDeloadWeeks(gymId!),
+    enabled: Boolean(gymId),
+  });
+}
+
+/** After marking or unmarking: the new state, then the calendar's bands and the overload badges' streaks. */
+function useDeloadWeeksUpdated(gymId: string | undefined) {
+  const queryClient = useQueryClient();
+  return (view: DeloadWeeks) => {
+    queryClient.setQueryData(workoutKeys.deloadWeeks(gymId), view);
+    queryClient.invalidateQueries({ queryKey: workoutKeys.allCalendars() });
+    queryClient.invalidateQueries({ queryKey: badgesKeys.all });
+  };
+}
+
+export function useMarkDeloadWeek() {
+  const { user } = useAuth();
+  const gymId = user?.gymId;
+  const updated = useDeloadWeeksUpdated(gymId);
+  return useMutation<DeloadWeeks, Error & ApiErrorFields, DeloadWeekChoice>({
+    mutationFn: (week) => workoutService.markDeloadWeek(gymId!, week),
+    onSuccess: updated,
+  });
+}
+
+export function useUnmarkDeloadWeek() {
+  const { user } = useAuth();
+  const gymId = user?.gymId;
+  const queryClient = useQueryClient();
+  const updated = useDeloadWeeksUpdated(gymId);
+  return useMutation<DeloadWeeks, Error & ApiErrorFields, void>({
+    mutationFn: () => workoutService.unmarkCurrentDeloadWeek(gymId!),
+    onSuccess: updated,
+    // Not found means it was already unmarked elsewhere; refetch so the card matches.
+    onError: () => queryClient.invalidateQueries({ queryKey: workoutKeys.deloadWeeks(gymId) }),
   });
 }
 

@@ -33,6 +33,8 @@ export interface CollectionBadge {
   icon: string;
   color: string;
   tier: string | null;
+  /** Catalog badges: the rule they're earned by (BadgeCriteriaType), so the app can explain it. Null otherwise. */
+  criteriaType: BadgeCriteriaType | null;
   /** Ladder and milestone badges: the lift they belong to. */
   exercise: { id: string; name: string } | null;
   /** The member's most recent award of this badge, or null if locked. */
@@ -164,6 +166,7 @@ export class GetBadgeCollectionUseCase {
           icon: b.icon,
           color: b.color,
           tier: b.tier,
+          criteriaType: b.criteriaType as BadgeCriteriaType,
           exercise: null,
           ...earnedFor(key),
           progress: progress ? { ...progress, unit: UNIT[b.criteriaType as BadgeCriteriaType] ?? '' } : null,
@@ -188,6 +191,7 @@ export class GetBadgeCollectionUseCase {
             icon: m.icon,
             color: m.color,
             tier: m.tier,
+            criteriaType: null,
             exercise: { id: m.exercise.id, name: m.exercise.name },
             ...earnedFor(key),
             progress: { current: Math.min(bestLifts.get(m.exercise.id) ?? 0, target), target, unit: 'kg' },
@@ -204,6 +208,7 @@ export class GetBadgeCollectionUseCase {
           icon: c.icon,
           color: c.color,
           tier: null,
+          criteriaType: null,
           exercise: null,
           ...earnedFor(key),
           progress: null,

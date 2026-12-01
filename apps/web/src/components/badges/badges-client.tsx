@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Button, Dialog } from '@gym-saas/ui';
 import { BadgeCategory, BadgeTier } from '@gym-saas/contracts';
 import { createCustomBadge, saveLadder } from '@/lib/actions/badges';
 import { useToast } from '@/components/ui/toast-provider';
@@ -101,8 +102,6 @@ function CustomBadgesSection({
           </button>
         )}
       </div>
-
-      {/* List */}
       <div className="bg-surface border border-border rounded-xl overflow-hidden">
         {badges === null ? (
           <p className="text-sm text-muted-foreground py-8 text-center">Could not load custom badges. Refresh to try again.</p>
@@ -125,15 +124,8 @@ function CustomBadgesSection({
           </ul>
         )}
       </div>
-
-      {/* Create dialog */}
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/60">
-          <div className="bg-surface border border-border rounded-xl w-full max-w-md mx-4 p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-foreground">New custom badge</h3>
-              <button onClick={() => setOpen(false)} className="text-muted-foreground hover:text-foreground text-lg">×</button>
-            </div>
+        <Dialog open onClose={() => setOpen(false)} title="New custom badge" dismissible={!pending}>
             <form onSubmit={handleSubmit} className="space-y-4">
               <Field label="Name *">
                 <input
@@ -199,15 +191,16 @@ function CustomBadgesSection({
                 </Field>
               </div>
               {error && <p className="text-xs text-destructive">{error}</p>}
-              <div className="flex gap-2 pt-1">
-                <button type="button" onClick={() => setOpen(false)} className={cancelBtn}>Cancel</button>
-                <button type="submit" disabled={pending} className={submitBtn}>
-                  {pending ? 'Creating…' : 'Create badge'}
-                </button>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button variant="secondary" onClick={() => setOpen(false)} disabled={pending}>
+                  Cancel
+                </Button>
+                <Button type="submit" status={pending ? 'loading' : 'idle'}>
+                  Create badge
+                </Button>
               </div>
             </form>
-          </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );
@@ -399,7 +392,3 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 const inputCls =
   'w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring';
-const cancelBtn =
-  'flex-1 py-2 rounded-md bg-surface border border-border text-sm font-semibold text-foreground hover:bg-hover transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring';
-const submitBtn =
-  'flex-1 py-2 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary-hover disabled:bg-disabled disabled:text-disabled-foreground transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring';

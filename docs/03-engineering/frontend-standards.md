@@ -185,11 +185,16 @@ Lists with row actions are tables, not cards. Actions go in a ⋮ menu at the en
 - Only an identifier or a short preview goes under the name. Email, phone and plan get their own column.
 - The name links to its detail page. Rows use `hover:bg-hover`.
 
+**Components**
+- Modals use `Dialog` from `@gym-saas/ui`, never a hand-built `fixed` overlay: a parent with blur or a transform
+  traps those. Close with Cancel, Esc or the backdrop; no ✕. Something shown only once (an invite token) closes
+  only with Done.
+- Web and admin: on/off settings use `Switch` from `@gym-saas/ui`. Mobile uses React Native's `Switch` with
+  `theme.primary`.
+
 **Status**
 - Use a Status column when every row has one, and an inline badge beside the name when it's an exception on a few
   rows. Never both for the same status.
-- Web and admin: on/off settings use `Switch` from `@gym-saas/ui`. Mobile uses React Native's `Switch` with
-  `theme.primary`.
 - Use `StatusPill`, and colour only what needs action. Green: active. Amber: pending, suspended, out of hours, auto
   checkout. Red: expired membership, errors. Blue: scheduled, checked in. Grey: inactive, disabled, finished.
   Member statuses come from `MEMBER_STATUS_TONE`.

@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Button, Dialog } from '@gym-saas/ui';
 import { createAnnouncement, updateAnnouncement } from '@/lib/actions/announcements';
 import { useToast } from '@/components/ui/toast-provider';
 import type { StaffAnnouncement } from '@/types/api';
@@ -23,6 +24,8 @@ export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
   const [isPinned, setIsPinned] = useState(announcement?.isPinned ?? false);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -44,7 +47,7 @@ export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
       } else {
         toast.success(isEdit ? 'Announcement saved.' : 'Announcement created.');
         setSuccess(true);
-        setTimeout(onClose, 800);
+        closeTimer.current = setTimeout(onClose, 800);
       }
     } catch {
       const message = 'Could not save announcement. Check your connection and try again.';
@@ -56,26 +59,14 @@ export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-scrim/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-lg bg-surface border border-border rounded-xl shadow-1 flex flex-col max-h-[90vh]">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-border shrink-0">
-          <h2 className="text-base font-semibold text-foreground">
-            {isEdit ? 'Edit announcement' : 'New announcement'}
-          </h2>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition text-lg px-1">
-            ✕
-          </button>
-        </div>
+    <Dialog open onClose={onClose} title={isEdit ? 'Edit announcement' : 'New announcement'} dismissible={!isPending}>
 
         {success ? (
           <p className="text-center text-success font-medium py-10">
             ✓ Announcement {isEdit ? 'updated' : 'created'} successfully
           </p>
         ) : (
-          <form onSubmit={handleSubmit} className="overflow-y-auto p-6 space-y-4">
-            {/* Title */}
+          <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1.5">
                 Title <span className="text-destructive">*</span>
@@ -90,8 +81,6 @@ export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
                 className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
               />
             </div>
-
-            {/* Content */}
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1.5">
                 Content <span className="text-destructive">*</span>
@@ -106,8 +95,6 @@ export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
                 className="w-full bg-surface border border-border rounded-md px-3 py-2.5 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition resize-none"
               />
             </div>
-
-            {/* Publish at + Expires at */}
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium text-muted-foreground mb-1.5">
@@ -136,8 +123,6 @@ export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
                 />
               </div>
             </div>
-
-            {/* Pin toggle */}
             <button
               type="button"
               onClick={() => setIsPinned((v) => !v)}
@@ -160,26 +145,16 @@ export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
               </div>
             )}
 
-            <div className="flex gap-3 pt-1">
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={isPending}
-                className="bg-surface flex-1 px-4 py-2.5 text-sm rounded-md border border-border text-foreground hover:text-foreground hover:border-foreground/30 transition disabled:opacity-50 font-semibold hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-              >
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="secondary" onClick={onClose} disabled={isPending}>
                 Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={isPending}
-                className="flex-1 bg-primary text-primary-foreground font-semibold py-2.5 rounded-md hover:bg-primary-hover transition disabled:bg-disabled disabled:text-disabled-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-              >
-                {isPending ? 'Saving…' : isEdit ? 'Save changes' : 'Publish'}
-              </button>
+              </Button>
+              <Button type="submit" status={isPending ? 'loading' : 'idle'}>
+                {isEdit ? 'Save changes' : 'Publish'}
+              </Button>
             </div>
           </form>
         )}
-      </div>
-    </div>
+    </Dialog>
   );
 }

@@ -14,6 +14,8 @@ export const DARK_COLORS = {
   surface: '#171B22',
   card: '#171B22',
   border: '#23272F',
+  /** A quiet alternate surface for bands and stripes inside a card (e.g. deload weeks on the calendar). */
+  surfaceAlt: '#1F242D',
 
   // Accents (defaults — overridden by tenant theme at runtime)
   primary: DEFAULT_ACCENT,
@@ -47,6 +49,7 @@ export const LIGHT_COLORS = {
   surface: '#FFFFFF',
   card: '#FFFFFF',
   border: '#E5E5EA',
+  surfaceAlt: '#F1F2F6',
 
   // Accents (defaults — overridden by tenant theme at runtime)
   primary: '#0D9488',
@@ -82,6 +85,7 @@ export const STAFF_COLORS: ColorPalette = {
   surface: '#0A2540',
   card: '#0A2540',
   border: '#1E3A5F',
+  surfaceAlt: '#0F2F50',
 
   primary: '#93C5FD',
   primaryDark: '#1D4ED8',

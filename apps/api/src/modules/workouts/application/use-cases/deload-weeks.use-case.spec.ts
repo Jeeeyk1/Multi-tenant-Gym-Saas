@@ -2,7 +2,6 @@ import { DeloadWeeksUseCase } from './deload-weeks.use-case';
 import type { WorkoutsRepository } from '../../infrastructure/persistence/workouts.repository';
 import type { BadgesService } from '../../../badges/badges.service';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
-import { DeloadWeekChoice } from '../../../../common/enums';
 
 const mockRepo = {
   findMemberByUserId: jest.fn(),
@@ -47,11 +46,13 @@ describe('DeloadWeeksUseCase', () => {
       weeks: ['2026-11-09'],
       canMarkCurrent: false,
       canMarkPrevious: false,
+      nextAvailableWeek: '2026-12-07',
+      windowWeeks: 4,
     });
   });
 
   it('marks last week and re-checks badges', async () => {
-    await useCase.mark('gym-1', DeloadWeekChoice.PREVIOUS, memberCaller);
+    await useCase.mark('gym-1', '2026-11-23', memberCaller);
 
     expect(mockRepo.addDeloadWeekIfAllowed).toHaveBeenCalledWith(
       'gym-1',
@@ -66,7 +67,7 @@ describe('DeloadWeeksUseCase', () => {
   it('refuses a second deload within 4 weeks', async () => {
     nearby = ['2026-11-16'];
 
-    await expect(useCase.mark('gym-1', DeloadWeekChoice.CURRENT, memberCaller)).rejects.toMatchObject({
+    await expect(useCase.mark('gym-1', '2026-11-30', memberCaller)).rejects.toMatchObject({
       code: 'DELOAD_LIMIT_REACHED',
     });
     expect(mockBadges.checkAuto).not.toHaveBeenCalled();
@@ -75,7 +76,7 @@ describe('DeloadWeeksUseCase', () => {
   it('unmarks only this week', async () => {
     mockRepo.removeDeloadWeek.mockResolvedValue(true);
 
-    await useCase.unmarkCurrent('gym-1', memberCaller);
+    await useCase.unmark('gym-1', '2026-11-30', memberCaller);
 
     expect(mockRepo.removeDeloadWeek).toHaveBeenCalledWith('member-1', '2026-11-30');
   });
@@ -83,12 +84,27 @@ describe('DeloadWeeksUseCase', () => {
   it("returns 404 when this week isn't a deload week", async () => {
     mockRepo.removeDeloadWeek.mockResolvedValue(false);
 
-    await expect(useCase.unmarkCurrent('gym-1', memberCaller)).rejects.toMatchObject({ code: 'DELOAD_WEEK_NOT_FOUND' });
+    await expect(useCase.unmark('gym-1', '2026-11-30', memberCaller)).rejects.toMatchObject({ code: 'DELOAD_WEEK_NOT_FOUND' });
   });
 
   it('rejects a token for another gym', async () => {
-    await expect(useCase.mark('gym-2', DeloadWeekChoice.CURRENT, memberCaller)).rejects.toMatchObject({
+    await expect(useCase.mark('gym-2', '2026-11-30', memberCaller)).rejects.toMatchObject({
       code: 'GYM_ACCESS_DENIED',
     });
+  });
+
+  it('refuses a week other than this week or last week, so a stale screen cannot mark the wrong one', async () => {
+    await expect(useCase.mark('gym-1', '2026-11-16', memberCaller)).rejects.toMatchObject({ code: 'DELOAD_WEEK_NOT_ALLOWED' });
+    await expect(useCase.unmark('gym-1', '2026-11-23', memberCaller)).rejects.toMatchObject({ code: 'DELOAD_WEEK_NOT_ALLOWED' });
+    expect(mockRepo.addDeloadWeekIfAllowed).not.toHaveBeenCalled();
+    expect(mockRepo.removeDeloadWeek).not.toHaveBeenCalled();
+  });
+
+  it('can mark this week when the last deload is 4 weeks back, with no next date to show', async () => {
+    mockRepo.listDeloadWeeks.mockResolvedValue(['2026-11-02']);
+
+    const result = await useCase.list('gym-1', memberCaller);
+
+    expect(result).toMatchObject({ canMarkCurrent: true, nextAvailableWeek: null });
   });
 });

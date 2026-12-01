@@ -944,12 +944,14 @@ localTime, durationMinutes }] }], deloadWeeks }`. `today` is the gym's date; `lo
 time (progressive overload). `sessionList` is the day's sessions, oldest first, so the app can list a day without
 knowing the gym's timezone.
 
-#### GET /gyms/:gymId/deload-weeks · POST /gyms/:gymId/deload-weeks · DELETE /gyms/:gymId/deload-weeks/current
+#### GET /gyms/:gymId/deload-weeks · POST /gyms/:gymId/deload-weeks · DELETE /gyms/:gymId/deload-weeks/:weekStart
 Deload weeks: planned lighter weeks (Monday–Sunday, gym timezone) that pause the progressive-overload streak.
-Members only, always the caller's own. `GET` → `{ currentWeek, previousWeek, weeks, canMarkCurrent, canMarkPrevious }`
-(Mondays as YYYY-MM-DD). `POST { "week": "CURRENT" | "PREVIOUS" }` marks this week or last week; at most one in any 4
-weeks (`422 DELOAD_LIMIT_REACHED`). `DELETE …/current` unmarks this week only (`404 DELOAD_WEEK_NOT_FOUND`). Both
-return the same shape as `GET`. Marking re-checks badges.
+Members only, always the caller's own. `GET` → `{ currentWeek, previousWeek, weeks, canMarkCurrent, canMarkPrevious,
+nextAvailableWeek, windowWeeks }` (Mondays as YYYY-MM-DD; `nextAvailableWeek` is the first Monday that can be marked
+when the window blocks this week, else null). `POST { "weekStart": "YYYY-MM-DD" }` marks that week, which must be this
+week or last week (`422 DELOAD_WEEK_NOT_ALLOWED`); at most one in any `windowWeeks` (4) weeks (`422
+DELOAD_LIMIT_REACHED`). `DELETE …/:weekStart` unmarks this week only (`422 DELOAD_WEEK_NOT_ALLOWED` for another week,
+`404 DELOAD_WEEK_NOT_FOUND`). Both return the `GET` shape, after re-checking badges.
 
 #### GET /gyms/:gymId/workout-sessions/last-sets?exerciseIds=a,b
 What the caller did last time for each exercise (up to 30 ids), to pre-fill reps and weight:
@@ -1590,7 +1592,10 @@ Response `200`: `{ earnedCount, totalCount, categories: [{ category, equipped, b
 Each badge has:
 - `key` (`catalog:<id>`, `milestone:<id>` or `custom:<id>`);
 - `category`, `name`, `description`, `icon`, `color`;
-- `tier` (BRONZE / SILVER / GOLD for ladder rungs and cycle wins);
+- `tier` (BRONZE / SILVER / GOLD for ladder rungs, cycle wins and tiered catalog badges such as nutrition and
+  overload);
+- `criteriaType` (catalog badges: the `BadgeCriteriaType` rule, e.g. `NUTRITION_MONTHS`, `OVERLOAD_WEEKS`; null
+  otherwise);
 - `exercise` (for ladders and milestones);
 - `earned` (`{ memberBadgeId, awardedAt, expiresAt, expired, isEquipped, seenAt }`, or `null` when locked);
 - `timesEarned`;

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { NotFoundError, ValidationError } from '../../../../common/errors';
-import { BadgeCriteriaType, DeloadWeekChoice } from '../../../../common/enums';
+import { BadgeCriteriaType } from '../../../../common/enums';
 import { addDays, localDate, mondayOf } from '../../../../common/time/local-date';
 import { WorkoutsRepository } from '../../infrastructure/persistence/workouts.repository';
 import { BadgesService } from '../../../badges/badges.service';
@@ -35,33 +35,40 @@ export class DeloadWeeksUseCase {
     return this.view(await this.context(gymId, caller));
   }
 
-  async mark(gymId: string, choice: DeloadWeekChoice, caller: AuthenticatedUser) {
+  async mark(gymId: string, weekStart: string, caller: AuthenticatedUser) {
     const ctx = await this.context(gymId, caller);
-    const monday = choice === DeloadWeekChoice.CURRENT ? ctx.currentWeek : ctx.previousWeek;
+    if (weekStart !== ctx.currentWeek && weekStart !== ctx.previousWeek) {
+      throw new ValidationError('You can mark this week or last week as a deload week', 'DELOAD_WEEK_NOT_ALLOWED');
+    }
     // Checked and written under a per-member lock, so two quick taps can't both pass the window check.
     const marked = await this.repo.addDeloadWeekIfAllowed(
       ctx.gymId,
       ctx.memberId,
-      monday,
-      { from: addDays(monday, -7 * (DELOAD_WINDOW_WEEKS - 1)), to: addDays(monday, 7 * (DELOAD_WINDOW_WEEKS - 1)) },
-      (nearby) => deloadAllowed(monday, nearby),
+      weekStart,
+      { from: addDays(weekStart, -7 * (DELOAD_WINDOW_WEEKS - 1)), to: addDays(weekStart, 7 * (DELOAD_WINDOW_WEEKS - 1)) },
+      (nearby) => deloadAllowed(weekStart, nearby),
     );
     if (!marked) {
-      this.logger.warn(`Deload week refused, limit: gym=${ctx.gymId} member=${ctx.memberId} week=${monday}`);
+      this.logger.warn(`Deload week refused, limit: gym=${ctx.gymId} member=${ctx.memberId} week=${weekStart}`);
       throw new ValidationError(`You can take one deload week every ${DELOAD_WINDOW_WEEKS} weeks`, 'DELOAD_LIMIT_REACHED');
     }
-    this.logger.log(`Deload week marked: gym=${ctx.gymId} member=${ctx.memberId} week=${monday}`);
-    // A deload can extend a paused overload streak; fire-and-forget, as after a workout.
-    void this.badges.checkAuto(ctx.memberId, ctx.gymId, [BadgeCriteriaType.OVERLOAD_WEEKS]);
+    this.logger.log(`Deload week marked: gym=${ctx.gymId} member=${ctx.memberId} week=${weekStart}`);
+    // Awaited (unlike after a workout) so the response's badges are current: a deload can extend a paused streak.
+    // checkAuto logs and swallows its own errors.
+    await this.badges.checkAuto(ctx.memberId, ctx.gymId, [BadgeCriteriaType.OVERLOAD_WEEKS]);
     return this.view(ctx);
   }
 
-  async unmarkCurrent(gymId: string, caller: AuthenticatedUser) {
+  /** Unmarks `weekStart`, which must be this week (last week's streak result is settled). */
+  async unmark(gymId: string, weekStart: string, caller: AuthenticatedUser) {
     const ctx = await this.context(gymId, caller);
-    if (!(await this.repo.removeDeloadWeek(ctx.memberId, ctx.currentWeek))) {
+    if (weekStart !== ctx.currentWeek) {
+      throw new ValidationError('Only this week can be unmarked', 'DELOAD_WEEK_NOT_ALLOWED');
+    }
+    if (!(await this.repo.removeDeloadWeek(ctx.memberId, weekStart))) {
       throw new NotFoundError('This week is not a deload week', 'DELOAD_WEEK_NOT_FOUND');
     }
-    this.logger.log(`Deload week removed: gym=${ctx.gymId} member=${ctx.memberId} week=${ctx.currentWeek}`);
+    this.logger.log(`Deload week removed: gym=${ctx.gymId} member=${ctx.memberId} week=${weekStart}`);
     return this.view(ctx);
   }
 
@@ -71,12 +78,18 @@ export class DeloadWeeksUseCase {
       addDays(ctx.currentWeek, -7 * LIST_WEEKS),
       addDays(ctx.currentWeek, 7 * DELOAD_WINDOW_WEEKS),
     );
+    const canMarkCurrent = !weeks.includes(ctx.currentWeek) && deloadAllowed(ctx.currentWeek, weeks);
+    const latest = weeks.filter((w) => w <= ctx.currentWeek).at(-1);
     return {
       currentWeek: ctx.currentWeek,
       previousWeek: ctx.previousWeek,
       weeks,
-      canMarkCurrent: !weeks.includes(ctx.currentWeek) && deloadAllowed(ctx.currentWeek, weeks),
+      canMarkCurrent,
       canMarkPrevious: !weeks.includes(ctx.previousWeek) && deloadAllowed(ctx.previousWeek, weeks),
+      // When this week can't be marked because of the window: the first Monday that can. Null otherwise.
+      nextAvailableWeek:
+        !canMarkCurrent && latest && latest !== ctx.currentWeek ? addDays(latest, 7 * DELOAD_WINDOW_WEEKS) : null,
+      windowWeeks: DELOAD_WINDOW_WEEKS,
     };
   }
 

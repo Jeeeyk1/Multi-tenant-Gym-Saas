@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import {
   keepPreviousData,
   queryOptions,
@@ -10,9 +10,11 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { workoutService } from '../services/workout.service';
 import { RoutineErrorCode, SessionErrorCode } from '../constants/enums';
+import { badgesKeys } from './badges';
 import { isUuid } from '../lib/client-id';
 import type { ApiErrorFields } from '../services/api';
 import type {
+  DeloadWeeks,
   LastSets,
   LogWorkoutSessionInput,
   LoggedWorkoutSession,
@@ -34,6 +36,7 @@ export const workoutKeys = {
   summary: (gymId: string | undefined) => [...workoutKeys.all, 'summary', gymId] as const,
   routines: (gymId: string | undefined) => [...workoutKeys.all, 'routines', gymId] as const,
   allCalendars: () => [...workoutKeys.all, 'calendar'] as const,
+  deloadWeeks: (gymId: string | undefined) => [...workoutKeys.all, 'deload-weeks', gymId] as const,
   calendar: (gymId: string | undefined, month: string) => [...workoutKeys.allCalendars(), { gymId, month }] as const,
   allLastSets: () => [...workoutKeys.all, 'last-sets'] as const,
   lastSets: (gymId: string | undefined, exerciseIds: string[]) =>
@@ -109,6 +112,78 @@ export function useLogWorkoutSession() {
       // Every cached month: a session can be saved late, after its month has passed.
       queryClient.invalidateQueries({ queryKey: workoutKeys.allCalendars() });
     },
+  });
+}
+
+export function useDeloadWeeks() {
+  const { user } = useAuth();
+  const gymId = user?.gymId;
+  return useQuery({
+    queryKey: workoutKeys.deloadWeeks(gymId),
+    queryFn: () => workoutService.getDeloadWeeks(gymId!),
+    enabled: Boolean(gymId),
+  });
+}
+
+/**
+ * After marking or unmarking: the new state, the calendar's bands, and the badges that depend on the overload
+ * streak (the collection and the member's own; the API awards before it responds).
+ */
+function useDeloadWeeksUpdated(gymId: string | undefined) {
+  const queryClient = useQueryClient();
+  return {
+    saved: (view: DeloadWeeks) => {
+      queryClient.setQueryData(workoutKeys.deloadWeeks(gymId), view);
+      queryClient.invalidateQueries({ queryKey: workoutKeys.allCalendars() });
+      queryClient.invalidateQueries({ queryKey: badgesKeys.collections() });
+      queryClient.invalidateQueries({ queryKey: badgesKeys.mine(gymId) });
+    },
+    // A failure usually means the screen was stale (another device, the week rolled over): show the real state.
+    failed: () => queryClient.invalidateQueries({ queryKey: workoutKeys.deloadWeeks(gymId) }),
+  };
+}
+
+/** Marks a week (its Monday: the view's currentWeek or previousWeek) as a deload week. */
+export function useMarkDeloadWeek() {
+  const { user } = useAuth();
+  const gymId = user?.gymId;
+  const { saved, failed } = useDeloadWeeksUpdated(gymId);
+  return useMutation<DeloadWeeks, Error & ApiErrorFields, string>({
+    mutationFn: (weekStart) => {
+      if (!gymId) throw new Error('Not authenticated');
+      return workoutService.markDeloadWeek(gymId, weekStart);
+    },
+    onSuccess: saved,
+    onError: failed,
+  });
+}
+
+/**
+ * Unmarks this week. Safe to call twice (the card's Undo and the toast's): it does nothing while a request is
+ * running, or when the cached state no longer has the week.
+ */
+export function useUnmarkDeloadWeek() {
+  const { user } = useAuth();
+  const gymId = user?.gymId;
+  const queryClient = useQueryClient();
+  const { saved, failed } = useDeloadWeeksUpdated(gymId);
+  const inFlight = useRef(false);
+  return useMutation<DeloadWeeks | null, Error & ApiErrorFields, string>({
+    mutationFn: async (weekStart) => {
+      if (!gymId) throw new Error('Not authenticated');
+      const cached = queryClient.getQueryData<DeloadWeeks>(workoutKeys.deloadWeeks(gymId));
+      if (inFlight.current || (cached && !cached.weeks.includes(weekStart))) return null;
+      inFlight.current = true;
+      try {
+        return await workoutService.unmarkDeloadWeek(gymId, weekStart);
+      } finally {
+        inFlight.current = false;
+      }
+    },
+    onSuccess: (view) => {
+      if (view) saved(view);
+    },
+    onError: failed,
   });
 }
 

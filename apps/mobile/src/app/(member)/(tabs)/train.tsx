@@ -9,11 +9,12 @@ import { useTheme } from '../../../context/ThemeContext';
 import { AppLoader } from '../../../components/AppLoader';
 import { Button, PressableScale, Skeleton } from '../../../components/ui';
 import { RoutineCard } from '../../../components/workout/RoutineCard';
+import { DeloadWeekCard } from '../../../components/workout/DeloadWeekCard';
 import { StartWorkoutSheet } from '../../../components/workout/StartWorkoutSheet';
 import { useStartWorkout } from '../../../components/workout/useStartWorkout';
 import { useActiveWorkoutSummary } from '../../../context/ActiveWorkoutContext';
 import { useWorkout } from '../../../context/WorkoutContext';
-import { useWorkoutRoutines, useWorkoutSessions, useWorkoutSummary } from '../../../hooks/workouts';
+import { useDeloadWeeks, useWorkoutRoutines, useWorkoutSessions, useWorkoutSummary } from '../../../hooks/workouts';
 import { countDayStreak } from '../../../lib/day-streak';
 import { SPACING, RADIUS, FONT } from '../../../constants/theme';
 import { workoutTypeMeta, DEFAULT_WORKOUT_ICON, DEFAULT_WORKOUT_COLOR } from '../../../constants/workout-types';
@@ -51,8 +52,10 @@ export default function TrainScreen() {
   const sessions: WorkoutSession[] = sessionsQ.data?.pages[0]?.data ?? [];
   const isLoading = sessionsQ.isLoading;
   // No refetch on focus: logging a session invalidates these, and they refetch when stale anyway.
+  // Same query as DeloadWeekCard's, so a pull refreshes the card too.
+  const deloadQ = useDeloadWeeks();
   const { refreshing, onRefresh } = usePullToRefresh(() =>
-    Promise.all([sessionsQ.refetch(), summaryQ.refetch(), routinesQ.refetch()]),
+    Promise.all([sessionsQ.refetch(), summaryQ.refetch(), routinesQ.refetch(), deloadQ.refetch()]),
   );
 
   const weekStart = startOfWeek();
@@ -372,6 +375,8 @@ export default function TrainScreen() {
           ))}
         </View>
       )}
+
+      <DeloadWeekCard />
 
       <View style={s.sectionHeader}>
         <Text style={s.sectionTitle}>Recent sessions</Text>

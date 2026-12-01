@@ -1,5 +1,6 @@
 import { api } from './api';
 import type {
+  DeloadWeeks,
   LastSets,
   LogWorkoutSessionInput,
   LoggedWorkoutSession,
@@ -26,6 +27,16 @@ export const workoutService = {
 
   getSession: (gymId: string, sessionId: string) =>
     api.get<WorkoutSessionDetail>(`/gyms/${gymId}/workout-sessions/${sessionId}`),
+
+  getDeloadWeeks: (gymId: string) => api.get<DeloadWeeks>(`/gyms/${gymId}/deload-weeks`),
+
+  /** Marks this week or last week, by its Monday (YYYY-MM-DD). One deload week in any `windowWeeks`. */
+  markDeloadWeek: (gymId: string, weekStart: string) =>
+    api.post<DeloadWeeks>(`/gyms/${gymId}/deload-weeks`, { weekStart }),
+
+  /** Unmarks a week by its Monday; only this week can be unmarked. */
+  unmarkDeloadWeek: (gymId: string, weekStart: string) =>
+    api.delete<DeloadWeeks>(`/gyms/${gymId}/deload-weeks/${weekStart}`),
 
   /** The member's training days in a month (YYYY-MM, gym timezone). */
   getCalendar: (gymId: string, month: string) =>

@@ -8,7 +8,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useBadgeCollection } from '../../hooks/badges';
 import { BadgeMedal } from '../../components/badges/BadgeMedal';
 import { BadgeDetailSheet } from '../../components/badges/BadgeDetailSheet';
-import { CATEGORY_HINT, CATEGORY_LABEL } from '../../components/badges/badge-labels';
+import { CATEGORY_HINT, CATEGORY_LABEL, progressLabel } from '../../components/badges/badge-labels';
 import { Notice, TextButton } from '../../components/onboarding/controls';
 import { formatApiError } from '../../lib/format-error';
 import type { CollectionBadge } from '../../types';
@@ -23,7 +23,7 @@ function BadgeCell({ badge, onPress }: { badge: CollectionBadge; onPress: () => 
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${badge.name}, ${earned ? (earned.isEquipped ? 'equipped' : 'earned') : 'locked'}${
-        !earned && badge.progress ? `, ${badge.progress.current} of ${badge.progress.target} ${badge.progress.unit}` : ''
+        !earned && badge.progress ? `, ${progressLabel(badge.progress)}` : ''
       }`}
       style={({ pressed }) => [styles.cell, pressed && { opacity: 0.8 }]}
     >

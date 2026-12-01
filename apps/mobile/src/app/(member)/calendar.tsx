@@ -58,6 +58,7 @@ export default function CalendarScreen() {
 
   const nutritionDays = useMemo(() => nutritionQ.data?.days ?? [], [nutritionQ.data]);
   const workoutDays = useMemo(() => workoutQ.data?.days ?? [], [workoutQ.data]);
+  const deloadMondays = useMemo(() => new Set(workoutQ.data?.deloadWeeks ?? []), [workoutQ.data]);
   const marks = useMemo(
     () => (tab === 'nutrition' ? nutritionMarks(nutritionDays) : workoutMarks(workoutDays)),
     [tab, nutritionDays, workoutDays],
@@ -150,7 +151,13 @@ export default function CalendarScreen() {
             />
           ) : (
             <Animated.View key={`${tab}-${month}`} entering={FadeIn.duration(180)}>
-              <MonthGrid month={month} today={today} marks={marks} onPressDay={openDay} />
+              <MonthGrid
+                month={month}
+                today={today}
+                marks={marks}
+                onPressDay={openDay}
+                bandedWeeks={tab === 'workouts' ? { mondays: deloadMondays, label: 'deload week' } : undefined}
+              />
             </Animated.View>
           )}
         </View>
@@ -159,7 +166,7 @@ export default function CalendarScreen() {
           tab === 'nutrition' ? (
             <NutritionFooter days={nutritionDays} styles={styles} />
           ) : (
-            <WorkoutFooter days={workoutDays} styles={styles} />
+            <WorkoutFooter days={workoutDays} hasDeload={deloadMondays.size > 0} styles={styles} />
           )
         ) : null}
       </ScrollView>
@@ -214,7 +221,16 @@ function NutritionFooter({ days, styles }: { days: Parameters<typeof nutritionSu
   );
 }
 
-function WorkoutFooter({ days, styles }: { days: Parameters<typeof workoutSummary>[0]; styles: Styles }) {
+function WorkoutFooter({
+  days,
+  hasDeload,
+  styles,
+}: {
+  days: Parameters<typeof workoutSummary>[0];
+  /** The shown month has a deload week, so its band gets a legend entry. */
+  hasDeload: boolean;
+  styles: Styles;
+}) {
   const { theme } = useTheme();
   const C = theme.colors;
   const { sessions, minutes } = workoutSummary(days);
@@ -225,8 +241,13 @@ function WorkoutFooter({ days, styles }: { days: Parameters<typeof workoutSummar
           ? 'No workouts this month'
           : `${sessions} ${sessions === 1 ? 'workout' : 'workouts'} · ${minutes} min`}
       </Text>
-      <View style={styles.legend} accessible accessibilityLabel="Legend: trained, beat last time">
+      <View
+        style={styles.legend}
+        accessible
+        accessibilityLabel={`Legend: trained, ${hasDeload ? 'deload week, ' : ''}beat last time`}
+      >
         <Swatch color={theme.primaryMuted} label="Trained" styles={styles} />
+        {hasDeload ? <Swatch color={C.surfaceAlt} border={C.border} label="Deload week" styles={styles} /> : null}
         <View style={styles.legendItem}>
           <Ionicons name="trending-up" size={14} color={C.success} />
           <Text variant="caption" style={{ color: C.textSecondary }}>

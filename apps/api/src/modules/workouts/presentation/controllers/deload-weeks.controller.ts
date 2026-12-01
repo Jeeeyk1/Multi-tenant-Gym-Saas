@@ -16,15 +16,16 @@ export class DeloadWeeksController {
     return this.deloads.list(gymId, caller);
   }
 
-  /** POST { week: CURRENT | PREVIOUS } — mark this week or last week. */
+  /** POST { weekStart } — mark this week or last week (by its Monday). */
   @Post()
   mark(@Param('gymId') gymId: string, @Body() dto: MarkDeloadWeekDto, @CurrentUser() caller: AuthenticatedUser) {
-    return this.deloads.mark(gymId, dto.week, caller);
+    return this.deloads.mark(gymId, dto.weekStart, caller);
   }
 
-  /** DELETE .../deload-weeks/current — unmark this week. */
-  @Delete('current')
-  unmarkCurrent(@Param('gymId') gymId: string, @CurrentUser() caller: AuthenticatedUser) {
-    return this.deloads.unmarkCurrent(gymId, caller);
+  /** DELETE .../deload-weeks/:weekStart — unmark this week (by its Monday). */
+  @Delete(':weekStart')
+  unmark(@Param('gymId') gymId: string, @Param('weekStart') weekStart: string, @CurrentUser() caller: AuthenticatedUser) {
+    // Compared with this week's Monday; anything else is refused, so no other validation is needed.
+    return this.deloads.unmark(gymId, weekStart, caller);
   }
 }

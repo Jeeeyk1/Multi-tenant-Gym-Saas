@@ -7,7 +7,7 @@ import { Notice, PrimaryButton, TextButton } from '../onboarding/controls';
 import { formatApiError } from '../../lib/format-error';
 import type { CollectionBadge } from '../../types';
 import { BadgeMedal } from './BadgeMedal';
-import { CATEGORY_LABEL, RARITY_LABEL, TIER_LABEL } from './badge-labels';
+import { CATEGORY_LABEL, RARITY_LABEL, TIER_LABEL, badgeRuleHint, progressLabel } from './badge-labels';
 import { Sheet } from '../ui';
 
 function formatDate(iso: string): string {
@@ -44,6 +44,11 @@ export function BadgeDetailSheet({ badge, onClose }: { badge: CollectionBadge | 
                 {badge.description}
               </Text>
             ) : null}
+            {badgeRuleHint(badge) ? (
+              <Text variant="caption" style={{ color: C.textMuted, textAlign: 'center' }}>
+                {badgeRuleHint(badge)}
+              </Text>
+            ) : null}
           </View>
 
           {!earned && badge.progress && (
@@ -53,7 +58,7 @@ export function BadgeDetailSheet({ badge, onClose }: { badge: CollectionBadge | 
                   Your progress
                 </Text>
                 <Text variant="label" style={{ color: C.text, fontFamily: 'Inter_600SemiBold' }}>
-                  {badge.progress.current} / {badge.progress.target} {badge.progress.unit}
+                  {progressLabel(badge.progress)}
                 </Text>
               </View>
               <View style={{ height: 8, borderRadius: 4, backgroundColor: C.border, overflow: 'hidden' }}>

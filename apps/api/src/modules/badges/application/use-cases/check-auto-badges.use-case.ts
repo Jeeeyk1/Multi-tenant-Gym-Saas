@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { BadgeCriteriaType } from '../../../../common/enums';
 import { BadgesRepository } from '../../infrastructure/persistence/badges.repository';
 import { isCatalogBadgeEarned, type BadgeStats } from '../../domain/badge-stats';
 import { loadBadgeStats } from '../badge-stats-loader';
@@ -26,17 +27,29 @@ export class CheckAutoBadgesUseCase {
     private readonly nutrition: NutritionHistory,
   ) {}
 
-  async execute(memberId: string, gymId: string): Promise<void> {
+  /**
+   * `onlyCriteria` limits the check to badges a change can affect (a meal: nutrition; a deload: overload), so a meal
+   * doesn't reload the member's whole check-in and session history. Omit it to check everything.
+   */
+  async execute(memberId: string, gymId: string, onlyCriteria?: BadgeCriteriaType[]): Promise<void> {
     try {
       const [catalog, owned] = await Promise.all([
         this.repo.getEnabledBadgeCatalog(gymId),
         this.repo.listOwnedCatalogBadgeIds(memberId),
       ]);
       // Most check-ins earn nothing new; skip loading activity stats when nothing is left to earn.
-      const pending = catalog.filter((b) => !owned.has(b.id));
+      const pending = catalog.filter(
+        (b) => !owned.has(b.id) && (!onlyCriteria || onlyCriteria.includes(b.criteriaType as BadgeCriteriaType)),
+      );
       if (pending.length === 0) return;
       const criteria = new Set(pending.map((b) => b.criteriaType));
       const stats = await loadBadgeStats(this.repo, this.nutrition, memberId, gymId, new Date(), criteria);
+      if (criteria.has(BadgeCriteriaType.NUTRITION_MONTHS) || criteria.has(BadgeCriteriaType.OVERLOAD_WEEKS)) {
+        // The streaks are the badges members ask about; log what was computed so a missing badge can be traced.
+        this.logger.debug(
+          `badge streaks gym=${gymId} member=${memberId} nutritionMonths=${stats.nutritionMonths} overloadWeeks=${stats.overloadWeeks}`,
+        );
+      }
       await this.awardFromStats(memberId, gymId, pending, stats);
     } catch (err) {
       this.logger.error(`checkAutoBadges failed gym=${gymId} member=${memberId}`, err instanceof Error ? err.stack : String(err));

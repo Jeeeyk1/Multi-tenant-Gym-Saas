@@ -17,3 +17,15 @@ export function localDate(instant: Date, timeZone: string): string {
     day: '2-digit',
   }).format(instant);
 }
+
+const DAY_MS = 86_400_000;
+
+/** `date` (YYYY-MM-DD) plus `days` calendar days. */
+export function addDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** The Monday of the week `date` (YYYY-MM-DD) falls in. Weeks run Monday to Sunday. */
+export function mondayOf(date: string): string {
+  return addDays(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
+}

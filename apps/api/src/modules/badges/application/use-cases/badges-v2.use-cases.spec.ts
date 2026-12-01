@@ -114,6 +114,22 @@ describe('CheckAutoBadgesUseCase', () => {
     expect(repo.getOverloadWeekResults).not.toHaveBeenCalled();
   });
 
+  it('checks only the badges a change can affect, without loading unrelated history', async () => {
+    quietStats();
+    repo.getEnabledBadgeCatalog.mockResolvedValue([
+      { id: 'b5', key: 'SESSIONS_5', name: 'Getting Started', category: 'CONSISTENCY', criteriaType: BadgeCriteriaType.SESSION_COUNT, criteriaValue: 5, isAutoAwarded: true },
+      { id: 'n1', key: 'NUTRITION_BRONZE', name: 'On Target', category: 'CONSISTENCY', criteriaType: BadgeCriteriaType.NUTRITION_MONTHS, criteriaValue: 1, isAutoAwarded: true },
+    ] as never);
+    repo.listOwnedCatalogBadgeIds.mockResolvedValue(new Set());
+
+    await new CheckAutoBadgesUseCase(repo, notifier, nutrition).execute('member-1', 'gym-1', [BadgeCriteriaType.NUTRITION_MONTHS]);
+
+    expect(nutrition.onTargetDaysSince).toHaveBeenCalled();
+    expect(repo.getSessionCount).not.toHaveBeenCalled();
+    expect(repo.getCheckinTimestamps).not.toHaveBeenCalled();
+    expect(repo.awardCatalogBadge).not.toHaveBeenCalled(); // no on-target days yet
+  });
+
   it('awards the overload Bronze badge for a week where every trained muscle group improved', async () => {
     quietStats();
     const lastMonday = new Date(Date.now() - 7 * 86_400_000);

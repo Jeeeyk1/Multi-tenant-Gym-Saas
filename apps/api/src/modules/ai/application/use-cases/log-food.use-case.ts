@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { BadgesService } from '../../../badges/badges.service';
+import { BadgeCriteriaType } from '../../../../common/enums';
 import { AiRepository } from '../../infrastructure/persistence/ai.repository';
 import { NotFoundError, ValidationError } from '../../../../common/errors';
 import { localDate } from '../../../../common/time/local-date';
@@ -42,7 +43,7 @@ export class LogFoodUseCase {
     });
     if (loggedAt) this.logger.log(`Meal backdated: log=${log.id} gym=${gymId} member=${memberId} date=${dto.date}`);
     // Meals feed the nutrition badges; fire-and-forget, as after a workout.
-    void this.badges.checkAuto(memberId, gymId);
+    void this.badges.checkAuto(memberId, gymId, [BadgeCriteriaType.NUTRITION_MONTHS]);
     return log;
   }
 }

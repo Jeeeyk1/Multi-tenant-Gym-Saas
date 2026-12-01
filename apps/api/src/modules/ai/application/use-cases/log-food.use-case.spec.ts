@@ -28,6 +28,7 @@ describe('LogFoodUseCase', () => {
     await useCase.execute('member-1', 'gym-1', { description: 'Eggs', date: '2026-12-01' });
 
     expect(mockRepo.middayOf).not.toHaveBeenCalled();
+    expect(mockBadges.checkAuto).toHaveBeenCalledWith('member-1', 'gym-1', ['NUTRITION_MONTHS']);
     expect(mockRepo.createFoodLog.mock.calls.map((c) => c[1].loggedAt)).toEqual([undefined, undefined]);
   });
 

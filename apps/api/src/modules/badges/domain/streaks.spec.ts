@@ -1,15 +1,16 @@
-import { addDays, nutritionMonthStreak, overloadWeekStreak, weekStart, type WeekMuscleResult } from './streaks';
+import { addDays, mondayOf } from '../../../common/time/local-date';
+import { nutritionMonthStreak, overloadWeekStreak, type WeekMuscleResult } from './streaks';
 
 /** Monday to Friday (5 on-target days) of the week starting `monday`. */
 function weekdays(monday: string): string[] {
   return [0, 1, 2, 3, 4].map((i) => addDays(monday, i));
 }
 
-describe('weekStart', () => {
+describe('mondayOf', () => {
   it('returns the Monday of the week', () => {
-    expect(weekStart('2026-12-02')).toBe('2026-11-30'); // Wednesday
-    expect(weekStart('2026-11-30')).toBe('2026-11-30'); // Monday
-    expect(weekStart('2026-12-06')).toBe('2026-11-30'); // Sunday
+    expect(mondayOf('2026-12-02')).toBe('2026-11-30'); // Wednesday
+    expect(mondayOf('2026-11-30')).toBe('2026-11-30'); // Monday
+    expect(mondayOf('2026-12-06')).toBe('2026-11-30'); // Sunday
   });
 });
 

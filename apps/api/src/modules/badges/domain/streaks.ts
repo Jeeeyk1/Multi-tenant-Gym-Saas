@@ -5,7 +5,7 @@
  * A week or month still in progress never breaks a streak: it counts once it qualifies, otherwise it's skipped.
  */
 
-const DAY_MS = 86_400_000;
+import { addDays, mondayOf } from '../../../common/time/local-date';
 
 /** A nutrition week counts with at least this many on-target days. */
 export const ON_TARGET_DAYS_PER_WEEK = 5;
@@ -17,19 +17,6 @@ export const CONSISTENT_MONTH_SHARE = 0.75;
  */
 export const NUTRITION_LOOKBACK_MONTHS = 7;
 export const OVERLOAD_LOOKBACK_WEEKS = 16;
-
-const toUtc = (date: string) => Date.parse(`${date}T00:00:00Z`);
-const fromUtc = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-
-export function addDays(date: string, days: number): string {
-  return fromUtc(toUtc(date) + days * DAY_MS);
-}
-
-/** The Monday of the week `date` falls in. */
-export function weekStart(date: string): string {
-  const weekday = (new Date(toUtc(date)).getUTCDay() + 6) % 7; // Monday = 0
-  return addDays(date, -weekday);
-}
 
 function monthOf(date: string): string {
   return date.slice(0, 7);
@@ -43,7 +30,7 @@ export function previousMonth(month: string): string {
 /** Mondays of the weeks that start in `month`. */
 function weeksStartingIn(month: string): string[] {
   const first = `${month}-01`;
-  let monday = weekStart(first);
+  let monday = mondayOf(first);
   if (monday < first) monday = addDays(monday, 7);
   const weeks: string[] = [];
   for (; monthOf(monday) === month; monday = addDays(monday, 7)) weeks.push(monday);
@@ -90,18 +77,23 @@ export interface WeekMuscleResult {
  */
 export function overloadWeekStreak(results: WeekMuscleResult[], deloadWeeks: string[], today: string): number {
   const byWeek = new Map<string, WeekMuscleResult[]>();
-  for (const r of results) byWeek.set(r.weekStart, [...(byWeek.get(r.weekStart) ?? []), r]);
+  for (const r of results) {
+    const week = byWeek.get(r.weekStart);
+    if (week) week.push(r);
+    else byWeek.set(r.weekStart, [r]);
+  }
   const deloads = new Set(deloadWeeks);
-  const earliest = [...byWeek.keys(), ...deloadWeeks].reduce((min, w) => (w < min ? w : min), weekStart(today));
+  const current = mondayOf(today);
+  const earliest = [...byWeek.keys(), ...deloadWeeks].reduce((min, w) => (w < min ? w : min), current);
 
   let streak = 0;
-  for (let monday = weekStart(today); monday >= earliest; monday = addDays(monday, -7)) {
-    const isCurrent = monday === weekStart(today);
-    const groups = (byWeek.get(monday) ?? []).filter((g) => g.comparable);
-    const trainedOnlyNewExercises = (byWeek.get(monday)?.length ?? 0) > 0 && groups.length === 0;
-    if (deloads.has(monday) || trainedOnlyNewExercises) continue;
-    if (groups.length > 0 && groups.every((g) => g.improved)) streak++;
-    else if (!isCurrent) break;
+  for (let monday = current; monday >= earliest; monday = addDays(monday, -7)) {
+    const trained = byWeek.get(monday) ?? [];
+    const comparable = trained.filter((g) => g.comparable);
+    const onlyNewExercises = trained.length > 0 && comparable.length === 0;
+    if (deloads.has(monday) || onlyNewExercises) continue;
+    if (comparable.length > 0 && comparable.every((g) => g.improved)) streak++;
+    else if (monday !== current) break;
   }
   return streak;
 }

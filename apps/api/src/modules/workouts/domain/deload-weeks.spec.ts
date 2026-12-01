@@ -1,4 +1,5 @@
-import { deloadAllowed, mondayOf } from './deload-weeks';
+import { mondayOf } from '../../../common/time/local-date';
+import { deloadAllowed } from './deload-weeks';
 
 describe('deload weeks', () => {
   it('finds the Monday of a week', () => {

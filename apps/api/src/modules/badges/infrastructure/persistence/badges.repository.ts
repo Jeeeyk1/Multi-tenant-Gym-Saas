@@ -27,7 +27,7 @@ export interface EquippedBadgeView {
   description: string | null;
   icon: string;
   color: string;
-  /** GOLD / SILVER / BRONZE for cycle wins and ladder rungs. */
+  /** GOLD / SILVER / BRONZE for cycle wins, ladder rungs and tiered catalog badges. */
   tier: string | null;
   /** Cycle wins only (the leaderboard placing); null for ladder rungs. */
   rank: string | null;
@@ -35,7 +35,7 @@ export interface EquippedBadgeView {
 }
 
 const BADGE_DEFINITION_SELECT = {
-  badgeCatalog: { select: { name: true, description: true, icon: true, color: true } },
+  badgeCatalog: { select: { name: true, description: true, icon: true, color: true, tier: true } },
   customBadge: { select: { name: true, description: true, icon: true, color: true } },
   milestoneBadge: { select: { badgeName: true, description: true, icon: true, color: true, tier: true } },
 } satisfies Prisma.MemberBadgeSelect;
@@ -50,7 +50,7 @@ function badgeDefinition(r: BadgeDefinitionRow) {
     description: r.badgeCatalog?.description ?? r.customBadge?.description ?? r.milestoneBadge?.description ?? null,
     icon: r.badgeCatalog?.icon ?? r.customBadge?.icon ?? r.milestoneBadge?.icon ?? 'ribbon',
     color: r.badgeCatalog?.color ?? r.customBadge?.color ?? r.milestoneBadge?.color ?? '#6B7280',
-    tier: r.badgeRank ?? r.milestoneBadge?.tier ?? null,
+    tier: r.badgeRank ?? r.milestoneBadge?.tier ?? r.badgeCatalog?.tier ?? null,
   };
 }
 
@@ -172,10 +172,13 @@ export class BadgesRepository {
       GROUP BY 1, 2`;
   }
 
-  /** The Mondays (YYYY-MM-DD) of the member's deload weeks on or after `since`. */
-  async getDeloadWeeks(memberId: string, since: Date): Promise<string[]> {
+  /**
+   * The Mondays (YYYY-MM-DD) of the member's deload weeks from `fromMonday` on. Read-only mirror of
+   * WorkoutsRepository.listDeloadWeeks (workouts owns the table; badges can't import workouts, which imports badges).
+   */
+  async getDeloadWeeks(memberId: string, fromMonday: string): Promise<string[]> {
     const rows = await this.prisma.memberDeloadWeek.findMany({
-      where: { memberId, weekStart: { gte: since } },
+      where: { memberId, weekStart: { gte: new Date(`${fromMonday}T00:00:00Z`) } },
       select: { weekStart: true },
     });
     return rows.map((r) => r.weekStart.toISOString().slice(0, 10));

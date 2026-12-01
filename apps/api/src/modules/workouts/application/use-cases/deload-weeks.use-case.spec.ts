@@ -8,7 +8,7 @@ const mockRepo = {
   findMemberByUserId: jest.fn(),
   findGymTimezone: jest.fn(),
   listDeloadWeeks: jest.fn(),
-  addDeloadWeek: jest.fn(),
+  addDeloadWeekIfAllowed: jest.fn(),
   removeDeloadWeek: jest.fn(),
 } as unknown as jest.Mocked<WorkoutsRepository>;
 const mockBadges = { checkAuto: jest.fn() } as unknown as jest.Mocked<BadgesService>;
@@ -16,6 +16,8 @@ const memberCaller: AuthenticatedUser = { type: 'gym', sub: 'member-user-1', gym
 
 // Wednesday Dec 2, 2026 in Manila: this week starts Nov 30, last week Nov 23.
 const NOW = new Date('2026-12-02T03:00:00Z');
+
+let nearby: string[] = [];
 
 describe('DeloadWeeksUseCase', () => {
   const useCase = new DeloadWeeksUseCase(mockRepo, mockBadges);
@@ -26,6 +28,9 @@ describe('DeloadWeeksUseCase', () => {
     mockRepo.findMemberByUserId.mockResolvedValue({ id: 'member-1', status: 'ACTIVE' });
     mockRepo.findGymTimezone.mockResolvedValue('Asia/Manila');
     mockRepo.listDeloadWeeks.mockResolvedValue([]);
+    // Behaves like the locked check-and-insert: runs the rule against `nearby` (empty unless a test sets it).
+    mockRepo.addDeloadWeekIfAllowed.mockImplementation(async (_g, _m, _monday, _window, allowed) => allowed(nearby));
+    nearby = [];
   });
 
   afterEach(() => jest.useRealTimers());
@@ -48,17 +53,23 @@ describe('DeloadWeeksUseCase', () => {
   it('marks last week and re-checks badges', async () => {
     await useCase.mark('gym-1', DeloadWeekChoice.PREVIOUS, memberCaller);
 
-    expect(mockRepo.addDeloadWeek).toHaveBeenCalledWith('gym-1', 'member-1', '2026-11-23');
-    expect(mockBadges.checkAuto).toHaveBeenCalledWith('member-1', 'gym-1');
+    expect(mockRepo.addDeloadWeekIfAllowed).toHaveBeenCalledWith(
+      'gym-1',
+      'member-1',
+      '2026-11-23',
+      { from: '2026-11-02', to: '2026-12-14' },
+      expect.any(Function),
+    );
+    expect(mockBadges.checkAuto).toHaveBeenCalledWith('member-1', 'gym-1', ['OVERLOAD_WEEKS']);
   });
 
   it('refuses a second deload within 4 weeks', async () => {
-    mockRepo.listDeloadWeeks.mockResolvedValue(['2026-11-16']);
+    nearby = ['2026-11-16'];
 
     await expect(useCase.mark('gym-1', DeloadWeekChoice.CURRENT, memberCaller)).rejects.toMatchObject({
       code: 'DELOAD_LIMIT_REACHED',
     });
-    expect(mockRepo.addDeloadWeek).not.toHaveBeenCalled();
+    expect(mockBadges.checkAuto).not.toHaveBeenCalled();
   });
 
   it('unmarks only this week', async () => {

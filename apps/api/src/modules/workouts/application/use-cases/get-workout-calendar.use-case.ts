@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { NotFoundError } from '../../../../common/errors';
-import { localDate } from '../../../../common/time/local-date';
-import { mondayOf } from '../../domain/deload-weeks';
+import { localDate, mondayOf } from '../../../../common/time/local-date';
 import { WorkoutsRepository } from '../../infrastructure/persistence/workouts.repository';
 import { resolveCallerMember } from '../caller-member';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';

@@ -1,15 +1,22 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { NotFoundError, ValidationError } from '../../../../common/errors';
-import { DeloadWeekChoice } from '../../../../common/enums';
-import { localDate } from '../../../../common/time/local-date';
+import { BadgeCriteriaType, DeloadWeekChoice } from '../../../../common/enums';
+import { addDays, localDate, mondayOf } from '../../../../common/time/local-date';
 import { WorkoutsRepository } from '../../infrastructure/persistence/workouts.repository';
 import { BadgesService } from '../../../badges/badges.service';
 import { resolveCallerMember } from '../caller-member';
-import { addDays, deloadAllowed, DELOAD_WINDOW_WEEKS, mondayOf } from '../../domain/deload-weeks';
+import { deloadAllowed, DELOAD_WINDOW_WEEKS } from '../../domain/deload-weeks';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 
 /** How far back the list goes: enough to show recent deloads and check the window for both weeks a member can mark. */
 const LIST_WEEKS = 12;
+
+interface DeloadContext {
+  gymId: string;
+  memberId: string;
+  currentWeek: string;
+  previousWeek: string;
+}
 
 /**
  * The member's deload weeks. They can mark this week or last week (in case they forgot), at most one in any
@@ -25,49 +32,59 @@ export class DeloadWeeksUseCase {
   ) {}
 
   async list(gymId: string, caller: AuthenticatedUser) {
-    const { member, currentWeek, previousWeek } = await this.context(gymId, caller);
-    const weeks = await this.repo.listDeloadWeeks(member.id, addDays(currentWeek, -7 * LIST_WEEKS), addDays(currentWeek, 7 * DELOAD_WINDOW_WEEKS));
-    return {
-      currentWeek,
-      previousWeek,
-      weeks,
-      canMarkCurrent: !weeks.includes(currentWeek) && deloadAllowed(currentWeek, weeks),
-      canMarkPrevious: !weeks.includes(previousWeek) && deloadAllowed(previousWeek, weeks),
-    };
+    return this.view(await this.context(gymId, caller));
   }
 
   async mark(gymId: string, choice: DeloadWeekChoice, caller: AuthenticatedUser) {
-    const { member, currentWeek, previousWeek } = await this.context(gymId, caller);
-    const monday = choice === DeloadWeekChoice.CURRENT ? currentWeek : previousWeek;
-    const nearby = await this.repo.listDeloadWeeks(
-      member.id,
-      addDays(monday, -7 * (DELOAD_WINDOW_WEEKS - 1)),
-      addDays(monday, 7 * (DELOAD_WINDOW_WEEKS - 1)),
+    const ctx = await this.context(gymId, caller);
+    const monday = choice === DeloadWeekChoice.CURRENT ? ctx.currentWeek : ctx.previousWeek;
+    // Checked and written under a per-member lock, so two quick taps can't both pass the window check.
+    const marked = await this.repo.addDeloadWeekIfAllowed(
+      ctx.gymId,
+      ctx.memberId,
+      monday,
+      { from: addDays(monday, -7 * (DELOAD_WINDOW_WEEKS - 1)), to: addDays(monday, 7 * (DELOAD_WINDOW_WEEKS - 1)) },
+      (nearby) => deloadAllowed(monday, nearby),
     );
-    if (!deloadAllowed(monday, nearby)) {
+    if (!marked) {
+      this.logger.warn(`Deload week refused, limit: gym=${ctx.gymId} member=${ctx.memberId} week=${monday}`);
       throw new ValidationError(`You can take one deload week every ${DELOAD_WINDOW_WEEKS} weeks`, 'DELOAD_LIMIT_REACHED');
     }
-    await this.repo.addDeloadWeek(gymId, member.id, monday);
-    this.logger.log(`Deload week marked: gym=${gymId} member=${member.id} week=${monday}`);
-    // A deload can extend a paused streak; fire-and-forget, as after a workout.
-    void this.badges.checkAuto(member.id, gymId);
-    return this.list(gymId, caller);
+    this.logger.log(`Deload week marked: gym=${ctx.gymId} member=${ctx.memberId} week=${monday}`);
+    // A deload can extend a paused overload streak; fire-and-forget, as after a workout.
+    void this.badges.checkAuto(ctx.memberId, ctx.gymId, [BadgeCriteriaType.OVERLOAD_WEEKS]);
+    return this.view(ctx);
   }
 
   async unmarkCurrent(gymId: string, caller: AuthenticatedUser) {
-    const { member, currentWeek } = await this.context(gymId, caller);
-    if (!(await this.repo.removeDeloadWeek(member.id, currentWeek))) {
+    const ctx = await this.context(gymId, caller);
+    if (!(await this.repo.removeDeloadWeek(ctx.memberId, ctx.currentWeek))) {
       throw new NotFoundError('This week is not a deload week', 'DELOAD_WEEK_NOT_FOUND');
     }
-    this.logger.log(`Deload week removed: gym=${gymId} member=${member.id} week=${currentWeek}`);
-    return this.list(gymId, caller);
+    this.logger.log(`Deload week removed: gym=${ctx.gymId} member=${ctx.memberId} week=${ctx.currentWeek}`);
+    return this.view(ctx);
   }
 
-  private async context(gymId: string, caller: AuthenticatedUser) {
+  private async view(ctx: DeloadContext) {
+    const weeks = await this.repo.listDeloadWeeks(
+      ctx.memberId,
+      addDays(ctx.currentWeek, -7 * LIST_WEEKS),
+      addDays(ctx.currentWeek, 7 * DELOAD_WINDOW_WEEKS),
+    );
+    return {
+      currentWeek: ctx.currentWeek,
+      previousWeek: ctx.previousWeek,
+      weeks,
+      canMarkCurrent: !weeks.includes(ctx.currentWeek) && deloadAllowed(ctx.currentWeek, weeks),
+      canMarkPrevious: !weeks.includes(ctx.previousWeek) && deloadAllowed(ctx.previousWeek, weeks),
+    };
+  }
+
+  private async context(gymId: string, caller: AuthenticatedUser): Promise<DeloadContext> {
     const member = await resolveCallerMember(this.repo, gymId, caller);
     const timeZone = await this.repo.findGymTimezone(gymId);
     if (!timeZone) throw new NotFoundError('Gym not found', 'GYM_NOT_FOUND');
     const currentWeek = mondayOf(localDate(new Date(), timeZone));
-    return { member, currentWeek, previousWeek: addDays(currentWeek, -7) };
+    return { gymId, memberId: member.id, currentWeek, previousWeek: addDays(currentWeek, -7) };
   }
 }

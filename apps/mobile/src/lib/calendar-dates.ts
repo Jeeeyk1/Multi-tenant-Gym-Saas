@@ -71,3 +71,10 @@ export function monthWeeks(month: string): (string | null)[][] {
 }
 
 export const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+
+/** The Monday of a monthWeeks row (nulls outside the month), from the first day in the row. */
+export function weekMonday(week: (string | null)[]): string | null {
+  const index = week.findIndex((d) => d !== null);
+  const first = index === -1 ? null : week[index];
+  return first ? shiftDate(first, -index) : null;
+}

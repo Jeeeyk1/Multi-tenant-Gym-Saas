@@ -886,4 +886,8 @@ export interface DeloadWeeks {
   weeks: string[];
   canMarkCurrent: boolean;
   canMarkPrevious: boolean;
+  /** When the window blocks this week: the first Monday that can be marked. Null otherwise. */
+  nextAvailableWeek: string | null;
+  /** One deload week in any this many weeks. */
+  windowWeeks: number;
 }

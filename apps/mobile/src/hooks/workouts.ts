@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import {
   keepPreviousData,
   queryOptions,
@@ -9,7 +9,7 @@ import {
 } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { workoutService } from '../services/workout.service';
-import { RoutineErrorCode, SessionErrorCode, type DeloadWeekChoice } from '../constants/enums';
+import { RoutineErrorCode, SessionErrorCode } from '../constants/enums';
 import { badgesKeys } from './badges';
 import { isUuid } from '../lib/client-id';
 import type { ApiErrorFields } from '../services/api';
@@ -125,36 +125,65 @@ export function useDeloadWeeks() {
   });
 }
 
-/** After marking or unmarking: the new state, then the calendar's bands and the overload badges' streaks. */
+/**
+ * After marking or unmarking: the new state, the calendar's bands, and the badges that depend on the overload
+ * streak (the collection and the member's own; the API awards before it responds).
+ */
 function useDeloadWeeksUpdated(gymId: string | undefined) {
   const queryClient = useQueryClient();
-  return (view: DeloadWeeks) => {
-    queryClient.setQueryData(workoutKeys.deloadWeeks(gymId), view);
-    queryClient.invalidateQueries({ queryKey: workoutKeys.allCalendars() });
-    queryClient.invalidateQueries({ queryKey: badgesKeys.all });
+  return {
+    saved: (view: DeloadWeeks) => {
+      queryClient.setQueryData(workoutKeys.deloadWeeks(gymId), view);
+      queryClient.invalidateQueries({ queryKey: workoutKeys.allCalendars() });
+      queryClient.invalidateQueries({ queryKey: badgesKeys.collections() });
+      queryClient.invalidateQueries({ queryKey: badgesKeys.mine(gymId) });
+    },
+    // A failure usually means the screen was stale (another device, the week rolled over): show the real state.
+    failed: () => queryClient.invalidateQueries({ queryKey: workoutKeys.deloadWeeks(gymId) }),
   };
 }
 
+/** Marks a week (its Monday: the view's currentWeek or previousWeek) as a deload week. */
 export function useMarkDeloadWeek() {
   const { user } = useAuth();
   const gymId = user?.gymId;
-  const updated = useDeloadWeeksUpdated(gymId);
-  return useMutation<DeloadWeeks, Error & ApiErrorFields, DeloadWeekChoice>({
-    mutationFn: (week) => workoutService.markDeloadWeek(gymId!, week),
-    onSuccess: updated,
+  const { saved, failed } = useDeloadWeeksUpdated(gymId);
+  return useMutation<DeloadWeeks, Error & ApiErrorFields, string>({
+    mutationFn: (weekStart) => {
+      if (!gymId) throw new Error('Not authenticated');
+      return workoutService.markDeloadWeek(gymId, weekStart);
+    },
+    onSuccess: saved,
+    onError: failed,
   });
 }
 
+/**
+ * Unmarks this week. Safe to call twice (the card's Undo and the toast's): it does nothing while a request is
+ * running, or when the cached state no longer has the week.
+ */
 export function useUnmarkDeloadWeek() {
   const { user } = useAuth();
   const gymId = user?.gymId;
   const queryClient = useQueryClient();
-  const updated = useDeloadWeeksUpdated(gymId);
-  return useMutation<DeloadWeeks, Error & ApiErrorFields, void>({
-    mutationFn: () => workoutService.unmarkCurrentDeloadWeek(gymId!),
-    onSuccess: updated,
-    // Not found means it was already unmarked elsewhere; refetch so the card matches.
-    onError: () => queryClient.invalidateQueries({ queryKey: workoutKeys.deloadWeeks(gymId) }),
+  const { saved, failed } = useDeloadWeeksUpdated(gymId);
+  const inFlight = useRef(false);
+  return useMutation<DeloadWeeks | null, Error & ApiErrorFields, string>({
+    mutationFn: async (weekStart) => {
+      if (!gymId) throw new Error('Not authenticated');
+      const cached = queryClient.getQueryData<DeloadWeeks>(workoutKeys.deloadWeeks(gymId));
+      if (inFlight.current || (cached && !cached.weeks.includes(weekStart))) return null;
+      inFlight.current = true;
+      try {
+        return await workoutService.unmarkDeloadWeek(gymId, weekStart);
+      } finally {
+        inFlight.current = false;
+      }
+    },
+    onSuccess: (view) => {
+      if (view) saved(view);
+    },
+    onError: failed,
   });
 }
 

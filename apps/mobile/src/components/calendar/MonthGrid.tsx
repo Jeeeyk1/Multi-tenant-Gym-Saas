@@ -3,9 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
-import { WEEKDAY_LABELS, dayOfMonth, monthWeeks, spokenDate } from '../../lib/calendar-dates';
+import { WEEKDAY_LABELS, dayOfMonth, monthWeeks, spokenDate, weekMonday } from '../../lib/calendar-dates';
 import type { DayMark, DayTone } from '../../lib/progress-calendar';
-import { weekMonday } from '../../lib/deload';
 import { Text } from '../Text';
 import { PressableScale, Skeleton } from '../ui';
 
@@ -33,7 +32,7 @@ export function MonthGrid({ month, today, marks, onPressDay, bandedWeeks }: Mont
         const monday = weekMonday(week);
         const banded = Boolean(bandedWeeks && monday && bandedWeeks.mondays.has(monday));
         return (
-          <View key={w} style={[styles.week, banded && [styles.band, { backgroundColor: theme.colors.border }]]}>
+          <View key={w} style={[styles.week, banded && [styles.band, { backgroundColor: theme.colors.surfaceAlt }]]}>
             {week.map((date, d) =>
               date ? (
                 <DayCell

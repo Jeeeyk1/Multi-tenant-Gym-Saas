@@ -198,17 +198,14 @@ export enum NutritionDayStatus {
   INCOMPLETE = 'INCOMPLETE',
 }
 
-// Deload weeks (apps/api/src/common/enums/deload-week.enum.ts and the deload-weeks use case)
-export enum DeloadWeekChoice {
-  CURRENT  = 'CURRENT',
-  PREVIOUS = 'PREVIOUS',
-}
-
+// Error codes the deload-weeks endpoints return (apps/api/src/modules/workouts/application/use-cases/deload-weeks.use-case.ts)
 export enum DeloadErrorCode {
   /** One deload week in any 4. */
-  DELOAD_LIMIT_REACHED  = 'DELOAD_LIMIT_REACHED',
-  /** Unmarking, but this week isn't a deload week. */
-  DELOAD_WEEK_NOT_FOUND = 'DELOAD_WEEK_NOT_FOUND',
+  DELOAD_LIMIT_REACHED    = 'DELOAD_LIMIT_REACHED',
+  /** Unmarking, but the week isn't a deload week. */
+  DELOAD_WEEK_NOT_FOUND   = 'DELOAD_WEEK_NOT_FOUND',
+  /** Marking a week other than this or last week, or unmarking one other than this week (the screen was stale). */
+  DELOAD_WEEK_NOT_ALLOWED = 'DELOAD_WEEK_NOT_ALLOWED',
 }
 
 // Badge rules the app explains (apps/api/src/common/enums/badge-criteria-type.enum.ts). A subset: other values

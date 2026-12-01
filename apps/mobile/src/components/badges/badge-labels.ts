@@ -49,7 +49,8 @@ export function memberBadgeView(b: MemberBadge) {
 
 // Keyed by string: criteriaType can be a rule the app doesn't list, which simply has no line.
 const RULE_HINT = new Map<string, string>([
-  [BadgeCriteriaType.NUTRITION_MONTHS, 'A month counts when you hit your targets on 5 or more days in most of its weeks.'],
+  // Matches the API (badges/domain/streaks.ts): at least 75% of the month's weeks with 5+ on-target days.
+  [BadgeCriteriaType.NUTRITION_MONTHS, 'A month counts when at least 3 of every 4 of its weeks have 5 or more on-target days.'],
   [
     BadgeCriteriaType.OVERLOAD_WEEKS,
     'A week counts when every muscle group you trained beat last time. Deload weeks pause your streak.',

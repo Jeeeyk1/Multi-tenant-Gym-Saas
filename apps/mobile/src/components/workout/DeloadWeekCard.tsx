@@ -2,7 +2,6 @@ import React, { useMemo } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
-import { DeloadWeekChoice } from '../../constants/enums';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { useDeloadWeeks, useMarkDeloadWeek, useUnmarkDeloadWeek } from '../../hooks/workouts';
 import { deloadCard, deloadErrorMessage } from '../../lib/deload';
@@ -25,20 +24,25 @@ export function DeloadWeekCard() {
   const busy = mark.isPending || unmark.isPending;
 
   if (!deloadQ.data) return null;
-  const card = deloadCard(deloadQ.data);
+  const view = deloadQ.data;
+  const card = deloadCard(view);
 
-  const undo = () =>
-    unmark.mutate(undefined, {
-      onSuccess: () => toast.show('Deload week removed'),
+  // Idempotent: the hook skips the request if this week is no longer marked or a request is running, so the
+  // card's Undo and the toast's can't both fire.
+  const undo = (weekStart: string) =>
+    unmark.mutate(weekStart, {
+      onSuccess: (result) => {
+        if (result) toast.show('Deload week removed');
+      },
       onError: (err) => toast.show(deloadErrorMessage(err, "Couldn't change your deload week."), { tone: 'error' }),
     });
 
-  const markWeek = (choice: DeloadWeekChoice) =>
-    mark.mutate(choice, {
+  const markWeek = (weekStart: string) =>
+    mark.mutate(weekStart, {
       onSuccess: () => {
         haptic.success();
-        if (choice === DeloadWeekChoice.CURRENT) {
-          toast.show('This week is a deload week', { action: { label: 'Undo', onPress: undo } });
+        if (weekStart === view.currentWeek) {
+          toast.show('This week is a deload week', { action: { label: 'Undo', onPress: () => undo(weekStart) } });
         } else {
           toast.show('Last week is marked as a deload week');
         }
@@ -47,14 +51,14 @@ export function DeloadWeekCard() {
     });
 
   // Last week can't be unmarked afterwards, so it asks first.
-  const onAction = (choice: DeloadWeekChoice) => {
-    if (choice === DeloadWeekChoice.CURRENT) {
-      markWeek(choice);
+  const onAction = (weekStart: string) => {
+    if (weekStart === view.currentWeek) {
+      markWeek(weekStart);
       return;
     }
     Alert.alert('Mark last week as a deload week?', "Only this week's deload can be undone later.", [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Mark it', onPress: () => markWeek(choice) },
+      { text: 'Mark it', onPress: () => markWeek(weekStart) },
     ]);
   };
 
@@ -75,7 +79,7 @@ export function DeloadWeekCard() {
             label="Undo"
             variant="ghost"
             size="compact"
-            onPress={undo}
+            onPress={() => undo(card.weekStart)}
             disabled={busy}
             status={unmark.isPending ? 'loading' : 'idle'}
             accessibilityHint="Removes this week's deload"
@@ -86,13 +90,13 @@ export function DeloadWeekCard() {
         <View style={styles.actions}>
           {card.actions.map((action) => (
             <Button
-              key={action.choice}
+              key={action.weekStart}
               label={action.label}
               variant="secondary"
               size="compact"
-              onPress={() => onAction(action.choice)}
+              onPress={() => onAction(action.weekStart)}
               disabled={busy}
-              status={mark.isPending && mark.variables === action.choice ? 'loading' : 'idle'}
+              status={mark.isPending && mark.variables === action.weekStart ? 'loading' : 'idle'}
               style={styles.action}
             />
           ))}

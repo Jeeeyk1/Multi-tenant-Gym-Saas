@@ -39,4 +39,3 @@ export { LibraryExerciseCategory, LibraryExerciseLevel } from './library-exercis
 export { LibraryMuscle } from './library-muscle.enum';
 export { OverloadResult, OverloadKind } from './progressive-overload.enum';
 export { NutritionDayStatus } from './nutrition-day-status.enum';
-export { DeloadWeekChoice } from './deload-week.enum';

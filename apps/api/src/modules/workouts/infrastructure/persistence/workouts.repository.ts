@@ -277,6 +277,33 @@ export class WorkoutsRepository {
       ORDER BY 1`;
   }
 
+  // --- Deload weeks -----------------------------------------------------------------------
+
+  /** Mondays (YYYY-MM-DD) of the member's deload weeks from `from` to `to`, inclusive. */
+  async listDeloadWeeks(memberId: string, from: string, to: string): Promise<string[]> {
+    const rows = await this.prisma.memberDeloadWeek.findMany({
+      where: { memberId, weekStart: { gte: new Date(`${from}T00:00:00Z`), lte: new Date(`${to}T00:00:00Z`) } },
+      orderBy: { weekStart: 'asc' },
+      select: { weekStart: true },
+    });
+    return rows.map((r) => r.weekStart.toISOString().slice(0, 10));
+  }
+
+  /** Idempotent: marking a week twice keeps one row. */
+  async addDeloadWeek(gymId: string, memberId: string, monday: string): Promise<void> {
+    await this.prisma.memberDeloadWeek.createMany({
+      data: [{ gymId, memberId, weekStart: new Date(`${monday}T00:00:00Z`) }],
+      skipDuplicates: true,
+    });
+  }
+
+  async removeDeloadWeek(memberId: string, monday: string): Promise<boolean> {
+    const { count } = await this.prisma.memberDeloadWeek.deleteMany({
+      where: { memberId, weekStart: new Date(`${monday}T00:00:00Z`) },
+    });
+    return count > 0;
+  }
+
   // --- Routines ---------------------------------------------------------------------------
 
   listRoutines(memberId: string): Promise<RoutineRow[]> {

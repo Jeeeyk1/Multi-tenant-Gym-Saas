@@ -4,6 +4,7 @@ import { VisionProviderModule } from '../../common/adapters/ai/vision-provider.m
 import { StorageModule } from '../../common/adapters/storage/storage.module';
 import { AiRepository } from './infrastructure/persistence/ai.repository';
 import { ExerciseLibraryModule } from '../exercise-library/exercise-library.module';
+import { BadgesModule } from '../badges/badges.module';
 import { WorkoutSuggestionUseCase } from './application/use-cases/workout-suggestion.use-case';
 import { SwapWorkoutExerciseUseCase } from './application/use-cases/swap-workout-exercise.use-case';
 import { MealSuggestionUseCase } from './application/use-cases/meal-suggestion.use-case';
@@ -22,7 +23,7 @@ import { AiController } from './presentation/controllers/ai.controller';
 import { AiUsageModule } from '../ai-usage/ai-usage.module';
 
 @Module({
-  imports: [AiProviderModule, VisionProviderModule, StorageModule, AiUsageModule, ExerciseLibraryModule],
+  imports: [AiProviderModule, VisionProviderModule, StorageModule, AiUsageModule, ExerciseLibraryModule, BadgesModule],
   controllers: [AiController],
   providers: [
     AiRepository,

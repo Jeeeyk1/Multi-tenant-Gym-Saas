@@ -1,16 +1,18 @@
 import { LogFoodUseCase } from './log-food.use-case';
 import type { AiRepository } from '../../infrastructure/persistence/ai.repository';
+import type { BadgesService } from '../../../badges/badges.service';
 
 const mockRepo = {
   findMemberGymTimezone: jest.fn(),
   createFoodLog: jest.fn(),
   middayOf: jest.fn(),
 } as unknown as jest.Mocked<AiRepository>;
+const mockBadges = { checkAuto: jest.fn() } as unknown as jest.Mocked<BadgesService>;
 
 const NOW = new Date('2026-12-01T03:00:00Z'); // 11:00 on Dec 1 in Manila
 
 describe('LogFoodUseCase', () => {
-  const useCase = new LogFoodUseCase(mockRepo);
+  const useCase = new LogFoodUseCase(mockRepo, mockBadges);
 
   beforeEach(() => {
     jest.resetAllMocks();

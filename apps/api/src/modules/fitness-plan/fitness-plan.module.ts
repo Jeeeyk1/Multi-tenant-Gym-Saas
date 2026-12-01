@@ -7,6 +7,7 @@ import { GetDailyNutritionUseCase } from './application/use-cases/get-daily-nutr
 import { GetNutritionCalendarUseCase } from './application/use-cases/get-nutrition-calendar.use-case';
 import { RecordWeighInUseCase } from './application/use-cases/record-weigh-in.use-case';
 import { FitnessPlanController } from './presentation/controllers/fitness-plan.controller';
+import { NutritionHistory } from './application/nutrition-history';
 
 @Module({
   controllers: [FitnessPlanController],
@@ -18,6 +19,8 @@ import { FitnessPlanController } from './presentation/controllers/fitness-plan.c
     GetDailyNutritionUseCase,
     GetNutritionCalendarUseCase,
     RecordWeighInUseCase,
+    NutritionHistory,
   ],
+  exports: [NutritionHistory],
 })
 export class FitnessPlanModule {}

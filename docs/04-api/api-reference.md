@@ -939,9 +939,17 @@ saved overload result (see POST above), or null for sessions saved before progre
 #### GET /gyms/:gymId/workout-sessions/calendar?month=YYYY-MM
 The caller's training days in a month (gym timezone), for the progress calendar:
 `{ month, today, days: [{ date, sessions, minutes, improvedExercises, sessionList: [{ id, workoutType, startedAt,
-localTime, durationMinutes }] }] }`. `today` is the gym's date; `localTime` is HH:MM in the gym's timezone. Days without a session are left out. `improvedExercises` counts exercises that beat last
+localTime, durationMinutes }] }], deloadWeeks }`. `today` is the gym's date; `localTime` is HH:MM in the gym's timezone;
+`deloadWeeks` are the Mondays of deload weeks overlapping the month. Days without a session are left out. `improvedExercises` counts exercises that beat last
 time (progressive overload). `sessionList` is the day's sessions, oldest first, so the app can list a day without
 knowing the gym's timezone.
+
+#### GET /gyms/:gymId/deload-weeks · POST /gyms/:gymId/deload-weeks · DELETE /gyms/:gymId/deload-weeks/current
+Deload weeks: planned lighter weeks (Monday–Sunday, gym timezone) that pause the progressive-overload streak.
+Members only, always the caller's own. `GET` → `{ currentWeek, previousWeek, weeks, canMarkCurrent, canMarkPrevious }`
+(Mondays as YYYY-MM-DD). `POST { "week": "CURRENT" | "PREVIOUS" }` marks this week or last week; at most one in any 4
+weeks (`422 DELOAD_LIMIT_REACHED`). `DELETE …/current` unmarks this week only (`404 DELOAD_WEEK_NOT_FOUND`). Both
+return the same shape as `GET`. Marking re-checks badges.
 
 #### GET /gyms/:gymId/workout-sessions/last-sets?exerciseIds=a,b
 What the caller did last time for each exercise (up to 30 ids), to pre-fill reps and weight:

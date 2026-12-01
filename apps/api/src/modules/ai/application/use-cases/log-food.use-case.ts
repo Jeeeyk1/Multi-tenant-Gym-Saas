@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { BadgesService } from '../../../badges/badges.service';
 import { AiRepository } from '../../infrastructure/persistence/ai.repository';
 import { NotFoundError, ValidationError } from '../../../../common/errors';
 import { localDate } from '../../../../common/time/local-date';
@@ -9,7 +10,10 @@ import type { LogFoodDto } from '../../presentation/dto/log-food.dto';
 export class LogFoodUseCase {
   private readonly logger = new Logger(LogFoodUseCase.name);
 
-  constructor(private readonly aiRepository: AiRepository) {}
+  constructor(
+    private readonly aiRepository: AiRepository,
+    private readonly badges: BadgesService,
+  ) {}
 
   /** Logs a meal now, or on an earlier day (`dto.date`, gym timezone) within the edit window. */
   async execute(memberId: string, gymId: string, dto: LogFoodDto) {
@@ -37,6 +41,8 @@ export class LogFoodUseCase {
       loggedAt,
     });
     if (loggedAt) this.logger.log(`Meal backdated: log=${log.id} gym=${gymId} member=${memberId} date=${dto.date}`);
+    // Meals feed the nutrition badges; fire-and-forget, as after a workout.
+    void this.badges.checkAuto(memberId, gymId);
     return log;
   }
 }

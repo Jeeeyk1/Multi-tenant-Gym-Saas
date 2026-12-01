@@ -185,12 +185,31 @@ export class FitnessPlanRepository {
    * Calories and protein eaten per local day (YYYY-MM-DD in `timeZone`) of `month`; days without meals are absent.
    * `estimatedEntries` counts meals with a calorie estimate (a meal logged without one adds nothing to kcal).
    */
-  sumFoodLogsByDay(
-    memberId: string,
-    month: string,
-    timeZone: string,
-  ): Promise<{ date: string; entries: number; estimatedEntries: number; kcal: number; proteinG: number }[]> {
+  sumFoodLogsByDay(memberId: string, month: string, timeZone: string): Promise<FoodDayRow[]> {
     const { start, end } = localMonthBoundsSql(month, timeZone);
+    return this.sumFoodLogsBetween(memberId, start, end, timeZone);
+  }
+
+  /** As sumFoodLogsByDay, from the start of `month` up to now. */
+  sumFoodLogsByDaySince(memberId: string, month: string, timeZone: string): Promise<FoodDayRow[]> {
+    return this.sumFoodLogsBetween(memberId, localMonthBoundsSql(month, timeZone).start, Prisma.sql`NOW()`, timeZone);
+  }
+
+  /**
+   * The plans that can apply to `month`, oldest first: the one active when the month starts, plus any saved during
+   * it. The targets on a day are the latest of these saved by then.
+   */
+  listPlanTargetsForMonth(memberId: string, month: string, timeZone: string): Promise<PlanTargetRow[]> {
+    const { start, end } = localMonthBoundsSql(month, timeZone);
+    return this.listPlanTargetsBetween(memberId, start, end);
+  }
+
+  /** As listPlanTargetsForMonth, from the start of `month` up to now. */
+  listPlanTargetsSince(memberId: string, month: string, timeZone: string): Promise<PlanTargetRow[]> {
+    return this.listPlanTargetsBetween(memberId, localMonthBoundsSql(month, timeZone).start, Prisma.sql`NOW()`);
+  }
+
+  private sumFoodLogsBetween(memberId: string, start: Prisma.Sql, end: Prisma.Sql, timeZone: string): Promise<FoodDayRow[]> {
     return this.prisma.$queryRaw`
       SELECT to_char(logged_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS "date",
              COUNT(*)::int                                            AS "entries",
@@ -203,16 +222,7 @@ export class FitnessPlanRepository {
       ORDER BY 1`;
   }
 
-  /**
-   * The plans that can apply to `month`, oldest first: the one active when the month starts, plus any saved during
-   * it. The targets on a day are the latest of these saved by then.
-   */
-  listPlanTargetsForMonth(
-    memberId: string,
-    month: string,
-    timeZone: string,
-  ): Promise<{ createdAt: Date; targetKcal: number; proteinG: number }[]> {
-    const { start, end } = localMonthBoundsSql(month, timeZone);
+  private listPlanTargetsBetween(memberId: string, start: Prisma.Sql, end: Prisma.Sql): Promise<PlanTargetRow[]> {
     return this.prisma.$queryRaw`
       SELECT created_at AS "createdAt", target_kcal AS "targetKcal", protein_g AS "proteinG"
       FROM member_fitness_plans
@@ -224,4 +234,18 @@ export class FitnessPlanRepository {
         )
       ORDER BY created_at`;
   }
+}
+
+export interface FoodDayRow {
+  date: string;
+  entries: number;
+  estimatedEntries: number;
+  kcal: number;
+  proteinG: number;
+}
+
+export interface PlanTargetRow {
+  createdAt: Date;
+  targetKcal: number;
+  proteinG: number;
 }

@@ -7,9 +7,11 @@ import {
   BadgeRank,
   LeaderboardCycleStatus,
   MemberStatus,
+  OverloadResult,
   PrSubmissionStatus,
 } from '../../../../common/enums';
 import type { LadderTier, LadderWeights } from '../../domain/lift-ladder';
+import type { WeekMuscleResult } from '../../domain/streaks';
 import type { MembershipHistory } from '../../domain/badge-stats';
 import { badgeKey } from '../../domain/badge-rarity';
 
@@ -153,6 +155,30 @@ export class BadgesRepository {
       },
     });
     return m ? { joinedAt: m.joinedAt, expiryDate: m.expiryDate, renewals: m.renewals } : null;
+  }
+
+  /**
+   * Per week (Monday, gym timezone) and muscle group since `since`: whether any exercise beat last time and whether
+   * any had something to compare with. Feeds the overload streak (domain/streaks.ts).
+   */
+  getOverloadWeekResults(memberId: string, timeZone: string, since: Date): Promise<WeekMuscleResult[]> {
+    return this.prisma.$queryRaw`
+      SELECT to_char(date_trunc('week', performed_at AT TIME ZONE ${timeZone}), 'YYYY-MM-DD') AS "weekStart",
+             muscle_group                                                                  AS "muscleGroup",
+             bool_or(result = ${OverloadResult.IMPROVED})                                   AS "improved",
+             bool_or(result <> ${OverloadResult.BASELINE})                                  AS "comparable"
+      FROM workout_exercise_results
+      WHERE member_id = ${memberId}::uuid AND muscle_group IS NOT NULL AND performed_at >= ${since}
+      GROUP BY 1, 2`;
+  }
+
+  /** The Mondays (YYYY-MM-DD) of the member's deload weeks on or after `since`. */
+  async getDeloadWeeks(memberId: string, since: Date): Promise<string[]> {
+    const rows = await this.prisma.memberDeloadWeek.findMany({
+      where: { memberId, weekStart: { gte: since } },
+      select: { weekStart: true },
+    });
+    return rows.map((r) => r.weekStart.toISOString().slice(0, 10));
   }
 
   async getGymTimezone(gymId: string): Promise<string> {

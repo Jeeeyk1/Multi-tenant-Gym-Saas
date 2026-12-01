@@ -120,6 +120,8 @@ describe('catalog badge progress', () => {
     weeklyConsistent: 3,
     activeMonths: 5,
     joinPosition: 12,
+    nutritionMonths: 2,
+    overloadWeeks: 5,
   };
 
   it('reports progress toward a target, capped at the target', () => {

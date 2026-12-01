@@ -3,6 +3,7 @@ import { BadgesRepository } from '../../infrastructure/persistence/badges.reposi
 import { isCatalogBadgeEarned, type BadgeStats } from '../../domain/badge-stats';
 import { loadBadgeStats } from '../badge-stats-loader';
 import { BadgeNotifier } from '../badge-notifier';
+import { NutritionHistory } from '../../../fitness-plan/application/nutrition-history';
 
 type AutoBadge = {
   id: string;
@@ -14,7 +15,7 @@ type AutoBadge = {
   isAutoAwarded: boolean;
 };
 
-/** Awards any auto badges the member now qualifies for. Runs after check-ins and workouts. */
+/** Awards any auto badges the member now qualifies for. Runs after check-ins, workouts, meal changes and deloads. */
 @Injectable()
 export class CheckAutoBadgesUseCase {
   private readonly logger = new Logger(CheckAutoBadgesUseCase.name);
@@ -22,6 +23,7 @@ export class CheckAutoBadgesUseCase {
   constructor(
     private readonly repo: BadgesRepository,
     private readonly notifier: BadgeNotifier,
+    private readonly nutrition: NutritionHistory,
   ) {}
 
   async execute(memberId: string, gymId: string): Promise<void> {
@@ -33,7 +35,8 @@ export class CheckAutoBadgesUseCase {
       // Most check-ins earn nothing new; skip loading activity stats when nothing is left to earn.
       const pending = catalog.filter((b) => !owned.has(b.id));
       if (pending.length === 0) return;
-      const stats = await loadBadgeStats(this.repo, memberId, gymId, new Date());
+      const criteria = new Set(pending.map((b) => b.criteriaType));
+      const stats = await loadBadgeStats(this.repo, this.nutrition, memberId, gymId, new Date(), criteria);
       await this.awardFromStats(memberId, gymId, pending, stats);
     } catch (err) {
       this.logger.error(`checkAutoBadges failed gym=${gymId} member=${memberId}`, err instanceof Error ? err.stack : String(err));

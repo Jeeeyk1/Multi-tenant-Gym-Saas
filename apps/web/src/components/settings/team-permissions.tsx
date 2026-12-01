@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Switch } from '@gym-saas/ui';
 import { updateRoleSetting, type RoleSetting } from '@/lib/actions/role-settings';
 import { roleLabel } from '@/lib/roles';
 import { useToast } from '@/components/ui/toast-provider';
@@ -69,22 +70,7 @@ function SettingRow({ setting }: { setting: RoleSetting }) {
           {setting.description} Applies to: {roleLabel(setting.role)}.
         </p>
       </div>
-      <button
-        id={id}
-        type="button"
-        role="switch"
-        aria-checked={enabled}
-        aria-describedby={`${id}-description`}
-        disabled={pending}
-        onClick={toggle}
-        className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:opacity-60 ${
-          enabled ? 'bg-primary border-primary' : 'bg-surface border-border'
-        }`}
-      >
-        <span
-          className={`absolute top-0.5 h-5 w-5 rounded-full bg-background shadow transition ${enabled ? 'left-[22px]' : 'left-0.5'}`}
-        />
-      </button>
+      <Switch id={id} checked={enabled} onChange={toggle} describedBy={`${id}-description`} disabled={pending} />
     </li>
   );
 }

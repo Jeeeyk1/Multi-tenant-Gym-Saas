@@ -134,7 +134,7 @@ export default async function DashboardPage() {
               expiring ? (
                 expiring.expired > 0 ? (
                   <span>
-                    <span className="font-semibold text-warning">{expiring.expired} already expired</span>
+                    <span className="font-semibold text-destructive-text">{expiring.expired} already expired</span>
                   </span>
                 ) : (
                   'active memberships ending soon'

@@ -46,6 +46,16 @@ const STYLES: Record<ToastType, { dot: string; label: string }> = {
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextId = useRef(0);
+  const regionRef = useRef<HTMLDivElement>(null);
+
+  // Re-shown as a popover on each change so it sits above any open modal <dialog> in the top layer.
+  useEffect(() => {
+    const el = regionRef.current;
+    if (!el?.showPopover) return;
+    el.setAttribute('popover', 'manual');
+    if (el.matches(':popover-open')) el.hidePopover();
+    el.showPopover();
+  }, [toasts]);
 
   const remove = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
 
@@ -69,7 +79,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={value}>
       {children}
       {/* Below the header (--toast-top). Newest on top. */}
-      <div aria-live="polite" className="pointer-events-none fixed top-[var(--toast-top,4rem)] right-4 z-[300] flex flex-col-reverse items-end gap-2">
+      <div
+        ref={regionRef}
+        aria-live="polite"
+        className="pointer-events-none fixed top-[var(--toast-top,4rem)] right-4 bottom-auto left-auto z-[300] m-0 flex flex-col-reverse items-end gap-2 overflow-visible border-0 bg-transparent p-0"
+      >
         {toasts.map((t) => (
           <Toast key={t.id} toast={t} onDone={remove} />
         ))}

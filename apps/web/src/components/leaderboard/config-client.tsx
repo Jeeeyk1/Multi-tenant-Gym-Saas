@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Switch } from '@gym-saas/ui';
 import { updateLeaderboardConfig } from '@/lib/actions/leaderboard';
 import { useToast } from '@/components/ui/toast-provider';
 import type { Exercise, LeaderboardConfigItem } from '@/types/api';
@@ -137,19 +138,12 @@ export function LeaderboardConfigClient({
                     </span>
                   )}
                 </div>
-                <button
-                  onClick={() => toggle(ex.exerciseId)}
-                  className={`relative w-10 h-5 rounded-full transition-colors ${
-                    ex.isActive ? 'bg-primary' : 'bg-border'
-                  }`}
-                  aria-label={ex.isActive ? 'Disable' : 'Enable'}
-                >
-                  <span
-                    className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${
-                      ex.isActive ? 'translate-x-5' : 'translate-x-0.5'
-                    }`}
-                  />
-                </button>
+                <Switch
+                  checked={ex.isActive}
+                  onChange={() => toggle(ex.exerciseId)}
+                  label={`Show ${ex.name} on the leaderboard`}
+                  disabled={saving}
+                />
               </div>
             ))}
           </div>

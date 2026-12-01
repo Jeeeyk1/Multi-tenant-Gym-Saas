@@ -188,6 +188,8 @@ Lists with row actions are tables, not cards. Actions go in a ⋮ menu at the en
 **Status**
 - Use a Status column when every row has one, and an inline badge beside the name when it's an exception on a few
   rows. Never both for the same status.
+- Web and admin: on/off settings use `Switch` from `@gym-saas/ui`. Mobile uses React Native's `Switch` with
+  `theme.primary`.
 - Use `StatusPill`, and colour only what needs action. `success`: active. `warning`: suspended, out of hours, auto
   checkout. `danger`: expired membership. `info`: scheduled, checked in. `neutral`: normal or finished states.
 - A status word keeps one meaning and colour on every screen. Don't dim rows.

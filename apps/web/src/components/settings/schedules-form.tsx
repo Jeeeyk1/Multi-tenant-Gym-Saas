@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Switch } from '@gym-saas/ui';
 import { updateGymSchedules } from '@/lib/actions/settings';
 import { formatApiError } from '@/lib/format-error';
 import { useToast } from '@/components/ui/toast-provider';
@@ -75,20 +76,12 @@ export function SchedulesForm({ gymId, schedules: initial }: Props) {
               {DAY_NAMES[row.dayOfWeek]}
             </span>
 
-            {/* Open / Closed toggle */}
-            <button
-              type="button"
-              onClick={() => update(row.dayOfWeek, { isClosed: !row.isClosed })}
-              className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none ${
-                !row.isClosed ? 'bg-primary' : 'bg-muted'
-              }`}
-            >
-              <span
-                className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
-                  !row.isClosed ? 'translate-x-4' : 'translate-x-0'
-                }`}
-              />
-            </button>
+            <Switch
+              checked={!row.isClosed}
+              onChange={(open) => update(row.dayOfWeek, { isClosed: !open })}
+              label={`Open on ${DAY_NAMES[row.dayOfWeek]}`}
+              disabled={saving}
+            />
 
             <span className={`text-xs font-medium w-10 flex-shrink-0 ${row.isClosed ? 'text-muted-foreground' : 'text-foreground'}`}>
               {row.isClosed ? 'Closed' : 'Open'}

@@ -17,4 +17,5 @@ export { Skeleton } from './components/Skeleton';
 export { Spinner } from './components/Spinner';
 export { StatCard } from './components/StatCard';
 export { StatusPill, type StatusTone } from './components/StatusPill';
+export { Switch } from './components/Switch';
 export { ToastProvider, useToast } from './components/Toast';

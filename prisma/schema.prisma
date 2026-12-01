@@ -186,6 +186,7 @@ model Gym {
   fitnessPlans         MemberFitnessPlan[]
   workoutSessions      WorkoutSession[]
   workoutRoutines      WorkoutRoutine[]
+  deloadWeeks          MemberDeloadWeek[]
   badgeSettings        GymBadgeSetting[]
   customBadges         GymCustomBadge[]
   milestoneBadges      ExerciseMilestoneBadge[]
@@ -517,6 +518,7 @@ model GymMember {
   workoutRoutines WorkoutRoutine[]
   workoutSets     WorkoutSet[]
   workoutResults  WorkoutExerciseResult[]
+  deloadWeeks     MemberDeloadWeek[]
   memberBadges    MemberBadge[]
 
   @@unique([gymId, userId])
@@ -1025,6 +1027,20 @@ model WorkoutExerciseResult {
   @@map("workout_exercise_results")
 }
 
+model MemberDeloadWeek {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  gymId     String   @map("gym_id") @db.Uuid
+  memberId  String   @map("member_id") @db.Uuid
+  weekStart DateTime @map("week_start") @db.Date
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  gym    Gym       @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  member GymMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, weekStart], map: "member_deload_weeks_once")
+  @@map("member_deload_weeks")
+}
+
 model WorkoutRoutine {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   gymId     String   @map("gym_id") @db.Uuid
@@ -1117,6 +1133,8 @@ model BadgeCatalog {
   criteriaValue  Int?     @map("criteria_value")
   isAutoAwarded  Boolean  @default(true) @map("is_auto_awarded")
   category       String   @default("CONSISTENCY")
+  /// BRONZE / SILVER / GOLD for badges in a tiered family (0065); null otherwise.
+  tier           String?  @db.VarChar(10)
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   gymSettings    GymBadgeSetting[]

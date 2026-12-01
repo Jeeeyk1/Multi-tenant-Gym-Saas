@@ -1,5 +1,6 @@
 import { EditFoodLogUseCase } from './edit-food-log.use-case';
 import type { AiRepository } from '../../infrastructure/persistence/ai.repository';
+import type { BadgesService } from '../../../badges/badges.service';
 
 const mockRepo = {
   findMemberGymTimezone: jest.fn(),
@@ -7,11 +8,12 @@ const mockRepo = {
   updateFoodLog: jest.fn(),
   deleteFoodLog: jest.fn(),
 } as unknown as jest.Mocked<AiRepository>;
+const mockBadges = { checkAuto: jest.fn() } as unknown as jest.Mocked<BadgesService>;
 
 const NOW = new Date('2026-12-01T03:00:00Z');
 
 describe('EditFoodLogUseCase', () => {
-  const useCase = new EditFoodLogUseCase(mockRepo);
+  const useCase = new EditFoodLogUseCase(mockRepo, mockBadges);
 
   beforeEach(() => {
     jest.resetAllMocks();

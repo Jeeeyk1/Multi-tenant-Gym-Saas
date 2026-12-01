@@ -11,6 +11,7 @@ import { BadgeRarityService } from '../badge-rarity.service';
 import type { CacheService } from '../../../../common/cache/cache.service';
 import type { GymAuthUser } from '../../../../common/types/auth.types';
 import { BadgeCategory, BadgeCriteriaType, BadgeRarity } from '../../../../common/enums';
+import type { NutritionHistory } from '../../../fitness-plan/application/nutrition-history';
 
 const repo = {
   getEnabledBadgeCatalog: jest.fn(),
@@ -43,7 +44,10 @@ const repo = {
   getSessionDates: jest.fn(),
   getMembershipHistory: jest.fn(),
   getMemberJoinPosition: jest.fn(),
+  getOverloadWeekResults: jest.fn(),
+  getDeloadWeeks: jest.fn(),
 } as unknown as jest.Mocked<BadgesRepository>;
+const nutrition = { onTargetDaysSince: jest.fn() } as unknown as jest.Mocked<NutritionHistory>;
 const notifier = { notify: jest.fn() } as unknown as jest.Mocked<BadgeNotifier>;
 const ladders = { ensureDefaultLadders: jest.fn(), ensureDefaultLaddersCached: jest.fn() } as unknown as jest.Mocked<LadderService>;
 const cache = { wrap: jest.fn((_k: string, _t: number, fn: () => unknown) => fn()) } as unknown as jest.Mocked<CacheService>;
@@ -59,6 +63,9 @@ function quietStats() {
   repo.getSessionDates.mockResolvedValue([]);
   repo.getMembershipHistory.mockResolvedValue(null);
   repo.getMemberJoinPosition.mockResolvedValue(50);
+  repo.getOverloadWeekResults.mockResolvedValue([]);
+  repo.getDeloadWeeks.mockResolvedValue([]);
+  nutrition.onTargetDaysSince.mockResolvedValue([]);
 }
 
 beforeEach(() => jest.clearAllMocks());
@@ -75,7 +82,7 @@ describe('CheckAutoBadgesUseCase', () => {
     repo.listOwnedCatalogBadgeIds.mockResolvedValue(new Set(['b1']));
     repo.awardCatalogBadge.mockResolvedValue(true);
 
-    await new CheckAutoBadgesUseCase(repo, notifier).execute('member-1', 'gym-1');
+    await new CheckAutoBadgesUseCase(repo, notifier, nutrition).execute('member-1', 'gym-1');
 
     expect(repo.awardCatalogBadge).toHaveBeenCalledTimes(1);
     expect(notifier.notify).toHaveBeenCalledWith('member-1', ['Getting Started']);
@@ -89,15 +96,68 @@ describe('CheckAutoBadgesUseCase', () => {
     repo.listOwnedCatalogBadgeIds.mockResolvedValue(new Set());
     repo.awardCatalogBadge.mockResolvedValue(false);
 
-    await new CheckAutoBadgesUseCase(repo, notifier).execute('member-1', 'gym-1');
+    await new CheckAutoBadgesUseCase(repo, notifier, nutrition).execute('member-1', 'gym-1');
     expect(notifier.notify).not.toHaveBeenCalled();
+  });
+
+  it('only loads the nutrition and overload streaks when a pending badge needs them', async () => {
+    quietStats();
+    repo.getEnabledBadgeCatalog.mockResolvedValue([
+      { id: 'b5', key: 'SESSIONS_5', name: 'Getting Started', category: 'CONSISTENCY', criteriaType: BadgeCriteriaType.SESSION_COUNT, criteriaValue: 5, isAutoAwarded: true },
+    ] as never);
+    repo.listOwnedCatalogBadgeIds.mockResolvedValue(new Set());
+    repo.awardCatalogBadge.mockResolvedValue(true);
+
+    await new CheckAutoBadgesUseCase(repo, notifier, nutrition).execute('member-1', 'gym-1');
+
+    expect(nutrition.onTargetDaysSince).not.toHaveBeenCalled();
+    expect(repo.getOverloadWeekResults).not.toHaveBeenCalled();
+  });
+
+  it('checks only the badges a change can affect, without loading unrelated history', async () => {
+    quietStats();
+    repo.getEnabledBadgeCatalog.mockResolvedValue([
+      { id: 'b5', key: 'SESSIONS_5', name: 'Getting Started', category: 'CONSISTENCY', criteriaType: BadgeCriteriaType.SESSION_COUNT, criteriaValue: 5, isAutoAwarded: true },
+      { id: 'n1', key: 'NUTRITION_BRONZE', name: 'On Target', category: 'CONSISTENCY', criteriaType: BadgeCriteriaType.NUTRITION_MONTHS, criteriaValue: 1, isAutoAwarded: true },
+    ] as never);
+    repo.listOwnedCatalogBadgeIds.mockResolvedValue(new Set());
+
+    await new CheckAutoBadgesUseCase(repo, notifier, nutrition).execute('member-1', 'gym-1', [BadgeCriteriaType.NUTRITION_MONTHS]);
+
+    expect(nutrition.onTargetDaysSince).toHaveBeenCalled();
+    expect(repo.getSessionCount).not.toHaveBeenCalled();
+    expect(repo.getCheckinTimestamps).not.toHaveBeenCalled();
+    expect(repo.awardCatalogBadge).not.toHaveBeenCalled(); // no on-target days yet
+  });
+
+  it('awards the overload Bronze badge for a week where every trained muscle group improved', async () => {
+    quietStats();
+    const lastMonday = new Date(Date.now() - 7 * 86_400_000);
+    const monday = new Date(lastMonday.getTime() - ((lastMonday.getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10);
+    repo.getGymTimezone.mockResolvedValue('UTC');
+    repo.getOverloadWeekResults.mockResolvedValue([
+      { weekStart: monday, muscleGroup: 'chest', improved: true, comparable: true },
+      { weekStart: monday, muscleGroup: 'lats', improved: true, comparable: true },
+    ]);
+    repo.getEnabledBadgeCatalog.mockResolvedValue([
+      { id: 'o1', key: 'OVERLOAD_BRONZE', name: 'Level Up', category: 'STRENGTH', criteriaType: BadgeCriteriaType.OVERLOAD_WEEKS, criteriaValue: 1, isAutoAwarded: true },
+      { id: 'o4', key: 'OVERLOAD_SILVER', name: 'Momentum', category: 'STRENGTH', criteriaType: BadgeCriteriaType.OVERLOAD_WEEKS, criteriaValue: 4, isAutoAwarded: true },
+    ] as never);
+    repo.listOwnedCatalogBadgeIds.mockResolvedValue(new Set());
+    repo.awardCatalogBadge.mockResolvedValue(true);
+
+    await new CheckAutoBadgesUseCase(repo, notifier, nutrition).execute('member-1', 'gym-1');
+
+    expect(repo.awardCatalogBadge).toHaveBeenCalledTimes(1);
+    expect(notifier.notify).toHaveBeenCalledWith('member-1', ['Level Up']);
+    expect(nutrition.onTargetDaysSince).not.toHaveBeenCalled();
   });
 
   it('skips loading stats when the member already holds every auto badge', async () => {
     repo.getEnabledBadgeCatalog.mockResolvedValue([{ id: 'b1', key: 'FIRST_STEP', isAutoAwarded: true }] as never);
     repo.listOwnedCatalogBadgeIds.mockResolvedValue(new Set(['b1']));
 
-    await new CheckAutoBadgesUseCase(repo, notifier).execute('member-1', 'gym-1');
+    await new CheckAutoBadgesUseCase(repo, notifier, nutrition).execute('member-1', 'gym-1');
 
     expect(repo.getSessionCount).not.toHaveBeenCalled();
     expect(repo.awardCatalogBadge).not.toHaveBeenCalled();
@@ -201,7 +261,7 @@ describe('SaveLadderUseCase', () => {
 
 describe('GetBadgeCollectionUseCase', () => {
   const checkAuto = { awardFromStats: jest.fn() } as unknown as jest.Mocked<CheckAutoBadgesUseCase>;
-  const useCase = () => new GetBadgeCollectionUseCase(repo, ladders, new BadgeRarityService(repo, cache), checkAuto);
+  const useCase = () => new GetBadgeCollectionUseCase(repo, ladders, new BadgeRarityService(repo, cache), checkAuto, nutrition);
 
   beforeEach(() => {
     quietStats();

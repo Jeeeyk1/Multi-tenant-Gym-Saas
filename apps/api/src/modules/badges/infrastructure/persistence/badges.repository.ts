@@ -7,9 +7,11 @@ import {
   BadgeRank,
   LeaderboardCycleStatus,
   MemberStatus,
+  OverloadResult,
   PrSubmissionStatus,
 } from '../../../../common/enums';
 import type { LadderTier, LadderWeights } from '../../domain/lift-ladder';
+import type { WeekMuscleResult } from '../../domain/streaks';
 import type { MembershipHistory } from '../../domain/badge-stats';
 import { badgeKey } from '../../domain/badge-rarity';
 
@@ -25,7 +27,7 @@ export interface EquippedBadgeView {
   description: string | null;
   icon: string;
   color: string;
-  /** GOLD / SILVER / BRONZE for cycle wins and ladder rungs. */
+  /** GOLD / SILVER / BRONZE for cycle wins, ladder rungs and tiered catalog badges. */
   tier: string | null;
   /** Cycle wins only (the leaderboard placing); null for ladder rungs. */
   rank: string | null;
@@ -33,7 +35,7 @@ export interface EquippedBadgeView {
 }
 
 const BADGE_DEFINITION_SELECT = {
-  badgeCatalog: { select: { name: true, description: true, icon: true, color: true } },
+  badgeCatalog: { select: { name: true, description: true, icon: true, color: true, tier: true } },
   customBadge: { select: { name: true, description: true, icon: true, color: true } },
   milestoneBadge: { select: { badgeName: true, description: true, icon: true, color: true, tier: true } },
 } satisfies Prisma.MemberBadgeSelect;
@@ -48,7 +50,7 @@ function badgeDefinition(r: BadgeDefinitionRow) {
     description: r.badgeCatalog?.description ?? r.customBadge?.description ?? r.milestoneBadge?.description ?? null,
     icon: r.badgeCatalog?.icon ?? r.customBadge?.icon ?? r.milestoneBadge?.icon ?? 'ribbon',
     color: r.badgeCatalog?.color ?? r.customBadge?.color ?? r.milestoneBadge?.color ?? '#6B7280',
-    tier: r.badgeRank ?? r.milestoneBadge?.tier ?? null,
+    tier: r.badgeRank ?? r.milestoneBadge?.tier ?? r.badgeCatalog?.tier ?? null,
   };
 }
 
@@ -153,6 +155,33 @@ export class BadgesRepository {
       },
     });
     return m ? { joinedAt: m.joinedAt, expiryDate: m.expiryDate, renewals: m.renewals } : null;
+  }
+
+  /**
+   * Per week (Monday, gym timezone) and muscle group since `since`: whether any exercise beat last time and whether
+   * any had something to compare with. Feeds the overload streak (domain/streaks.ts).
+   */
+  getOverloadWeekResults(memberId: string, timeZone: string, since: Date): Promise<WeekMuscleResult[]> {
+    return this.prisma.$queryRaw`
+      SELECT to_char(date_trunc('week', performed_at AT TIME ZONE ${timeZone}), 'YYYY-MM-DD') AS "weekStart",
+             muscle_group                                                                  AS "muscleGroup",
+             bool_or(result = ${OverloadResult.IMPROVED})                                   AS "improved",
+             bool_or(result <> ${OverloadResult.BASELINE})                                  AS "comparable"
+      FROM workout_exercise_results
+      WHERE member_id = ${memberId}::uuid AND muscle_group IS NOT NULL AND performed_at >= ${since}
+      GROUP BY 1, 2`;
+  }
+
+  /**
+   * The Mondays (YYYY-MM-DD) of the member's deload weeks from `fromMonday` on. Read-only mirror of
+   * WorkoutsRepository.listDeloadWeeks (workouts owns the table; badges can't import workouts, which imports badges).
+   */
+  async getDeloadWeeks(memberId: string, fromMonday: string): Promise<string[]> {
+    const rows = await this.prisma.memberDeloadWeek.findMany({
+      where: { memberId, weekStart: { gte: new Date(`${fromMonday}T00:00:00Z`) } },
+      select: { weekStart: true },
+    });
+    return rows.map((r) => r.weekStart.toISOString().slice(0, 10));
   }
 
   async getGymTimezone(gymId: string): Promise<string> {

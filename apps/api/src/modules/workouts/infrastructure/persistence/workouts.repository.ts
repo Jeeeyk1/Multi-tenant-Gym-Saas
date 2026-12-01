@@ -277,6 +277,48 @@ export class WorkoutsRepository {
       ORDER BY 1`;
   }
 
+  // --- Deload weeks -----------------------------------------------------------------------
+
+  /** Mondays (YYYY-MM-DD) of the member's deload weeks from `from` to `to`, inclusive. */
+  async listDeloadWeeks(memberId: string, from: string, to: string): Promise<string[]> {
+    const rows = await this.prisma.memberDeloadWeek.findMany({
+      where: { memberId, weekStart: { gte: asDate(from), lte: asDate(to) } },
+      orderBy: { weekStart: 'asc' },
+      select: { weekStart: true },
+    });
+    return rows.map((r) => asIso(r.weekStart));
+  }
+
+  /**
+   * Adds a deload week if `allowed` accepts the member's deload weeks in `window`. Runs under a per-member advisory
+   * lock so concurrent requests can't both pass the check. Idempotent: an existing week stays one row.
+   */
+  addDeloadWeekIfAllowed(
+    gymId: string,
+    memberId: string,
+    monday: string,
+    window: { from: string; to: string },
+    allowed: (nearby: string[]) => boolean,
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`deload:${memberId}`}))`;
+      const rows = await tx.memberDeloadWeek.findMany({
+        where: { memberId, weekStart: { gte: asDate(window.from), lte: asDate(window.to) } },
+        select: { weekStart: true },
+      });
+      if (!allowed(rows.map((r) => asIso(r.weekStart)))) return false;
+      await tx.memberDeloadWeek.createMany({ data: [{ gymId, memberId, weekStart: asDate(monday) }], skipDuplicates: true });
+      return true;
+    });
+  }
+
+  async removeDeloadWeek(memberId: string, monday: string): Promise<boolean> {
+    const { count } = await this.prisma.memberDeloadWeek.deleteMany({
+      where: { memberId, weekStart: asDate(monday) },
+    });
+    return count > 0;
+  }
+
   // --- Routines ---------------------------------------------------------------------------
 
   listRoutines(memberId: string): Promise<RoutineRow[]> {
@@ -363,4 +405,13 @@ export class WorkoutsRepository {
       mostTrainedType: topType[0]?.workoutType ?? null,
     };
   }
+}
+
+/** A DATE column value from YYYY-MM-DD, and back. */
+function asDate(day: string): Date {
+  return new Date(`${day}T00:00:00Z`);
+}
+
+function asIso(day: Date): string {
+  return day.toISOString().slice(0, 10);
 }

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { BadgeCriteriaType } from '../../common/enums';
 import { CheckAutoBadgesUseCase } from './application/use-cases/check-auto-badges.use-case';
 import { CheckMilestoneBadgeUseCase } from './application/use-cases/check-milestone-badge.use-case';
 import { BadgesRepository } from './infrastructure/persistence/badges.repository';
@@ -6,7 +7,7 @@ import { LadderService } from './application/ladder.service';
 
 /**
  * Thin facade exported for cross-module injection.
- * WorkoutsModule and CheckInsModule call checkAuto.
+ * WorkoutsModule, CheckInsModule and AiModule (meals) call checkAuto.
  * LeaderboardModule calls checkMilestone after approving a PR.
  * LeaderboardModule calls ensureCycleExists and ensureDefaultLadders when activating exercises.
  */
@@ -19,8 +20,9 @@ export class BadgesService {
     private readonly ladders: LadderService,
   ) {}
 
-  checkAuto(memberId: string, gymId: string): Promise<void> {
-    return this.checkAutoUseCase.execute(memberId, gymId);
+  /** `onlyCriteria` limits the check to the badges a change can affect; omit it to check every auto badge. */
+  checkAuto(memberId: string, gymId: string, onlyCriteria?: BadgeCriteriaType[]): Promise<void> {
+    return this.checkAutoUseCase.execute(memberId, gymId, onlyCriteria);
   }
 
   checkMilestone(

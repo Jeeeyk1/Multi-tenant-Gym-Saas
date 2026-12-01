@@ -1,4 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { BadgesService } from '../../../badges/badges.service';
+import { BadgeCriteriaType } from '../../../../common/enums';
 import { AiRepository, type UpdateFoodLogData } from '../../infrastructure/persistence/ai.repository';
 import { NotFoundError, ValidationError } from '../../../../common/errors';
 import { localDate } from '../../../../common/time/local-date';
@@ -9,7 +11,10 @@ import { FOOD_LOG_EDIT_WINDOW_DAYS, isEditableFoodLogDate } from '../../domain/f
 export class EditFoodLogUseCase {
   private readonly logger = new Logger(EditFoodLogUseCase.name);
 
-  constructor(private readonly aiRepository: AiRepository) {}
+  constructor(
+    private readonly aiRepository: AiRepository,
+    private readonly badges: BadgesService,
+  ) {}
 
   /** `actorUserId` is who made the change: the member, or staff with members.edit. */
   async update(memberId: string, gymId: string, logId: string, data: UpdateFoodLogData, actorUserId: string) {
@@ -19,6 +24,7 @@ export class EditFoodLogUseCase {
     this.logger.log(
       `Meal edited: log=${logId} gym=${gymId} member=${memberId} by=${actorUserId} fields=${Object.keys(data).join(',')}`,
     );
+    void this.badges.checkAuto(memberId, gymId, [BadgeCriteriaType.NUTRITION_MONTHS]);
     return log;
   }
 
@@ -26,6 +32,7 @@ export class EditFoodLogUseCase {
     await this.findEditable(memberId, gymId, logId);
     if (!(await this.aiRepository.deleteFoodLog(logId, memberId))) throw notFound();
     this.logger.log(`Meal deleted: log=${logId} gym=${gymId} member=${memberId} by=${actorUserId}`);
+    void this.badges.checkAuto(memberId, gymId, [BadgeCriteriaType.NUTRITION_MONTHS]);
   }
 
   private async findEditable(memberId: string, gymId: string, logId: string) {

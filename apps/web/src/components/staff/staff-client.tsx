@@ -11,12 +11,6 @@ import { useToast } from '@/components/ui/toast-provider';
 import { EditRolesDialog } from './edit-roles-dialog';
 import type { StaffMember, GymRole } from '@/types/api';
 
-const ROLE_COLORS: Record<string, string> = {
-  OWNER: 'text-primary border-primary/40 bg-primary/10',
-  STAFF: 'text-success border-success/40 bg-success-bg',
-  TRAINER: 'text-warning border-warning/40 bg-warning-bg',
-};
-
 // Header and rows share one template so the columns line up.
 const COLUMNS = 'md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_2rem]';
 
@@ -149,13 +143,7 @@ function StaffRow({
       <p className="text-sm text-muted-foreground truncate">{member.user.email}</p>
       <div className="flex flex-wrap gap-1.5">
         {member.roles.map((r) => (
-          <span
-            key={r.id}
-            className={cn(
-              'text-xs font-semibold px-2 py-0.5 rounded-pill border',
-              ROLE_COLORS[r.role.name] ?? 'text-muted-foreground border-border',
-            )}
-          >
+          <span key={r.id} className="text-xs font-semibold px-2 py-0.5 rounded-pill border border-border text-foreground">
             {roleLabel(r.role.name)}
           </span>
         ))}

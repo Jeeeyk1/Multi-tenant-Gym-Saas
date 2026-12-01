@@ -4,16 +4,10 @@ import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { personOutline } from 'ionicons/icons';
-import { RowActionsMenu, StatusPill, type StatusTone } from '@gym-saas/ui';
+import { RowActionsMenu, StatusPill } from '@gym-saas/ui';
 import { cn, enumLabel } from '@/lib/utils';
+import { MEMBER_STATUS_TONE } from '@/lib/member-status';
 import type { MemberListItem } from '@/types/api';
-
-const STATUS_TONE: Record<MemberListItem['status'], StatusTone> = {
-  ACTIVE: 'success',
-  SUSPENDED: 'warning',
-  EXPIRED: 'danger',
-  DELETED: 'neutral',
-};
 
 // Header and rows share one template so the columns line up.
 const COLUMNS = 'md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem_7rem_6.5rem_2rem]';
@@ -78,7 +72,7 @@ export function MembersTable({ members }: Props) {
                 </p>
                 {/* Under the name when the row stacks. */}
                 <div className="-order-1 md:order-none">
-                  <StatusPill tone={STATUS_TONE[m.status] ?? 'neutral'}>{enumLabel(m.status)}</StatusPill>
+                  <StatusPill tone={MEMBER_STATUS_TONE[m.status] ?? 'neutral'}>{enumLabel(m.status)}</StatusPill>
                 </div>
                 <div className="flex md:justify-end">
                   <RowActionsMenu

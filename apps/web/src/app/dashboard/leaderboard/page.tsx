@@ -56,7 +56,7 @@ export default async function LeaderboardPage() {
           {pendingCount > 0 && (
             <Link
               href="/dashboard/leaderboard/pending"
-              className="flex items-center gap-2 px-4 py-2 text-sm bg-warning-bg border border-warning/30 text-warning font-semibold rounded-md hover:bg-warning/20 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+              className="flex items-center gap-2 px-4 py-2 text-sm bg-warning-bg border border-warning/30 text-warning font-semibold rounded-md hover:bg-warning-solid/20 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
             >
               <span className="w-5 h-5 rounded-full bg-warning text-warning-bg text-xs font-bold flex items-center justify-center">
                 {pendingCount}

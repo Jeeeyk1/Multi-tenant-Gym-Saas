@@ -1,4 +1,6 @@
+import type { StatusTone } from '@gym-saas/ui';
 import { cn, enumLabel } from '@/lib/utils';
+import { memberStatusTone } from '@/lib/member-status';
 
 function formatPhp(amount: number): string {
   return `₱${amount.toLocaleString('en-PH', { maximumFractionDigits: 2 })}`;
@@ -109,10 +111,12 @@ function Card({ children }: { children: React.ReactNode }) {
   );
 }
 
-const STATUS_DOT: Record<string, string> = {
-  ACTIVE: 'bg-success',
-  EXPIRED: 'bg-destructive',
-  SUSPENDED: 'bg-warning-solid',
+const TONE_DOT: Record<StatusTone, string> = {
+  success: 'bg-success',
+  warning: 'bg-warning-solid',
+  danger: 'bg-destructive',
+  info: 'bg-primary',
+  neutral: 'bg-muted',
 };
 
 function MemberListCard({ rows }: { rows: MemberRow[] }) {
@@ -126,7 +130,7 @@ function MemberListCard({ rows }: { rows: MemberRow[] }) {
               <p className="text-xs text-muted-foreground font-mono">{r.membershipNumber}</p>
             </div>
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span className={cn('w-1.5 h-1.5 rounded-full', STATUS_DOT[r.status] ?? 'bg-muted-foreground')} />
+              <span className={cn('w-1.5 h-1.5 rounded-full', TONE_DOT[memberStatusTone(r.status)])} />
               {enumLabel(r.status)}
             </span>
           </li>

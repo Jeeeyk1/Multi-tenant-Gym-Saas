@@ -35,9 +35,9 @@
 
   --success:                 160.5 87.7% 25.5%; /* #087A55 */
   --success-bg:              151.8 43.6% 92.4%; /* #E3F4EC */
-  --warning:                 15 79.1% 33.7%;    /* #9A3412 */
-  --warning-solid:           16.8 79.6% 50%;    /* #E5531A */
-  --warning-bg:              19.4 83.8% 92.7%;  /* #FCE7DD */
+  --warning:                 39.1 100% 27.1%;   /* #8A5A00 */
+  --warning-solid:           32.1 95% 39%;      /* #C26A05 */
+  --warning-bg:              48 96.5% 88.8%;    /* #FEF3C7 */
   --destructive:             4.2 74.3% 48.8%;   /* #D92D20 */
   --destructive-fg:          0 0% 100%;         /* #FFFFFF */
   --destructive-bg:          6.3 82.6% 95.5%;   /* #FDECEA */
@@ -73,9 +73,9 @@
 
   --success:                 141.9 69.2% 58%;   /* #4ADE80 */
   --success-bg:              156.8 50.8% 12%;   /* #0F2E22 */
-  --warning:                 27 96% 61%;        /* #FB923C */
-  --warning-solid:           27 96% 61%;        /* #FB923C */
-  --warning-bg:              20.5 61.1% 14.1%;  /* #3A1D0E */
+  --warning:                 43.3 96.4% 56.3%;  /* #FBBF24 */
+  --warning-solid:           43.3 96.4% 56.3%;  /* #FBBF24 */
+  --warning-bg:              39.5 67.2% 12%;    /* #33250A */
   --destructive:             0 90.6% 70.8%;     /* #F87171 */
   --destructive-fg:          210 73% 14.5%;     /* #0A2540 */
   --destructive-bg:          0 48.7% 15.3%;     /* #3A1414 */

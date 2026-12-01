@@ -190,8 +190,11 @@ Lists with row actions are tables, not cards. Actions go in a ⋮ menu at the en
   rows. Never both for the same status.
 - Web and admin: on/off settings use `Switch` from `@gym-saas/ui`. Mobile uses React Native's `Switch` with
   `theme.primary`.
-- Use `StatusPill`, and colour only what needs action. `success`: active. `warning`: suspended, out of hours, auto
-  checkout. `danger`: expired membership. `info`: scheduled, checked in. `neutral`: normal or finished states.
+- Use `StatusPill`, and colour only what needs action. Green: active. Amber: pending, suspended, out of hours, auto
+  checkout. Red: expired membership, errors. Blue: scheduled, checked in. Grey: inactive, disabled, finished.
+  Member statuses come from `MEMBER_STATUS_TONE`.
+- Fills without text (bars, dots) use `bg-warning-solid`. Text, and text on a fill, use `warning` / `warning-bg`.
+- Roles are not statuses: role pills are neutral.
 - A status word keeps one meaning and colour on every screen. Don't dim rows.
 
 ---

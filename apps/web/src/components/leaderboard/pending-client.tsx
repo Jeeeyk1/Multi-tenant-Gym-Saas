@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
+import { StatusPill } from '@gym-saas/ui';
 import { approveSubmission, rejectSubmission } from '@/lib/actions/leaderboard';
 import { useToast } from '@/components/ui/toast-provider';
 import type { PrSubmission } from '@/types/api';
@@ -70,9 +71,7 @@ function SubmissionCard({
                 {submission.member.membershipNumber}
               </p>
             </div>
-            <span className="text-xs bg-warning-bg text-warning border border-warning/20 px-2 py-0.5 rounded-pill font-semibold">
-              PENDING
-            </span>
+            <StatusPill tone="warning">Pending</StatusPill>
           </div>
 
           <div className="grid grid-cols-2 gap-x-8 gap-y-1.5 text-sm">

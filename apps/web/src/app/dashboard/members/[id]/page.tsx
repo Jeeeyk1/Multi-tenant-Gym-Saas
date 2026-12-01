@@ -3,7 +3,9 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
+import { StatusPill } from '@gym-saas/ui';
 import { cn, enumLabel } from '@/lib/utils';
+import { MEMBER_STATUS_TONE } from '@/lib/member-status';
 import { MemberActions } from '@/components/members/member-actions';
 import { AwardBadgeDialog } from '@/components/members/award-badge-dialog';
 import { BadgeMedal } from '@/components/badges/badge-medal';
@@ -12,12 +14,6 @@ import { CATEGORY_LABEL, RARITY_LABEL, TIER_LABEL } from '@/components/badges/ba
 import type { BadgeCollection, CollectionBadge, EquippedBadge, MemberDetail, RenewalRecord, MembershipPlan, GymCustomBadge } from '@/types/api';
 
 export const metadata: Metadata = { title: 'Member' };
-
-const STATUS_STYLES: Record<string, string> = {
-  ACTIVE: 'text-success border-success/40 bg-success-bg',
-  EXPIRED: 'text-destructive-text border-destructive/40 bg-destructive-bg',
-  SUSPENDED: 'text-warning border-warning/40 bg-warning-bg',
-};
 
 function getInitials(name: string): string {
   const parts = name.trim().split(' ');
@@ -88,7 +84,6 @@ export default async function MemberDetailPage({ params }: Props) {
 
   if (!member) notFound();
 
-  const statusStyle = STATUS_STYLES[member.status] ?? 'text-muted-foreground border-border';
   const equipped: EquippedBadge[] = (collection?.categories ?? []).flatMap(({ equipped: b }) =>
     b?.earned
       ? [{
@@ -125,9 +120,9 @@ export default async function MemberDetailPage({ params }: Props) {
           </div>
           <p className="text-sm text-muted-foreground font-mono mt-0.5">{member.membershipNumber}</p>
         </div>
-        <span className={cn('ml-auto text-xs font-semibold px-3 py-1 rounded-pill border', statusStyle)}>
+        <StatusPill tone={MEMBER_STATUS_TONE[member.status] ?? 'neutral'} className="ml-auto">
           {enumLabel(member.status)}
-        </span>
+        </StatusPill>
       </div>
 
       {/* Info card */}

@@ -12,16 +12,16 @@ export const metadata: Metadata = { title: 'Check-ins' };
 
 const METHOD_LABELS: Record<string, string> = {
   MANUAL_STAFF: 'Staff',
-  QR_STAFF_SCAN: 'QR Scan',
-  QR_SELF_SCAN: 'QR Self',
+  QR_STAFF_SCAN: 'QR scan',
+  QR_SELF_SCAN: 'QR self-scan',
   APP_SELF_CHECKIN: 'App',
 };
 
 // Header and rows share one template so the columns line up.
 const ACTIVE_COLUMNS =
-  'grid-cols-[2.25rem_minmax(0,1fr)_2rem] sm:grid-cols-[2.25rem_minmax(0,1fr)_5.5rem_5.5rem_4.5rem_2rem]';
+  'grid-cols-[2.25rem_minmax(0,1fr)_2rem] sm:grid-cols-[2.25rem_minmax(0,1fr)_6.5rem_5.5rem_4.5rem_2rem]';
 const HISTORY_COLUMNS =
-  'grid-cols-[2.25rem_minmax(0,1fr)_auto] sm:grid-cols-[2.25rem_minmax(0,1fr)_5.5rem_8.5rem_4.5rem_8.5rem]';
+  'grid-cols-[2.25rem_minmax(0,1fr)_auto] sm:grid-cols-[2.25rem_minmax(0,1fr)_6.5rem_8.5rem_4.5rem_8.5rem]';
 
 function getInitials(name: string): string {
   const parts = name.trim().split(' ');

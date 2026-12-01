@@ -1,18 +1,13 @@
 'use client';
 
 import { addOutline } from 'ionicons/icons';
-import { Icon, buttonClasses } from '@gym-saas/ui';
+import { Icon, StatusPill, buttonClasses } from '@gym-saas/ui';
 import { useState, useMemo } from 'react';
 import { loadMembers, checkInMember } from '@/lib/actions/checkins';
 import { useToast } from '@/components/ui/toast-provider';
 import { cn, enumLabel } from '@/lib/utils';
+import { MEMBER_STATUS_TONE } from '@/lib/member-status';
 import type { MemberListItem } from '@/types/api';
-
-const STATUS_CLASS: Record<string, string> = {
-  ACTIVE: 'text-success border-success/50',
-  EXPIRED: 'text-destructive border-destructive/50',
-  SUSPENDED: 'text-warning border-warning/50',
-};
 
 function getInitials(name: string): string {
   const parts = name.trim().split(' ');
@@ -156,7 +151,6 @@ export function CheckInDialog({ gymId }: Props) {
                 filtered.map((member) => {
                   const isChecking = checkingInId === member.id;
                   const isSuccess = successId === member.id;
-                  const statusClass = STATUS_CLASS[member.status] ?? 'text-muted-foreground';
                   return (
                     <button
                       key={member.id}
@@ -187,14 +181,9 @@ export function CheckInDialog({ gymId }: Props) {
                         ) : isSuccess ? (
                           <span className="text-xs text-success font-medium">✓ Done</span>
                         ) : (
-                          <span
-                            className={cn(
-                              'text-xs font-semibold px-2 py-0.5 rounded-pill border',
-                              statusClass,
-                            )}
-                          >
+                          <StatusPill tone={MEMBER_STATUS_TONE[member.status] ?? 'neutral'}>
                             {enumLabel(member.status)}
-                          </span>
+                          </StatusPill>
                         )}
                       </div>
                     </button>

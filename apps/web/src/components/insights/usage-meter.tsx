@@ -68,7 +68,7 @@ export function UsageMeter({ usage }: { usage: AiUsageView | null }) {
         aria-valuenow={a.pool.usedPct}
       >
         <div
-          className={cn('h-full', state === 'paused' ? 'bg-destructive' : state === 'warning' ? 'bg-warning' : 'bg-primary')}
+          className={cn('h-full', state === 'paused' ? 'bg-destructive' : state === 'warning' ? 'bg-warning-solid' : 'bg-primary')}
           style={{ width: `${a.pool.usedPct}%` }}
         />
       </div>

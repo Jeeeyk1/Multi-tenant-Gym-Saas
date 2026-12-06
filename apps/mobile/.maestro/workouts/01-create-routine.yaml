@@ -1,0 +1,57 @@
+# Build a saved workout with two exercises and check it shows on Train.
+appId: com.gymSaas.mobile
+name: 01-create-routine
+tags: [workouts, smoke]
+---
+- runFlow: ../subflows/sign-in.yaml
+- runFlow: ../subflows/delete-qa-routines.yaml
+- assertNotVisible: "QA Push day.*"
+# With no routines Train offers "Create a workout"; otherwise go through the full list.
+- runFlow:
+    when:
+      visible: "Create a workout"
+    commands:
+      - tapOn: "Create a workout"
+- runFlow:
+    when:
+      visible: "See all"
+    commands:
+      - tapOn: "See all"
+      - tapOn: "New workout"
+- extendedWaitUntil:
+    visible: "Workout name"
+    timeout: 15000
+- tapOn: "Workout name"
+- inputText: "QA Push day"
+- hideKeyboard
+- tapOn:
+    text: "Add (your first )?exercises?"
+- extendedWaitUntil:
+    visible: "Search exercises"
+    timeout: 15000
+- tapOn: "Search exercises"
+- inputText: "bench press"
+- extendedWaitUntil:
+    visible: ".*Bench Press.*"
+    timeout: 15000
+- tapOn:
+    text: ".*Bench Press.*"
+    index: 0
+- tapOn: "Clear search"
+- tapOn: "Search exercises"
+- inputText: "squat"
+- extendedWaitUntil:
+    visible: ".*Squat.*"
+    timeout: 15000
+- tapOn:
+    text: ".*Squat.*"
+    index: 0
+- hideKeyboard
+- tapOn: "Add 2 exercises"
+- assertVisible: ".*Bench Press.*"
+- assertVisible: ".*Squat.*"
+- takeScreenshot: workouts-01-builder
+- tapOn: "Save workout"
+- runFlow: ../subflows/open-train.yaml
+- assertVisible: "QA Push day.*"
+- takeScreenshot: workouts-01-saved

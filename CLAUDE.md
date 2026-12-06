@@ -358,6 +358,9 @@ A task is not complete unless all relevant items below are satisfied:
 `.claude/agents/frontend-engineer.md` is a senior front-end engineer for redesign and migration work in
 `apps/web`, `apps/admin`, `apps/landing` and `apps/mobile`. Use it for UI tasks.
 
+`.claude/agents/qa-workouts.md` runs the mobile Maestro flows for workouts, explores edge cases, and records bugs on
+the private bug board. See `docs/03-engineering/e2e-testing.md`. Other `qa-<area>` agents follow the same template.
+
 ---
 
 ## When context is unclear

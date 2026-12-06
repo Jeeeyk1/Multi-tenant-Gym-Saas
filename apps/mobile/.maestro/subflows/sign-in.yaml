@@ -1,0 +1,25 @@
+# Signs in as a member from a fresh app state. Expects EMAIL, PASSWORD and GYM_CODE.
+appId: com.gymSaas.mobile
+---
+# Tokens live in the iOS Keychain (expo-secure-store), which clearState alone leaves behind.
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible: "Join your gym"
+    timeout: 30000
+- tapOn: "e.g. DEVGYM"
+- inputText: ${GYM_CODE}
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 15000
+- tapOn: "your@email.com"
+- inputText: ${EMAIL}
+- tapOn: "••••••••"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Train"
+    timeout: 30000

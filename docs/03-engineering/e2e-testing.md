@@ -1,0 +1,63 @@
+# Mobile end-to-end testing
+
+The member app is tested end to end with [Maestro](https://maestro.mobile.dev). It drives the app on the iOS
+Simulator the way a member would: tapping, typing and checking what's on screen. QA agents run the flows and record
+the bugs they find.
+
+## Layout
+
+```
+apps/mobile/.maestro/
+  subflows/            # shared steps (sign-in, open Train, delete QA routines)
+  workouts/            # one folder per area
+    config.yaml        # flow order for the area; stops at the first failure
+```
+
+- Flows match on visible text and accessibility labels, not testIDs. A good accessibility label is also a stable test
+  selector. If a flow can't find something, fix the label in the app first.
+  - A control nested inside an element that is grouped for screen readers (for example, the Start button on a
+    routine card) isn't visible to Maestro. Reach it another way, as the flows do, or add a `testID` if there's no
+    other way. Don't break the grouping.
+- Flows within an area may depend on earlier ones. For example, `workouts/02` starts the routine that `01` saves.
+  List the order in the area's `config.yaml` (`executionOrder.flowsOrder`, with `continueOnFailure: false`). Flow
+  `name`s match their file names.
+- Flows clean up the data they create (the QA routine), so the shared fixture member never hits limits. Sessions
+  stay in history.
+- Credentials are passed with `-e` at run time and never written into flows. The repository is public.
+
+## Running
+
+Prerequisites:
+- Maestro installed (`curl -fsSL "https://get.maestro.mobile.dev" | bash`; needs Java 17+).
+- A booted simulator with a debug build of the app (`pnpm --filter @gym-saas/mobile exec expo run:ios --port 9005`).
+- The local API and database running with the dev fixtures seeded.
+
+```bash
+cd apps/mobile
+maestro test .maestro/workouts \
+  -e EMAIL=member@devgym.com -e PASSWORD=<fixture password> -e GYM_CODE=DEVGYM \
+  --test-output-dir ../../.qa-output/workouts
+```
+
+Screenshots and logs go to `.qa-output/`, which is gitignored.
+
+## QA agents
+
+Each area has an agent in `.claude/agents/qa-<area>.md`. It runs that area's flows, explores edge cases, and records
+bugs on the team's private bug board (a claude.ai artifact). The board's link is given to the agent in its prompt
+and is not stored in the repository.
+
+| Agent | Area | Status |
+|-------|------|--------|
+| `qa-workouts` | My workouts, builder, active workout, rest timer, history | flows written |
+| `qa-overload-badges` | Overload celebration, badges, deload weeks | planned |
+| `qa-nutrition-calendar` | Meal logging, progress calendar | planned |
+| `qa-auth-onboarding` | Gym code, sign-in, activation, onboarding | planned |
+| `qa-chat-community` | Chat and community | planned |
+
+New area agents copy `qa-workouts.md` and change the area, the flows folder and the exploration list.
+
+## What the simulator can't test
+
+Haptics, lock-screen notifications (the rest timer alert), HealthKit, the camera, real-device performance, and media
+on r2.dev (blocked on some office networks). Check these by hand on a phone before a release.

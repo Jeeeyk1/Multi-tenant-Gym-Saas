@@ -1,0 +1,13 @@
+# Opens the Train tab and scrolls the My workouts section into view.
+appId: com.gymSaas.mobile
+---
+- tapOn:
+    text: "Train"
+    index: 0
+- extendedWaitUntil:
+    visible: "Start workout"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "My workouts"
+    direction: DOWN
+    centerElement: true

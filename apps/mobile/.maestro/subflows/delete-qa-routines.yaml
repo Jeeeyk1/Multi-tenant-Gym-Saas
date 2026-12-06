@@ -1,0 +1,21 @@
+# Deletes every "QA Push day" routine left by earlier runs, so each run starts clean and the
+# fixture member never reaches the routine limit.
+appId: com.gymSaas.mobile
+---
+- runFlow: open-train.yaml
+- repeat:
+    while:
+      visible: "QA Push day.*"
+    commands:
+      - tapOn:
+          text: "QA Push day.*"
+          index: 0
+      - extendedWaitUntil:
+          visible: "Edit workout"
+          timeout: 15000
+      - scrollUntilVisible:
+          element: "Delete workout"
+          direction: DOWN
+      - tapOn: "Delete workout"
+      - tapOn: "Delete"
+      - runFlow: open-train.yaml

@@ -290,3 +290,7 @@ pnpm test:cov
 ```
 
 These commands run from within `apps/api/`. The root `turbo.json` will add a `test` pipeline.
+
+## Mobile end-to-end tests
+
+See [e2e-testing.md](./e2e-testing.md) for the Maestro flows and the QA agents that run them.

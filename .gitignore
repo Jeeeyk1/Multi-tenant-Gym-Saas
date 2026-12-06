@@ -47,3 +47,6 @@ coverage/
 
 # TypeScript incremental info
 *.tsbuildinfo
+
+# E2E test output (screenshots, logs)
+.qa-output/

@@ -39,10 +39,40 @@ export function Sheet({ visible, onClose, title, children }: SheetProps) {
   const lastContent = useRef({ title, children });
   if (visible) lastContent.current = { title, children };
 
+  // BottomSheetModal gets stuck (and ignores every later present()) if dismiss() runs before it has
+  // opened, and it drops a present() made while it is still closing. So `visible` is applied only once
+  // the modal reports where it is: opened (onChange) or fully closed (onDismiss).
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
+  const isOpen = useRef(false);
+  const isClosing = useRef(false);
+
   useEffect(() => {
-    if (visible) ref.current?.present();
-    else ref.current?.dismiss();
+    if (visible) {
+      if (!isOpen.current && !isClosing.current) ref.current?.present();
+    } else if (isOpen.current && !isClosing.current) {
+      isClosing.current = true;
+      ref.current?.dismiss();
+    }
   }, [visible]);
+
+  const handleChange = useCallback((index: number) => {
+    if (index < 0) return;
+    isOpen.current = true;
+    // Closed while it was still opening: close it now that it can be dismissed.
+    if (!visibleRef.current && !isClosing.current) {
+      isClosing.current = true;
+      ref.current?.dismiss();
+    }
+  }, []);
+
+  const handleDismiss = useCallback(() => {
+    const closedByUs = isClosing.current;
+    isOpen.current = false;
+    isClosing.current = false;
+    if (!closedByUs) onClose(); // dragged down, backdrop tap or Android back
+    else if (visibleRef.current) ref.current?.present(); // reopened while it was closing
+  }, [onClose]);
 
   const renderBackdrop = useCallback(
     (props: BottomSheetBackdropProps) => (
@@ -54,7 +84,8 @@ export function Sheet({ visible, onClose, title, children }: SheetProps) {
   return (
     <BottomSheetModal
       ref={ref}
-      onDismiss={onClose}
+      onChange={handleChange}
+      onDismiss={handleDismiss}
       maxDynamicContentSize={height * 0.85}
       animationConfigs={animationConfigs}
       backdropComponent={renderBackdrop}

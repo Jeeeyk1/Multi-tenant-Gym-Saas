@@ -537,6 +537,7 @@ export default function ActiveWorkoutScreen() {
               }}
               style={[styles.menuItem, { backgroundColor: C.background }]}
               accessibilityRole="button"
+              accessibilityLabel="Reorder exercises"
             >
               <Ionicons name="swap-vertical" size={20} color={theme.primary} />
               <Text style={[styles.menuText, { color: C.text }]}>Reorder exercises</Text>
@@ -549,6 +550,7 @@ export default function ActiveWorkoutScreen() {
             }}
             style={[styles.menuItem, { backgroundColor: C.background }]}
             accessibilityRole="button"
+            accessibilityLabel="Discard workout"
           >
             <Ionicons name="trash-outline" size={20} color={C.error} />
             <Text style={[styles.menuText, { color: C.error }]}>Discard workout</Text>

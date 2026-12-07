@@ -9,7 +9,11 @@ tags: [workouts]
     element: "Start workout"
     direction: UP
 - tapOn: "Start workout"
+- extendedWaitUntil:
+    visible: "Empty workout.*"
+    timeout: 5000
 - tapOn: "Empty workout.*"
+- runFlow: ../subflows/dismiss-system-prompts.yaml
 - extendedWaitUntil:
     visible: "Add your first exercise"
     timeout: 15000
@@ -17,12 +21,9 @@ tags: [workouts]
 - tapOn: "Search exercises"
 - inputText: "plank"
 - extendedWaitUntil:
-    visible: ".*Plank.*"
+    visible: "Plank, .*"
     timeout: 15000
-- tapOn:
-    text: ".*Plank.*"
-    index: 0
-- hideKeyboard
+- tapOn: "Plank, .*"
 - tapOn: "Add 1 exercise"
 # Exercises added to an empty workout start in reps mode.
 - assertVisible: "Set 1 reps"

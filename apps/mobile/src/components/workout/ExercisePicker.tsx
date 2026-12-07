@@ -1,7 +1,7 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Modal, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOutDown, useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
 import { LibraryMuscle } from '../../constants/enums';
@@ -63,6 +63,12 @@ function PickerContent({ onClose, onAdd, addedIds, remaining }: Omit<ExercisePic
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
+  // The Add button floats at the bottom; on iOS the page sheet doesn't resize for the keyboard, so lift
+  // the button above it. Android's modal window already resizes.
+  const keyboard = useAnimatedKeyboard();
+  const footerLift = useAnimatedStyle(() => ({
+    transform: [{ translateY: LIFT_FOR_KEYBOARD ? -Math.max(0, keyboard.height.value - insets.bottom) : 0 }],
+  }));
 
   const [searchText, setSearchText] = useState('');
   const [muscle, setMuscle] = useState<LibraryMuscle | null>(null);
@@ -244,27 +250,31 @@ function PickerContent({ onClose, onAdd, addedIds, remaining }: Omit<ExercisePic
 
       <View style={styles.body}>{renderBody()}</View>
 
-      {selected.length > 0 ? (
-        <Animated.View
-          entering={FadeInDown.springify().damping(18)}
-          exiting={FadeOutDown}
-          style={[styles.footer, { paddingBottom: insets.bottom + SPACING.sm }]}
-        >
-          {isFull ? (
-            <Text variant="caption" style={styles.fullNote}>
-              {`A workout can hold up to ${ROUTINE_LIMITS.maxExercises} exercises`}
-            </Text>
-          ) : null}
-          <Button
-            label={`Add ${selected.length} ${selected.length === 1 ? 'exercise' : 'exercises'}`}
-            icon="add"
-            onPress={() => onAdd(selected)}
-          />
-        </Animated.View>
-      ) : null}
+      <Animated.View style={[styles.footerDock, footerLift]} pointerEvents="box-none">
+        {selected.length > 0 ? (
+          <Animated.View
+            entering={FadeInDown.springify().damping(18)}
+            exiting={FadeOutDown}
+            style={[styles.footer, { paddingBottom: insets.bottom + SPACING.sm }]}
+          >
+            {isFull ? (
+              <Text variant="caption" style={styles.fullNote}>
+                {`A workout can hold up to ${ROUTINE_LIMITS.maxExercises} exercises`}
+              </Text>
+            ) : null}
+            <Button
+              label={`Add ${selected.length} ${selected.length === 1 ? 'exercise' : 'exercises'}`}
+              icon="add"
+              onPress={() => onAdd(selected)}
+            />
+          </Animated.View>
+        ) : null}
+      </Animated.View>
     </View>
   );
 }
+
+const LIFT_FOR_KEYBOARD = Platform.OS === 'ios';
 
 /** Room left under the list so the last row can scroll above the floating Add button. */
 const FOOTER_SPACE = SIZE.buttonMember + SPACING.xl;
@@ -412,11 +422,8 @@ function makeStyles(theme: GymTheme) {
     skeletonText: { flex: 1, gap: SPACING.sm },
     footerSpinner: { paddingVertical: SPACING.lg },
     footerError: { alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.lg },
+    footerDock: { position: 'absolute', left: 0, right: 0, bottom: 0 },
     footer: {
-      position: 'absolute',
-      left: 0,
-      right: 0,
-      bottom: 0,
       paddingHorizontal: SPACING.md,
       paddingTop: SPACING.sm,
       gap: SPACING.xs,

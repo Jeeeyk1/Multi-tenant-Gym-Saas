@@ -22,11 +22,11 @@ import { GetExpiringMembershipsUseCase } from './application/use-cases/get-expir
 import { DeleteMyAccountUseCase } from './application/use-cases/delete-my-account.use-case';
 import { MembersController } from './presentation/controllers/members.controller';
 import { StorageModule } from '../../common/adapters/storage/storage.module';
-import { ChatModule } from '../chat/chat.module';
 import { RateLimiterService } from '../../common/rate-limiter/rate-limiter.service';
 
+import { IdentityModule } from '../identity/identity.module';
 @Module({
-  imports: [StorageModule, ChatModule],
+  imports: [StorageModule, IdentityModule],
   controllers: [MembersController],
   providers: [
     MembersRepository,

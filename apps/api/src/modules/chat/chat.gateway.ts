@@ -9,7 +9,7 @@ import {
   WebSocketGateway,
   WebSocketServer,
 } from '@nestjs/websockets';
-import { JwtService } from '@nestjs/jwt';
+import { AccessTokenService } from '../../common/auth/access-token.service';
 import { Server, Socket } from 'socket.io';
 import { ChatRepository } from './infrastructure/persistence/chat.repository';
 import { ChatSafetyRepository } from './infrastructure/persistence/chat-safety.repository';
@@ -19,6 +19,9 @@ import { ReactToMessageUseCase } from './application/use-cases/react-to-message.
 import { MarkConversationReadUseCase } from './application/use-cases/mark-conversation-read.use-case';
 import type { GymAuthUser } from '../../common/types/auth.types';
 import { ChatSessionsService, conversationRoom, gymUserRoom } from './application/chat-sessions.service';
+import { openConversation } from './application/conversation-access';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // ─── Payload shapes ───────────────────────────────────────────────────────────
 
@@ -79,6 +82,9 @@ interface ReadPayload {
  *   message.deleted    { messageId, conversationId }
  *   message.reaction   { messageId, conversationId, userId, action, emoji }
  *
+ * Events (server → one person, from REST):
+ *   channel.request    { conversationId, status }           → their join request was approved or declined
+ *
  * All client→server events return an acknowledgement:
  *   success → { ok: true, ...data }
  *   failure → { error: '<ERROR_CODE>', message: '<human text>' }
@@ -92,7 +98,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   private readonly logger = new Logger(ChatGateway.name);
 
   constructor(
-    private readonly jwtService: JwtService,
+    private readonly tokens: AccessTokenService,
     private readonly repo: ChatRepository,
     private readonly sendMessageUseCase: SendMessageUseCase,
     private readonly deleteMessageUseCase: DeleteMessageUseCase,
@@ -118,7 +124,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
       const token = raw?.replace(/^Bearer\s+/i, '').trim();
       if (!token) throw new Error('No token provided');
 
-      const user = await this.jwtService.verifyAsync<GymAuthUser>(token);
+      const user = this.tokens.verifyUser(token);
       if (user.type !== 'gym') throw new Error('Org tokens cannot access chat');
 
       socket.data.user = user;
@@ -155,16 +161,16 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   ) {
     const user: GymAuthUser = socket.data.user;
     const { conversationId } = this.parse<JoinPayload>(payload);
+    if (typeof conversationId !== 'string' || !UUID.test(conversationId)) return { error: 'CONVERSATION_NOT_FOUND' };
 
-    const conversation = await this.repo.findConversation(conversationId, user.gymId);
-    if (!conversation) return { error: 'CONVERSATION_NOT_FOUND' };
-
-    const membership =
-      conversation.type === 'COMMUNITY'
-        ? await this.repo.upsertMembership(conversationId, user.sub)
-        : await this.repo.findMembership(conversationId, user.sub);
-
-    if (!membership) return { error: 'NOT_CONVERSATION_MEMBER' };
+    // Same check as the REST routes: General is open to everyone, other channels need membership (joining or an
+    // approved request), so a socket `join` can't get anyone into a channel that needs approval.
+    try {
+      await openConversation(this.repo, user.gymId, conversationId, user);
+    } catch (err) {
+      const { code, message } = err as { code?: string; message?: string };
+      return { error: code ?? 'JOIN_FAILED', message };
+    }
 
     await socket.join(this.room(conversationId));
     this.logger.debug(`User ${user.sub} joined ${this.room(conversationId)}`);

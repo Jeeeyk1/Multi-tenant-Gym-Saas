@@ -6,13 +6,14 @@ import type { RateLimiterService } from '../../../../common/rate-limiter/rate-li
 import type { StoragePort } from '../../../../common/adapters/storage/storage.port';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import type { CacheService } from '../../../../common/cache/cache.service';
-import type { ChatSessionsService } from '../../../chat/application/chat-sessions.service';
+import type { SessionRevocationService } from '../../../identity/application/services/session-revocation.service';
+import { SessionEndReason } from '../../../../common/enums';
 
 const repo = { findMemberForDeletion: jest.fn(), anonymiseMember: jest.fn() } as unknown as jest.Mocked<MembersRepository>;
 const rateLimiter = { hit: jest.fn() } as unknown as jest.Mocked<RateLimiterService>;
-const storage = { deleteImageByUrl: jest.fn() } as unknown as jest.Mocked<StoragePort>;
+const storage = { deleteImageByUrl: jest.fn(), isOwnImageUrl: jest.fn() } as unknown as jest.Mocked<StoragePort>;
 const cache = { del: jest.fn() } as unknown as jest.Mocked<CacheService>;
-const chatSessions = { disconnectUser: jest.fn() } as unknown as jest.Mocked<ChatSessionsService>;
+const sessions = { endGymSessions: jest.fn() } as unknown as jest.Mocked<SessionRevocationService>;
 const memberRow = (overrides: Record<string, unknown> = {}) => ({
   memberId: 'member-1',
   status: 'ACTIVE',
@@ -27,7 +28,7 @@ const PASSWORD = 'correct horse battery';
 let passwordHash: string;
 
 describe('DeleteMyAccountUseCase', () => {
-  const useCase = () => new DeleteMyAccountUseCase(repo, rateLimiter, storage, cache, chatSessions);
+  const useCase = () => new DeleteMyAccountUseCase(repo, rateLimiter, storage, cache, sessions);
 
   beforeAll(async () => {
     passwordHash = await bcrypt.hash(PASSWORD, 4);
@@ -43,7 +44,7 @@ describe('DeleteMyAccountUseCase', () => {
     repo.anonymiseMember.mockResolvedValue({ photoUrls: [] });
     storage.deleteImageByUrl.mockResolvedValue(true);
     cache.del.mockResolvedValue(undefined);
-    chatSessions.disconnectUser.mockResolvedValue(undefined);
+    sessions.endGymSessions.mockResolvedValue(undefined);
   });
 
   it("anonymises a member's account and their login when nothing else needs it", async () => {
@@ -51,7 +52,7 @@ describe('DeleteMyAccountUseCase', () => {
     expect(repo.findMemberForDeletion).toHaveBeenCalledWith('gym-1', 'user-1');
     expect(repo.anonymiseMember).toHaveBeenCalledWith('member-1', 'user-1', { gymId: 'gym-1', anonymiseLogin: true, isStaffHere: false });
     expect(cache.del).toHaveBeenCalledWith('leaderboard:board:gym-1');
-    expect(chatSessions.disconnectUser).toHaveBeenCalledWith('gym-1', 'user-1');
+    expect(sessions.endGymSessions).toHaveBeenCalledWith('user-1', 'gym-1', SessionEndReason.ACCOUNT_DELETED);
   });
 
   it('keeps the login of someone who is also staff (member side only)', async () => {
@@ -60,11 +61,11 @@ describe('DeleteMyAccountUseCase', () => {
     expect(repo.anonymiseMember).toHaveBeenCalledWith('member-1', 'user-1', { gymId: 'gym-1', anonymiseLogin: false, isStaffHere: false });
   });
 
-  it("leaves the chat sockets of someone who is staff at this gym (they still chat as staff)", async () => {
+  it("leaves the sessions of someone who is staff at this gym (they still sign in and chat as staff)", async () => {
     repo.findMemberForDeletion.mockResolvedValue(memberRow({ keepsLogin: true, isStaffHere: true }));
     await useCase().execute('gym-1', PASSWORD, member);
     expect(repo.anonymiseMember).toHaveBeenCalledWith('member-1', 'user-1', { gymId: 'gym-1', anonymiseLogin: false, isStaffHere: true });
-    expect(chatSessions.disconnectUser).not.toHaveBeenCalled();
+    expect(sessions.endGymSessions).not.toHaveBeenCalled();
   });
 
   it('returns MEMBER_NOT_FOUND when a concurrent deletion got there first', async () => {
@@ -80,12 +81,6 @@ describe('DeleteMyAccountUseCase', () => {
       'members/member-1',
       'gyms/gym-1/leaderboard',
     ]);
-  });
-
-  it('still succeeds when ending chat sessions fails, and logs it', async () => {
-    chatSessions.disconnectUser.mockRejectedValue(new Error('socket server down'));
-    await expect(useCase().execute('gym-1', PASSWORD, member)).resolves.toEqual({ loginDeleted: true });
-    expect(Logger.prototype.error).toHaveBeenCalledWith(expect.stringContaining('chat sessions not ended'), expect.any(String));
   });
 
   it('refuses a wrong password without deleting anything (403, not 401)', async () => {

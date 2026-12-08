@@ -10,7 +10,7 @@ const mockRepo = {
 } as unknown as jest.Mocked<MembersRepository>;
 
 const mockEmail = {
-  sendMemberInvite: jest.fn().mockResolvedValue(undefined),
+  sendMemberInvite: jest.fn().mockResolvedValue(true),
 } as any;
 
 const gymCaller: AuthenticatedUser = {
@@ -63,7 +63,13 @@ describe('RegisterMemberUseCase', () => {
     expect(mockRepo.registerMember).toHaveBeenCalledWith(
       expect.objectContaining({ gymId: 'gym-1', planId: 'plan-1', email: 'new@test.com' }),
     );
-    expect(result).toEqual(registrationResult);
+    expect(result).toEqual({
+      memberId: 'member-1',
+      userId: 'user-new',
+      membershipNumber: 'MBR-ABCD1234',
+      emailSent: true,
+    });
+    expect(result).not.toHaveProperty('inviteToken');
     expect(mockEmail.sendMemberInvite).toHaveBeenCalledWith(
       expect.objectContaining({ gymName: 'Test Gym', gymLogoUrl: 'https://cdn.test/logo.png', gymAccent: '#FF5500' }),
     );

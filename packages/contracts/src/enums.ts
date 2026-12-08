@@ -40,3 +40,20 @@ export enum BadgeRarity {
   EPIC = 'EPIC',
   LEGENDARY = 'LEGENDARY',
 }
+
+/** Why a chat message was reported (apps/api/src/common/enums/report-reason.enum.ts). */
+export enum ReportReason {
+  SPAM = 'SPAM',
+  HARASSMENT = 'HARASSMENT',
+  HATE = 'HATE',
+  SEXUAL = 'SEXUAL',
+  VIOLENCE = 'VIOLENCE',
+  OTHER = 'OTHER',
+}
+
+/** A member's request to join a channel that needs staff approval (apps/api/src/common/enums/join-request-status.enum.ts). */
+export enum JoinRequestStatus {
+  PENDING = 'PENDING',
+  APPROVED = 'APPROVED',
+  DECLINED = 'DECLINED',
+}

@@ -38,6 +38,10 @@ export const authService = {
 
   activate: (token: string, password: string) =>
     api.post('/auth/activate', { token, password }, { authenticated: false }),
+
+  /** Always succeeds (204) whether or not the email has an account; the reset link is emailed. */
+  requestPasswordReset: (email: string) =>
+    api.post<void>('/auth/forgot-password', { email }, { authenticated: false }),
 };
 
 export function decodeJwt(token: string): Record<string, unknown> {

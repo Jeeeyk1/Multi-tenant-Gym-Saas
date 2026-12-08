@@ -1,24 +1,49 @@
-import { CanActivate, ExecutionContext, HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import {
+  applyDecorators,
+  CanActivate,
+  ExecutionContext,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  SetMetadata,
+  UseGuards,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { RateLimiterService } from '../../../../common/rate-limiter/rate-limiter.service';
+import { ClientIpService } from '../../../../common/rate-limiter/client-ip.service';
 
-const LIMIT = 10; // attempts
+export const DEFAULT_AUTH_THROTTLE_LIMIT = 10; // attempts per window
 const WINDOW_SECONDS = 60;
+const AUTH_THROTTLE_LIMIT = 'auth-throttle:limit';
 
 /**
  * Per-IP fixed-window throttle for brute-force-sensitive auth routes (login,
  * password reset). Backed by the shared Redis `RateLimiterService`, so the limit
  * is enforced across all PM2 workers — an in-memory throttler would count per
  * worker and let 2× through. Each route path gets its own bucket.
+ *
+ * Apply with `@AuthThrottle()` (default limit) or `@AuthThrottle(30)` for routes
+ * real clients call often, such as token refresh.
  */
 @Injectable()
 export class AuthThrottleGuard implements CanActivate {
-  constructor(private readonly rateLimiter: RateLimiterService) {}
+  constructor(
+    private readonly rateLimiter: RateLimiterService,
+    private readonly clientIp: ClientIpService,
+    private readonly reflector: Reflector,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<Request>();
-    const key = `throttle:auth:${req.path}:${clientIp(req)}`;
-    const withinLimit = await this.rateLimiter.hit(key, LIMIT, WINDOW_SECONDS);
+    const limit =
+      this.reflector.getAllAndOverride<number | undefined>(AUTH_THROTTLE_LIMIT, [
+        context.getHandler(),
+        context.getClass(),
+      ]) ?? DEFAULT_AUTH_THROTTLE_LIMIT;
+
+    const key = `throttle:auth:${req.path}:${this.clientIp.resolve(req)}`;
+    const withinLimit = await this.rateLimiter.hit(key, limit, WINDOW_SECONDS);
     if (!withinLimit) {
       throw new HttpException(
         'Too many attempts. Please wait a minute and try again.',
@@ -29,11 +54,6 @@ export class AuthThrottleGuard implements CanActivate {
   }
 }
 
-/** Real client IP — first hop of X-Forwarded-For (set by Caddy), else the socket address. */
-function clientIp(req: Request): string {
-  const forwarded = req.headers['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded.length > 0) {
-    return forwarded.split(',')[0].trim();
-  }
-  return req.ip ?? req.socket?.remoteAddress ?? 'unknown';
-}
+/** Per-IP throttle for a public auth route: `limit` attempts per minute. */
+export const AuthThrottle = (limit = DEFAULT_AUTH_THROTTLE_LIMIT) =>
+  applyDecorators(SetMetadata(AUTH_THROTTLE_LIMIT, limit), UseGuards(AuthThrottleGuard));

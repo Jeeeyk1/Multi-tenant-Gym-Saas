@@ -35,6 +35,33 @@ export class ChatSessionsService {
     this.logger.log(`chat sockets ended gym=${gymId} user=${userId}`);
   }
 
+  /** Takes a person's open sockets out of a channel they left, so they stop getting its live messages. */
+  removeFromChannel(gymId: string, userId: string, conversationId: string): void {
+    if (!this.server) {
+      this.logger.warn(`chat server not ready; sockets not removed from conversation=${conversationId} user=${userId}`);
+      return;
+    }
+    this.server.in(gymUserRoom(gymId, userId)).socketsLeave(conversationRoom(conversationId));
+  }
+
+  /** Empties an archived channel's room. Moderators who open it again re-join it. */
+  closeChannel(conversationId: string): void {
+    if (!this.server) {
+      this.logger.warn(`chat server not ready; room not closed conversation=${conversationId}`);
+      return;
+    }
+    this.server.in(conversationRoom(conversationId)).socketsLeave(conversationRoom(conversationId));
+  }
+
+  /** Tells the person their join request was decided, so an open app refreshes its channel list. */
+  announceJoinDecision(gymId: string, userId: string, payload: { conversationId: string; status: string }): void {
+    if (!this.server) {
+      this.logger.warn(`chat server not ready; join decision not announced conversation=${payload.conversationId}`);
+      return;
+    }
+    this.server.to(gymUserRoom(gymId, userId)).emit('channel.request', payload);
+  }
+
   /** Same event as a delete over the socket, so open chats hide the message. */
   announceMessageDeleted(conversationId: string, messageId: string): void {
     if (!this.server) {

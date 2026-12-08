@@ -1,10 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { banOutline, createOutline } from 'ionicons/icons';
+import { banOutline, createOutline, mailOutline } from 'ionicons/icons';
 import { Button, Dialog, RowActionsMenu, StatusPill, type RowAction } from '@gym-saas/ui';
 import { cn } from '@/lib/utils';
-import { inviteStaff, deactivateStaff } from '@/lib/actions/staff';
+import { inviteStaff, deactivateStaff, resendStaffInvite } from '@/lib/actions/staff';
 import { StaffRole } from '@gym-saas/contracts';
 import { ROLE_DESCRIPTION, ROLE_LABEL, roleLabel } from '@/lib/roles';
 import { useToast } from '@/components/ui/toast-provider';
@@ -115,9 +115,25 @@ function StaffRow({
     }
   }
 
+  async function handleResendInvite() {
+    try {
+      const result = await resendStaffInvite(gymId, member.id);
+      if (result.error) toast.error(result.error);
+      else if (result.emailSent) toast.success(`Invite email sent to ${result.email}.`);
+      else toast.error(`The invite email to ${result.email} could not be sent. Try again later.`);
+    } catch {
+      toast.error('Could not resend the invite. Check your connection and try again.');
+    }
+  }
+
+  const invitePending = member.isActive && member.activationPending;
+
   const actions: RowAction[] = canManage
     ? [
         ...(onEditRoles ? [{ id: 'edit-roles', label: 'Edit roles', icon: createOutline, onSelect: onEditRoles }] : []),
+        ...(invitePending
+          ? [{ id: 'resend-invite', label: 'Resend invite', icon: mailOutline, onSelect: handleResendInvite }]
+          : []),
         {
           id: 'deactivate',
           label: 'Deactivate',
@@ -139,6 +155,7 @@ function StaffRow({
       <div className="flex items-center gap-2 min-w-0">
         <p className="text-sm font-medium text-foreground truncate">{member.user.fullName}</p>
         {!member.isActive && <StatusPill tone="neutral">Inactive</StatusPill>}
+        {invitePending && <StatusPill tone="warning">Invite pending</StatusPill>}
       </div>
       <p className="text-sm text-muted-foreground truncate">{member.user.email}</p>
       <div className="flex flex-wrap gap-1.5">
@@ -163,7 +180,6 @@ function InviteModal({ gymId, canGrantOwner, onClose }: { gymId: string; canGran
   const roleChoices = INVITE_ROLES.filter((r) => r !== StaffRole.OWNER || canGrantOwner);
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [inviteToken, setInviteToken] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -175,9 +191,12 @@ function InviteModal({ gymId, canGrantOwner, onClose }: { gymId: string; canGran
       if (result.error) {
         setError(result.error);
         toast.error(result.error);
-      } else if (result.inviteToken) {
-        toast.success('Invitation created.');
-        setInviteToken(result.inviteToken);
+      } else if (result.invited) {
+        const { email, activationRequired, emailSent } = result.invited;
+        if (!emailSent) toast.warning(`Added to your team, but the email to ${email} could not be sent.`);
+        else if (activationRequired) toast.success(`Invite email sent to ${email}.`);
+        else toast.success(`Added to your team. We emailed ${email} to let them know.`);
+        onClose();
       }
     } catch {
       const message = 'Could not send invite. Check your connection and try again.';
@@ -189,92 +208,73 @@ function InviteModal({ gymId, canGrantOwner, onClose }: { gymId: string; canGran
   }
 
   return (
-    <Dialog open onClose={onClose} title="Invite to your team" size="sm" dismissible={!isPending && !inviteToken}>
-
-        {inviteToken ? (
-          <div className="space-y-4">
-            <p className="text-sm text-success font-medium">✓ Invitation created successfully!</p>
-            <div>
-              <p className="text-xs text-muted-foreground mb-1.5 font-medium">Activation token</p>
-              <p className="text-xs font-mono bg-background border border-border rounded-lg px-3 py-2 break-all text-foreground">
-                {inviteToken}
-              </p>
-              <p className="text-xs text-muted-foreground mt-1.5">
-                Share this token with the staff member to activate their account.
-              </p>
-            </div>
-            <div className="flex justify-end pt-2">
-              <Button onClick={onClose}>Done</Button>
-            </div>
+    <Dialog open onClose={onClose} title="Invite to your team" size="sm" dismissible={!isPending}>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+            Full name <span className="text-destructive">*</span>
+          </label>
+          <input name="fullName" type="text" required placeholder="Jane Doe" disabled={isPending}
+            className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition" />
+        </div>
+        <div>
+          <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+            Email <span className="text-destructive">*</span>
+          </label>
+          <input name="email" type="email" required placeholder="jane@example.com" disabled={isPending}
+            className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition" />
+        </div>
+        <fieldset>
+          <legend className="block text-xs font-medium text-muted-foreground mb-1.5">
+            Role <span className="text-destructive">*</span>
+          </legend>
+          <div className="space-y-2">
+            {roleChoices.map((r) => (
+              <label
+                key={r}
+                className={cn(
+                  'flex gap-3 rounded-md border px-3 py-2.5 cursor-pointer transition focus-within:ring-2 focus-within:ring-focus-ring',
+                  role === r ? 'border-primary bg-primary/10' : 'border-border hover:bg-hover',
+                )}
+              >
+                <input
+                  type="radio"
+                  name="role"
+                  value={r}
+                  checked={role === r}
+                  onChange={() => setRole(r)}
+                  disabled={isPending}
+                  className="mt-1 accent-primary"
+                />
+                <span>
+                  <span className="block text-sm font-semibold text-foreground">{ROLE_LABEL[r]}</span>
+                  <span className="block text-xs text-muted-foreground">{ROLE_DESCRIPTION[r]}</span>
+                </span>
+              </label>
+            ))}
           </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">
-                Full name <span className="text-destructive">*</span>
-              </label>
-              <input name="fullName" type="text" required placeholder="Jane Doe" disabled={isPending}
-                className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">
-                Email <span className="text-destructive">*</span>
-              </label>
-              <input name="email" type="email" required placeholder="jane@example.com" disabled={isPending}
-                className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition" />
-            </div>
-            <fieldset>
-              <legend className="block text-xs font-medium text-muted-foreground mb-1.5">
-                Role <span className="text-destructive">*</span>
-              </legend>
-              <div className="space-y-2">
-                {roleChoices.map((r) => (
-                  <label
-                    key={r}
-                    className={cn(
-                      'flex gap-3 rounded-md border px-3 py-2.5 cursor-pointer transition focus-within:ring-2 focus-within:ring-focus-ring',
-                      role === r ? 'border-primary bg-primary/10' : 'border-border hover:bg-hover',
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name="role"
-                      value={r}
-                      checked={role === r}
-                      onChange={() => setRole(r)}
-                      disabled={isPending}
-                      className="mt-1 accent-primary"
-                    />
-                    <span>
-                      <span className="block text-sm font-semibold text-foreground">{ROLE_LABEL[r]}</span>
-                      <span className="block text-xs text-muted-foreground">{ROLE_DESCRIPTION[r]}</span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">
-                Phone <span className="text-muted-foreground font-normal normal-case">(optional)</span>
-              </label>
-              <input name="phone" type="tel" placeholder="+63 912 345 6789" disabled={isPending}
-                className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition" />
-            </div>
-            {error && (
-              <div className="bg-destructive-bg border border-destructive rounded-md px-3 py-2">
-                <p className="text-sm text-destructive">{error}</p>
-              </div>
-            )}
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="secondary" onClick={onClose} disabled={isPending}>
-                Cancel
-              </Button>
-              <Button type="submit" status={isPending ? 'loading' : 'idle'}>
-                Send invite
-              </Button>
-            </div>
-          </form>
+        </fieldset>
+        <div>
+          <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+            Phone <span className="text-muted-foreground font-normal normal-case">(optional)</span>
+          </label>
+          <input name="phone" type="tel" placeholder="+63 912 345 6789" disabled={isPending}
+            className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition" />
+        </div>
+        {error && (
+          <div className="bg-destructive-bg border border-destructive rounded-md px-3 py-2">
+            <p className="text-sm text-destructive">{error}</p>
+          </div>
         )}
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="secondary" onClick={onClose} disabled={isPending}>
+            Cancel
+          </Button>
+          <Button type="submit" status={isPending ? 'loading' : 'idle'}>
+            Send invite
+          </Button>
+        </div>
+      </form>
     </Dialog>
   );
 }

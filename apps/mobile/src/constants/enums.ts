@@ -96,6 +96,7 @@ export enum Permission {
   CHECKINS_MANAGE      = 'checkins.manage',
   ANNOUNCEMENTS_MANAGE = 'announcements.manage',
   CHAT_MANAGE          = 'chat.manage',
+  CHAT_CHANNELS_MANAGE = 'chat.channels.manage',
   PLANS_VIEW           = 'plans.view',
   LEADERBOARD_REVIEW   = 'leaderboard.review',
   LEADERBOARD_MANAGE   = 'leaderboard.manage',
@@ -219,4 +220,38 @@ export enum DeloadErrorCode {
 export enum BadgeCriteriaType {
   NUTRITION_MONTHS = 'NUTRITION_MONTHS',
   OVERLOAD_WEEKS   = 'OVERLOAD_WEEKS',
+}
+
+// Why a chat message is reported (apps/api/src/common/enums/report-reason.enum.ts)
+export enum ReportReason {
+  SPAM       = 'SPAM',
+  HARASSMENT = 'HARASSMENT',
+  HATE       = 'HATE',
+  SEXUAL     = 'SEXUAL',
+  VIOLENCE   = 'VIOLENCE',
+  OTHER      = 'OTHER',
+}
+
+// Error codes the chat safety endpoints and message.send return (apps/api/src/modules/chat)
+export enum ChatSafetyErrorCode {
+  COMMUNITY_RULES_NOT_ACCEPTED = 'COMMUNITY_RULES_NOT_ACCEPTED',
+  RULES_OUTDATED               = 'RULES_OUTDATED',
+  MESSAGE_NOT_FOUND            = 'MESSAGE_NOT_FOUND',
+  CANNOT_REPORT_OWN            = 'CANNOT_REPORT_OWN',
+}
+
+// A request to join a channel that needs staff approval (apps/api/src/common/enums)
+export enum JoinRequestStatus {
+  PENDING  = 'PENDING',
+  APPROVED = 'APPROVED',
+  DECLINED = 'DECLINED',
+}
+
+// Error codes the channel endpoints and socket acks return (apps/api/src/modules/chat)
+export enum ChannelErrorCode {
+  CHANNEL_NOT_FOUND       = 'CHANNEL_NOT_FOUND',
+  CHANNEL_ARCHIVED        = 'CHANNEL_ARCHIVED',
+  NOT_CONVERSATION_MEMBER = 'NOT_CONVERSATION_MEMBER',
+  JOIN_REQUEST_NOT_FOUND  = 'JOIN_REQUEST_NOT_FOUND',
+  CONVERSATION_NOT_FOUND  = 'CONVERSATION_NOT_FOUND',
 }

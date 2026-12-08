@@ -27,6 +27,7 @@ INSERT INTO permissions (key, description, module) VALUES
 
   -- Chat module
   ('chat.manage',           'Send and moderate community chat messages', 'Chat'),
+  ('chat.channels.manage',  'Create and edit community channels, approve join requests', 'Chat'),
 
   -- Plans module
   ('plans.view',            'View membership plans',                     'Plans'),

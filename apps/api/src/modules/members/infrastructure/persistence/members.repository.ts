@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
-import { MemberStatus } from '../../../../common/enums';
+import { MemberStatus, UserTokenType } from '../../../../common/enums';
+import { inviteExpiresAt } from '../../../../common/auth/invite-expiry';
+import { issueOneTimeToken } from '../../../../common/auth/token-hash';
 
-const INVITE_TOKEN_EXPIRY_DAYS = 7;
 const MEMBERSHIP_NUMBER_PREFIX = 'MBR';
 const SAFE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
@@ -304,6 +305,7 @@ export class MembersRepository {
         await tx.messageReaction.deleteMany({ where: { userId, message: inThisGym } });
         await tx.messageRead.deleteMany({ where: { userId, message: inThisGym } });
         await tx.conversationMember.deleteMany({ where: { userId, ...inThisGym } });
+        await tx.conversationJoinRequest.deleteMany({ where: { userId, gymId: opts.gymId } });
       }
 
       if (opts.anonymiseLogin) {
@@ -313,6 +315,7 @@ export class MembersRepository {
         await tx.deviceToken.deleteMany(byUser);
         await tx.notificationLog.deleteMany(byUser);
         await tx.conversationMember.deleteMany(byUser);
+        await tx.conversationJoinRequest.deleteMany(byUser);
         await tx.messageReaction.deleteMany(byUser);
         await tx.messageRead.deleteMany(byUser);
         await tx.announcementRead.deleteMany(byUser);
@@ -452,12 +455,11 @@ export class MembersRepository {
     planId?: string;
     expiryDate: Date;
   }): Promise<{ memberId: string; userId: string; membershipNumber: string; inviteToken: string }> {
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + INVITE_TOKEN_EXPIRY_DAYS);
+    const expiresAt = inviteExpiresAt();
 
     const membershipNumber = generateMembershipNumber();
     const qrCodeToken = generateQrToken();
-    const rawToken = randomBytes(32).toString('hex');
+    const inviteToken = issueOneTimeToken();
 
     return this.prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
@@ -493,14 +495,14 @@ export class MembersRepository {
       }
 
       await tx.userToken.create({
-        data: { userId: user.id, token: rawToken, type: 'MEMBER_INVITE', expiresAt },
+        data: { userId: user.id, tokenHash: inviteToken.hash, type: UserTokenType.MEMBER_INVITE, expiresAt },
       });
 
       return {
         memberId: member.id,
         userId: user.id,
         membershipNumber,
-        inviteToken: rawToken,
+        inviteToken: inviteToken.raw,
       };
     });
   }
@@ -527,11 +529,10 @@ export class MembersRepository {
     fullName: string;
     expiryDate: Date;
   }): Promise<void> {
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + INVITE_TOKEN_EXPIRY_DAYS);
+    const expiresAt = inviteExpiresAt();
     const membershipNumber = generateMembershipNumber();
     const qrCodeToken = generateQrToken();
-    const rawToken = randomBytes(32).toString('hex');
+    const inviteToken = issueOneTimeToken();
 
     await this.prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
@@ -563,11 +564,11 @@ export class MembersRepository {
       }
 
       await tx.userToken.create({
-        data: { userId: user.id, token: rawToken, type: 'MEMBER_INVITE', expiresAt },
+        data: { userId: user.id, tokenHash: inviteToken.hash, type: UserTokenType.MEMBER_INVITE, expiresAt },
       });
 
       await tx.memberInviteOutbox.create({
-        data: { gymId: input.gymId, email: input.email, fullName: input.fullName, token: rawToken },
+        data: { gymId: input.gymId, email: input.email, fullName: input.fullName, token: inviteToken.raw },
       });
     });
   }
@@ -575,7 +576,7 @@ export class MembersRepository {
   /** Unsent invites that haven't exhausted their retries, oldest first. */
   listPendingInvites(limit: number, maxAttempts: number) {
     return this.prisma.memberInviteOutbox.findMany({
-      where: { sentAt: null, attempts: { lt: maxAttempts } },
+      where: { sentAt: null, attempts: { lt: maxAttempts }, token: { not: null } },
       orderBy: { createdAt: 'asc' },
       take: limit,
       select: {
@@ -588,8 +589,9 @@ export class MembersRepository {
     });
   }
 
+  /** The raw link is only kept until the email goes out. */
   markInviteSent(id: string) {
-    return this.prisma.memberInviteOutbox.update({ where: { id }, data: { sentAt: new Date() } });
+    return this.prisma.memberInviteOutbox.update({ where: { id }, data: { sentAt: new Date(), token: null } });
   }
 
   markInviteFailed(id: string) {

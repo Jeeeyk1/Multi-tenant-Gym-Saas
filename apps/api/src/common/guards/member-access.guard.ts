@@ -17,8 +17,8 @@ const WRITE_PERMISSION = Permission.MEMBERS_EDIT;
  * 2. A gym-token caller must either be that member, or be staff holding
  *    `members.details` (GET) / `members.edit` (anything else).
  *
- * Org and system-admin tokens pass: GymAccessGuard has already confirmed they
- * may act on `:gymId`.
+ * Org tokens pass: GymAccessGuard has already confirmed they may act on `:gymId`.
+ * (System admin tokens never get this far: JwtAuthGuard refuses them.)
  */
 @Injectable()
 export class MemberAccessGuard implements CanActivate {
@@ -42,7 +42,8 @@ export class MemberAccessGuard implements CanActivate {
       throw new ConflictError('This member deleted their account', 'MEMBER_DELETED');
     }
 
-    if (user.type !== 'gym') return true;
+    if (user.type === 'org') return true;
+    if (user.type !== 'gym') throw new ForbiddenError('Access denied', 'MEMBER_ACCESS_DENIED');
     if (member.userId === user.sub) return true;
 
     const required = request.method === 'GET' ? READ_PERMISSION : WRITE_PERMISSION;

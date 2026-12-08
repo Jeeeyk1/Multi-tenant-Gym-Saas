@@ -6,14 +6,7 @@ import axios from 'axios';
 import { authClient } from './api';
 import { decodeJwt, isStaffToken } from './utils';
 import { usesWebDashboard } from './roles';
-
-const COOKIE_OPTS = {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
-  sameSite: 'lax' as const,
-  path: '/',
-  maxAge: 60 * 60 * 24 * 30,
-};
+import { SESSION_COOKIE_OPTS as COOKIE_OPTS } from './session-cookie';
 
 export async function resolveCode(
   _prev: { error: string | null },

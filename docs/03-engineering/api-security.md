@@ -55,7 +55,8 @@ and roles in `docs/01-architecture/auth-and-rbac.md`.
 
 ### Passwords
 
-- 8–72 characters (bcrypt ignores bytes past 72), checked against a short list of common passwords.
+- 8–72 characters (bcrypt ignores bytes past 72; `ActivateAccountDto` and `ResetPasswordDto` refuse
+  longer), checked against a short list of common passwords.
 - bcrypt cost 12.
 - Login errors are uniform: the same message and similar timing for a wrong email and a wrong password.
 - After 10 failed logins for one account within 15 minutes, that account waits 15 minutes,

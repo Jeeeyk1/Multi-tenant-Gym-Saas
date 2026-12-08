@@ -143,7 +143,9 @@ who never activated) gets the activation link.
 
 - Long-lived: 7 days
 - Stored as SHA-256 hash in `refresh_tokens` table
-- Raw token sent to client only (HTTP-only cookie on web, secure storage on mobile)
+- Raw token sent to client only (HTTP-only cookie on web, secure storage on mobile). The web cookies
+  (`access_token`, `refresh_token`) last 7 days like the refresh token (`apps/web/src/lib/session-cookie.ts`)
+  and are set again at every refresh
 - Rotated on every use
 
 ### One-time tokens (invite, activation, password reset)

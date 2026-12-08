@@ -151,6 +151,15 @@ describe('Auth', () => {
       expect((await http.post('/auth/reset-password', { token, password: 'Another-Pass-12' })).status).toBeGreaterThanOrEqual(400);
     });
 
+    it('refuses a new password longer than 72 characters (bcrypt would cut it)', async () => {
+      const http = api(t.app);
+      await http.post('/auth/forgot-password', { email: world.b.trainer.email });
+      const token = t.email.lastToken('sendPasswordReset', world.b.trainer.email);
+      expect((await http.post('/auth/reset-password', { token, password: 'a'.repeat(73) })).status).toBe(400);
+      expect((await http.post('/auth/activate', { token, password: 'a'.repeat(73) })).status).toBe(400);
+      expect((await http.post('/auth/reset-password', { token, password: 'a'.repeat(72) })).status).toBe(204);
+    });
+
     it('answers 204 for an unknown email and sends nothing', async () => {
       const email = uniqueEmail('nobody');
       expect((await api(t.app).post('/auth/forgot-password', { email })).status).toBe(204);

@@ -1,4 +1,4 @@
-import type { BadgeCategory, BadgeRarity, BadgeTier, NutritionDayStatus, OverloadKind, OverloadResult } from '../constants/enums';
+import type { BadgeCategory, BadgeRarity, BadgeTier, JoinRequestStatus, NutritionDayStatus, OverloadKind, OverloadResult } from '../constants/enums';
 // Auth
 export interface ResolveCodeResponse {
   type: 'GYM' | 'ORG';
@@ -148,11 +148,57 @@ export interface ChatMessage {
   replyTo: ChatMessage | null;
 }
 
-export interface Conversation {
+/** GET /gyms/:gymId/chat/rules */
+export interface CommunityRules {
+  version: number;
+  rules: string[];
+  accepted: boolean;
+  /** Whether the API refuses posts until accepted. The app asks either way. */
+  required: boolean;
+}
+
+/** GET /gyms/:gymId/chat/blocks */
+export interface BlockedUser {
+  userId: string;
+  fullName: string;
+  blockedAt: string;
+}
+
+/** A member's request to join a channel that needs approval. */
+export interface JoinRequestView {
   id: string;
-  type: 'COMMUNITY' | 'DIRECT' | 'GROUP';
-  name: string | null;
+  status: JoinRequestStatus;
+  createdAt: string;
+  decidedAt: string | null;
+}
+
+/** A community channel as staff manage it. General is the default one (isDefault). */
+export interface ChannelSummary {
+  id: string;
+  name: string;
+  description: string | null;
   isDefault: boolean;
+  requiresApproval: boolean;
+  archived: boolean;
+  createdAt: string;
+}
+
+/** GET /gyms/:gymId/channels — a channel and where the caller stands in it. */
+export interface ChannelView extends ChannelSummary {
+  memberCount: number;
+  /** Always true for General, and for moderators in every channel. */
+  joined: boolean;
+  /** The caller's latest pending or declined request while not joined; null otherwise. */
+  joinRequest: JoinRequestView | null;
+  /** Messages by others since lastReadAt; 0 when not joined. */
+  unreadCount: number;
+  lastReadAt: string | null;
+}
+
+/** POST /gyms/:gymId/channels/:channelId/join */
+export interface JoinChannelResult {
+  joined: boolean;
+  joinRequest: JoinRequestView | null;
 }
 
 // Member profile (onboarding data)

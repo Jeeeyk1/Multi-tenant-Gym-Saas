@@ -2,11 +2,14 @@ import { DeactivateStaffUseCase } from './deactivate-staff.use-case';
 import { ForbiddenError, NotFoundError } from '../../../../common/errors';
 import type { StaffRepository } from '../../infrastructure/persistence/staff.repository';
 import type { OrgAuthUser, GymAuthUser } from '../../../../common/types/auth.types';
+import type { SessionRevocationService } from '../../../identity/application/services/session-revocation.service';
+import { SessionEndReason } from '../../../../common/enums';
 
 const mockRepo = {
   findStaffById: jest.fn(),
   deactivate: jest.fn(),
 } as unknown as StaffRepository;
+const mockSessions = { endGymSessions: jest.fn().mockResolvedValue(undefined) } as unknown as SessionRevocationService;
 
 const orgCaller: OrgAuthUser = {
   sub: 'user-org',
@@ -37,7 +40,7 @@ describe('DeactivateStaffUseCase', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new DeactivateStaffUseCase(mockRepo);
+    useCase = new DeactivateStaffUseCase(mockRepo, mockSessions);
   });
 
   it('deactivates a staff member', async () => {
@@ -48,6 +51,7 @@ describe('DeactivateStaffUseCase', () => {
 
     expect(result.isActive).toBe(false);
     expect(mockRepo.deactivate).toHaveBeenCalledWith('staff-1');
+    expect(mockSessions.endGymSessions).toHaveBeenCalledWith('user-2', 'gym-1', SessionEndReason.STAFF_DEACTIVATED);
   });
 
   it('throws NotFoundError when staff does not belong to the gym', async () => {
@@ -55,6 +59,7 @@ describe('DeactivateStaffUseCase', () => {
 
     await expect(useCase.execute('gym-1', 'staff-x', orgCaller)).rejects.toThrow(NotFoundError);
     expect(mockRepo.deactivate).not.toHaveBeenCalled();
+    expect(mockSessions.endGymSessions).not.toHaveBeenCalled();
   });
 
   it('throws ForbiddenError when gym-level caller lacks staff.manage permission', async () => {

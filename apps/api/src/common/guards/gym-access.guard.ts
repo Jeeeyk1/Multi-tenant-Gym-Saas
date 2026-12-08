@@ -1,16 +1,10 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
+import { AccessTokenService } from '../auth/access-token.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CacheService } from '../cache/cache.service';
 import { ForbiddenError } from '../errors';
-
-interface DecodedToken {
-  type?: string;
-  gymId?: string;
-  organizationId?: string;
-}
+import type { AuthenticatedUser } from '../types/auth.types';
 
 // A gym never changes organization, so this mapping is effectively immutable —
 // cache it long enough to keep the org-token path off the DB on the hot path.
@@ -23,9 +17,12 @@ const GYM_ORG_TTL_SECONDS = 300;
  *
  * - gym token    → the token's gymId must equal the `:gymId` in the URL.
  * - org token    → the `:gymId` must belong to the caller's organization.
- * - system_admin → allowed (platform-wide access).
  * - no `:gymId` param, or no/invalid token → pass through (the route isn't
  *   gym-scoped, or JwtAuthGuard will reject the request with 401).
+ *
+ * Only user tokens verify here. A system admin token fails verification (own secret and
+ * audience), so it is treated as no token and JwtAuthGuard returns 401. Admin access to gym
+ * data goes through the audited /admin/* routes.
  *
  * This makes tenant isolation a property of the route rather than something each
  * use case must remember to enforce with assertGymAccess (which is kept as
@@ -36,8 +33,7 @@ const GYM_ORG_TTL_SECONDS = 300;
 @Injectable()
 export class GymAccessGuard implements CanActivate {
   constructor(
-    private readonly jwt: JwtService,
-    private readonly config: ConfigService,
+    private readonly tokens: AccessTokenService,
     private readonly prisma: PrismaService,
     private readonly cache: CacheService,
   ) {}
@@ -64,21 +60,17 @@ export class GymAccessGuard implements CanActivate {
         return true;
       }
 
-      case 'system_admin':
-        return true;
-
       default:
         // Unknown token shape — deny rather than risk a leak.
         throw denied();
     }
   }
 
-  private decode(request: Request): DecodedToken | null {
+  private decode(request: Request): AuthenticatedUser | null {
     const [scheme, token] = request.headers.authorization?.split(' ') ?? [];
     if (scheme !== 'Bearer' || !token) return null;
     try {
-      const secret = this.config.getOrThrow<string>('jwt.accessSecret');
-      return this.jwt.verify<DecodedToken>(token, { secret });
+      return this.tokens.verifyUser(token);
     } catch {
       return null;
     }

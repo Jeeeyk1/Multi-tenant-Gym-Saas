@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
+import { ConversationType } from '../../../../common/enums';
 
 const MESSAGE_SELECT = {
   id: true,
@@ -34,7 +35,7 @@ export class ChatRepository {
 
   findDefaultConversation(gymId: string) {
     return this.prisma.conversation.findFirst({
-      where: { gymId, isDefault: true, type: 'COMMUNITY' },
+      where: { gymId, isDefault: true, type: ConversationType.COMMUNITY },
       select: { id: true, gymId: true, type: true, name: true, isDefault: true },
     });
   }
@@ -49,6 +50,8 @@ export class ChatRepository {
         name: true,
         isDefault: true,
         isAnnouncementOnly: true,
+        requiresApproval: true,
+        archivedAt: true,
       },
     });
   }

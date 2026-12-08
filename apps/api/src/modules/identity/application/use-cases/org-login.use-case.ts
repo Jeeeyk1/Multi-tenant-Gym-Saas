@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
+import { AccessTokenService } from '../../../../common/auth/access-token.service';
 import * as bcrypt from 'bcrypt';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
 import { IdentityRepository } from '../../infrastructure/persistence/identity.repository';
+import { LoginLockoutService } from '../services/login-lockout.service';
+import { LoginType } from '../../../../common/enums';
 import type { OrgAuthUser } from '../../../../common/types/auth.types';
 
 export interface OrgLoginResult {
@@ -16,8 +18,9 @@ export interface OrgLoginResult {
 export class OrgLoginUseCase {
   constructor(
     private readonly repo: IdentityRepository,
-    private readonly jwt: JwtService,
+    private readonly tokens: AccessTokenService,
     private readonly config: ConfigService,
+    private readonly lockout: LoginLockoutService,
   ) {}
 
   async execute(
@@ -25,6 +28,10 @@ export class OrgLoginUseCase {
     email: string,
     password: string,
   ): Promise<OrgLoginResult> {
+    return this.lockout.run(LoginType.ORG, email, () => this.attempt(orgSlug, email, password));
+  }
+
+  private async attempt(orgSlug: string, email: string, password: string): Promise<OrgLoginResult> {
     const org = await this.repo.findOrgBySlug(orgSlug);
     if (!org) throw new InvalidCredentialsError();
 
@@ -46,7 +53,7 @@ export class OrgLoginUseCase {
       orgRole: member.role as OrgAuthUser['orgRole'],
     };
 
-    const accessToken = this.jwt.sign(payload);
+    const accessToken = this.tokens.signUser(payload);
 
     const { raw, hash } = this.repo.generateRefreshTokenPair();
     const refreshExpiresIn = this.config.getOrThrow<string>('jwt.refreshExpiresIn');

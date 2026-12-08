@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { EmailService } from '../../../../common/email/email.service';
 import { ConflictError, NotFoundError } from '../../../../common/errors';
 import { BillingCycle } from '../../../../common/enums';
@@ -17,12 +17,14 @@ export interface CreateGymClientInput {
 
 @Injectable()
 export class CreateGymClientUseCase {
+  private readonly logger = new Logger(CreateGymClientUseCase.name);
+
   constructor(
     private readonly repo: AdminRepository,
     private readonly email: EmailService,
   ) {}
 
-  async execute(input: CreateGymClientInput) {
+  async execute(input: CreateGymClientInput): Promise<{ gymId: string; orgId: string; emailSent: boolean }> {
     const codeTaken = await this.repo.findGymByCode(input.gymCode);
     if (codeTaken) throw new ConflictError(`Gym code '${input.gymCode}' is already taken`, 'GYM_CODE_TAKEN');
 
@@ -52,14 +54,16 @@ export class CreateGymClientUseCase {
       trialDays: input.trialDays,
     });
 
-    await this.email.sendOwnerInvite({
+    const emailSent = await this.email.sendOwnerInvite({
       to: input.ownerEmail,
       fullName: input.ownerFullName,
       gymName: input.gymName,
-      gymCode: input.gymCode,
+      gymCode: input.gymCode.toUpperCase(),
       token: result.inviteToken,
     });
+    if (!emailSent) this.logger.warn(`owner invite email not sent gym=${result.gymId}`);
 
-    return result;
+    // The token only travels by email.
+    return { gymId: result.gymId, orgId: result.orgId, emailSent };
   }
 }

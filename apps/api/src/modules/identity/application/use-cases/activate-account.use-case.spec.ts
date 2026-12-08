@@ -11,6 +11,7 @@ const mockRepo = {
   activateAccount: jest.fn().mockResolvedValue(undefined),
   findUserWithFirstGymStaff: jest.fn().mockResolvedValue(null),
   findUserWithFirstGymMember: jest.fn().mockResolvedValue(null),
+  findWebSignInTarget: jest.fn().mockResolvedValue(null),
 } as unknown as IdentityRepository;
 
 const mockEmail = {
@@ -110,5 +111,34 @@ describe('ActivateAccountUseCase', () => {
     await expect(useCase.execute('expired-token', 'password')).rejects.toThrow(
       TokenInvalidError,
     );
+  });
+
+  describe('where the web user signs in next', () => {
+    beforeEach(() => {
+      (bcrypt.hash as jest.Mock).mockResolvedValue('hashed-password');
+      (mockRepo.findInviteToken as jest.Mock).mockResolvedValue({ id: 't', userId: 'u', type: 'INVITE' });
+    });
+
+    it('sends gym staff to their gym', async () => {
+      (mockRepo.findWebSignInTarget as jest.Mock).mockResolvedValue({
+        gymStaff: [{ gym: { code: 'TGYM' } }],
+        organizationMembers: [{ organization: { slug: 'acme' } }],
+      });
+      await expect(useCase.execute('tok', 'NewPassword1!')).resolves.toEqual({ signIn: { type: 'gym', code: 'TGYM' } });
+    });
+
+    it('sends organisation owners without a gym to their organisation', async () => {
+      (mockRepo.findWebSignInTarget as jest.Mock).mockResolvedValue({
+        gymStaff: [],
+        organizationMembers: [{ organization: { slug: 'acme' } }],
+      });
+      await expect(useCase.execute('tok', 'NewPassword1!')).resolves.toEqual({ signIn: { type: 'org', code: 'acme' } });
+    });
+
+    it('returns no web sign-in for member invites', async () => {
+      (mockRepo.findInviteToken as jest.Mock).mockResolvedValue({ id: 't', userId: 'u', type: 'MEMBER_INVITE' });
+      await expect(useCase.execute('tok', 'NewPassword1!')).resolves.toEqual({ signIn: null });
+      expect(mockRepo.findWebSignInTarget).not.toHaveBeenCalled();
+    });
   });
 });

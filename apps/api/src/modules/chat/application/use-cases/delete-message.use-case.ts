@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ChatRepository } from '../../infrastructure/persistence/chat.repository';
 import { NotFoundError } from '../../../../common/errors/not-found.error';
+import { isVisibleTo } from '../conversation-access';
 import { ForbiddenError } from '../../../../common/errors/forbidden.error';
 import type { GymAuthUser } from '../../../../common/types/auth.types';
 import { hasPermission } from '../../../../common/auth/authorization';
@@ -21,8 +22,9 @@ export class DeleteMessageUseCase {
     }
 
     // The conversation id comes from the URL — confirm it is one of this gym's.
+    // An archived channel is hidden from members; moderators can still remove messages in it.
     const conversation = await this.repo.findConversation(conversationId, gymId);
-    if (!conversation) {
+    if (!conversation || !isVisibleTo(conversation, caller)) {
       throw new NotFoundError('Conversation not found', 'CONVERSATION_NOT_FOUND');
     }
 

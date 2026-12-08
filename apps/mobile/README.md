@@ -60,6 +60,22 @@ enabling Metro to resolve `workspace:*` packages like `@gym-saas/contracts`.
 - Logged sessions: `(member)/workout-history/index` (the list, still linked as `/(member)/workout-history`) and
   `workout-history/[sessionId]` (one session with its exercises and sets). Rows in the list and in Train's "Recent
   sessions" open the detail.
+- Community chat channels: the Chat tab (`(tabs)/chat`) lists the member's channels (General first) with unread
+  counts, requests waiting for staff, and Browse channels (`(member)/channels/browse`: join open channels, ask to join
+  ones that need approval, cancel or repeat a request). A channel opens as a stack screen, `(member)/channels/[id]`,
+  which renders `components/chat/ChatThread` (shared by General and every channel) and a Leave option for anything
+  but General. Data comes from `hooks/channels.ts` (`GET …/channels`); the list refetches on focus, and the thread
+  refreshes it after marking read and when the socket sends `channel.request`. Staff chat switches between all
+  channels with chips; creating channels and answering join requests are on the web.
+- Community chat safety (member chat): press and hold someone else's message to report it (with a reason) or
+  block them (`components/chat/MessageActionsSheet`). The API leaves blocked people's messages out of history and
+  live delivery; the screen also drops them from what's already loaded and hides live replies that quote them
+  (`GET …/chat/blocks`). Profile → Blocked people
+  (`(member)/blocked-users`) lists them with Unblock. A member who hasn't accepted the community rules sees them
+  (`CommunityRulesSheet`) when they first press send; accepting sends the message. Staff chat keeps delete on
+  long-press for moderation; the reports queue is on the web.
+- Account: Profile → Delete account (`(member)/delete-account`) asks for the password, deletes the member side and
+  signs out. Sign-in has "Forgot password?" (`(auth)/forgot-password`), which emails a link to the web reset page.
 - Staff work the same way: `src/app/(staff)/_layout.tsx` is a stack (sign-in and staff-only checks), the five staff
   tabs live in `(staff)/(tabs)/` with the dock in fixed staff colours, and detail screens (member detail,
   leaderboard, insights, renewals, plans, badges, chat) are stack screens, e.g. `/(staff)/(tabs)/members` and `/(staff)/member/[id]`.

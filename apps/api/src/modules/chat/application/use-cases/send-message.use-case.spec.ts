@@ -27,7 +27,7 @@ function makeCaller(gymId = 'gym-1') {
 }
 
 function makeConversation() {
-  return { id: 'conv-1', gymId: 'gym-1', type: 'COMMUNITY', name: null, isDefault: true, isAnnouncementOnly: false };
+  return { id: 'conv-1', gymId: 'gym-1', type: 'COMMUNITY', name: null, isDefault: true, isAnnouncementOnly: false, requiresApproval: false, archivedAt: null as Date | null };
 }
 
 function makeMembership() {
@@ -146,6 +146,50 @@ describe('SendMessageUseCase', () => {
       uc.execute('gym-1', 'conv-1', { content: 'still here?' }, { ...makeCaller(), roles: ['MEMBER'] }),
     ).rejects.toMatchObject({ code: 'MEMBERSHIP_NOT_ACTIVE' });
     expect(mockRepo.createMessage).not.toHaveBeenCalled();
+  });
+
+  describe('channels other than General', () => {
+    const channel = () => ({ ...makeConversation(), isDefault: false, requiresApproval: true });
+
+    beforeEach(() => {
+      mockRepo.findGymMemberStatus.mockResolvedValue({ status: 'ACTIVE' });
+      mockRepo.createMessage.mockResolvedValue(makeMessage());
+    });
+
+    it('does not enrol a member who has not joined (no back door into an approval channel)', async () => {
+      mockRepo.findConversation.mockResolvedValue(channel());
+      mockRepo.findMembership.mockResolvedValue(null);
+      await expect(new SendMessageUseCase(mockRepo, mockSafety, mockPolicy).execute('gym-1', 'conv-1', { content: 'hi' }, makeCaller())).rejects.toMatchObject({
+        code: 'NOT_CONVERSATION_MEMBER',
+      });
+      expect(mockRepo.upsertMembership).not.toHaveBeenCalled();
+      expect(mockRepo.createMessage).not.toHaveBeenCalled();
+    });
+
+    it('lets a member who joined post', async () => {
+      mockRepo.findConversation.mockResolvedValue(channel());
+      mockRepo.findMembership.mockResolvedValue(makeMembership());
+      await expect(new SendMessageUseCase(mockRepo, mockSafety, mockPolicy).execute('gym-1', 'conv-1', { content: 'hi' }, makeCaller())).resolves.toEqual(makeMessage());
+    });
+
+    it('enrols a moderator in any channel they post in', async () => {
+      mockRepo.findConversation.mockResolvedValue(channel());
+      mockRepo.upsertMembership.mockResolvedValue(makeMembership());
+      await new SendMessageUseCase(mockRepo, mockSafety, mockPolicy).execute('gym-1', 'conv-1', { content: 'hi' }, { ...makeCaller(), permissions: ['chat.manage'] });
+      expect(mockRepo.upsertMembership).toHaveBeenCalledWith('conv-1', 'user-1');
+    });
+
+    it('hides an archived channel from members (404) and refuses posts from moderators', async () => {
+      mockRepo.findConversation.mockResolvedValue({ ...channel(), archivedAt: new Date() });
+      mockRepo.findMembership.mockResolvedValue(makeMembership());
+      mockRepo.upsertMembership.mockResolvedValue(makeMembership());
+      const uc = new SendMessageUseCase(mockRepo, mockSafety, mockPolicy);
+      await expect(uc.execute('gym-1', 'conv-1', { content: 'hi' }, makeCaller())).rejects.toMatchObject({ code: 'CONVERSATION_NOT_FOUND' });
+      await expect(uc.execute('gym-1', 'conv-1', { content: 'hi' }, { ...makeCaller(), permissions: ['chat.manage'] })).rejects.toMatchObject({
+        code: 'CHANNEL_ARCHIVED',
+      });
+      expect(mockRepo.createMessage).not.toHaveBeenCalled();
+    });
   });
 
   describe('community rules', () => {

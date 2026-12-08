@@ -48,6 +48,18 @@ export class CloudinaryAdapter implements StoragePort {
     const { result } = (await cloudinary.uploader.destroy(publicId)) as { result?: string };
     return result === 'ok';
   }
+
+  isOwnImageUrl(url: string, allowedFolders: string[]): boolean {
+    return isOwnImageUrl(url, this.config.get<string>('CLOUDINARY_CLOUD_NAME') ?? '', allowedFolders);
+  }
+}
+
+/** True for an https delivery URL of our account (default port, no credentials) under one of the folders. */
+export function isOwnImageUrl(url: string, cloudName: string, allowedFolders: string[]): boolean {
+  const publicId = publicIdFromUrl(url, cloudName);
+  if (!publicId || !isUnderFolder(publicId, allowedFolders)) return false;
+  const parsed = new URL(url);
+  return parsed.port === '' && parsed.username === '' && parsed.password === '';
 }
 
 /** True when `publicId` sits inside one of the folders (a trailing slash is added, so "a/b" doesn't match "a/bc/x"). */

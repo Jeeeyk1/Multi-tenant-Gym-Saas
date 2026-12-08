@@ -7,6 +7,7 @@ import * as Joi from 'joi';
 import { appConfig } from './config/app.config';
 import { databaseConfig } from './config/database.config';
 import { jwtConfig } from './config/jwt.config';
+import { decodeMfaKey, mfaConfig } from './config/mfa.config';
 import { redisConfig } from './config/redis.config';
 import { PrismaModule } from './common/prisma/prisma.module';
 import { RedisModule } from './common/redis/redis.module';
@@ -38,6 +39,8 @@ import { AiInsightsModule } from './modules/ai-insights/ai-insights.module';
 import { BillingModule } from './modules/billing/billing.module';
 import { SubscriptionStatusGuard } from './modules/billing/application/subscription-status.guard';
 import { GymAccessGuard } from './common/guards/gym-access.guard';
+import { AuthTokensModule } from './common/auth/auth-tokens.module';
+import { TokenAudience } from './common/enums';
 
 @Module({
   imports: [
@@ -46,19 +49,31 @@ import { GymAccessGuard } from './common/guards/gym-access.guard';
       // CWD when the API starts is apps/api/, so ../../.env is the workspace root .env.
       // All config lives there — apps/api/.env is only for local overrides.
       envFilePath: ['../../.env', '.env'],
-      load: [appConfig, databaseConfig, redisConfig, jwtConfig],
+      load: [appConfig, databaseConfig, redisConfig, jwtConfig, mfaConfig],
       validationSchema: Joi.object({
         NODE_ENV: Joi.string()
           .valid('development', 'production', 'test')
           .default('development'),
         PORT: Joi.number().default(9001),
         CORS_ORIGINS: Joi.string().optional(),
+        TRUST_CF_CONNECTING_IP: Joi.boolean().default(false),
         DATABASE_URL: Joi.string().required(),
         REDIS_URL: Joi.string().required(),
-        JWT_SECRET: Joi.string().required(),
-        JWT_REFRESH_SECRET: Joi.string().required(),
+        // Gym and organization tokens. At least 32 characters (openssl rand -base64 48).
+        JWT_SECRET: Joi.string().min(32).required(),
         JWT_ACCESS_EXPIRES_IN: Joi.string().default('15m'),
         JWT_REFRESH_EXPIRES_IN: Joi.string().default('7d'),
+        // System admin tokens: their own secret, never the same value as JWT_SECRET.
+        JWT_ADMIN_SECRET: Joi.string().min(32).invalid(Joi.ref('JWT_SECRET')).required()
+          .messages({ 'any.invalid': 'JWT_ADMIN_SECRET must differ from JWT_SECRET' }),
+        JWT_ADMIN_EXPIRES_IN: Joi.string().default('1h'),
+        JWT_ISSUER: Joi.string().default('gym-saas-api'),
+        // Encrypts admin authenticator secrets: 32 bytes, base64 (openssl rand -base64 32).
+        MFA_ENCRYPTION_KEY: Joi.string().required().custom((value: string) => {
+          decodeMfaKey(value);
+          return value;
+        }),
+        MFA_ISSUER: Joi.string().max(64).default('VerSolutions'),
         // Text AI provider (Groq by default)
         AI_PROVIDER: Joi.string().valid('groq', 'anthropic').default('groq'),
         AI_API_KEY: Joi.string().optional(),
@@ -86,13 +101,24 @@ import { GymAccessGuard } from './common/guards/gym-access.guard';
     JwtModule.registerAsync({
       global: true,
       inject: [ConfigService],
+      // Defaults for user (app) tokens. Sign and verify through AccessTokenService, which sets the
+      // secret, audience and issuer per token kind; these only keep a stray direct call safe.
       useFactory: (config: ConfigService) => ({
         secret: config.getOrThrow<string>('jwt.accessSecret'),
         signOptions: {
           expiresIn: config.getOrThrow<string>('jwt.accessExpiresIn'),
+          algorithm: 'HS256',
+          audience: TokenAudience.APP,
+          issuer: config.getOrThrow<string>('jwt.issuer'),
+        },
+        verifyOptions: {
+          algorithms: ['HS256'],
+          audience: TokenAudience.APP,
+          issuer: config.getOrThrow<string>('jwt.issuer'),
         },
       }),
     }),
+    AuthTokensModule,
     ScheduleModule.forRoot(),
     PrismaModule,
     RedisModule,

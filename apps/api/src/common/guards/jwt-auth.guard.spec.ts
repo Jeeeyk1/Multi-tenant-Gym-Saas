@@ -1,13 +1,19 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
-import { JwtAuthGuard } from './jwt-auth.guard';
+import type { ConfigService } from '@nestjs/config';
 import type { ExecutionContext } from '@nestjs/common';
+import { JwtAuthGuard } from './jwt-auth.guard';
+import { AccessTokenService } from '../auth/access-token.service';
 
-const mockJwt = { verify: jest.fn() } as unknown as JwtService;
-const mockConfig = {
-  getOrThrow: jest.fn().mockReturnValue('test-secret'),
-} as unknown as ConfigService;
+const CONFIG: Record<string, string> = {
+  'jwt.accessSecret': 'user-secret-user-secret-user-secret-0001',
+  'jwt.accessExpiresIn': '15m',
+  'jwt.adminSecret': 'admin-secret-admin-secret-admin-secret-01',
+  'jwt.adminExpiresIn': '1h',
+  'jwt.issuer': 'gym-saas-api',
+};
+const config = { getOrThrow: (key: string) => CONFIG[key] } as unknown as ConfigService;
+const tokens = new AccessTokenService(new JwtService({}), config);
 
 function buildContext(authHeader?: string): ExecutionContext {
   const request = { headers: { authorization: authHeader }, user: undefined };
@@ -17,21 +23,15 @@ function buildContext(authHeader?: string): ExecutionContext {
 }
 
 describe('JwtAuthGuard', () => {
-  let guard: JwtAuthGuard;
+  const guard = new JwtAuthGuard(tokens);
 
-  beforeEach(() => {
-    jest.clearAllMocks();
-    guard = new JwtAuthGuard(mockJwt, mockConfig);
-  });
-
-  it('returns true and sets request.user for a valid token', () => {
-    const payload = { sub: 'user-1', type: 'gym' };
-    (mockJwt.verify as jest.Mock).mockReturnValue(payload);
-    const ctx = buildContext('Bearer valid-token');
+  it('returns true and sets request.user for a valid user token', () => {
+    const payload = { sub: 'user-1', type: 'gym' as const, gymId: 'g1', roles: [], permissions: [] };
+    const ctx = buildContext(`Bearer ${tokens.signUser(payload)}`);
     const request = ctx.switchToHttp().getRequest<Record<string, unknown>>();
 
     expect(guard.canActivate(ctx)).toBe(true);
-    expect(request.user).toEqual(payload);
+    expect(request.user).toMatchObject(payload);
   });
 
   it('throws UnauthorizedException when no Authorization header', () => {
@@ -39,17 +39,19 @@ describe('JwtAuthGuard', () => {
   });
 
   it('throws UnauthorizedException when scheme is not Bearer', () => {
-    expect(() => guard.canActivate(buildContext('Basic token'))).toThrow(
-      UnauthorizedException,
-    );
+    expect(() => guard.canActivate(buildContext('Basic token'))).toThrow(UnauthorizedException);
   });
 
-  it('throws UnauthorizedException when jwt.verify throws', () => {
-    (mockJwt.verify as jest.Mock).mockImplementation(() => {
-      throw new Error('invalid signature');
-    });
-    expect(() => guard.canActivate(buildContext('Bearer bad-token'))).toThrow(
-      UnauthorizedException,
-    );
+  it('throws UnauthorizedException for a malformed token', () => {
+    expect(() => guard.canActivate(buildContext('Bearer bad-token'))).toThrow(UnauthorizedException);
+  });
+
+  it('rejects a system admin token', () => {
+    const admin = tokens.signAdmin({ sub: 'a1', type: 'system_admin', email: 'a@x.com' });
+    expect(() => guard.canActivate(buildContext(`Bearer ${admin}`))).toThrow(UnauthorizedException);
+  });
+
+  it('rejects the admin MFA step token', () => {
+    expect(() => guard.canActivate(buildContext(`Bearer ${tokens.signAdminMfa('a1')}`))).toThrow(UnauthorizedException);
   });
 });

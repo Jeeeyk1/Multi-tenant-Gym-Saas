@@ -34,6 +34,8 @@ export class SendMemberInvitesJob {
       let sent = 0;
 
       for (const invite of pending) {
+        // listPendingInvites only returns rows that still hold a link; this narrows the type.
+        if (!invite.token) continue;
         try {
           const delivered = await this.email.sendMemberInvite({
             to: invite.email,

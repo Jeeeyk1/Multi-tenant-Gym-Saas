@@ -23,8 +23,33 @@ function makeMembership() {
   return { id: 'mem-1', role: 'MEMBER', lastReadAt: new Date(), isMuted: false };
 }
 
+// A direct conversation, so membership is looked up (not created) and the "not a member" case can be tested.
+const directConversation = { id: 'conv-1', gymId: 'gym-1', type: 'DIRECT', name: null, isDefault: false, isAnnouncementOnly: false, requiresApproval: false, archivedAt: null as Date | null };
+
 describe('ReactToMessageUseCase', () => {
-  beforeEach(() => jest.resetAllMocks());
+  beforeEach(() => {
+    jest.resetAllMocks();
+    mockRepo.findConversation.mockResolvedValue(directConversation);
+    mockRepo.findMembership.mockResolvedValue(makeMembership());
+  });
+
+  it('throws CONVERSATION_NOT_FOUND when the conversation is not in this gym', async () => {
+    mockRepo.findConversation.mockResolvedValue(null);
+    await expect(new ReactToMessageUseCase(mockRepo).execute('gym-1', 'conv-1', 'msg-1', '👍', makeCaller())).rejects.toMatchObject({
+      code: 'CONVERSATION_NOT_FOUND',
+    });
+    expect(mockRepo.findMessageById).not.toHaveBeenCalled();
+  });
+
+  it('throws CHANNEL_ARCHIVED in an archived channel, even for a moderator', async () => {
+    mockRepo.findConversation.mockResolvedValue({ ...directConversation, type: 'COMMUNITY', archivedAt: new Date() });
+    mockRepo.upsertMembership.mockResolvedValue(makeMembership());
+    const moderator = { ...makeCaller(), permissions: ['chat.manage'] };
+    await expect(new ReactToMessageUseCase(mockRepo).execute('gym-1', 'conv-1', 'msg-1', '👍', moderator)).rejects.toMatchObject({
+      code: 'CHANNEL_ARCHIVED',
+    });
+    expect(mockRepo.addReaction).not.toHaveBeenCalled();
+  });
 
   it('adds a reaction when none exists', async () => {
     mockRepo.findMessageById.mockResolvedValue(makeMessage());

@@ -1,11 +1,14 @@
 import { SuspendMemberUseCase } from './suspend-member.use-case';
 import type { MembersRepository } from '../../infrastructure/persistence/members.repository';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
+import type { SessionRevocationService } from '../../../identity/application/services/session-revocation.service';
+import { SessionEndReason } from '../../../../common/enums';
 
 const mockRepo = {
   findMemberById: jest.fn(),
   updateStatus: jest.fn(),
 } as unknown as jest.Mocked<MembersRepository>;
+const mockSessions = { endGymSessions: jest.fn().mockResolvedValue(undefined) } as unknown as SessionRevocationService;
 
 const gymCaller: AuthenticatedUser = {
   type: 'gym',
@@ -23,7 +26,7 @@ describe('SuspendMemberUseCase', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new SuspendMemberUseCase(mockRepo);
+    useCase = new SuspendMemberUseCase(mockRepo, mockSessions);
     mockRepo.findMemberById.mockResolvedValue(activeMember as any);
     mockRepo.updateStatus.mockResolvedValue({ id: 'member-1', status: 'SUSPENDED' } as any);
   });
@@ -31,6 +34,17 @@ describe('SuspendMemberUseCase', () => {
   it('suspends an active member', async () => {
     await useCase.execute('gym-1', 'member-1', gymCaller);
     expect(mockRepo.updateStatus).toHaveBeenCalledWith('member-1', 'SUSPENDED');
+  });
+
+  it("ends the member's sessions at this gym (refresh tokens and chat sockets)", async () => {
+    await useCase.execute('gym-1', 'member-1', gymCaller);
+    expect(mockSessions.endGymSessions).toHaveBeenCalledWith('user-1', 'gym-1', SessionEndReason.MEMBER_SUSPENDED);
+  });
+
+  it('does not end sessions when the suspend is refused', async () => {
+    mockRepo.findMemberById.mockResolvedValue(suspendedMember as any);
+    await expect(useCase.execute('gym-1', 'member-1', gymCaller)).rejects.toMatchObject({ code: 'ALREADY_SUSPENDED' });
+    expect(mockSessions.endGymSessions).not.toHaveBeenCalled();
   });
 
   it('throws NotFoundError when member not found', async () => {

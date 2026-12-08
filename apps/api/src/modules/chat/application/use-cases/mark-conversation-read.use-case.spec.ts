@@ -13,7 +13,7 @@ function makeCaller(gymId = 'gym-1') {
 }
 
 function makeConversation() {
-  return { id: 'conv-1', gymId: 'gym-1', type: 'COMMUNITY', name: null, isDefault: true, isAnnouncementOnly: false };
+  return { id: 'conv-1', gymId: 'gym-1', type: 'COMMUNITY', name: null, isDefault: true, isAnnouncementOnly: false, requiresApproval: false, archivedAt: null as Date | null };
 }
 
 function makeMembership() {

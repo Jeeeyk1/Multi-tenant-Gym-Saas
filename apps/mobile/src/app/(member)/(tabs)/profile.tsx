@@ -681,6 +681,7 @@ export default function ProfileScreen() {
 
         {/* Nav rows */}
         <NavRow icon="flash-outline" label="AI coach" onPress={() => router.push('/(member)/ai')} C={C} />
+        <NavRow icon="ban-outline" label="Blocked people" onPress={() => router.push('/(member)/blocked-users')} C={C} />
 
         {/* Appearance toggle */}
         <Pressable style={s.appearanceRow} onPress={toggleColorScheme}>
@@ -725,6 +726,8 @@ export default function ProfileScreen() {
         >
           <Text style={s.signOutText}>{signingOut ? 'Signing out…' : 'Sign out'}</Text>
         </Pressable>
+
+        <NavRow icon="trash-outline" label="Delete account" onPress={() => router.push('/(member)/delete-account')} C={C} />
 
         {/* About */}
         <View style={s.about}>

@@ -26,7 +26,7 @@ export class OrganizationController {
   /**
    * POST /organizations
    * System admin only. Registers a new organization and owner account.
-   * Returns the invite token so the admin can relay it to the owner.
+   * The owner's activation link is emailed to them, never returned.
    */
   @Post()
   @UseGuards(SystemAdminGuard)
@@ -37,7 +37,7 @@ export class OrganizationController {
 
   /**
    * GET /organizations/:slug
-   * Authenticated. Returns org details for org-level users.
+   * Org tokens for their own organization. Anyone else gets 404.
    */
   @Get(':slug')
   @UseGuards(JwtAuthGuard)

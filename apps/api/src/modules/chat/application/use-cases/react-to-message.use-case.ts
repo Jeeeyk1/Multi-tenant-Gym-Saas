@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ChatRepository } from '../../infrastructure/persistence/chat.repository';
 import { NotFoundError } from '../../../../common/errors/not-found.error';
+import { assertNotArchived, openConversation } from '../conversation-access';
 import { ForbiddenError } from '../../../../common/errors/forbidden.error';
 import type { GymAuthUser } from '../../../../common/types/auth.types';
 
@@ -19,22 +20,12 @@ export class ReactToMessageUseCase {
       throw new ForbiddenError('Gym access denied', 'GYM_ACCESS_DENIED');
     }
 
-    const [conversation, message] = await Promise.all([
-      this.repo.findConversation(conversationId, gymId),
-      this.repo.findMessageById(messageId, conversationId),
-    ]);
+    const { conversation } = await openConversation(this.repo, gymId, conversationId, caller);
+    assertNotArchived(conversation);
 
+    const message = await this.repo.findMessageById(messageId, conversationId);
     if (!message || message.isDeleted) {
       throw new NotFoundError('Message not found', 'MESSAGE_NOT_FOUND');
-    }
-
-    const membership =
-      conversation?.type === 'COMMUNITY'
-        ? await this.repo.upsertMembership(conversationId, caller.sub)
-        : await this.repo.findMembership(conversationId, caller.sub);
-
-    if (!membership) {
-      throw new ForbiddenError('Not a conversation member', 'NOT_CONVERSATION_MEMBER');
     }
 
     const existing = await this.repo.findReaction(messageId, caller.sub, emoji);

@@ -127,7 +127,7 @@ Safe set: `ABCDEFGHJKMNPQRSTUVWXYZ23456789`
 | Table | Domain | Key notes |
 |---|---|---|
 | users | Identity | Global unique email. One account per gym context. |
-| user_tokens | Identity | Email verification, password reset, invite tokens |
+| user_tokens | Identity | Email verification, password reset, invite tokens (stored as `token_hash`, SHA-256) |
 | refresh_tokens | Identity | Hashed. Rotated on every use. |
 | organizations | Org | Tenant root. Has a `slug` for org-level login. |
 | organization_members | Org | Org-level roles: OWNER, CO_OWNER, ORG_ADMIN |
@@ -192,7 +192,7 @@ CREATE UNIQUE INDEX idx_organizations_slug ON organizations(slug);
 
 -- Auth
 CREATE INDEX idx_users_email ON users(email);
-CREATE INDEX idx_user_tokens_token ON user_tokens(token) WHERE is_used = FALSE;
+-- user_tokens.token_hash is UNIQUE (SHA-256 of the emailed token; the raw value is never stored)
 CREATE INDEX idx_refresh_tokens_hash ON refresh_tokens(token_hash) WHERE is_revoked = FALSE;
 
 -- Gym queries

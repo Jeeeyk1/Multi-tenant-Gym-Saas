@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { ResendInviteButton } from '../[id]/resend-invite-button';
 
 interface BillingPlan {
   id: string;
@@ -27,7 +28,7 @@ export function NewGymForm({ plans, leadId, lead }: { plans: BillingPlan[]; lead
   const router = useRouter();
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ inviteToken: string; gymId: string; isTrial: boolean; trialDays: number } | null>(null);
+  const [result, setResult] = useState<{ gymId: string; ownerEmail: string; emailSent: boolean; isTrial: boolean; trialDays: number } | null>(null);
   const [billingCycle, setBillingCycle] = useState<'MONTHLY' | 'YEARLY'>('MONTHLY');
   const [isTrial, setIsTrial] = useState(false);
   const [trialDays, setTrialDays] = useState(14);
@@ -53,7 +54,7 @@ export function NewGymForm({ plans, leadId, lead }: { plans: BillingPlan[]; lead
           ...(isTrial ? { trialDays } : {}),
         }),
       });
-      const json = await res.json() as { error?: string; inviteToken?: string; gymId?: string };
+      const json = await res.json() as { error?: string; gymId?: string; emailSent?: boolean };
       if (!res.ok || json.error) { setError(json.error ?? 'Failed to create gym'); return; }
 
       if (leadId) {
@@ -65,7 +66,13 @@ export function NewGymForm({ plans, leadId, lead }: { plans: BillingPlan[]; lead
         }).catch(() => {});
       }
 
-      setResult({ inviteToken: json.inviteToken!, gymId: json.gymId!, isTrial, trialDays });
+      setResult({
+        gymId: json.gymId!,
+        ownerEmail: String(fd.get('ownerEmail') ?? ''),
+        emailSent: json.emailSent === true,
+        isTrial,
+        trialDays,
+      });
     } catch {
       setError('Could not reach server');
     } finally {
@@ -74,27 +81,33 @@ export function NewGymForm({ plans, leadId, lead }: { plans: BillingPlan[]; lead
   }
 
   if (result) {
-    const activationUrl = `${window.location.origin.replace(':9003', ':9002')}/activate?token=${result.inviteToken}`;
     return (
       <div className="p-8 max-w-lg">
         <div className="bg-success/10 border border-success/30 rounded-xl p-6">
-          <h2 className="text-lg font-semibold text-foreground mb-2">Gym created!</h2>
+          <h2 className="text-lg font-semibold text-foreground mb-2">Gym created</h2>
           <p className="text-sm text-muted-foreground mb-4">
-            Share this activation link with the gym owner so they can set their password.{' '}
+            {result.emailSent
+              ? <>Invite email sent to <span className="font-medium text-foreground">{result.ownerEmail}</span>. The link lets them set their password and expires in 7 days.</>
+              : <>The invite email to <span className="font-medium text-foreground">{result.ownerEmail}</span> could not be sent. Use Resend invite to try again.</>}{' '}
             {result.isTrial
               ? `The gym is on a ${result.trialDays}-day free trial — fully usable right away, no payment yet. When the trial ends it will ask for payment (you can also extend it anytime from the gym's page).`
               : 'Their first invoice is already waiting for them — the gym stays locked until they pay.'}
           </p>
-          <code className="block text-xs bg-background border border-border rounded-lg p-3 break-all text-primary">
-            {activationUrl}
-          </code>
-          <p className="text-xs text-muted-foreground mt-3">Link expires in 7 days.</p>
-          <button
-            onClick={() => router.push('/dashboard/gyms')}
-            className="mt-4 bg-primary text-primary-foreground text-sm font-semibold px-4 py-2 rounded-lg hover:opacity-90 transition"
-          >
-            Back to gyms
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <ResendInviteButton gymId={result.gymId} />
+            <button
+              onClick={() => router.push(`/dashboard/gyms/${result.gymId}`)}
+              className="bg-primary text-primary-foreground text-sm font-semibold px-4 py-2 rounded-lg hover:opacity-90 transition"
+            >
+              Open gym
+            </button>
+            <button
+              onClick={() => router.push('/dashboard/gyms')}
+              className="px-4 py-2 rounded-lg border border-border text-sm text-muted-foreground hover:bg-foreground/5 transition"
+            >
+              Back to gyms
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -237,7 +250,7 @@ export function NewGymForm({ plans, leadId, lead }: { plans: BillingPlan[]; lead
             disabled={isPending || plans.length === 0}
             className="flex-1 bg-primary text-primary-foreground font-semibold py-2.5 rounded-lg hover:opacity-90 transition disabled:opacity-50 text-sm"
           >
-            {isPending ? 'Creating…' : 'Create & get invite link'}
+            {isPending ? 'Creating…' : 'Create and send invite'}
           </button>
         </div>
       </form>

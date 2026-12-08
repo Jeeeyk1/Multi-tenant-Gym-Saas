@@ -34,7 +34,6 @@ Right now every AI prompt is throwaway — nothing persists. Add a "Saved" tab +
 
 - Tech-debt #5: API URI versioning (`enableVersioning` + `v1` decorators)
 - Tech-debt #4: `.env` consolidation
-- Tech-debt #8: hash `user_tokens.token` before persistence
 - Badges: dedicated "Badge Gallery" tab (deferred — current list is fine until catalog grows)
 
 ## Medium backlog

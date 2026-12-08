@@ -180,6 +180,8 @@ Apps with user-generated content must let people report content and block users,
   - Removing soft-deletes the message and closes the reports in one transaction, then sends `message.deleted` to
     open chats.
   - Everyone with `chat.manage` sees who reported each message.
+  - Web: `/dashboard/chat/reports` (linked from the chat page's Reports button, which shows the open count) lists
+    the queue with Dismiss and Remove message in each row's menu. Remove asks for confirmation.
 
 ---
 

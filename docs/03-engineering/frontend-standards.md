@@ -81,6 +81,7 @@ const next = isActive ? GymStatus.SUSPENDED : GymStatus.ACTIVE;
 | `BadgeCategory` | `CONSISTENCY`, `LOYALTY`, `STRENGTH` |
 | `BadgeTier` | `GOLD`, `SILVER`, `BRONZE` |
 | `BadgeRarity` | `EPIC`, `LEGENDARY` |
+| `ReportReason` | `SPAM`, `HARASSMENT`, `HATE`, `SEXUAL`, `VIOLENCE`, `OTHER` |
 
 Add new enums to `packages/contracts/src/enums.ts` and run `pnpm --filter @gym-saas/contracts build` when the backend adds new domain constants.
 

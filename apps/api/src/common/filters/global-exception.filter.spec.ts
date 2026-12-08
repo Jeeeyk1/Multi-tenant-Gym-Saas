@@ -1,4 +1,5 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { GlobalExceptionFilter } from './global-exception.filter';
 import { NotFoundError } from '../errors/not-found.error';
 import { ForbiddenError } from '../errors/forbidden.error';
@@ -56,6 +57,26 @@ describe('GlobalExceptionFilter', () => {
     expect(json).toHaveBeenCalledWith(
       expect.objectContaining({ code: null, statusCode: 404 }),
     );
+  });
+
+  it('maps a unique constraint violation (P2002) to 409 DUPLICATE_RECORD', () => {
+    const { host, status, json } = buildHost();
+    const err = new Prisma.PrismaClientKnownRequestError('Unique constraint failed on the fields: (`member_id`)', {
+      code: 'P2002',
+      clientVersion: 'test',
+    });
+    filter.catch(err, host);
+
+    expect(status).toHaveBeenCalledWith(409);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({ statusCode: 409, code: 'DUPLICATE_RECORD', message: 'This record already exists' }),
+    );
+  });
+
+  it('maps other Prisma errors to 500', () => {
+    const { host, status } = buildHost();
+    filter.catch(new Prisma.PrismaClientKnownRequestError('Record not found', { code: 'P2025', clientVersion: 'test' }), host);
+    expect(status).toHaveBeenCalledWith(500);
   });
 
   it('maps unknown errors to 500 with null code', () => {

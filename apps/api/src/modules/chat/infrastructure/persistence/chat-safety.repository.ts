@@ -17,7 +17,7 @@ export class ChatSafetyRepository {
         senderId: true,
         isDeleted: true,
         conversationId: true,
-        conversation: { select: { type: true } },
+        conversation: { select: { type: true, isDefault: true } },
       },
     });
   }

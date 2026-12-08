@@ -305,6 +305,7 @@ export class MembersRepository {
         await tx.messageReaction.deleteMany({ where: { userId, message: inThisGym } });
         await tx.messageRead.deleteMany({ where: { userId, message: inThisGym } });
         await tx.conversationMember.deleteMany({ where: { userId, ...inThisGym } });
+        await tx.conversationJoinRequest.deleteMany({ where: { userId, gymId: opts.gymId } });
       }
 
       if (opts.anonymiseLogin) {
@@ -314,6 +315,7 @@ export class MembersRepository {
         await tx.deviceToken.deleteMany(byUser);
         await tx.notificationLog.deleteMany(byUser);
         await tx.conversationMember.deleteMany(byUser);
+        await tx.conversationJoinRequest.deleteMany(byUser);
         await tx.messageReaction.deleteMany(byUser);
         await tx.messageRead.deleteMany(byUser);
         await tx.announcementRead.deleteMany(byUser);

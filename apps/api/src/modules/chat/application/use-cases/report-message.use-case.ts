@@ -1,7 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../../../common/errors';
 import { assertGymAccess } from '../../../../common/auth/authorization';
-import type { ReportReason } from '../../../../common/enums';
+import { ConversationType, type ReportReason } from '../../../../common/enums';
+import { canModerateChat } from '../conversation-access';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { ChatSafetyRepository } from '../../infrastructure/persistence/chat-safety.repository';
 
@@ -17,8 +18,9 @@ export class ReportMessageUseCase {
 
     const message = await this.repo.findMessageInGym(messageId, gymId);
     if (!message || message.isDeleted) throw new NotFoundError('Message not found', 'MESSAGE_NOT_FOUND');
-    // Community chat is open to everyone in the gym; anything else needs membership of the conversation.
-    if (message.conversation.type !== 'COMMUNITY' && !(await this.repo.isConversationMember(message.conversationId, caller.sub))) {
+    // General is open to everyone in the gym and moderators see every channel; anything else needs membership.
+    const openToCaller = (message.conversation.type === ConversationType.COMMUNITY && message.conversation.isDefault) || canModerateChat(caller);
+    if (!openToCaller && !(await this.repo.isConversationMember(message.conversationId, caller.sub))) {
       throw new ForbiddenError('Not a conversation member', 'NOT_CONVERSATION_MEMBER');
     }
     if (message.senderId === caller.sub) throw new ValidationError("You can't report your own message", 'CANNOT_REPORT_OWN');

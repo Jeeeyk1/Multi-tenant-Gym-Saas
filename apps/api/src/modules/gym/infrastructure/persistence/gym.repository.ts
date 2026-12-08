@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
+import { ConversationType } from '../../../../common/enums';
+import { DEFAULT_CHANNEL_NAME } from '../../../chat/domain/channel-rules';
 
 function timeStringToDate(time: string): Date {
   const [h, m, s] = time.split(':').map(Number);
@@ -132,8 +134,8 @@ export class GymRepository {
       await tx.conversation.create({
         data: {
           gymId: gym.id,
-          type: 'COMMUNITY',
-          name: `${input.name} Community`,
+          type: ConversationType.COMMUNITY,
+          name: DEFAULT_CHANNEL_NAME,
           isDefault: true,
         },
       });

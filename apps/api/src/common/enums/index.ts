@@ -43,3 +43,5 @@ export { LoginType } from './login-type.enum';
 export { UserTokenType } from './user-token-type.enum';
 export { TokenAudience } from './token-audience.enum';
 export { SessionEndReason } from './session-end-reason.enum';
+export { ConversationType } from './conversation-type.enum';
+export { JoinRequestStatus } from './join-request-status.enum';

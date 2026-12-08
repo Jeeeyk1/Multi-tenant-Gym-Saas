@@ -67,7 +67,10 @@ const notAvailable = (): never => {
   throw new Error('AI providers are not available in the integration tests');
 };
 
-export const fakeAiProvider: AiProviderPort = { chat: async (): Promise<AiResponse> => notAvailable() };
+export const fakeAiProvider: AiProviderPort = {
+  chat: async (): Promise<AiResponse> => notAvailable(),
+  converse: async (): Promise<AiResponse> => notAvailable(),
+};
 export const fakeVisionProvider: VisionProviderPort = { analyseImage: async (): Promise<AiResponse> => notAvailable() };
 export const fakeLlm: LlmPort = { complete: async () => notAvailable() };
 

@@ -5,6 +5,7 @@ import { parseAiJson } from '../parse-ai-json';
 import { AiRepository, type MemberContext, type PlanTargets } from '../../infrastructure/persistence/ai.repository';
 import { NotFoundError, ValidationError } from '../../../../common/errors';
 import { AiFeature, DietType, FitnessGoal, MealPlanMode, MealStyle } from '../../../../common/enums';
+import { DIET_RULES } from '../../domain/diet-rules';
 
 const MAX_TOKENS = 1500;
 // Below this a full day of eating isn't a safe target.
@@ -60,14 +61,6 @@ export class MealSuggestionUseCase {
   }
 }
 
-
-const DIET_RULES: Record<DietType, string | null> = {
-  [DietType.NONE]: null,
-  [DietType.VEGETARIAN]: 'Vegetarian: no meat, poultry or fish. Eggs and dairy are fine.',
-  [DietType.VEGAN]: 'Vegan: no animal products at all (no meat, fish, eggs, dairy or honey).',
-  [DietType.HALAL]: 'Halal: no pork, no alcohol, and only halal meat.',
-  [DietType.GLUTEN_FREE]: 'Gluten-free: no wheat, barley or rye (watch soy sauce and breading).',
-};
 
 // A single meal never aims below this, or above this share of the day.
 const MIN_MEAL_KCAL = 200;

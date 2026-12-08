@@ -279,6 +279,8 @@ export class MembersRepository {
       await tx.workoutRoutine.deleteMany(byMember);
       await tx.memberPrSubmission.deleteMany(byMember);
       await tx.memberBadge.deleteMany(byMember);
+      // AI coach chats (messages cascade).
+      await tx.aiCoachConversation.deleteMany(byMember);
       await tx.checkIn.updateMany({ where: { memberId, checkedOutAt: null }, data: { checkedOutAt: now } });
 
       const placeholder = await tx.user.create({

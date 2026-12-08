@@ -249,3 +249,23 @@ export enum ChannelErrorCode {
   JOIN_REQUEST_NOT_FOUND  = 'JOIN_REQUEST_NOT_FOUND',
   CONVERSATION_NOT_FOUND  = 'CONVERSATION_NOT_FOUND',
 }
+
+// AI coach chat (apps/api/src/modules/ai, ai_coach_messages.role)
+export enum AiCoachRole {
+  USER      = 'USER',
+  ASSISTANT = 'ASSISTANT',
+}
+
+// ai_usage_log feature keys the app reads from GET …/ai/usage
+export enum AiFeatureKey {
+  COACH_CHAT = 'coach_chat',
+}
+
+// Error codes the AI coach endpoints return
+export enum AiCoachErrorCode {
+  COACH_CONVERSATION_NOT_FOUND = 'COACH_CONVERSATION_NOT_FOUND',
+  MEMBER_AI_LIMIT_REACHED      = 'MEMBER_AI_LIMIT_REACHED',
+  GYM_AI_ALLOWANCE_EXCEEDED    = 'GYM_AI_ALLOWANCE_EXCEEDED',
+  RATE_LIMITED                 = 'RATE_LIMITED',
+  AI_COACH_UNAVAILABLE         = 'AI_COACH_UNAVAILABLE',
+}

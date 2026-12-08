@@ -21,10 +21,20 @@ import { MemberAiLimitsService } from './application/member-ai-limits.service';
 import { GetMemberAiUsageUseCase } from './application/use-cases/get-member-ai-usage.use-case';
 import { AiController } from './presentation/controllers/ai.controller';
 import { AiUsageModule } from '../ai-usage/ai-usage.module';
+import { RateLimiterService } from '../../common/rate-limiter/rate-limiter.service';
+import { AiCoachRepository } from './infrastructure/persistence/ai-coach.repository';
+import { SendCoachMessageUseCase } from './application/use-cases/coach/send-coach-message.use-case';
+import {
+  DeleteCoachConversationUseCase,
+  GetCoachConversationUseCase,
+  ListCoachConversationsUseCase,
+  RenameCoachConversationUseCase,
+} from './application/use-cases/coach/coach-conversations.use-cases';
+import { AiCoachController } from './presentation/controllers/ai-coach.controller';
 
 @Module({
   imports: [AiProviderModule, VisionProviderModule, StorageModule, AiUsageModule, ExerciseLibraryModule, BadgesModule],
-  controllers: [AiController],
+  controllers: [AiController, AiCoachController],
   providers: [
     AiRepository,
     MemberAiLimitsService,
@@ -41,6 +51,13 @@ import { AiUsageModule } from '../ai-usage/ai-usage.module';
     GetLatestMealPlanUseCase,
     GetExerciseInstructionsUseCase,
     GetExerciseMediaUseCase,
+    RateLimiterService,
+    AiCoachRepository,
+    SendCoachMessageUseCase,
+    ListCoachConversationsUseCase,
+    GetCoachConversationUseCase,
+    RenameCoachConversationUseCase,
+    DeleteCoachConversationUseCase,
   ],
 })
 export class AiModule {}

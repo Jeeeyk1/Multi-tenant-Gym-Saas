@@ -60,6 +60,11 @@ enabling Metro to resolve `workspace:*` packages like `@gym-saas/contracts`.
 - Logged sessions: `(member)/workout-history/index` (the list, still linked as `/(member)/workout-history`) and
   `workout-history/[sessionId]` (one session with its exercises and sets). Rows in the list and in Train's "Recent
   sessions" open the detail.
+- AI coach chat: the Chat button on the AI coach screen opens `(member)/coach` (the member's saved chats, most
+  recent first; long press or the ••• button to rename or delete). `(member)/coach/[id]` is one chat, and `new`
+  starts one; the first reply's chat id replaces `new` in the route. Messages that fail stay on screen with Retry.
+  The composer shows what's left this month from `GET …/ai/usage` (`coach_chat`) and pauses at 0 or after a limit
+  error. Data comes from `hooks/coach.ts`. Components are in `components/coach/`, built from the UI kit.
 - Community chat channels: the Chat tab (`(tabs)/chat`) lists the member's channels (General first) with unread
   counts, requests waiting for staff, and Browse channels (`(member)/channels/browse`: join open channels, ask to join
   ones that need approval, cancel or repeat a request). A channel opens as a stack screen, `(member)/channels/[id]`,

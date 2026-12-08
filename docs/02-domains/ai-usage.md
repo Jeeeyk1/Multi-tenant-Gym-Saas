@@ -52,6 +52,8 @@ the plan, the new values and the admin. Defaults:
 - Checked in `MemberAiLimitsService.run()`: first the gym pool (`GYM_AI_ALLOWANCE_EXCEEDED`), then the member's own
   limit (`MEMBER_AI_LIMIT_REACHED`).
 - The gym pool isn't locked, so at worst one call already in flight goes slightly over.
+- The AI coach chat (`coach_chat`) is one of these features: 100 messages a month per member, plus a 10-a-minute
+  burst limit (`docs/05-ai/coach-chat.md`).
 
 ## Not covered yet
 - **Landing-page chat** (public, `modules/public`) is limited per IP only (10/min, 100/day), with no cost logging or

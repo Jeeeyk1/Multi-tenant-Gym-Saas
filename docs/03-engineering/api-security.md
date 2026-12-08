@@ -185,7 +185,10 @@ Adding a public route means adding it to this table in the same PR.
 - CORS allows only the origins in `CORS_ORIGINS` (exact origins, no wildcards) with credentials.
   The WebSocket adapter uses the same list.
 - WebSocket clients send the token in the `auth` payload of the handshake, not the query string,
-  because query strings end up in proxy logs.
+  because query strings end up in proxy logs. The gateway reads it from there only.
+- Socket event payloads go through the same validation as REST bodies (DTOs, whitelist), and the
+  subscription lock applies to socket events (global guards don't run for gateways, so the chat
+  gateway applies `SubscriptionStatusGuard` itself).
 
 ---
 

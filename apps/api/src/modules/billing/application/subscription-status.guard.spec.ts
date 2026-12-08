@@ -9,7 +9,18 @@ function makeContext(authorization?: string): ExecutionContext {
   return {
     getHandler: () => ({}),
     getClass: () => ({}),
+    getType: () => 'http',
     switchToHttp: () => ({ getRequest: () => ({ headers: { authorization } }) }),
+  } as unknown as ExecutionContext;
+}
+
+/** A chat socket event: the user was verified when the socket connected. */
+function makeSocketContext(user?: object): ExecutionContext {
+  return {
+    getHandler: () => ({}),
+    getClass: () => ({}),
+    getType: () => 'ws',
+    switchToWs: () => ({ getClient: () => ({ data: { user } }) }),
   } as unknown as ExecutionContext;
 }
 
@@ -69,5 +80,18 @@ describe('SubscriptionStatusGuard', () => {
     jwt.verify.mockReturnValue({ type: 'gym', gymId: 'gym-1' } as never);
     cache.wrap.mockResolvedValue('NONE' as never);
     await expect(guard.canActivate(makeContext('Bearer t'))).resolves.toBe(true);
+  });
+
+  it('blocks a chat socket event for a SUSPENDED gym with 402', async () => {
+    cache.wrap.mockResolvedValue(SubscriptionStatus.SUSPENDED as never);
+    await expect(guard.canActivate(makeSocketContext({ type: 'gym', gymId: 'gym-1' }))).rejects.toMatchObject({
+      statusCode: 402,
+    });
+    expect(jwt.verify).not.toHaveBeenCalled();
+  });
+
+  it('allows a chat socket event for an ACTIVE gym', async () => {
+    cache.wrap.mockResolvedValue(SubscriptionStatus.ACTIVE as never);
+    await expect(guard.canActivate(makeSocketContext({ type: 'gym', gymId: 'gym-1' }))).resolves.toBe(true);
   });
 });

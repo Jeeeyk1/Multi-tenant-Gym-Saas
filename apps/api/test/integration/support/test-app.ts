@@ -34,9 +34,9 @@ export interface TestApp {
 /**
  * Boots the real AppModule with the same HTTP setup as main.ts (configureApp). Email, storage, AI
  * providers and push are fakes, and outbound HTTP is refused, so a test can never reach a real service.
- * Scheduled jobs are stopped so they don't run in the middle of a test.
+ * Scheduled jobs are stopped so they don't run in the middle of a test. `listen` opens a port (chat socket tests).
  */
-export async function createTestApp(): Promise<TestApp> {
+export async function createTestApp(options: { listen?: boolean } = {}): Promise<TestApp> {
   blockOutboundFetch();
   const email = new FakeEmailService();
   const storage = new FakeStorage();
@@ -55,7 +55,9 @@ export async function createTestApp(): Promise<TestApp> {
   const logLevels = (process.env.INT_LOG_LEVELS ?? 'error').split(',') as ('error' | 'warn' | 'log')[];
   const app = moduleRef.createNestApplication({ logger: logLevels });
   configureApp(app);
-  await app.init();
+  // Socket tests need a real port; HTTP-only tests call the server in-process.
+  if (options.listen) await app.listen(0, '127.0.0.1');
+  else await app.init();
 
   const scheduler = app.get(SchedulerRegistry);
   for (const job of scheduler.getCronJobs().values()) job.stop();

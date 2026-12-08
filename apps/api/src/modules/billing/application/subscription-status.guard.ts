@@ -20,7 +20,9 @@ const STATUS_TTL_SECONDS = 30;
 
 /**
  * Global guard. Decodes the JWT itself (so it needs no per-controller wiring) and blocks
- * gym-scoped requests with 402 when the gym's subscription is locked. Non-gym tokens,
+ * gym-scoped requests with 402 when the gym's subscription is locked. The chat gateway applies it to
+ * its socket events too (global guards don't run there); the caller is then the user verified when
+ * the socket connected. Non-gym tokens,
  * missing/invalid tokens, and @AllowInactiveSubscription routes pass through.
  */
 @Injectable()
@@ -39,8 +41,11 @@ export class SubscriptionStatusGuard implements CanActivate {
     ]);
     if (allowInactive) return true;
 
-    const request = context.switchToHttp().getRequest<Request>();
-    const user = this.decode(request);
+    // Chat socket events carry the user the gateway verified at connect; HTTP requests carry a bearer token.
+    const user =
+      context.getType() === 'ws'
+        ? (context.switchToWs().getClient<{ data?: { user?: AuthenticatedUser } }>().data?.user ?? null)
+        : this.decode(context.switchToHttp().getRequest<Request>());
     // Only gym-scoped callers are gated here. No/invalid token (admin tokens included) or org token → let the
     // real auth guard handle it.
     if (!user || user.type !== 'gym') return true;

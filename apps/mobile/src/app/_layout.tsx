@@ -31,6 +31,10 @@ import { queryClient, subscribeAppStateToFocusManager } from '../lib/query-clien
 import { handleLaunchNotificationResponse, subscribeToNotificationTaps } from '../services/push.service';
 import { ENV_PROBLEMS } from '../constants/env';
 import { ConfigErrorScreen } from '../components/ConfigErrorScreen';
+import { startErrorReporting } from '../lib/error-reporting';
+
+// Before the first render, so crashes during startup are reported too (no-op without a DSN).
+startErrorReporting();
 
 function RootNavigator() {
   const { isLoading, subscriptionLocked, signOut } = useAuth();

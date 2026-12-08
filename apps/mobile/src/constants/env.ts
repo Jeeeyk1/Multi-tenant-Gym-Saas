@@ -46,5 +46,10 @@ export const LANDING_URL = readUrl(
   DEV_DEFAULTS.landingUrl,
 );
 
+/** Error reporting. Optional: unset means Sentry stays off. */
+export const SENTRY_DSN = process.env.EXPO_PUBLIC_SENTRY_DSN?.trim() ?? '';
+export const SENTRY_ENVIRONMENT =
+  process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT?.trim() || (__DEV__ ? 'development' : 'production');
+
 /** Empty when the build is configured correctly. */
 export const ENV_PROBLEMS: readonly string[] = problems;

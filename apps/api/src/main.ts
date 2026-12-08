@@ -1,3 +1,5 @@
+// Must stay the first import: error reporting starts before anything else loads.
+import './instrument';
 import { NestFactory } from '@nestjs/core';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';

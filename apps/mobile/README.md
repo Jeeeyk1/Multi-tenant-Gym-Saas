@@ -24,11 +24,17 @@ flags only, never keys. All of them are read in one place, `src/constants/env.ts
 |------------------------|----------------------------------|
 | `EXPO_PUBLIC_API_URL`  | API base URL including the prefix, e.g. `https://api.<domain>/api/v1`. Socket.IO uses its origin |
 | `EXPO_PUBLIC_LANDING_URL` | Landing site, for the Terms and Privacy links |
+| `EXPO_PUBLIC_SENTRY_DSN` | Optional. Turns on crash and error reporting; unset keeps Sentry off |
+| `EXPO_PUBLIC_SENTRY_ENVIRONMENT` | Optional. `test` or `production` (set by the EAS profile) |
 
 In development a missing URL falls back to the local stack (`http://localhost:9001/api/v1`, `http://localhost:9004`).
 A release build never does: if a URL is missing or isn't `https://`, the app shows "This build is not configured"
 instead of starting (`components/ConfigErrorScreen.tsx`), and EAS release profiles refuse to build at all
 (`app.config.ts`).
+
+Sentry (`@sentry/react-native`) is a native module. It is only loaded when `EXPO_PUBLIC_SENTRY_DSN` is set, so
+existing dev clients keep working without it; before setting a DSN locally, run `pod install` in `ios/` and rebuild
+the app. EAS builds link it automatically.
 
 ## App identity
 
@@ -38,9 +44,10 @@ instead of starting (`components/ConfigErrorScreen.tsx`), and EAS release profil
 |---|---|---|
 | `APP_BUNDLE_ID` | `com.gymSaas.mobile` | iOS bundle identifier and Android package. The final id is still to be decided |
 | `APP_ANDROID_PACKAGE` | `APP_BUNDLE_ID` | Only if the Android package must differ (no hyphens allowed) |
+| `SENTRY_ORG`, `SENTRY_PROJECT` | unset | Adds the Sentry config plugin, which uploads source maps (needs the `SENTRY_AUTH_TOKEN` EAS secret) |
 
 Set them in the EAS profile's `env` or as EAS environment variables. `ios/` is committed, so EAS builds iOS from
-the native project as it is: after changing `APP_BUNDLE_ID`, run
+the native project as it is: after changing `APP_BUNDLE_ID` (or the Sentry plugin), run
 `APP_BUNDLE_ID=<id> npx expo prebuild --platform ios` and commit the result. Android has no committed native
 project and picks the values up on every build.
 
@@ -186,6 +193,7 @@ variables, for the `preview` and `production` environments (visibility "Plain te
 
 - `EXPO_PUBLIC_API_URL`, e.g. `https://api.<test-domain>/api/v1`
 - `EXPO_PUBLIC_LANDING_URL`, e.g. `https://<test-domain>`
+- `EXPO_PUBLIC_SENTRY_DSN` (optional)
 
 ```bash
 eas build --profile test --platform all        # then: eas submit --profile test

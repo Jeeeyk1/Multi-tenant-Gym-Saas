@@ -26,6 +26,7 @@
     "@nestjs/terminus": "^10.0.0",
     "@nestjs/websockets": "^10.4.22",
     "@prisma/client": "^5.19.0",
+    "@sentry/nestjs": "^11.24.0",
     "@socket.io/redis-adapter": "^8.3.0",
     "bcrypt": "^5.1.1",
     "class-transformer": "^0.5.1",

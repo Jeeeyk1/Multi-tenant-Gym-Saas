@@ -10,6 +10,7 @@ import { Prisma } from '@prisma/client';
 import type { Request, Response } from 'express';
 import { DomainError } from '../errors/domain.error';
 import { requestContext } from '../context/request-context';
+import { reportServerError } from '../observability/sentry';
 
 /** Code for a write refused by a unique constraint that no use case turned into its own error. */
 export const DUPLICATE_RECORD_CODE = 'DUPLICATE_RECORD';
@@ -90,6 +91,16 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     if (statusCode >= 500) {
       this.logger.error(summary, exception instanceof Error ? exception.stack : String(exception));
+      reportServerError(exception, {
+        requestId,
+        method: request.method,
+        path: request.url,
+        statusCode,
+        userId: user?.sub,
+        userType: user?.type,
+        gymId: user?.gymId,
+        organizationId: user?.organizationId,
+      });
     } else {
       this.logger.warn(summary);
     }

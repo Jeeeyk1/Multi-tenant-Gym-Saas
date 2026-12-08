@@ -28,6 +28,8 @@ x-api-env: &api-env
   NODE_ENV: production
   PORT: "9001"
   API_PREFIX: api/v1
+  # Errors in Sentry are grouped by the version that produced them.
+  SENTRY_RELEASE: ${IMAGE_TAG:?set IMAGE_TAG in compose.env}
 
 services:
   postgres:

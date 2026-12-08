@@ -10,6 +10,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  * - EAS release profiles (test, production) need EXPO_PUBLIC_API_URL and EXPO_PUBLIC_LANDING_URL
  *   as https URLs, set as EAS environment variables. Without them the build stops here instead
  *   of producing an app that can't reach the server.
+ * - SENTRY_ORG + SENTRY_PROJECT (+ SENTRY_AUTH_TOKEN as an EAS secret) turn on source map upload.
  */
 const DEFAULT_BUNDLE_ID = 'com.gymSaas.mobile';
 const RELEASE_PROFILES = ['test', 'test-apk', 'production'];
@@ -31,6 +32,13 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 
   const bundleId = process.env.APP_BUNDLE_ID?.trim() || DEFAULT_BUNDLE_ID;
   const androidPackage = process.env.APP_ANDROID_PACKAGE?.trim() || bundleId;
+  const sentryOrg = process.env.SENTRY_ORG?.trim();
+  const sentryProject = process.env.SENTRY_PROJECT?.trim();
+
+  const plugins: ExpoConfig['plugins'] = [...(config.plugins ?? [])];
+  if (sentryOrg && sentryProject) {
+    plugins.push(['@sentry/react-native/expo', { organization: sentryOrg, project: sentryProject }]);
+  }
 
   return {
     ...config,
@@ -38,5 +46,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     slug: config.slug ?? 'gym-saas-mobile',
     ios: { ...config.ios, bundleIdentifier: bundleId },
     android: { ...config.android, package: androidPackage },
+    plugins,
   };
 };

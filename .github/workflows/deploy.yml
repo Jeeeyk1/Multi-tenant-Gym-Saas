@@ -1,0 +1,288 @@
+name: Deploy
+
+# Builds the api, web and admin images for linux/amd64 and linux/arm64, pushes them to GHCR
+# and deploys them with docker compose over SSH. Runbook: docs/deployment/test-environment.md.
+#
+#   push to develop     → images tagged develop-<sha>  → `test` environment
+#   tag v* on main      → images tagged v*             → `production` (needs a reviewer's approval,
+#                                                        set on the environment in repo settings)
+#   Run workflow (manual) → redeploys an existing tag without building (rollback)
+#
+# Until DEPLOY_HOST is set on an environment the deploy job only prints a notice, so pushes to
+# develop stay green before the server exists. Images are still built and pushed.
+on:
+  push:
+    branches: [develop]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy to
+        type: choice
+        options: [test, production]
+        required: true
+      image_tag:
+        description: Existing image tag to deploy (e.g. develop-1a2b3c4 or v1.0.0)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io/jeeeyk1
+
+jobs:
+  # ─── Decide environment and tag ───────────────────────────────────────────────
+  prepare:
+    name: Prepare
+    runs-on: ubuntu-latest
+    outputs:
+      environment: ${{ steps.plan.outputs.environment }}
+      var_prefix: ${{ steps.plan.outputs.var_prefix }}
+      image_tag: ${{ steps.plan.outputs.image_tag }}
+      build: ${{ steps.plan.outputs.build }}
+      node_version: ${{ steps.plan.outputs.node_version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Plan
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_ENVIRONMENT: ${{ inputs.environment }}
+          INPUT_IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            environment="$INPUT_ENVIRONMENT"
+            image_tag="$INPUT_IMAGE_TAG"
+            build="false"
+          elif [ "$REF_TYPE" = "tag" ]; then
+            # Production releases come from main only.
+            git fetch --no-tags origin main
+            if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+              echo "::error::Tag $REF_NAME is not on main. Tag a commit on main to release."
+              exit 1
+            fi
+            environment="production"
+            image_tag="$REF_NAME"
+            build="true"
+          else
+            environment="test"
+            image_tag="develop-${GITHUB_SHA::7}"
+            build="true"
+          fi
+          {
+            echo "environment=$environment"
+            echo "var_prefix=$(echo "$environment" | tr '[:lower:]' '[:upper:]')"
+            echo "image_tag=$image_tag"
+            echo "build=$build"
+            echo "node_version=$(cat .nvmrc)"
+          } >> "$GITHUB_OUTPUT"
+          echo "### $environment ← \`$image_tag\` (build: $build)" >> "$GITHUB_STEP_SUMMARY"
+
+  # ─── Build each image natively per architecture ───────────────────────────────
+  # Native arm64 runners instead of QEMU: a Next.js build under emulation takes many times longer.
+  build:
+    name: Build ${{ matrix.app }} (${{ matrix.arch }})
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        app: [api, web, admin]
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Web bakes its public URLs into the browser bundle, so they come from repository
+      # variables named per environment: TEST_NEXT_PUBLIC_API_URL, PRODUCTION_NEXT_PUBLIC_API_URL, …
+      # They are public values (URLs, the browser Sentry DSN), never secrets.
+      - name: Build and push by digest
+        id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: apps/${{ matrix.app }}/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          build-args: |
+            NODE_VERSION=${{ needs.prepare.outputs.node_version }}
+            NEXT_PUBLIC_API_URL=${{ vars[format('{0}_NEXT_PUBLIC_API_URL', needs.prepare.outputs.var_prefix)] }}
+            NEXT_PUBLIC_LANDING_URL=${{ vars[format('{0}_NEXT_PUBLIC_LANDING_URL', needs.prepare.outputs.var_prefix)] }}
+            NEXT_PUBLIC_SENTRY_DSN=${{ vars[format('{0}_NEXT_PUBLIC_SENTRY_DSN', needs.prepare.outputs.var_prefix)] }}
+            NEXT_PUBLIC_SENTRY_ENVIRONMENT=${{ needs.prepare.outputs.environment }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          outputs: type=image,name=${{ env.REGISTRY }}/gym-saas-${{ matrix.app }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ matrix.app }}-${{ matrix.arch }}
+          cache-to: type=gha,scope=${{ matrix.app }}-${{ matrix.arch }},mode=max
+
+      - name: Save digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p /tmp/digests
+          touch "/tmp/digests/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: digest-${{ matrix.app }}-${{ matrix.arch }}
+          path: /tmp/digests/*
+          retention-days: 1
+
+  # ─── One multi-arch tag per image ─────────────────────────────────────────────
+  manifest:
+    name: Tag ${{ matrix.app }}
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        app: [api, web, admin]
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: digest-${{ matrix.app }}-*
+          merge-multiple: true
+          path: /tmp/digests
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create the multi-arch tag
+        working-directory: /tmp/digests
+        env:
+          IMAGE: ${{ env.REGISTRY }}/gym-saas-${{ matrix.app }}
+          TAG: ${{ needs.prepare.outputs.image_tag }}
+        run: |
+          set -euo pipefail
+          sources=()
+          for digest in *; do sources+=("$IMAGE@sha256:$digest"); done
+          docker buildx imagetools create -t "$IMAGE:$TAG" "${sources[@]}"
+          docker buildx imagetools inspect "$IMAGE:$TAG"
+
+  # ─── Deploy over SSH ──────────────────────────────────────────────────────────
+  deploy:
+    name: Deploy to ${{ needs.prepare.outputs.environment }}
+    needs: [prepare, manifest]
+    # Runs after a successful build, and for a manual redeploy (build and manifest skipped).
+    # A failed build skips manifest, so nothing is deployed.
+    if: >-
+      always() && needs.prepare.result == 'success' &&
+      (needs.prepare.outputs.build == 'false' || needs.manifest.result == 'success')
+    runs-on: ubuntu-latest
+    environment: ${{ needs.prepare.outputs.environment }}
+    # One deploy per environment at a time; a newer one waits instead of cancelling a running one.
+    concurrency:
+      group: deploy-${{ needs.prepare.outputs.environment }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+      DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/gym-saas' }}
+      TS_OAUTH_CLIENT_ID: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+      TS_OAUTH_SECRET: ${{ secrets.TS_OAUTH_SECRET }}
+      IMAGE_TAG: ${{ needs.prepare.outputs.image_tag }}
+    steps:
+      - name: Check deploy settings
+        id: check
+        run: |
+          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_USER" ] || [ -z "$DEPLOY_SSH_KEY" ]; then
+            echo "::notice title=Deploy skipped::DEPLOY_HOST, DEPLOY_USER and DEPLOY_SSH_KEY are not all set on the '${{ needs.prepare.outputs.environment }}' environment. Images were pushed as $IMAGE_TAG; nothing was deployed."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: steps.check.outputs.ready == 'true'
+
+      # SSH is closed to the internet (infrastructure-security.md §2), so the runner joins the
+      # tailnet first. Skipped when no Tailscale OAuth client is configured (e.g. SSH open to a
+      # fixed IP allowlist instead).
+      - name: Join the tailnet
+        if: steps.check.outputs.ready == 'true' && env.TS_OAUTH_CLIENT_ID != ''
+        uses: tailscale/github-action@6cae46e2d796f265265cfcf628b72a32b4d7cade # v3.3.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: Set up SSH
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            echo "::warning::DEPLOY_KNOWN_HOSTS is not set; trusting the host key seen now. Set it to the output of ssh-keyscan for the server."
+            ssh-keyscan -p "$DEPLOY_PORT" "$DEPLOY_HOST" > ~/.ssh/known_hosts
+          fi
+          cat > ~/.ssh/config <<EOF
+          Host deploy-target
+            HostName $DEPLOY_HOST
+            User $DEPLOY_USER
+            Port $DEPLOY_PORT
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+          EOF
+
+      - name: Copy compose file and deploy script
+        if: steps.check.outputs.ready == 'true'
+        # Variables expand on the runner on purpose (SC2029).
+        run: |
+          # shellcheck disable=SC2029
+          ssh deploy-target "mkdir -p '$DEPLOY_PATH'"
+          scp docker-compose.prod.yml deploy/remote-deploy.sh "deploy-target:$DEPLOY_PATH/"
+
+      - name: Deploy ${{ needs.prepare.outputs.image_tag }}
+        if: steps.check.outputs.ready == 'true'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        # Variables expand on the runner on purpose (SC2029).
+        run: |
+          set -euo pipefail
+          # The job token can pull the images while this job runs; it is removed again afterwards.
+          # shellcheck disable=SC2029
+          printf '%s' "$GHCR_TOKEN" | ssh deploy-target "docker login ghcr.io -u '$GHCR_USER' --password-stdin"
+          status=0
+          # shellcheck disable=SC2029
+          ssh deploy-target "chmod +x '$DEPLOY_PATH/remote-deploy.sh' && '$DEPLOY_PATH/remote-deploy.sh' '$IMAGE_TAG'" || status=$?
+          ssh deploy-target "docker logout ghcr.io" || true
+          exit "$status"

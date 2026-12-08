@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
@@ -16,6 +15,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
+import { ImageFilePipe, imageMimeFilter, LOGO_FORMATS } from '../../../../common/uploads/image-file';
 import { ForbiddenError } from '../../../../common/errors';
 import { STORAGE_PORT } from '../../../../common/adapters/storage/storage.port';
 import type { StoragePort } from '../../../../common/adapters/storage/storage.port';
@@ -94,10 +94,12 @@ export class GymController {
   @Post(':gymId/profile/logo')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard)
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: imageMimeFilter(LOGO_FORMATS) }),
+  )
   async uploadLogo(
     @Param('gymId') gymId: string,
-    @UploadedFile() file: Express.Multer.File,
+    @UploadedFile(new ImageFilePipe(LOGO_FORMATS)) file: Express.Multer.File,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     if (user.type === 'gym') {
@@ -108,7 +110,6 @@ export class GymController {
         throw new ForbiddenError('gym.settings permission required', 'PERMISSION_DENIED');
       }
     }
-    if (!file) throw new BadRequestException('No file provided');
     const result = await this.storage.uploadImage(file.buffer, {
       folder: 'gym-saas/logos',
       publicId: `gym-${gymId}-logo`,

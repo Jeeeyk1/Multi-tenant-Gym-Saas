@@ -148,7 +148,9 @@ Adding a public route means adding it to this table in the same PR.
 ## 5. File uploads
 
 - Every upload has a size limit and a file-type check on the **content** (magic bytes), not only the
-  client's `mimetype` or the filename.
+  client's `mimetype` or the filename. Image routes use `common/uploads/image-file.ts`: `imageMimeFilter`
+  in the `FileInterceptor` and `ImageFilePipe` on `@UploadedFile()`. Photos (PR proof, food): JPEG, PNG,
+  WebP, HEIC. Logos: JPEG, PNG, WebP. Anything else answers `400 UNSUPPORTED_IMAGE`.
 - Images go to Cloudinary with `resource_type: 'image'`; SVG is not accepted.
 - Spreadsheet imports are parsed by a maintained library with row and column limits.
 - Each upload route checks the caller's permission like any other write.

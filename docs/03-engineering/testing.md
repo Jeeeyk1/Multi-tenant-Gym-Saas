@@ -346,6 +346,8 @@ files: `setup/set-env.ts` sets throwaway secrets and blanks every provider key.
   (`api(app, { ip })`).
 - Read emailed tokens from the fake: `t.email.lastToken('sendMemberInvite', email)`.
 - Use `uniqueEmail()` for anyone a test creates, so the per-account lockout never carries over.
+- Chat socket tests boot with `createTestApp({ listen: true })` (a real port) and connect with
+  `socket.io-client` (`chat-socket.int-spec.ts`).
 
 **The cross-tenant sweep** (`cross-tenant.int-spec.ts`) reads every `/gyms/:gymId/...` route from the
 running app, so a new route is swept without changes. It checks that gym A's owner, member and

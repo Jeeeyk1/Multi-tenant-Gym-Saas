@@ -1,13 +1,12 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
 import { PrismaService } from '../../../common/prisma/prisma.service';
 import { CacheService } from '../../../common/cache/cache.service';
 import { PaymentRequiredError } from '../../../common/errors';
 import { SubscriptionStatus } from '../../../common/enums';
 import type { AuthenticatedUser } from '../../../common/types/auth.types';
+import { AccessTokenService } from '../../../common/auth/access-token.service';
 import { ALLOW_INACTIVE_SUBSCRIPTION } from './allow-inactive-subscription.decorator';
 
 // Statuses that lock the gym. PAST_DUE is a grace window (still usable); a gym with no
@@ -28,8 +27,7 @@ const STATUS_TTL_SECONDS = 30;
 export class SubscriptionStatusGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
-    private readonly jwt: JwtService,
-    private readonly config: ConfigService,
+    private readonly tokens: AccessTokenService,
     private readonly prisma: PrismaService,
     private readonly cache: CacheService,
   ) {}
@@ -43,7 +41,7 @@ export class SubscriptionStatusGuard implements CanActivate {
 
     const request = context.switchToHttp().getRequest<Request>();
     const user = this.decode(request);
-    // Only gym-scoped callers are gated here. No/invalid token or org/admin token → let the
+    // Only gym-scoped callers are gated here. No/invalid token (admin tokens included) or org token → let the
     // real auth guard handle it.
     if (!user || user.type !== 'gym') return true;
 
@@ -61,8 +59,7 @@ export class SubscriptionStatusGuard implements CanActivate {
     const [type, token] = request.headers.authorization?.split(' ') ?? [];
     if (type !== 'Bearer' || !token) return null;
     try {
-      const secret = this.config.getOrThrow<string>('jwt.accessSecret');
-      return this.jwt.verify<AuthenticatedUser>(token, { secret });
+      return this.tokens.verifyUser(token);
     } catch {
       return null;
     }

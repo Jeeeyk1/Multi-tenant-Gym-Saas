@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
+import { AccessTokenService } from '../../../../common/auth/access-token.service';
 import { TokenInvalidError } from '../../domain/errors/token-invalid.error';
 import { IdentityRepository, RefreshTokenContext } from '../../infrastructure/persistence/identity.repository';
 import type { OrgAuthUser, GymAuthUser } from '../../../../common/types/auth.types';
@@ -15,7 +15,7 @@ export interface RefreshTokenResult {
 export class RefreshTokenUseCase {
   constructor(
     private readonly repo: IdentityRepository,
-    private readonly jwt: JwtService,
+    private readonly tokens: AccessTokenService,
     private readonly config: ConfigService,
   ) {}
 
@@ -57,7 +57,7 @@ export class RefreshTokenUseCase {
     // Rotate: revoke old token, issue new pair
     await this.repo.revokeRefreshTokenById(stored.id);
 
-    const accessToken = this.jwt.sign(payload);
+    const accessToken = this.tokens.signUser(payload);
     const { raw, hash } = this.repo.generateRefreshTokenPair();
     const refreshExpiresIn = this.config.getOrThrow<string>('jwt.refreshExpiresIn');
     const expiresAt = this.parseExpiresIn(refreshExpiresIn);

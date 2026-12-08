@@ -7,6 +7,9 @@
  * GymAuthUser  — issued by POST /auth/gym/login
  *                Contains gymId, roles, and flattened permissions.
  *                This is the token used for all gym-scoped operations.
+ *
+ * Both are signed with JWT_SECRET and carry aud "app". SystemAdminAuthUser is signed with
+ * JWT_ADMIN_SECRET and carries aud "admin" (see common/auth/access-token.service.ts).
  */
 
 export interface OrgAuthUser {
@@ -40,4 +43,11 @@ export interface SystemAdminAuthUser {
   email: string;
 }
 
+/** Issued after a correct admin password; only the /auth/admin/mfa/* routes accept it (5 minutes). */
+export interface AdminMfaTokenPayload {
+  sub: string;
+  type: 'admin_mfa';
+}
+
+/** What JwtAuthGuard puts on request.user. Admin tokens never pass JwtAuthGuard. */
 export type AuthenticatedUser = OrgAuthUser | GymAuthUser;

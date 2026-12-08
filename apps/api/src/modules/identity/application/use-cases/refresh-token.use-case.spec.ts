@@ -1,6 +1,6 @@
 import { RefreshTokenUseCase } from './refresh-token.use-case';
 import { TokenInvalidError } from '../../domain/errors/token-invalid.error';
-import type { JwtService } from '@nestjs/jwt';
+import type { AccessTokenService } from '../../../../common/auth/access-token.service';
 import type { ConfigService } from '@nestjs/config';
 import type { IdentityRepository } from '../../infrastructure/persistence/identity.repository';
 
@@ -17,7 +17,7 @@ const mockRepo = {
   saveRefreshToken: jest.fn().mockResolvedValue(undefined),
 } as unknown as IdentityRepository;
 
-const mockJwt = { sign: jest.fn().mockReturnValue('new-access') } as unknown as JwtService;
+const mockJwt = { signUser: jest.fn().mockReturnValue('new-access') } as unknown as AccessTokenService;
 const mockConfig = { getOrThrow: jest.fn().mockReturnValue('7d') } as unknown as ConfigService;
 
 describe('RefreshTokenUseCase', () => {
@@ -70,7 +70,7 @@ describe('RefreshTokenUseCase', () => {
     const result = await useCase.execute('valid-gym-token');
 
     expect(mockRepo.revokeRefreshTokenById).toHaveBeenCalledWith('rt-2');
-    expect(mockJwt.sign).toHaveBeenCalledWith(
+    expect(mockJwt.signUser).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'gym', gymId: 'gym-1', gymCode: 'FITMNL', roles: ['MANAGER'] }),
     );
     expect(result.refreshToken).toBe('new-raw');
@@ -87,7 +87,7 @@ describe('RefreshTokenUseCase', () => {
 
     await useCase.execute('member-token');
 
-    expect(mockJwt.sign).toHaveBeenCalledWith(
+    expect(mockJwt.signUser).toHaveBeenCalledWith(
       expect.objectContaining({
         roles: ['MEMBER'],
         permissions: ['checkins.self', 'announcements.view'],
@@ -117,7 +117,7 @@ describe('RefreshTokenUseCase', () => {
 
     await expect(useCase.execute('stale-token')).rejects.toBeInstanceOf(TokenInvalidError);
     expect(mockRepo.findGymMember).toHaveBeenCalledWith('user-5', 'gym-1');
-    expect(mockJwt.sign).not.toHaveBeenCalled();
+    expect(mockJwt.signUser).not.toHaveBeenCalled();
     expect(mockRepo.saveRefreshToken).not.toHaveBeenCalled();
   });
 });

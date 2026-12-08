@@ -1,6 +1,6 @@
 import { GymLoginUseCase } from './gym-login.use-case';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
-import type { JwtService } from '@nestjs/jwt';
+import type { AccessTokenService } from '../../../../common/auth/access-token.service';
 import type { ConfigService } from '@nestjs/config';
 import type { IdentityRepository } from '../../infrastructure/persistence/identity.repository';
 import type { LoginLockoutService } from '../services/login-lockout.service';
@@ -24,7 +24,7 @@ const mockLockout = {
   run: jest.fn((_type: LoginType, _email: string, attempt: () => Promise<unknown>) => attempt()),
 } as unknown as LoginLockoutService;
 
-const mockJwt = { sign: jest.fn().mockReturnValue('access-token') } as unknown as JwtService;
+const mockJwt = { signUser: jest.fn().mockReturnValue('access-token') } as unknown as AccessTokenService;
 const mockConfig = { getOrThrow: jest.fn().mockReturnValue('7d') } as unknown as ConfigService;
 
 const validGym = { id: 'gym-1', name: 'Fitlife Manila', code: 'FITMNL' };
@@ -68,7 +68,7 @@ describe('GymLoginUseCase', () => {
     const result = await useCase.execute('FITMNL', 'staff@gym.com', 'password');
 
     expect(result.accessToken).toBe('access-token');
-    expect(mockJwt.sign).toHaveBeenCalledWith(
+    expect(mockJwt.signUser).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'gym',
         gymId: 'gym-1',
@@ -88,7 +88,7 @@ describe('GymLoginUseCase', () => {
 
     await useCase.execute('FITMNL', 'staff@gym.com', 'password');
 
-    expect(mockJwt.sign).toHaveBeenCalledWith(
+    expect(mockJwt.signUser).toHaveBeenCalledWith(
       expect.objectContaining({
         roles: ['MANAGER', 'MEMBER'],
         permissions: expect.arrayContaining(['members.view', 'checkins.self', 'announcements.view']),
@@ -106,7 +106,7 @@ describe('GymLoginUseCase', () => {
     const result = await useCase.execute('FITMNL', 'member@gym.com', 'password');
 
     expect(result.accessToken).toBe('access-token');
-    expect(mockJwt.sign).toHaveBeenCalledWith(
+    expect(mockJwt.signUser).toHaveBeenCalledWith(
       expect.objectContaining({
         roles: ['MEMBER'],
         permissions: ['checkins.self', 'announcements.view'],
@@ -178,7 +178,7 @@ describe('GymLoginUseCase', () => {
 
     await useCase.execute('FITMNL', 'staff@gym.com', 'password');
 
-    const signedPayload = (mockJwt.sign as jest.Mock).mock.calls[0][0];
+    const signedPayload = (mockJwt.signUser as jest.Mock).mock.calls[0][0];
     const permCount = signedPayload.permissions.filter(
       (p: string) => p === 'members.view',
     ).length;

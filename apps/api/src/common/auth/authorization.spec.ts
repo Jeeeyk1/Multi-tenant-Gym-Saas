@@ -29,6 +29,13 @@ describe('authorization', () => {
     expect(() => assertGymAccess(orgUser, 'any-gym')).not.toThrow();
   });
 
+  it('fails closed for any other token type (no implicit pass for non-gym tokens)', () => {
+    const admin = { sub: 'a1', type: 'system_admin', email: 'a@x.com' } as unknown as AuthenticatedUser;
+    expect(hasPermission(admin, Permission.MEMBERS_VIEW)).toBe(false);
+    expect(() => assertPermission(admin, Permission.MEMBERS_VIEW)).toThrow(expect.objectContaining({ code: 'PERMISSION_DENIED' }));
+    expect(() => assertGymAccess(admin, 'gym-1')).toThrow(expect.objectContaining({ code: 'GYM_ACCESS_DENIED' }));
+  });
+
   it('passes assertAnyPermission when one of the permissions is held', () => {
     expect(() => assertAnyPermission(gymUser([Permission.STAFF_MANAGE]), Permission.STAFF_VIEW, Permission.STAFF_MANAGE)).not.toThrow();
     expect(() => assertAnyPermission(gymUser([]), Permission.STAFF_VIEW, Permission.STAFF_MANAGE)).toThrow(

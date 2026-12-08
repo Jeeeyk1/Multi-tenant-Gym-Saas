@@ -92,7 +92,7 @@ if [ -f .env ]; then
 else
   cp .env.example .env
   # Fill in the required JWT secrets so the API boots on a fresh clone.
-  for key in JWT_SECRET JWT_REFRESH_SECRET; do
+  for key in JWT_SECRET JWT_ADMIN_SECRET; do
     secret="$(openssl rand -hex 48)"
     perl -pi -e "s|^${key}=\$|${key}=${secret}|" .env
   done

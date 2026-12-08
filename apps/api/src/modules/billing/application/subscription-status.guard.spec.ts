@@ -1,8 +1,6 @@
 import { SubscriptionStatusGuard } from './subscription-status.guard';
 import type { ExecutionContext } from '@nestjs/common';
 import type { Reflector } from '@nestjs/core';
-import type { JwtService } from '@nestjs/jwt';
-import type { ConfigService } from '@nestjs/config';
 import type { PrismaService } from '../../../common/prisma/prisma.service';
 import type { CacheService } from '../../../common/cache/cache.service';
 import { SubscriptionStatus } from '../../../common/enums';
@@ -17,18 +15,17 @@ function makeContext(authorization?: string): ExecutionContext {
 
 describe('SubscriptionStatusGuard', () => {
   let reflector: jest.Mocked<Reflector>;
-  let jwt: jest.Mocked<JwtService>;
+  let jwt: { verify: jest.Mock };
   let cache: jest.Mocked<CacheService>;
   let guard: SubscriptionStatusGuard;
 
-  const config = { getOrThrow: () => 'secret' } as unknown as ConfigService;
   const prisma = {} as unknown as PrismaService;
 
   beforeEach(() => {
     reflector = { getAllAndOverride: jest.fn().mockReturnValue(false) } as unknown as jest.Mocked<Reflector>;
-    jwt = { verify: jest.fn() } as unknown as jest.Mocked<JwtService>;
+    jwt = { verify: jest.fn() };
     cache = { wrap: jest.fn() } as unknown as jest.Mocked<CacheService>;
-    guard = new SubscriptionStatusGuard(reflector, jwt, config, prisma, cache);
+    guard = new SubscriptionStatusGuard(reflector, { verifyUser: jwt.verify } as never, prisma, cache);
   });
 
   it('allows @AllowInactiveSubscription routes without decoding a token', async () => {

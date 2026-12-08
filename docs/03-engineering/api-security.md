@@ -19,12 +19,18 @@ and roles in `docs/01-architecture/auth-and-rbac.md`.
 | `org` (organisation owner) | `POST /auth/org/login` | org API | 15 min | 7 days, rotating |
 | `system_admin` | `POST /auth/admin/login` | admin API | ≤ 1 h | none; log in again |
 
-- Admin tokens are signed with **their own secret** and carry `aud: "admin"`. A guard that accepts
-  gym or org tokens must reject an admin token, and the reverse. Admin access to gym data goes through
-  `/admin/*` routes, which are audited, not through the gym routes.
-- Every token carries `iss`, `aud`, `sub`, `type`, `iat` and `exp`, and verification checks all of them.
-  Algorithm is pinned to `HS256` on verify.
-- `JWT_SECRET` values are at least 32 bytes; config validation enforces the length.
+- Gym and org tokens are signed with `JWT_SECRET` and carry `aud: "app"`. Admin tokens are signed with
+  **their own secret** (`JWT_ADMIN_SECRET`) and carry `aud: "admin"`. A guard that accepts gym or org
+  tokens rejects an admin token, and the reverse. Admin access to gym data goes through `/admin/*`
+  routes, which are audited, not through the gym routes.
+- Every token carries `iss` (`JWT_ISSUER`, default `gym-saas-api`), `aud`, `sub`, `type`, `iat` and `exp`,
+  and verification checks all of them. Algorithm is pinned to `HS256` on verify.
+- All signing and verifying goes through `AccessTokenService` (`common/auth/access-token.service.ts`):
+  `verifyUser` (JwtAuthGuard, GymAccessGuard, SubscriptionStatusGuard, chat socket connect),
+  `verifyAdmin` (SystemAdminGuard), `verifyAdminMfa` (the admin MFA routes). No code calls
+  `JwtService.verify` directly.
+- `JWT_SECRET` and `JWT_ADMIN_SECRET` are at least 32 characters and must differ; config validation
+  enforces both. Changing either, or `JWT_ISSUER`, signs everyone out.
 
 ### Refresh tokens
 
@@ -66,7 +72,8 @@ and roles in `docs/01-architecture/auth-and-rbac.md`.
 - `GymAccessGuard` protects routes with a `:gymId` param. Gym-scoped routes must live under
   `/gyms/:gymId/...` with exactly that param name, or the guard does not run.
 - Permission checks use `assertPermission` / `assertGymAccess` from `common/auth/authorization.ts`.
-  A non-gym token never passes a gym permission check implicitly.
+  A non-gym token never passes a gym permission check implicitly: org tokens pass (GymAccessGuard has
+  scoped them to their own gyms), and any other token type fails closed.
 
 ### Tenancy
 

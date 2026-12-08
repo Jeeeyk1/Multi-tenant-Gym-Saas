@@ -10,7 +10,8 @@ const COOKIE_OPTS = {
   secure: process.env.NODE_ENV === 'production',
   sameSite: 'lax' as const,
   path: '/',
-  maxAge: 60 * 60 * 8,
+  // Matches the API's admin token life (JWT_ADMIN_EXPIRES_IN, 1 hour).
+  maxAge: 60 * 60,
 };
 
 function decodeJwt(token: string): Record<string, unknown> {

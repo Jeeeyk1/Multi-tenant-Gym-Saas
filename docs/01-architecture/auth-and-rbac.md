@@ -173,7 +173,9 @@ assertPermission(caller, Permission.MEMBERS_CREATE);
 const canModerate = hasPermission(caller, Permission.CHAT_MANAGE);
 ```
 
-Org tokens pass permission checks (`GymAccessGuard` has already scoped them to their own gyms). Don't
+Org tokens pass permission checks (`GymAccessGuard` has already scoped them to their own gyms). Any
+other token type fails closed; system admin tokens never reach these checks because `JwtAuthGuard`
+refuses them (see "Admin tokens" below). Don't
 copy these checks into a module; add a helper here if a new pattern is needed. `@RequirePermission` with
 `PermissionsGuard` also exists for controller-level checks.
 
@@ -190,6 +192,16 @@ if (user.roles.includes('STAFF'))
 - read required permissions from decorator metadata
 - check that `user.permissions` includes ALL required permissions (AND logic)
 - reject if any required permission is missing
+
+---
+
+## Admin tokens
+
+System admins (`system_admins` table, the admin console) sign in at `POST /auth/admin/login`. Their tokens
+are signed with `JWT_ADMIN_SECRET` (not `JWT_SECRET`), carry `aud: "admin"` and last 1 hour
+(`JWT_ADMIN_EXPIRES_IN`), with no refresh token. Only `SystemAdminGuard` (the `/admin/*` routes and
+`POST /organizations`) accepts them; `JwtAuthGuard` and the gym guards refuse them. Gym and org tokens
+carry `aud: "app"`. Every token carries `iss` and is verified with HS256 only.
 
 ---
 

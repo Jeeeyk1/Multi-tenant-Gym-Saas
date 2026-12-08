@@ -1,11 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
 import { IdentityRepository } from '../../infrastructure/persistence/identity.repository';
 import { LoginLockoutService } from '../services/login-lockout.service';
 import { LoginType } from '../../../../common/enums';
+import { AccessTokenService } from '../../../../common/auth/access-token.service';
 import type { SystemAdminAuthUser } from '../../../../common/types/auth.types';
 
 export interface AdminLoginResult {
@@ -16,8 +15,7 @@ export interface AdminLoginResult {
 export class AdminLoginUseCase {
   constructor(
     private readonly repo: IdentityRepository,
-    private readonly jwt: JwtService,
-    private readonly config: ConfigService,
+    private readonly tokens: AccessTokenService,
     private readonly lockout: LoginLockoutService,
   ) {}
 
@@ -38,10 +36,6 @@ export class AdminLoginUseCase {
       email: admin.email,
     };
 
-    const accessToken = this.jwt.sign(payload, {
-      expiresIn: this.config.get<string>('jwt.expiresIn') ?? '8h',
-    });
-
-    return { accessToken };
+    return { accessToken: this.tokens.signAdmin(payload) };
   }
 }

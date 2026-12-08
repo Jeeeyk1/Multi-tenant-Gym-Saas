@@ -144,11 +144,11 @@ nano .env       # or your preferred editor
 | `TRUST_CF_CONNECTING_IP` | `true` behind Cloudflare Tunnel, so rate limits see the visitor's IP rather than the tunnel's. Leave `false` on any host that also accepts traffic directly |
 | `DATABASE_URL` | `postgresql://gymsaas:PASSWORD@localhost:5432/gymsaas?connection_limit=10&pool_timeout=15&connect_timeout=10` |
 | `REDIS_URL` | `redis://:REDIS_PASSWORD@localhost:6379` |
-| `JWT_SECRET` | Generate: `openssl rand -base64 48` |
+| `JWT_SECRET` | Gym and organization tokens. Generate: `openssl rand -base64 48` (at least 32 characters) |
 | `JWT_ACCESS_EXPIRES_IN` | `15m` |
-| `JWT_REFRESH_SECRET` | Generate: `openssl rand -base64 48` |
 | `JWT_REFRESH_EXPIRES_IN` | `7d` |
-| `SUPERADMIN_TOKEN` | Generate: `openssl rand -base64 32` |
+| `JWT_ADMIN_SECRET` | Admin console tokens. Generate: `openssl rand -base64 48`; must differ from `JWT_SECRET` |
+| `JWT_ADMIN_EXPIRES_IN` | `1h` (default) |
 | `WEB_URL` | `https://your-domain.com` |
 | `LANDING_URL` | `https://your-landing-domain.com` |
 | `EMAIL_FROM` | `noreply@your-domain.com` |
@@ -165,9 +165,11 @@ nano .env       # or your preferred editor
 **Generate all secrets in one pass:**
 ```bash
 echo "JWT_SECRET=$(openssl rand -base64 48)"
-echo "JWT_REFRESH_SECRET=$(openssl rand -base64 48)"
-echo "SUPERADMIN_TOKEN=$(openssl rand -base64 32)"
+echo "JWT_ADMIN_SECRET=$(openssl rand -base64 48)"
 ```
+
+Changing `JWT_SECRET`, `JWT_ADMIN_SECRET` or `JWT_ISSUER` signs everyone out: tokens signed with the old values no
+longer verify, and people sign in again.
 
 ### Web app environment (.env in apps/web or as build-time vars)
 

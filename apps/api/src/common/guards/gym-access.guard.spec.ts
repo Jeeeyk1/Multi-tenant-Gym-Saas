@@ -18,12 +18,11 @@ describe('GymAccessGuard', () => {
   beforeEach(() => {
     verify = jest.fn();
     findUnique = jest.fn();
-    const jwt = { verify } as never;
-    const config = { getOrThrow: () => 'secret' } as never;
+    const tokens = { verifyUser: verify } as never;
     const prisma = { gym: { findUnique } } as never;
     // wrap just runs the compute fn so the prisma lookup is exercised.
     const cache = { wrap: (_k: string, _ttl: number, fn: () => unknown) => fn() } as never;
-    guard = new GymAccessGuard(jwt, config, prisma, cache);
+    guard = new GymAccessGuard(tokens, prisma, cache);
   });
 
   const AUTH = 'Bearer token';
@@ -72,9 +71,9 @@ describe('GymAccessGuard', () => {
     await expect(guard.canActivate(ctx({ gymId: 'ghost' }, AUTH))).rejects.toThrow(ForbiddenError);
   });
 
-  it('allows a system_admin token', async () => {
+  it('denies a system_admin payload (no platform-wide bypass)', async () => {
     verify.mockReturnValue({ type: 'system_admin' });
-    await expect(guard.canActivate(ctx({ gymId: 'g1' }, AUTH))).resolves.toBe(true);
+    await expect(guard.canActivate(ctx({ gymId: 'g1' }, AUTH))).rejects.toThrow(ForbiddenError);
   });
 
   it('denies an unknown token shape rather than leaking', async () => {

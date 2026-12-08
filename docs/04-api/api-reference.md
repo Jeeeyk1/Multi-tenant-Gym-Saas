@@ -369,12 +369,17 @@ an owner (`403 OWNER_ROLE_PROTECTED`).
 Response `201`:
 ```json
 {
-  "id": "<gymStaffId>",
+  "staffId": "<gymStaffId>",
   "userId": "<userId>",
-  "gymId": "<gymId>",
-  "isActive": true
+  "activationRequired": true,
+  "emailSent": true
 }
 ```
+
+The person is emailed. A new user, or an existing user who has never set a password, gets an activation link
+(`WEB_URL/activate?token=…`, 7 days). Someone who already has a password gets a "you were added to <gym>" email with
+a sign-in link and no token (`activationRequired: false`). `emailSent: false` means the email provider refused the
+message; the staff record is still created. The activation token is never in the response.
 
 ---
 
@@ -554,15 +559,15 @@ Request:
 Response `201`:
 ```json
 {
-  "id": "<memberId>",
+  "memberId": "<memberId>",
+  "userId": "<userId>",
   "membershipNumber": "MBR-00042",
-  "status": "ACTIVE",
-  "expiryDate": "2026-05-20",
-  "qrCodeToken": "<token>"
+  "emailSent": true
 }
 ```
 
-An invitation email is automatically sent to the member.
+An invitation email with the activation link is sent to the member. The token is never in the response.
+`emailSent: false` means the email provider refused the message.
 
 ---
 

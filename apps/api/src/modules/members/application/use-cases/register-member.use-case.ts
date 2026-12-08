@@ -59,7 +59,7 @@ export class RegisterMemberUseCase {
       expiryDate,
     });
 
-    await this.email.sendMemberInvite({
+    const emailSent = await this.email.sendMemberInvite({
       to: input.email,
       fullName: input.fullName,
       gymName: gym.name,
@@ -69,7 +69,13 @@ export class RegisterMemberUseCase {
       token: result.inviteToken,
     });
 
-    return result;
+    // The token only travels by email.
+    return {
+      memberId: result.memberId,
+      userId: result.userId,
+      membershipNumber: result.membershipNumber,
+      emailSent,
+    };
   }
 }
 

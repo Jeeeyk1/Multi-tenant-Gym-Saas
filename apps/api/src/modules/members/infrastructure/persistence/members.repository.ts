@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
-import { MemberStatus } from '../../../../common/enums';
+import { MemberStatus, UserTokenType } from '../../../../common/enums';
 
 const INVITE_TOKEN_EXPIRY_DAYS = 7;
 const MEMBERSHIP_NUMBER_PREFIX = 'MBR';
@@ -493,7 +493,7 @@ export class MembersRepository {
       }
 
       await tx.userToken.create({
-        data: { userId: user.id, token: rawToken, type: 'MEMBER_INVITE', expiresAt },
+        data: { userId: user.id, token: rawToken, type: UserTokenType.MEMBER_INVITE, expiresAt },
       });
 
       return {
@@ -563,7 +563,7 @@ export class MembersRepository {
       }
 
       await tx.userToken.create({
-        data: { userId: user.id, token: rawToken, type: 'MEMBER_INVITE', expiresAt },
+        data: { userId: user.id, token: rawToken, type: UserTokenType.MEMBER_INVITE, expiresAt },
       });
 
       await tx.memberInviteOutbox.create({

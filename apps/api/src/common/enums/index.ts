@@ -40,3 +40,4 @@ export { LibraryMuscle } from './library-muscle.enum';
 export { OverloadResult, OverloadKind } from './progressive-overload.enum';
 export { NutritionDayStatus } from './nutrition-day-status.enum';
 export { LoginType } from './login-type.enum';
+export { UserTokenType } from './user-token-type.enum';

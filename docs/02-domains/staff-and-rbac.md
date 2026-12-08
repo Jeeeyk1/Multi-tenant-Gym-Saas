@@ -25,6 +25,8 @@ Staff are invited with `POST /gyms/:gymId/staff` (`staff.manage`, so Owner only)
 `role` (`OWNER`, `STAFF` or `TRAINER`), given in the same transaction. Only an owner can make someone an owner,
 and nobody can change their own roles. Roles can also be added or removed later
 (`POST/DELETE /gyms/:gymId/staff/:staffId/roles`). Invites and role changes are logged with who made them.
+The invite is emailed (an activation link, or a "you were added" notice for someone who already has a password);
+see `docs/02-domains/identity.md`.
 
 ---
 

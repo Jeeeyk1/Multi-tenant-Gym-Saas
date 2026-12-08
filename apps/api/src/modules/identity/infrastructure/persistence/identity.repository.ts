@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
 import type { RoleOverride } from '../../../../common/auth/role-settings';
+import { UserTokenType } from '../../../../common/enums';
 
 export interface RefreshTokenContext {
   type: 'org' | 'gym';
@@ -166,7 +167,7 @@ export class IdentityRepository {
     return this.prisma.userToken.findFirst({
       where: {
         token,
-        type: { in: ['INVITE', 'MEMBER_INVITE'] },
+        type: { in: [UserTokenType.INVITE, UserTokenType.MEMBER_INVITE] },
         isUsed: false,
         expiresAt: { gt: new Date() },
       },
@@ -212,7 +213,7 @@ export class IdentityRepository {
     return this.prisma.userToken.findFirst({
       where: {
         token,
-        type: 'PASSWORD_RESET',
+        type: UserTokenType.PASSWORD_RESET,
         isUsed: false,
         expiresAt: { gt: new Date() },
       },
@@ -227,11 +228,11 @@ export class IdentityRepository {
 
     await this.prisma.$transaction([
       this.prisma.userToken.updateMany({
-        where: { userId, type: 'PASSWORD_RESET', isUsed: false },
+        where: { userId, type: UserTokenType.PASSWORD_RESET, isUsed: false },
         data: { isUsed: true },
       }),
       this.prisma.userToken.create({
-        data: { userId, token, type: 'PASSWORD_RESET', expiresAt },
+        data: { userId, token, type: UserTokenType.PASSWORD_RESET, expiresAt },
       }),
     ]);
 

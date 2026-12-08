@@ -21,7 +21,6 @@ export async function activateAccount(
     if (axios.isAxiosError(err)) {
       const message = (err.response?.data as { message?: string })?.message;
       if (err.response?.status === 400 || err.response?.status === 404) {
-        console.log("Error code "+ err.response?.status)
         return { error: 'This activation link is invalid or has already been used.' };
       }
       return { error: message ?? 'Activation failed. Please try again.' };

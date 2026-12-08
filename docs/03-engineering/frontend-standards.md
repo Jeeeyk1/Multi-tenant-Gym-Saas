@@ -187,8 +187,7 @@ Lists with row actions are tables, not cards. Actions go in a ⋮ menu at the en
 
 **Components**
 - Modals use `Dialog` from `@gym-saas/ui`, never a hand-built `fixed` overlay: a parent with blur or a transform
-  traps those. Close with Cancel, Esc or the backdrop; no ✕. Something shown only once (an invite token) closes
-  only with Done.
+  traps those. Close with Cancel, Esc or the backdrop; no ✕. Something shown only once closes only with Done.
 - Web and admin: on/off settings use `Switch` from `@gym-saas/ui`. Mobile uses React Native's `Switch` with
   `theme.primary`.
 

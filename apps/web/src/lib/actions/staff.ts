@@ -9,7 +9,7 @@ export async function inviteStaff(
   gymId: string,
   _prev: { error?: string },
   formData: FormData,
-): Promise<{ error?: string; inviteToken?: string }> {
+): Promise<{ error?: string; invited?: { email: string; activationRequired: boolean; emailSent: boolean } }> {
   const fullName = (formData.get('fullName') as string | null)?.trim() ?? '';
   const email = (formData.get('email') as string | null)?.trim().toLowerCase() ?? '';
   const phone = (formData.get('phone') as string | null)?.trim() || undefined;
@@ -20,12 +20,12 @@ export async function inviteStaff(
   if (!role) return { error: 'Choose a role.' };
 
   try {
-    const result = await api.post<{ staffId: string; inviteToken: string }>(
+    const result = await api.post<{ staffId: string; activationRequired: boolean; emailSent: boolean }>(
       `/gyms/${gymId}/staff`,
       { fullName, email, phone, role },
     );
     revalidatePath('/dashboard/staff');
-    return { inviteToken: result.inviteToken };
+    return { invited: { email, activationRequired: result.activationRequired, emailSent: result.emailSent } };
   } catch (err: unknown) {
     const e = err as { code?: string };
     if (e.code === 'STAFF_ALREADY_EXISTS') return { error: 'This person is already a staff member.' };

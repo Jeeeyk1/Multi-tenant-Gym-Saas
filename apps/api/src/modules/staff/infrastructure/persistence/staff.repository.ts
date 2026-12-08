@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
+import { UserTokenType } from '../../../../common/enums';
 
 const INVITE_TOKEN_EXPIRY_DAYS = 7;
 
@@ -8,10 +9,21 @@ const INVITE_TOKEN_EXPIRY_DAYS = 7;
 export class StaffRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findUserByEmail(email: string) {
-    return this.prisma.user.findUnique({
+  /** `hasPassword` says whether the user can already sign in, without passing the hash around. */
+  async findUserByEmail(email: string) {
+    const user = await this.prisma.user.findUnique({
       where: { email },
-      select: { id: true, email: true, fullName: true, isActive: true },
+      select: { id: true, email: true, fullName: true, isActive: true, passwordHash: true },
+    });
+    if (!user) return null;
+    const { passwordHash, ...rest } = user;
+    return { ...rest, hasPassword: passwordHash !== null };
+  }
+
+  findGymForInvite(gymId: string) {
+    return this.prisma.gym.findUnique({
+      where: { id: gymId },
+      select: { name: true, code: true },
     });
   }
 
@@ -59,6 +71,8 @@ export class StaffRepository {
   /**
    * Creates a user (if new) + gym_staff record + invite token in one transaction.
    * If user already exists by email, skips user creation and links the existing user.
+   * No token is issued when `issueInviteToken` is false (the user already has a password),
+   * so an invite can never be used to set someone else's password.
    */
   async inviteStaff(input: {
     gymId: string;
@@ -69,7 +83,8 @@ export class StaffRepository {
     /** Given in the same transaction, so an invite never ends up with no role. */
     roleName?: string;
     invitedBy?: string;
-  }): Promise<{ staffId: string; userId: string; inviteToken: string }> {
+    issueInviteToken: boolean;
+  }): Promise<{ staffId: string; userId: string; inviteToken: string | null }> {
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + INVITE_TOKEN_EXPIRY_DAYS);
 
@@ -98,13 +113,15 @@ export class StaffRepository {
         await tx.gymStaffRole.create({ data: { gymStaffId: staff.id, roleId: role.id, assignedBy: input.invitedBy } });
       }
 
+      if (!input.issueInviteToken) return { staffId: staff.id, userId, inviteToken: null };
+
       const rawToken = randomBytes(32).toString('hex');
 
       await tx.userToken.create({
         data: {
           userId,
           token: rawToken,
-          type: 'STAFF_INVITE',
+          type: UserTokenType.INVITE,
           expiresAt,
         },
       });

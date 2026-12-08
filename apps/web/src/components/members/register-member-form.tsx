@@ -30,7 +30,8 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
       const result = await registerMember(gymId, {}, fd);
       if (result.memberId) {
         // Stay pending while navigating, so it can't submit twice.
-        toast.success('Member registered.');
+        if (result.emailSent) toast.success(`Member registered. Invite email sent to ${String(fd.get('email') ?? '').trim()}.`);
+        else toast.warning('Member registered, but the invite email could not be sent.');
         router.push(`/dashboard/members/${result.memberId}`);
         return;
       }

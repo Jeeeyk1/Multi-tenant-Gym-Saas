@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
 import type { Prisma } from '@prisma/client';
-import { BillingCycle, GymStatus, InvoiceStatus, MemberStatus, StaffRole, SubscriptionStatus } from '../../../../common/enums';
+import { BillingCycle, GymStatus, InvoiceStatus, MemberStatus, StaffRole, SubscriptionStatus, UserTokenType } from '../../../../common/enums';
 import {
   addBillingPeriod,
   addDays,
@@ -171,11 +171,11 @@ export class AdminRepository {
 
     await this.prisma.$transaction([
       this.prisma.userToken.updateMany({
-        where: { userId, type: 'INVITE', isUsed: false },
+        where: { userId, type: UserTokenType.INVITE, isUsed: false },
         data: { isUsed: true },
       }),
       this.prisma.userToken.create({
-        data: { userId, token, type: 'INVITE', expiresAt },
+        data: { userId, token, type: UserTokenType.INVITE, expiresAt },
       }),
     ]);
 
@@ -287,7 +287,7 @@ export class AdminRepository {
 
       const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
       await tx.userToken.create({
-        data: { userId: user.id, token: inviteToken, type: 'INVITE', expiresAt },
+        data: { userId: user.id, token: inviteToken, type: UserTokenType.INVITE, expiresAt },
       });
 
       const now = new Date();

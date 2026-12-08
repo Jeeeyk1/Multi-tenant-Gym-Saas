@@ -3,6 +3,7 @@ import * as bcrypt from 'bcrypt';
 import { TokenInvalidError } from '../../domain/errors/token-invalid.error';
 import { IdentityRepository } from '../../infrastructure/persistence/identity.repository';
 import { EmailService } from '../../../../common/email/email.service';
+import { UserTokenType } from '../../../../common/enums';
 
 const BCRYPT_ROUNDS = 12;
 
@@ -22,9 +23,9 @@ export class ActivateAccountUseCase {
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
     await this.repo.activateAccount(inviteToken.userId, passwordHash, inviteToken.id);
 
-    if (inviteToken.type === 'INVITE') {
+    if (inviteToken.type === UserTokenType.INVITE) {
       void this.sendStaffWelcomeEmail(inviteToken.userId);
-    } else if (inviteToken.type === 'MEMBER_INVITE') {
+    } else if (inviteToken.type === UserTokenType.MEMBER_INVITE) {
       void this.sendMemberWelcomeEmail(inviteToken.userId);
     }
   }

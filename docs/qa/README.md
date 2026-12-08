@@ -19,3 +19,4 @@ How the tests run: [`docs/03-engineering/e2e-testing.md`](../03-engineering/e2e-
 | Area | Catalogue | QA agent |
 |------|-----------|----------|
 | Workouts | [workouts.md](./workouts.md) | `qa-workouts` |
+| Overload, deload weeks and badges | [overload-badges.md](./overload-badges.md) | `qa-overload-badges` |

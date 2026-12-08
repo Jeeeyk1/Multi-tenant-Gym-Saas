@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { STALE, queryClient as appQueryClient } from '../lib/query-client';
@@ -36,6 +37,25 @@ export function useMyBadges() {
   });
 }
 
+/**
+ * Refetches the member's badges and the collection, each once. Call it after writes the API may award a badge on
+ * before it responds (saving a workout, adding or editing a meal, a deload week), so the new badge's popup shows
+ * without a relaunch, and after changing a badge.
+ */
+export function useRefreshEarnedBadges() {
+  const { user } = useAuth();
+  const gymId = user?.gymId;
+  const queryClient = useQueryClient();
+  return useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: badgesKeys.collections() });
+    // An active collection refetches the member's badges itself once it has loaded (see useBadgeCollection).
+    const activeCollections = queryClient
+      .getQueryCache()
+      .findAll({ queryKey: badgesKeys.collections(), type: 'active' });
+    if (activeCollections.length === 0) queryClient.invalidateQueries({ queryKey: badgesKeys.mine(gymId) });
+  }, [queryClient, gymId]);
+}
+
 /** Equipped badges (up to three) per user id, for showing next to names in chat, leaderboard and Who's Here. */
 export function useEquippedBadgesMap() {
   const { user } = useAuth();
@@ -55,15 +75,15 @@ export function useEquipBadge() {
   const { user } = useAuth();
   const gymId = user?.gymId;
   const queryClient = useQueryClient();
+  const refreshBadges = useRefreshEarnedBadges();
   return useMutation({
     mutationFn: ({ badgeId, equipped }: { badgeId: string; equipped: boolean }) => {
       if (!gymId) throw new Error('Not authenticated');
       return memberService.equipBadge(gymId, badgeId, equipped);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: badgesKeys.mine(gymId) });
+      refreshBadges();
       queryClient.invalidateQueries({ queryKey: badgesKeys.equipped(gymId) });
-      queryClient.invalidateQueries({ queryKey: badgesKeys.collections() });
     },
   });
 }
@@ -114,12 +134,9 @@ export function useBadgeCollection() {
 export function useMarkBadgesSeen() {
   const { user } = useAuth();
   const gymId = user?.gymId;
-  const queryClient = useQueryClient();
+  const refreshBadges = useRefreshEarnedBadges();
   return useMutation({
     mutationFn: (badgeIds: string[]) => badgesService.markSeen(gymId!, badgeIds),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: badgesKeys.mine(gymId) });
-      queryClient.invalidateQueries({ queryKey: badgesKeys.collections() });
-    },
+    onSuccess: refreshBadges,
   });
 }

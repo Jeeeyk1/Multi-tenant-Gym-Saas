@@ -1,0 +1,6 @@
+# Each overload-badges flow needs its own db/qa scenario, named in the comment at its top. Seed it before running
+# that flow on its own: `QA_PASSWORD=... pnpm exec tsx db/qa/scenarios.ts <scenario>`.
+executionOrder:
+  continueOnFailure: false
+  flowsOrder:
+    - 01-silver-streak

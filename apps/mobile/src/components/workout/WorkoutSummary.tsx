@@ -55,6 +55,8 @@ export function WorkoutSummary({ stats, unit, state, progress = [] }: WorkoutSum
           <Animated.View
             entering={ZoomIn.springify().damping(12)}
             style={[styles.badge, { backgroundColor: state.status === 'saved' ? theme.primary : C.warningBg }]}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
           >
             <Ionicons
               name={state.status === 'saved' ? 'checkmark' : 'cloud-offline-outline'}

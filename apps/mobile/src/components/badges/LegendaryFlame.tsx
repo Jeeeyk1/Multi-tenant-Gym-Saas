@@ -42,7 +42,11 @@ export function LegendaryFlame({ size = 14 }: { size?: number }) {
     [size],
   );
   return (
-    <Animated.View style={reduceMotion ? undefined : style} accessibilityElementsHidden importantForAccessibility="no">
+    <Animated.View
+      style={reduceMotion ? undefined : style}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
       <Ionicons name="flame" size={size} color={BADGE_COLORS.FLAME_EDGE} />
     </Animated.View>
   );

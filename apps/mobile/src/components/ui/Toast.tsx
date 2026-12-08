@@ -11,6 +11,7 @@ import { SPRING } from '../../theme/motion';
 import { haptic } from '../../lib/haptics';
 import { Text } from '../Text';
 import { useScreenReader } from '../onboarding/use-reduce-motion';
+import { useTrackOverlay } from './overlays';
 
 export type ToastTone = 'success' | 'error' | 'info';
 
@@ -45,6 +46,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const nextId = useRef(0);
   // Read here, not in the toast, so it's already known when a toast appears.
   const screenReader = useScreenReader();
+  // An action (Undo) has to stay reachable, so popups wait for it; a plain toast doesn't hold them up.
+  useTrackOverlay(Boolean(toast?.action));
 
   const show = useCallback((message: string, options: ToastOptions = {}) => {
     nextId.current += 1;

@@ -10,7 +10,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { workoutService } from '../services/workout.service';
 import { RoutineErrorCode, SessionErrorCode } from '../constants/enums';
-import { badgesKeys } from './badges';
+import { useRefreshEarnedBadges } from './badges';
 import { isUuid } from '../lib/client-id';
 import type { ApiErrorFields } from '../services/api';
 import type {
@@ -99,6 +99,7 @@ export function useLogWorkoutSession() {
   const { user } = useAuth();
   const gymId = user?.gymId;
   const queryClient = useQueryClient();
+  const refreshBadges = useRefreshEarnedBadges();
   return useMutation<LoggedWorkoutSession, Error & ApiErrorFields, LogWorkoutSessionInput>({
     mutationFn: (data) => {
       if (!gymId) throw new Error('Not authenticated');
@@ -111,6 +112,7 @@ export function useLogWorkoutSession() {
       queryClient.invalidateQueries({ queryKey: workoutKeys.allLastSets() });
       // Every cached month: a session can be saved late, after its month has passed.
       queryClient.invalidateQueries({ queryKey: workoutKeys.allCalendars() });
+      refreshBadges();
     },
   });
 }
@@ -131,12 +133,12 @@ export function useDeloadWeeks() {
  */
 function useDeloadWeeksUpdated(gymId: string | undefined) {
   const queryClient = useQueryClient();
+  const refreshBadges = useRefreshEarnedBadges();
   return {
     saved: (view: DeloadWeeks) => {
       queryClient.setQueryData(workoutKeys.deloadWeeks(gymId), view);
       queryClient.invalidateQueries({ queryKey: workoutKeys.allCalendars() });
-      queryClient.invalidateQueries({ queryKey: badgesKeys.collections() });
-      queryClient.invalidateQueries({ queryKey: badgesKeys.mine(gymId) });
+      refreshBadges();
     },
     // A failure usually means the screen was stale (another device, the week rolled over): show the real state.
     failed: () => queryClient.invalidateQueries({ queryKey: workoutKeys.deloadWeeks(gymId) }),

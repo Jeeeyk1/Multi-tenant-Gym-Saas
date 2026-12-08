@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import React, { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 import {
   BottomSheetBackdrop,
@@ -12,6 +12,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { SPACING } from '../../constants/theme';
 import { SPRING } from '../../theme/motion';
 import { Text } from '../Text';
+import { useTrackOverlay } from './overlays';
 
 interface SheetProps {
   visible: boolean;
@@ -46,6 +47,9 @@ export function Sheet({ visible, onClose, title, children }: SheetProps) {
   visibleRef.current = visible;
   const isOpen = useRef(false);
   const isClosing = useRef(false);
+  // Open from the moment it's asked to show until it has fully slid away.
+  const [onScreen, setOnScreen] = useState(false);
+  useTrackOverlay(visible || onScreen);
 
   useEffect(() => {
     if (visible) {
@@ -59,6 +63,7 @@ export function Sheet({ visible, onClose, title, children }: SheetProps) {
   const handleChange = useCallback((index: number) => {
     if (index < 0) return;
     isOpen.current = true;
+    setOnScreen(true);
     // Closed while it was still opening: close it now that it can be dismissed.
     if (!visibleRef.current && !isClosing.current) {
       isClosing.current = true;
@@ -70,6 +75,7 @@ export function Sheet({ visible, onClose, title, children }: SheetProps) {
     const closedByUs = isClosing.current;
     isOpen.current = false;
     isClosing.current = false;
+    setOnScreen(false);
     if (!closedByUs) onClose(); // dragged down, backdrop tap or Android back
     else if (visibleRef.current) ref.current?.present(); // reopened while it was closing
   }, [onClose]);

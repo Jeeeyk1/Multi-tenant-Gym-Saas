@@ -19,8 +19,15 @@ export function BadgeStack({
 }) {
   if (badges.length === 0) return null;
   const legendary = badges.some((b) => b.rarity === BadgeRarity.LEGENDARY);
+  const names = badges.map((b) => (b.rarity === BadgeRarity.LEGENDARY ? `${b.name} (legendary)` : b.name));
+  const label = `Badges: ${names.join(', ')}`;
+  // The medals are hidden from screen readers, so without a button around them the row itself carries the label.
   const medals = (
-    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+    <View
+      style={{ flexDirection: 'row', alignItems: 'center' }}
+      accessible={!onPress}
+      accessibilityLabel={onPress ? undefined : label}
+    >
       {badges.slice(0, 3).map((b, i) => (
         <View key={b.memberBadgeId} style={{ marginLeft: i === 0 ? 0 : -size * 0.3, zIndex: 3 - i }}>
           <BadgeMedal category={b.category} tier={b.tier} color={b.color} icon={b.icon} size={size} rarity={b.rarity} />
@@ -39,7 +46,7 @@ export function BadgeStack({
       onPress={onPress}
       hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }}
       accessibilityRole="button"
-      accessibilityLabel={`Badges: ${badges.map((b) => (b.rarity === BadgeRarity.LEGENDARY ? `${b.name} (legendary)` : b.name)).join(', ')}`}
+      accessibilityLabel={label}
     >
       {medals}
     </Pressable>

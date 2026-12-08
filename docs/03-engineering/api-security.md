@@ -205,6 +205,8 @@ Copy into the PR description for any new or changed route.
 
 - Unit specs cover the permission and scoping branches of each use case.
 - The integration suite on real Postgres runs a **cross-tenant sweep**: two gyms, a token from gym A
-  against every `/gyms/:gymId` route of gym B, expecting 403 or 404 everywhere.
+  against every `/gyms/:gymId` route of gym B, expecting 403 or 404 everywhere, and gym B's record ids
+  in gym A's URLs, expecting 403 or 404. `pnpm --filter @gym-saas/api test:int`; how it works and what
+  to add for a new route is in [testing.md](./testing.md#integration-tests-1).
 - Before each release: `pnpm audit --prod`, plus a short manual check of the public routes and the
   rate limits against the test environment.

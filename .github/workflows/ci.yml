@@ -179,8 +179,8 @@ jobs:
   # ─── Job 5: Security ──────────────────────────────────────────────────────────
   # Secret scan: blocks the PR if a key, token or password was committed.
   # Dependency audit: reports known vulnerabilities in production dependencies.
-  # The audit doesn't block yet (one known issue has no upstream fix; see tech-debt);
-  # make it blocking once that's resolved.
+  # Not blocking yet: the remaining critical advisories need a major upgrade or the mobile
+  # dependency pass (docs/tech-debt.md #11). Make it blocking at "critical" once those are done.
   security:
     name: Security
     runs-on: ubuntu-latest

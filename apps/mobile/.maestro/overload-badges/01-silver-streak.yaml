@@ -1,0 +1,102 @@
+# Needs scenario overload-silver-ready (db/qa): baseline 4 weeks ago, then 3 improving weeks; Level Up earned.
+# Beating both lifts this week makes a 4-week streak and earns Momentum (Silver).
+appId: com.gymSaas.mobile
+name: 01-silver-streak
+tags: [overload-badges]
+---
+- runFlow: ../subflows/sign-in.yaml
+- runFlow: ../subflows/open-train.yaml
+- scrollUntilVisible:
+    element: "Start workout"
+    direction: UP
+- tapOn: "Start workout"
+- extendedWaitUntil:
+    visible: "Empty workout.*"
+    timeout: 5000
+- tapOn: "Empty workout.*"
+- runFlow: ../subflows/dismiss-system-prompts.yaml
+- tapOn: "Add your first exercise"
+- tapOn: "Search exercises"
+- inputText: "barbell bench"
+- extendedWaitUntil:
+    visible: "Barbell Bench Press - Medium Grip, .*"
+    timeout: 15000
+- tapOn: "Barbell Bench Press - Medium Grip, .*"
+- tapOn: "Clear search"
+- tapOn: "Search exercises"
+- inputText: "barbell squat"
+- extendedWaitUntil:
+    visible: "Barbell Squat, .*"
+    timeout: 15000
+- tapOn: "Barbell Squat, .*"
+- tapOn: "Add 2 exercises"
+# A weight typed while the picker is still closing can be lost, so wait for the workout to settle.
+- extendedWaitUntil:
+    visible: "Finish workout"
+    timeout: 10000
+- waitForAnimationToEnd
+# Bench press: last time 47.5 kg × 8; this time 50 kg × 8.
+- tapOn:
+    text: "Set 1 weight in kilograms"
+    index: 0
+- inputText: "50"
+- tapOn:
+    text: "Set 1 reps"
+    index: 0
+- inputText: "8"
+- tapOn:
+    text: "Barbell Bench Press - Medium Grip"
+    index: 0
+- tapOn:
+    text: "Set 1 done"
+    index: 0
+- runFlow:
+    when:
+      visible: "Skip rest"
+    commands:
+      - tapOn: "Skip rest"
+# Squat: last time 75 kg × 8; this time 80 kg × 8.
+- scrollUntilVisible:
+    element: "Add a set to Barbell Squat"
+    direction: DOWN
+- tapOn:
+    text: "Set 1 weight in kilograms"
+    index: 1
+- inputText: "80"
+- tapOn:
+    text: "Set 1 reps"
+    index: 1
+- inputText: "8"
+- tapOn:
+    text: "Barbell Squat"
+    index: 0
+- tapOn:
+    text: "Set 1 done"
+    index: 1
+- runFlow:
+    when:
+      visible: "Skip rest"
+    commands:
+      - tapOn: "Skip rest"
+- tapOn: "Finish workout"
+- runFlow:
+    when:
+      visible: "Finish workout?"
+    commands:
+      - tapOn: "Finish"
+- extendedWaitUntil:
+    visible: "Done"
+    timeout: 20000
+- assertVisible: "Beat last time · New best: 50 kg"
+- assertVisible: "Beat last time · New best: 80 kg"
+- assertNotVisible: "New .*badge"
+- takeScreenshot: overload-01-summary
+- tapOn: "Done"
+# The badge earned on save is announced once the member is back on Train, not over the summary (BUG-0014).
+- extendedWaitUntil:
+    visible: "New .*badge"
+    timeout: 15000
+- assertVisible: "Momentum"
+- takeScreenshot: overload-01-badge-popup
+- tapOn: "Later"
+- assertNotVisible: "New .*badge"

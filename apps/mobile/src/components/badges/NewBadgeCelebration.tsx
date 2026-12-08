@@ -7,6 +7,7 @@ import { useEquipBadge, useMarkBadgesSeen, useMyBadges } from '../../hooks/badge
 import { Notice, PrimaryButton, TextButton } from '../onboarding/controls';
 import { formatApiError } from '../../lib/format-error';
 import { useReduceMotion } from '../onboarding/use-reduce-motion';
+import { useOverlayOpen } from '../ui/overlays';
 import { BadgeMedal } from './BadgeMedal';
 import { CATEGORY_LABEL, RARITY_LABEL, TIER_LABEL, memberBadgeView } from './badge-labels';
 
@@ -27,8 +28,8 @@ export function NewBadgeCelebration() {
   const markSeen = useMarkBadgesSeen();
   const equip = useEquipBadge();
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
-  // Tabs stay mounted, so only celebrate while the dashboard is on screen; this keeps it
-  // from opening over another screen's sheet when badges refetch.
+  // Mounted by the tabs layout, so this is focused while any tab is on screen and not while a pushed screen (the
+  // active workout and its summary, nutrition) covers them; the popup waits until the member is back on a tab.
   const [focused, setFocused] = useState(false);
   useFocusEffect(
     useCallback(() => {
@@ -36,6 +37,8 @@ export function NewBadgeCelebration() {
       return () => setFocused(false);
     }, []),
   );
+  // Nor over a tab's open sheet or an Undo toast (which could expire behind it); it shows once they're gone.
+  const overlayOpen = useOverlayOpen();
 
   const unseen = useMemo(() => {
     const now = new Date();
@@ -45,7 +48,7 @@ export function NewBadgeCelebration() {
       .sort((a, b) => new Date(b.awardedAt).getTime() - new Date(a.awardedAt).getTime());
   }, [badgesQ.data, dismissed]);
 
-  const badge = focused ? unseen[0] : undefined;
+  const badge = focused && !overlayOpen ? unseen[0] : undefined;
   const view = badge ? memberBadgeView(badge) : null;
   const slotHolder = badge
     ? (badgesQ.data ?? []).find((b) => b.isEquipped && b.category === badge.category && b.id !== badge.id)

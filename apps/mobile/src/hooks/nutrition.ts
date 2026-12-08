@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { aiService } from '../services/ai.service';
 import { useMyMember } from './members';
 import { fitnessPlanKeys } from './fitness-plan';
+import { useRefreshEarnedBadges } from './badges';
 import type { FoodLog, MealAnalysis, MealPlan, MealStyle } from '../types';
 
 export const nutritionKeys = {
@@ -142,19 +143,26 @@ function useRefreshMeals() {
 export function useLogFood() {
   const { gymId, memberId } = useIds();
   const refresh = useRefreshMeals();
+  // Adding or editing a meal can award a nutrition badge before the API responds; deleting never takes one away.
+  const refreshBadges = useRefreshEarnedBadges();
   return useMutation<FoodLog, Error, MealInput & { date?: string }>({
     mutationFn: ({ date, ...data }) =>
       aiService.logFood(gymId!, memberId!, { description: data.description, ...roundedNumbers(data), date }),
-    onSuccess: refresh,
+    onSuccess: () => {
+      refresh();
+      refreshBadges();
+    },
   });
 }
 
 export function useUpdateFoodLog() {
   const { gymId, memberId } = useIds();
   const refresh = useRefreshMeals();
+  const refreshBadges = useRefreshEarnedBadges();
   return useMutation<FoodLog, Error, { logId: string; data: Partial<MealInput> }>({
     mutationFn: ({ logId, data }) =>
       aiService.updateFoodLog(gymId!, memberId!, logId, { description: data.description, ...roundedNumbers(data) }),
+    onSuccess: refreshBadges,
     // A 404 means it's gone; refresh either way so the list matches.
     onSettled: refresh,
   });

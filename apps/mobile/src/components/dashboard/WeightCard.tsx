@@ -112,6 +112,7 @@ export function WeightCard({
       <Pressable
         onPress={() => setOpen(true)}
         accessibilityRole="button"
+        accessibilityLabel={due ? 'Time for your weekly weigh-in' : 'Log weight'}
         style={({ pressed }) => [
           styles.weighBtn,
           { borderColor: due ? theme.primary : C.border, backgroundColor: due ? theme.primaryMuted : 'transparent' },

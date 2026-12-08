@@ -14,7 +14,7 @@ import {
 } from '../../../hooks/members';
 import { useMyBadges } from '../../../hooks/badges';
 import type { EquippedBadge, GymMember, MemberBadge, MemberProfile } from '../../../types';
-import { BadgeMedal } from '../../../components/badges/BadgeMedal';
+import { BadgeMedal, rareMedalRoom } from '../../../components/badges/BadgeMedal';
 import { BadgeStack } from '../../../components/badges/BadgeStack';
 import { CATEGORY_LABEL, CATEGORY_ORDER, memberBadgeKey, memberBadgeView } from '../../../components/badges/badge-labels';
 import {
@@ -150,6 +150,8 @@ function equippedBadges(badges: MemberBadge[]): EquippedBadge[] {
     .map((b) => ({ memberBadgeId: b.id, key: memberBadgeKey(b), awardedAt: b.awardedAt, ...memberBadgeView(b) }));
 }
 
+const EQUIPPED_MEDAL_SIZE = 44;
+
 function EquippedSlots({ equipped, hasBadges, onPress }: { equipped: EquippedBadge[]; hasBadges: boolean; onPress: () => void }) {
   const { theme } = useTheme();
   const C = theme.colors;
@@ -166,9 +168,21 @@ function EquippedSlots({ equipped, hasBadges, onPress }: { equipped: EquippedBad
           return (
             <View key={category} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
               {badge ? (
-                <BadgeMedal category={category} tier={badge.tier} color={badge.color} icon={badge.icon} size={44} rarity={badge.rarity} />
+                <BadgeMedal category={category} tier={badge.tier} color={badge.color} icon={badge.icon} size={EQUIPPED_MEDAL_SIZE} rarity={badge.rarity} alignWithRare />
               ) : (
-                <View style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderStyle: 'dashed', borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}>
+                <View
+                  style={{
+                    width: EQUIPPED_MEDAL_SIZE,
+                    height: EQUIPPED_MEDAL_SIZE,
+                    borderRadius: EQUIPPED_MEDAL_SIZE / 2,
+                    borderWidth: 2,
+                    borderStyle: 'dashed',
+                    borderColor: C.border,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    ...rareMedalRoom(EQUIPPED_MEDAL_SIZE),
+                  }}
+                >
                   <Ionicons name="add" size={18} color={C.textMuted} />
                 </View>
               )}

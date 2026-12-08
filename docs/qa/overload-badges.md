@@ -1,0 +1,69 @@
+# Overload, deload weeks and badges — test catalogue
+
+Progressive overload, deload weeks, the Badges screen and the overload and nutrition streak badges. Feature spec:
+`docs/00-product/member-app-feature-notes.md` §4 (Progressive overload, Deload weeks) and §5 (Badges).
+
+How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro/overload-badges/`, **explore**
+means exploratory testing by `qa-overload-badges`, and **phone** means a manual check on a real device. Scenarios
+are in `db/qa/`.
+
+Latest results are from `test/qa-overload-badges@c011625` with uncommitted QA setup (2026-12-08, run 2) unless noted.
+
+## Progressive overload
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| OB-O01 | Beating last time by weight shows "Beat last time · New best" on the summary | flow 01 (overload-silver-ready) | pass |
+| OB-O02 | Beating by volume only (more reps, same weight) | explore (overload-bronze-ready) | pass |
+| OB-O03 | Equal to last time: no celebration, no "Beat last time" | explore (overload-bronze-ready) | pass |
+| OB-O04 | First time doing an exercise: baseline, no celebration | explore (overload-bronze-ready) | pass |
+| OB-O05 | Celebration once per exercise per workout | explore (overload-bronze-ready) | pass |
+| OB-O06 | History notes ("Beat last time …", "First time") | explore (overload-bronze-ready) | pass |
+| OB-O07 | Celebration on a heavier set shows "Great job!" with the gain ("New best: 42.5 kg") | explore (overload-bronze-ready) | pass |
+| OB-O08 | Summary lists improved exercises and a "New baseline …" line; totals correct | explore (overload-bronze-ready) | pass |
+
+## Deload weeks
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| OB-D01 | Mark this week and last week from Train; Undo | explore (overload-bronze-ready) | pass |
+| OB-D02 | 1 every 4 weeks: marking is refused with a clear message | explore (deload-recent) | pass |
+| OB-D03 | Deload weeks show on the progress calendar | explore | pass |
+| OB-D04 | A deload week pauses the overload streak | explore (overload-deload-pause) | pass |
+| OB-D05 | A mark the API refuses (deload added elsewhere) shows the limit message and refreshes the card | explore (clean + DB deload) | pass |
+| OB-D06 | Marking last week as a deload week can complete a streak and award its badge | explore (deload-unlocks-bronze) | pass |
+
+## Overload streak badges
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| OB-S01 | Level Up (Bronze) after 1 qualifying week | explore (overload-bronze-ready) | pass |
+| OB-S02 | Momentum (Silver) after 4 weeks in a row; Level Up kept | flow 01 (overload-silver-ready) | pass |
+| OB-S03 | Gold after 8 weeks in a row | explore (overload-gold-ready) | pass |
+| OB-S04 | A missed week resets the streak; earned badges are kept | explore (overload-broken) | pass |
+| OB-S05 | A week counts only if every trained muscle group improved | explore (overload-partial) | pass |
+| OB-S06 | A badge earned by saving a workout is shown on Train after Done (not over the summary) | flow 01 | pass (BUG-0014 fixed, run 3) |
+| OB-S07 | A muscle trained for the first time is skipped; the week still counts | explore (overload-bronze-ready) | pass |
+
+## Nutrition streak badges
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| OB-N01 | On Target (Bronze) after a consistent month, on logging a meal | explore (nutrition-bronze-ready) | pass |
+| OB-N02 | Dialed In (Silver) after 3 consistent months | explore (nutrition-silver-ready) | pass |
+| OB-N03 | A month below 75% of weeks doesn't count | explore (nutrition-almost) | pass |
+| OB-N04 | A badge earned by logging a meal is shown once the member is back on a tab | explore (nutrition-bronze-ready) | pass (BUG-0014 fixed, run 3) |
+| OB-N05 | A month on the calorie target (±10%) earns the badge, whatever the protein | explore (nutrition-bronze-ready + DB-lowered protein) | fail (BUG-0015) |
+| OB-N06 | 5-week month: 4 good weeks count, 3 don't (75%; spec says "3 of 4") | explore (nutrition-almost + DB-added weeks) | pass (spec question) |
+| OB-N07 | Earned nutrition badges are kept after a missed month | explore | not tested yet |
+
+## Badges screen
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| OB-B01 | Earned and locked badges, tiers shown | explore | pass |
+| OB-B02 | Badge detail sheet opens | explore | pass |
+| OB-B03 | Equip one badge per category | explore | pass |
+| OB-B04 | New-badge popup: Equip and Later | flow 01, explore | pass |
+| OB-B05 | Badge detail sheet and grid are read cleanly by VoiceOver (no stray glyphs) | explore | pass in the accessibility tree (BUG-0016 fixed, run 3); not checked by ear |
+| OB-B06 | Badge detail sheet, grid and popup: medal artwork clear of the text | explore | pass (BUG-0017 fixed, run 3) |

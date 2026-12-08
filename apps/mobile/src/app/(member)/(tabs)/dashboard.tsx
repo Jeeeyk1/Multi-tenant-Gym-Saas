@@ -13,7 +13,6 @@ import { SetupPlanCard } from '../../../components/dashboard/SetupPlanCard';
 import { WeightCard } from '../../../components/dashboard/WeightCard';
 import { MemberStatus, UnitSystem } from '../../../constants/enums';
 import { GreetingBanner } from '../../../components/GreetingBanner';
-import { NewBadgeCelebration } from '../../../components/badges/NewBadgeCelebration';
 import { MembershipCard } from '../../../components/MembershipCard';
 import { ElapsedTime } from '../../../components/checkin/ElapsedTime';
 import { Button, EmptyState, PressableScale, Skeleton } from '../../../components/ui';
@@ -180,8 +179,6 @@ export default function DashboardScreen() {
           )}
         </>
       )}
-
-      <NewBadgeCelebration />
     </ScrollView>
   );
 }

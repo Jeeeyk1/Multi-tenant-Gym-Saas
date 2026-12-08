@@ -1236,9 +1236,66 @@ Errors:
 
 REST endpoints for loading message history. Real-time messaging uses WebSocket (see below).
 
-The `conversationId` for the default community chat can be retrieved from the gym detail or stored client-side after first load.
+Each channel is a conversation: use the channel `id` from `GET /gyms/:gymId/channels` as `conversationId`.
+`GET /gyms/:gymId/conversations/default` still returns General (the default channel).
 
-**Dev fixture conversation ID: `00000000-0000-0000-0000-000000000008`**
+**Who can read and post** (same check over REST and the socket `join`):
+- **General** (`isDefault: true`): everyone in the gym. They're enrolled the first time they use it.
+- **Other channels:** people who joined or were approved (`403 NOT_CONVERSATION_MEMBER` otherwise). Staff with
+  `chat.manage` read and post in every channel; they're enrolled when they open one.
+- **Archived channels:** `404 CONVERSATION_NOT_FOUND` for members. Moderators can read the history and delete
+  messages, but nobody can post or react (`409 CHANNEL_ARCHIVED`).
+
+**Dev fixture conversation ID (General): `00000000-0000-0000-0000-000000000008`**
+
+---
+
+### Chat channels
+
+See `docs/02-domains/community-chat.md` → Channels. All need a gym token (`403 GYM_ACCESS_DENIED` for org tokens on
+the routes about the caller's own place in chat: list, join, cancel, leave). Managing needs `chat.channels.manage`
+(Owner and Staff). A channel of another gym returns `404 CHANNEL_NOT_FOUND`.
+
+`ChannelSummary`: `{ "id", "name", "description": null, "isDefault": false, "requiresApproval": true, "archived": false, "createdAt" }`
+
+`ChannelView` = `ChannelSummary` plus:
+```json
+{
+  "memberCount": 12,
+  "joined": false,
+  "joinRequest": { "id": "…", "status": "PENDING", "createdAt": "…", "decidedAt": null },
+  "unreadCount": 0,
+  "lastReadAt": null
+}
+```
+- `joined` is always true for General and for moderators (`chat.manage`).
+- `joinRequest` is the caller's latest `PENDING` or `DECLINED` request when they haven't joined, otherwise `null`.
+- `unreadCount`: messages from others since `lastReadAt`, leaving out deleted messages and people the caller
+  blocked. `0` for channels the caller isn't in.
+
+| Route | Body / response |
+|---|---|
+| `GET /gyms/:gymId/channels` | `ChannelView[]`: General first, then by name. Archived channels are left out |
+| `GET /gyms/:gymId/channels/archived` | `chat.channels.manage`. `ChannelView[]` of archived channels |
+| `POST /gyms/:gymId/channels` | `chat.channels.manage`. `{ "name": "Run club", "description"?: "…", "requiresApproval"?: false }` → `201 ChannelSummary` |
+| `PATCH /gyms/:gymId/channels/:channelId` | `chat.channels.manage`. Any of `name`, `description` (`null` or `""` clears it), `requiresApproval` → `ChannelSummary`. Switching approval off lets everyone waiting in |
+| `POST /gyms/:gymId/channels/:channelId/archive` | `chat.channels.manage`. → `ChannelSummary` (`archived: true`). Archiving twice changes nothing |
+| `POST /gyms/:gymId/channels/:channelId/restore` | `chat.channels.manage`. → `ChannelSummary` (`archived: false`) |
+| `POST /gyms/:gymId/channels/:channelId/join` | Open channel → `{ "joined": true, "joinRequest": null }`. Needs approval → `{ "joined": false, "joinRequest": { "status": "PENDING", … } }`; asking again returns the same request. Moderators join straight away |
+| `DELETE /gyms/:gymId/channels/:channelId/join-request` | Withdraws the caller's pending request → `204`. `404 JOIN_REQUEST_NOT_FOUND` if there is none |
+| `POST /gyms/:gymId/channels/:channelId/leave` | `204`. `422 CANNOT_LEAVE_DEFAULT_CHANNEL` for General |
+| `GET /gyms/:gymId/channels/join-requests?page=1&limit=20&channelId=` | `chat.channels.manage`. Pending requests, oldest first (archived channels left out): `{ "data": [{ "id", "createdAt", "user": { "id", "fullName" }, "channel": { "id", "name" } }], "meta": { "total", "page", "limit", "totalPages" } }`. `limit` ≤ 50 |
+| `POST /gyms/:gymId/channels/join-requests/:requestId/approve` | `chat.channels.manage`. Adds the person → `{ "id", "status": "APPROVED" }` and sends them `channel.request` |
+| `POST /gyms/:gymId/channels/join-requests/:requestId/decline` | `chat.channels.manage`. → `{ "id", "status": "DECLINED" }`. They can ask again |
+
+Rules: names are 2–40 characters once trimmed (inner spaces collapsed) and unique per gym ignoring case, General
+included. Descriptions are up to 200 characters. A gym has up to 50 active channels. General can be renamed but
+can't need approval, be archived or be left.
+
+Errors: `422 CHANNEL_NAME_INVALID`, `422 CHANNEL_DESCRIPTION_INVALID`, `409 CHANNEL_NAME_TAKEN`,
+`409 CHANNEL_LIMIT_REACHED`, `409 CHANNEL_ARCHIVED` (editing an archived channel, or deciding a request for one),
+`422 DEFAULT_CHANNEL_ALWAYS_OPEN`, `422 CANNOT_ARCHIVE_DEFAULT_CHANNEL`, `422 CANNOT_LEAVE_DEFAULT_CHANNEL`,
+`404 JOIN_REQUEST_NOT_FOUND`, `409 JOIN_REQUEST_ALREADY_DECIDED`.
 
 ---
 
@@ -1299,6 +1356,7 @@ Errors:
 - `403 NOT_CONVERSATION_MEMBER`
 - `403 MEMBERSHIP_NOT_ACTIVE`
 - `404 CONVERSATION_NOT_FOUND`
+- `409 CHANNEL_ARCHIVED`
 
 ---
 
@@ -1346,7 +1404,7 @@ See `docs/02-domains/community-chat.md` → Safety. All need auth; staff routes 
 |---|---|
 | `GET /gyms/:gymId/chat/rules` | `{ "version": 1, "rules": ["…"], "accepted": false, "required": false }` (`required` follows `COMMUNITY_RULES_ENFORCED`) |
 | `POST /gyms/:gymId/chat/rules/accept` | `{ "version": 1 }` → the same shape with `accepted: true`. `422 RULES_OUTDATED` for an old version |
-| `POST /gyms/:gymId/chat/messages/:messageId/report` | `{ "reason": "SPAM" \| "HARASSMENT" \| "HATE" \| "SEXUAL" \| "VIOLENCE" \| "OTHER", "note"?: "…" }` → `{ "ok": true }` |
+| `POST /gyms/:gymId/chat/messages/:messageId/report` | `{ "reason": "SPAM" \| "HARASSMENT" \| "HATE" \| "SEXUAL" \| "VIOLENCE" \| "OTHER", "note"?: "…" }` → `{ "ok": true }`. Outside General, the caller must be in the channel (or have `chat.manage`) |
 | `GET /gyms/:gymId/chat/blocks` | `[{ "userId", "fullName", "blockedAt" }]` |
 | `POST /gyms/:gymId/chat/blocks` | `{ "userId": "…" }` → `{ "ok": true }` |
 | `DELETE /gyms/:gymId/chat/blocks/:userId` | `204` |
@@ -1423,6 +1481,9 @@ socket.emit('join', { conversationId: '<id>' }, (ack) => {
 ```
 
 Call `join` for each conversation the client needs to receive events from. On reconnect, re-join all rooms.
+`join` enrols nobody except in General (and moderators in any channel): a channel that needs approval returns
+`NOT_CONVERSATION_MEMBER` until the request is approved. Leaving a channel takes the person's sockets out of its
+room; archiving a channel empties its room.
 
 ---
 
@@ -1526,6 +1587,17 @@ socket.on('message.reaction', ({ messageId, conversationId, userId, action, emoj
 
 ---
 
+#### `channel.request`
+Sent to one person's own sockets (not a room) when staff approve or decline their join request.
+
+```js
+socket.on('channel.request', ({ conversationId, status }) => {
+  // status: 'APPROVED' | 'DECLINED' — refetch GET /gyms/:gymId/channels
+});
+```
+
+---
+
 ### Recommended client flow
 
 ```
@@ -1552,7 +1624,8 @@ socket.on('message.reaction', ({ messageId, conversationId, userId, action, emoj
 | `checkins.view` | View check-in history and active list |
 | `checkins.manage` | Create and close check-ins |
 | `announcements.manage` | Create, update, archive announcements |
-| `chat.manage` | Delete any message in community chat |
+| `chat.manage` | Moderate community chat: delete any message, the reports queue, read and post in every channel |
+| `chat.channels.manage` | Create, edit, archive and restore channels; approve or decline join requests (Owner, Staff) |
 | `gym.manage` | Update gym profile and schedules |
 
 Permissions are derived from roles at login and refresh, and embedded in the JWT. `OWNER` has every permission;

@@ -148,6 +148,22 @@ export interface ChatMessage {
   replyTo: ChatMessage | null;
 }
 
+/** GET /gyms/:gymId/chat/rules */
+export interface CommunityRules {
+  version: number;
+  rules: string[];
+  accepted: boolean;
+  /** Whether the API refuses posts until accepted. The app asks either way. */
+  required: boolean;
+}
+
+/** GET /gyms/:gymId/chat/blocks */
+export interface BlockedUser {
+  userId: string;
+  fullName: string;
+  blockedAt: string;
+}
+
 export interface Conversation {
   id: string;
   type: 'COMMUNITY' | 'DIRECT' | 'GROUP';

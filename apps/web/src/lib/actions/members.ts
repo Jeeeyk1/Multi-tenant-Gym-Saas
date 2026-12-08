@@ -3,13 +3,13 @@
 import { revalidatePath } from 'next/cache';
 import { api } from '@/lib/api';
 import { formatApiError } from '@/lib/format-error';
-import type { MemberDetail, RenewalRecord } from '@/types/api';
+import type { RenewalRecord } from '@/types/api';
 
 export async function registerMember(
   gymId: string,
   _prev: { error?: string },
   formData: FormData,
-): Promise<{ error?: string; memberId?: string }> {
+): Promise<{ error?: string; memberId?: string; emailSent?: boolean }> {
   const fullName = (formData.get('fullName') as string | null)?.trim() ?? '';
   const email = (formData.get('email') as string | null)?.trim().toLowerCase() ?? '';
   const phone = (formData.get('phone') as string | null)?.trim() || undefined;
@@ -19,9 +19,9 @@ export async function registerMember(
   if (!fullName || !email) return { error: 'Full name and email are required.' };
   if (!planId && !expiryDate) return { error: 'Select a plan or enter an expiry date.' };
 
-  let member: MemberDetail;
+  let member: { memberId: string; emailSent: boolean };
   try {
-    member = await api.post<MemberDetail>(`/gyms/${gymId}/members`, {
+    member = await api.post<{ memberId: string; emailSent: boolean }>(`/gyms/${gymId}/members`, {
       fullName,
       email,
       phone,
@@ -36,7 +36,7 @@ export async function registerMember(
   }
 
   revalidatePath('/dashboard/members');
-  return { memberId: member.id };
+  return { memberId: member.memberId, emailSent: member.emailSent };
 }
 
 export async function suspendMember(gymId: string, memberId: string): Promise<{ error?: string }> {

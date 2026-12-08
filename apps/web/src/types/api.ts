@@ -113,6 +113,24 @@ export interface ChatMessage {
   } | null;
 }
 
+/** One message in the moderation queue (GET /gyms/:gymId/chat/reports). */
+export interface ReportedMessage {
+  messageId: string;
+  conversation: { id: string; name: string | null; type: string };
+  /** null when the message was already deleted. */
+  content: string | null;
+  sender: { id: string; fullName: string };
+  sentAt: string;
+  reportCount: number;
+  latestReportAt: string;
+  reports: { reason: string; note: string | null; reporter: { id: string; fullName: string }; createdAt: string }[];
+}
+
+export interface ReportQueuePage {
+  data: ReportedMessage[];
+  meta: { total: number; page: number; limit: number; totalPages: number };
+}
+
 export interface Conversation {
   id: string;
   gymId: string;
@@ -126,6 +144,8 @@ export interface StaffMember {
   joinedAt: string;
   user: { id: string; email: string; fullName: string; phone: string | null };
   roles: { id: string; assignedAt: string; role: { id: string; name: string } }[];
+  /** True until the person sets a password from their invite email. */
+  activationPending: boolean;
 }
 
 export interface GymRole {

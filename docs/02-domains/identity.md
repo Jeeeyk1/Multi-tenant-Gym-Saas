@@ -101,8 +101,12 @@ Suspension is **gym-scoped**, not account-global.
 
 1. Gym owner subscribes to the platform
 2. Platform team (or automated flow) creates organization + owner account
-3. Invitation email sent to owner with activation link
+3. Invitation email sent to owner with activation link (`POST /organizations` and `POST /admin/gyms`;
+   `POST /admin/gyms/:id/resend-invite` emails a new link and voids the old one)
 4. Owner sets password → account activated
+
+Invite tokens are only ever sent by email, never returned in an API response. Links are built from the API's
+`WEB_URL`.
 
 ### Staff onboarding
 
@@ -110,7 +114,11 @@ Suspension is **gym-scoped**, not account-global.
 2. System creates user account (no password yet)
 3. System generates invitation token (`user_tokens` with type `INVITE`)
 4. Email sent to staff with activation link
-5. Staff sets password → `email_verified_at` set → account active
+5. Staff sets password → `email_verified_at` set → account active → web sign-in with the gym code
+
+If the email already belongs to a user who has a password, no token is created: they get an email saying they
+were added to the gym and sign in with their existing password. A user without a password (for example a member
+who never activated) gets the activation link.
 
 ### Member onboarding
 

@@ -149,7 +149,6 @@ nano .env       # or your preferred editor
 | `JWT_REFRESH_SECRET` | Generate: `openssl rand -base64 48` |
 | `JWT_REFRESH_EXPIRES_IN` | `7d` |
 | `SUPERADMIN_TOKEN` | Generate: `openssl rand -base64 32` |
-| `INVITE_EXPIRY_HOURS` | `72` |
 | `WEB_URL` | `https://your-domain.com` |
 | `LANDING_URL` | `https://your-landing-domain.com` |
 | `EMAIL_FROM` | `noreply@your-domain.com` |

@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
+import { UserTokenType } from '../../../../common/enums';
+import { inviteExpiresAt } from '../../../../common/auth/invite-expiry';
 
 @Injectable()
 export class OrganizationRepository {
@@ -29,10 +31,7 @@ export class OrganizationRepository {
 
   /**
    * Creates an organization, its owner user account, org membership, and invite token
-   * in a single transaction.
-   *
-   * Returns the invite token (raw string) so the caller can relay it to the owner.
-   * In production this would be emailed. In dev it is returned in the response.
+   * in a single transaction. The caller emails the token; it never goes into a response.
    */
   async createWithOwner(input: {
     name: string;
@@ -41,7 +40,7 @@ export class OrganizationRepository {
     ownerFullName: string;
   }): Promise<{ organizationId: string; inviteToken: string }> {
     const inviteToken = randomBytes(32).toString('hex');
-    const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000); // 48 hours
+    const expiresAt = inviteExpiresAt();
 
     const result = await this.prisma.$transaction(async (tx) => {
       const org = await tx.organization.create({
@@ -72,7 +71,7 @@ export class OrganizationRepository {
         data: {
           userId: user.id,
           token: inviteToken,
-          type: 'INVITE',
+          type: UserTokenType.INVITE,
           expiresAt,
         },
       });

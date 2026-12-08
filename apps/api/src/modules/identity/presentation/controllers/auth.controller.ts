@@ -98,13 +98,13 @@ export class AuthController {
   /**
    * POST /auth/activate
    * Sets the user's password and marks the account as verified.
-   * Consumes the one-time invitation token.
+   * Consumes the one-time invitation token. Returns where a web user signs in next.
    */
   @Post('activate')
   @AuthThrottle()
-  @HttpCode(HttpStatus.NO_CONTENT)
-  async activate(@Body() dto: ActivateAccountDto) {
-    await this.activateAccount.execute(dto.token, dto.password);
+  @HttpCode(HttpStatus.OK)
+  activate(@Body() dto: ActivateAccountDto) {
+    return this.activateAccount.execute(dto.token, dto.password);
   }
 
   /**

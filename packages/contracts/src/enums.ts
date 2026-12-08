@@ -40,3 +40,13 @@ export enum BadgeRarity {
   EPIC = 'EPIC',
   LEGENDARY = 'LEGENDARY',
 }
+
+/** Why a chat message was reported (apps/api/src/common/enums/report-reason.enum.ts). */
+export enum ReportReason {
+  SPAM = 'SPAM',
+  HARASSMENT = 'HARASSMENT',
+  HATE = 'HATE',
+  SEXUAL = 'SEXUAL',
+  VIOLENCE = 'VIOLENCE',
+  OTHER = 'OTHER',
+}

@@ -15,13 +15,17 @@ export async function activateAccount(
     return { error: 'Password must be at least 8 characters' };
   }
 
+  let signIn: { type: 'gym' | 'org'; code: string } | null = null;
   try {
-    await authClient.post('/auth/activate', { token, password });
+    const { data } = await authClient.post<{ signIn: { type: 'gym' | 'org'; code: string } | null }>(
+      '/auth/activate',
+      { token, password },
+    );
+    signIn = data?.signIn ?? null;
   } catch (err) {
     if (axios.isAxiosError(err)) {
       const message = (err.response?.data as { message?: string })?.message;
       if (err.response?.status === 400 || err.response?.status === 404) {
-        console.log("Error code "+ err.response?.status)
         return { error: 'This activation link is invalid or has already been used.' };
       }
       return { error: message ?? 'Activation failed. Please try again.' };
@@ -29,5 +33,7 @@ export async function activateAccount(
     return { error: 'Could not reach the server. Try again shortly.' };
   }
 
+  // Straight to the right sign-in page; the code step only when we don't know it.
+  if (signIn) redirect(`/${encodeURIComponent(signIn.code)}/login?type=${signIn.type}&activated=1`);
   redirect('/?activated=1');
 }

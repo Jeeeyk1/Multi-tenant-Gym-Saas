@@ -56,4 +56,28 @@ describe('EmailService', () => {
     await service.sendMemberWelcome({ to: 'm@x.com', fullName: 'Ana', gymName: 'Iron', gymCode: 'IRON' });
     expect(sendMock.mock.calls[0][0].html).toContain('href="https://landing.test"');
   });
+
+  it('builds the staff activation link from WEB_URL and escapes names', async () => {
+    await service.sendStaffInvite({ to: 's@x.com', fullName: '<i>Sam</i>', gymName: 'Iron & Co', gymCode: 'IRON', token: 'tok' });
+    const html: string = sendMock.mock.calls[0][0].html;
+    expect(html).toContain('href="https://app.test/activate?token=tok"');
+    expect(html).not.toContain('<i>Sam</i>');
+    expect(html).toContain('Iron &amp; Co');
+  });
+
+  it('sends existing users a sign-in link with no token', async () => {
+    await service.sendStaffAdded({ to: 's@x.com', fullName: 'Sam', gymName: 'Iron', gymCode: 'IRON' });
+    const html: string = sendMock.mock.calls[0][0].html;
+    expect(html).toContain('href="https://app.test/IRON/login"');
+    expect(html).not.toContain('token=');
+  });
+
+  it('links the organisation owner invite to activation on WEB_URL', async () => {
+    await expect(
+      service.sendOrgOwnerInvite({ to: 'o@x.com', fullName: 'Olga', organizationName: 'Fit <Org>', token: 'tok' }),
+    ).resolves.toBe(true);
+    const html: string = sendMock.mock.calls[0][0].html;
+    expect(html).toContain('href="https://app.test/activate?token=tok"');
+    expect(html).toContain('Fit &lt;Org&gt;');
+  });
 });

@@ -5,6 +5,7 @@ import { DeactivateStaffUseCase } from './application/use-cases/deactivate-staff
 import { AssignRoleUseCase } from './application/use-cases/assign-role.use-case';
 import { RemoveRoleUseCase } from './application/use-cases/remove-role.use-case';
 import { ListStaffUseCase } from './application/use-cases/list-staff.use-case';
+import { ResendStaffInviteUseCase } from './application/use-cases/resend-staff-invite.use-case';
 import { StaffRepository } from './infrastructure/persistence/staff.repository';
 import { RoleSettingsRepository } from './infrastructure/persistence/role-settings.repository';
 import { RoleSettingsController } from './presentation/controllers/role-settings.controller';
@@ -20,6 +21,7 @@ import { UpdateRoleSettingUseCase } from './application/use-cases/update-role-se
     AssignRoleUseCase,
     RemoveRoleUseCase,
     ListStaffUseCase,
+    ResendStaffInviteUseCase,
     RoleSettingsRepository,
     ListRoleSettingsUseCase,
     UpdateRoleSettingUseCase,

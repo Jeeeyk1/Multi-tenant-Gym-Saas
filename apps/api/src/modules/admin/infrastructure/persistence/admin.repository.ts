@@ -2,13 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
 import type { Prisma } from '@prisma/client';
-import { BillingCycle, GymStatus, InvoiceStatus, MemberStatus, StaffRole, SubscriptionStatus } from '../../../../common/enums';
+import { BillingCycle, GymStatus, InvoiceStatus, MemberStatus, StaffRole, SubscriptionStatus, UserTokenType } from '../../../../common/enums';
 import {
   addBillingPeriod,
   addDays,
   generateInvoiceNumber,
   FIRST_INVOICE_DUE_DAYS,
 } from '../../../billing/domain/billing.constants';
+import { inviteExpiresAt } from '../../../../common/auth/invite-expiry';
 
 function timeStringToDate(time: string): Date {
   const [h, m, s] = time.split(':').map(Number);
@@ -167,15 +168,15 @@ export class AdminRepository {
 
   async resendInviteForGymOwner(userId: string): Promise<string> {
     const token = randomBytes(32).toString('hex');
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const expiresAt = inviteExpiresAt();
 
     await this.prisma.$transaction([
       this.prisma.userToken.updateMany({
-        where: { userId, type: 'INVITE', isUsed: false },
+        where: { userId, type: UserTokenType.INVITE, isUsed: false },
         data: { isUsed: true },
       }),
       this.prisma.userToken.create({
-        data: { userId, token, type: 'INVITE', expiresAt },
+        data: { userId, token, type: UserTokenType.INVITE, expiresAt },
       }),
     ]);
 
@@ -285,9 +286,9 @@ export class AdminRepository {
         data: { gymStaffId: gymStaff.id, roleId: gymOwnerRole.id },
       });
 
-      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+      const expiresAt = inviteExpiresAt();
       await tx.userToken.create({
-        data: { userId: user.id, token: inviteToken, type: 'INVITE', expiresAt },
+        data: { userId: user.id, token: inviteToken, type: UserTokenType.INVITE, expiresAt },
       });
 
       const now = new Date();

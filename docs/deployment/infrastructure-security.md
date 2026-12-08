@@ -2,8 +2,9 @@
 
 How the test and production environments are protected, from the edge down to the database.
 Application-level rules (auth, tenancy, validation) live in `docs/03-engineering/api-security.md`.
-Server setup steps live in `docs/deployment/first-time-setup.md`; this document says what each
-layer must look like, and that guide says how to build it.
+Server setup steps live in `docs/deployment/test-environment.md` (Docker, the default) and
+`docs/deployment/first-time-setup.md` (manual alternative); this document says what each layer must look like,
+and those guides say how to build it.
 
 The model is defence in depth: each layer assumes the one in front of it can fail.
 

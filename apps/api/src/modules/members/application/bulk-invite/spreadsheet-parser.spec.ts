@@ -1,0 +1,85 @@
+import * as ExcelJS from 'exceljs';
+import { MAX_IMPORT_COLUMNS, MAX_IMPORT_ROWS, MAX_XLSX_UNPACKED_BYTES, parseMemberSpreadsheet } from './spreadsheet-parser';
+
+async function xlsx(rows: unknown[][]): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('Members');
+  rows.forEach((r) => sheet.addRow(r));
+  return Buffer.from(await workbook.xlsx.writeBuffer());
+}
+
+const csv = (lines: string[], eol = '\n') => Buffer.from(lines.join(eol));
+const members = (n: number) => Array.from({ length: n }, (_, i) => [`Person ${i}`, `p${i}@example.com`, '2027-01-31']);
+
+describe('parseMemberSpreadsheet', () => {
+  describe('.xlsx', () => {
+    it('reads the first sheet, matching headers by alias and keeping row numbers', async () => {
+      const file = await xlsx([
+        ['Member Name', 'E-mail', 'Valid Until', 'Notes'],
+        ['Juan Cruz', 'JUAN@example.com', new Date(Date.UTC(2027, 0, 31)), 'x'],
+        [],
+        [{ richText: [{ text: 'Maria ' }, { text: 'Santos' }] }, { text: 'maria@example.com', hyperlink: 'mailto:maria@example.com' }, '2027-02-28'],
+      ]);
+      await expect(parseMemberSpreadsheet(file)).resolves.toEqual([
+        { rowNumber: 2, fullName: 'Juan Cruz', email: 'juan@example.com', expiryDate: '2027-01-31' },
+        { rowNumber: 4, fullName: 'Maria Santos', email: 'maria@example.com', expiryDate: '2027-02-28' },
+      ]);
+    });
+
+    it(`accepts ${MAX_IMPORT_ROWS} members and refuses one more`, async () => {
+      const header = ['Name', 'Email', 'Expiry'];
+      await expect(parseMemberSpreadsheet(await xlsx([header, ...members(MAX_IMPORT_ROWS)]))).resolves.toHaveLength(MAX_IMPORT_ROWS);
+      await expect(parseMemberSpreadsheet(await xlsx([header, ...members(MAX_IMPORT_ROWS + 1)]))).rejects.toMatchObject({
+        statusCode: 400,
+        code: 'SPREADSHEET_TOO_LARGE',
+      });
+    });
+
+    it(`refuses a header with more than ${MAX_IMPORT_COLUMNS} columns`, async () => {
+      const header = ['Name', 'Email', 'Expiry', ...Array.from({ length: MAX_IMPORT_COLUMNS }, (_, i) => `Extra ${i}`)];
+      await expect(parseMemberSpreadsheet(await xlsx([header]))).rejects.toMatchObject({ code: 'SPREADSHEET_TOO_WIDE' });
+    });
+
+    it('refuses a file that declares it unpacks to more than the limit, before opening it', async () => {
+      const file = await xlsx([['Name', 'Email', 'Expiry']]);
+      // Rewrite the first central directory entry's uncompressed size.
+      const central = file.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+      file.writeUInt32LE(MAX_XLSX_UNPACKED_BYTES + 1, central + 24);
+      await expect(parseMemberSpreadsheet(file)).rejects.toMatchObject({ code: 'SPREADSHEET_TOO_LARGE' });
+    });
+
+    it('refuses a zip that is not a spreadsheet', async () => {
+      const notXlsx = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(200, 7)]);
+      await expect(parseMemberSpreadsheet(notXlsx)).rejects.toMatchObject({ code: 'UNSUPPORTED_SPREADSHEET' });
+    });
+  });
+
+  describe('.csv', () => {
+    it('reads quoted fields, CRLF line ends and a byte order mark', async () => {
+      const file = Buffer.concat([
+        Buffer.from([0xef, 0xbb, 0xbf]),
+        csv(['Full Name,Email,Expiry Date', '"Cruz, Juan",juan@example.com,2027-01-31', '"Ana ""AJ"" Reyes",ana@example.com,01/15/2027', ''], '\r\n'),
+      ]);
+      await expect(parseMemberSpreadsheet(file)).resolves.toEqual([
+        { rowNumber: 2, fullName: 'Cruz, Juan', email: 'juan@example.com', expiryDate: '2027-01-31' },
+        { rowNumber: 3, fullName: 'Ana "AJ" Reyes', email: 'ana@example.com', expiryDate: '2027-01-15' },
+      ]);
+    });
+
+    it('leaves an unreadable date empty', async () => {
+      const [row] = await parseMemberSpreadsheet(csv(['Name,Email,Expiry', 'Juan,juan@example.com,someday']));
+      expect(row.expiryDate).toBe('');
+    });
+
+    it(`refuses more than ${MAX_IMPORT_ROWS} members`, async () => {
+      const lines = ['Name,Email,Expiry', ...members(MAX_IMPORT_ROWS + 1).map((r) => r.join(','))];
+      await expect(parseMemberSpreadsheet(csv(lines))).rejects.toMatchObject({ code: 'SPREADSHEET_TOO_LARGE' });
+    });
+
+    it('refuses old .xls files and binary content', async () => {
+      const xls = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0]);
+      await expect(parseMemberSpreadsheet(xls)).rejects.toMatchObject({ code: 'UNSUPPORTED_SPREADSHEET' });
+      await expect(parseMemberSpreadsheet(Buffer.from([0x41, 0x00, 0x42]))).rejects.toMatchObject({ code: 'UNSUPPORTED_SPREADSHEET' });
+    });
+  });
+});

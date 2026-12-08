@@ -152,7 +152,10 @@ Adding a public route means adding it to this table in the same PR.
   in the `FileInterceptor` and `ImageFilePipe` on `@UploadedFile()`. Photos (PR proof, food): JPEG, PNG,
   WebP, HEIC. Logos: JPEG, PNG, WebP. Anything else answers `400 UNSUPPORTED_IMAGE`.
 - Images go to Cloudinary with `resource_type: 'image'`; SVG is not accepted.
-- Spreadsheet imports are parsed by a maintained library with row and column limits.
+- Spreadsheet imports are parsed by a maintained library with row and column limits: the bulk member
+  import (`members/application/bulk-invite/spreadsheet-parser.ts`) reads .xlsx with `exceljs` and .csv
+  with its own RFC 4180 reader; at most 2,000 members and 50 columns, and an .xlsx whose zip directory
+  says it unpacks to more than 50 MB is refused before it is opened. Old binary .xls is not accepted.
 - Each upload route checks the caller's permission like any other write.
 
 ---

@@ -1,3 +1,4 @@
+import * as ExcelJS from 'exceljs';
 import request from 'supertest';
 import { createTestApp, TestApp } from './support/test-app';
 import { buildWorld, World } from './support/world';
@@ -76,6 +77,45 @@ describe('Image uploads', () => {
       const res = await upload(path(), 'photo', tokens.member, Buffer.from('not an image at all'), 'meal.jpg', 'image/jpeg');
       expect(res.status).toBe(400);
       expect(res.body.code).toBe('UNSUPPORTED_IMAGE');
+    });
+  });
+
+  describe('bulk member import', () => {
+    const path = () => `/gyms/${world.a.gymId}/members/bulk-invite/validate`;
+
+    it('previews an .xlsx file', async () => {
+      const workbook = new ExcelJS.Workbook();
+      const sheet = workbook.addWorksheet('Members');
+      sheet.addRow(['Name', 'Email', 'Expiry']);
+      sheet.addRow(['New Person', 'new.person@example.com', new Date(Date.UTC(2027, 5, 30))]);
+      sheet.addRow(['Already Here', world.a.member1.email, '2027-06-30']);
+      const file = Buffer.from(await workbook.xlsx.writeBuffer());
+
+      const res = await upload(path(), 'file', tokens.staff, file, 'members.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      expect(res.status).toBe(200);
+      expect(res.body.summary).toMatchObject({ total: 2, ready: 1, skipped: 1 });
+      expect(res.body.rows[0]).toMatchObject({ email: 'new.person@example.com', expiryDate: '2027-06-30', status: 'ready' });
+    });
+
+    it('previews a .csv file and refuses one with too many rows', async () => {
+      const ok = await upload(path(), 'file', tokens.staff, Buffer.from('Name,Email,Expiry\nAna,ana.x@example.com,2027-01-01\n'), 'm.csv', 'text/csv');
+      expect(ok.status).toBe(200);
+      expect(ok.body.summary.ready).toBe(1);
+
+      const lines = ['Name,Email,Expiry', ...Array.from({ length: 2001 }, (_, i) => `P${i},p${i}@example.com,2027-01-01`)];
+      const big = await upload(path(), 'file', tokens.staff, Buffer.from(lines.join('\n')), 'big.csv', 'text/csv');
+      expect(big.status).toBe(400);
+      expect(big.body.code).toBe('SPREADSHEET_TOO_LARGE');
+    });
+
+    it('refuses old .xls files', async () => {
+      const res = await upload(path(), 'file', tokens.staff, Buffer.alloc(64), 'members.xls', 'application/vnd.ms-excel');
+      expect(res.status).toBe(400);
+    });
+
+    it('is refused to a member', async () => {
+      const res = await upload(path(), 'file', tokens.member, Buffer.from('Name,Email,Expiry\n'), 'm.csv', 'text/csv');
+      expect(res.status).toBe(403);
     });
   });
 });

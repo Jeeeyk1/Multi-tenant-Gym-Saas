@@ -154,8 +154,8 @@ export function BulkInviteButton() {
                     <span className="text-sm font-medium text-foreground">
                       {pending ? 'Reading file…' : 'Choose a spreadsheet'}
                     </span>
-                    <span className="text-xs text-muted-foreground">{fileName ?? '.xlsx or .csv, up to 5MB'}</span>
-                    <input type="file" accept=".xlsx,.xls,.csv" onChange={handleFile} disabled={pending} className="hidden" />
+                    <span className="text-xs text-muted-foreground">{fileName ?? '.xlsx or .csv, up to 5MB and 2,000 members'}</span>
+                    <input type="file" accept=".xlsx,.csv" onChange={handleFile} disabled={pending} className="hidden" />
                   </label>
                   {error && <p className="text-sm text-destructive">{error}</p>}
                 </div>

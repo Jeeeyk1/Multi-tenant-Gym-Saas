@@ -99,6 +99,11 @@ import { TokenAudience } from './common/enums';
         MUSCLE_CLIPS_BASE_URL: Joi.string().uri().optional(),
         // Public folder of the exercise photos, e.g. https://<bucket>.r2.dev/exercises/v1. Unset → no photo URLs.
         EXERCISE_IMAGES_BASE_URL: Joi.string().uri().optional(),
+        // Error reporting (read at startup by instrument.ts). Unset DSN → Sentry off.
+        SENTRY_DSN: Joi.string().uri().allow('').optional(),
+        SENTRY_ENVIRONMENT: Joi.string().allow('').optional(),
+        SENTRY_RELEASE: Joi.string().allow('').optional(),
+        SENTRY_TRACES_SAMPLE_RATE: Joi.number().min(0).max(1).default(0),
       }),
     }),
     JwtModule.registerAsync({

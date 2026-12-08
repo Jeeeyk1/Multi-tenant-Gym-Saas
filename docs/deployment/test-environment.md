@@ -1,0 +1,287 @@
+# Test Environment Runbook
+
+How to stand up and run the test environment: one ARM VM (Oracle Cloud Always Free, Ampere A1) running the whole
+stack in Docker behind a Cloudflare Tunnel. Production uses the same files and steps on its own server (a Singapore
+VPS, likely x86) with its own domain, secrets and GitHub Environment; the images are multi-arch, so nothing changes
+between the two.
+
+What each layer must look like (and why) is in `infrastructure-security.md`. This document is the how.
+The older manual install (PM2, Nginx, Certbot) is in `first-time-setup.md` and is now the alternative path.
+
+Placeholders: `<test-domain>` is the test domain (separate from the production `<domain>`; both still to be
+chosen), `<tailnet-host>` is the server's Tailscale name.
+
+---
+
+## 1. What runs where
+
+```
+Cloudflare (DNS, TLS, WAF, Access)
+   │  Tunnel (outbound from the server; no inbound ports)
+   ▼
+cloudflared ──► web:9002     app.<test-domain>, *.<test-domain> (gym subdomains)
+            ──► admin:9003   admin.<test-domain>
+            ──► api:9001     api.<test-domain>  (2 replicas)
+                   │
+           ┌───────┴────────┐   internal network, no internet, no published ports
+        postgres:5432   redis:6379
+```
+
+| Service | Image | Notes |
+|---|---|---|
+| `postgres` | `postgres:16-alpine` | Volume `postgres_data`. scram-sha-256 |
+| `redis` | `redis:7-alpine` | Volume `redis_data`, AOF on. ACL user `gym_api`; the default user is off |
+| `migrate` | `gym-saas-api` | One-shot, before the API on every deploy: migrations, then roles, permissions, plans and the exercise library. Dev fixtures are skipped (`NODE_ENV=production`) |
+| `api` | `gym-saas-api` | 2 replicas, one Node process each (replaces the PM2 2-worker cluster) |
+| `web` | `gym-saas-web` | Built per environment (its public URLs are in the browser bundle) |
+| `admin` | `gym-saas-admin` | Same image for every environment |
+| `cloudflared` | `cloudflare/cloudflared` | Tunnel token from `compose.env` |
+
+Files on the server:
+
+| Path | Owner, mode | What |
+|---|---|---|
+| `/opt/gym-saas/docker-compose.prod.yml` | `deploy` | Copied by every deploy |
+| `/opt/gym-saas/remote-deploy.sh` | `deploy` | Copied by every deploy |
+| `/opt/gym-saas/current-tag`, `previous-tag` | `deploy` | Written by the deploy script |
+| `/etc/gym-saas/compose.env` | `root:deploy 0640` | Template `deploy/compose.env.example` |
+| `/etc/gym-saas/api.env` | `root:deploy 0640` | Template `deploy/api.env.example` |
+
+---
+
+## 2. Before you start
+
+- A **test domain** on Cloudflare (free plan), separate from production. Gym pages live on subdomains
+  (`{slug}.<domain>`), so the test environment needs its own wildcard. A second level under the production domain
+  (`{slug}.test.<domain>`) isn't covered by Cloudflare's free certificate, which covers one level only.
+- A Tailscale account (free) for SSH; GitHub admin rights on the repository.
+- Per-environment provider keys (`infrastructure-security.md` §6): Groq, Anthropic (test workspace, $10 limit),
+  Resend (sending key for the test domain), Cloudinary (test cloud), optionally a Sentry project.
+
+---
+
+## 3. Provision the VM (Oracle Cloud)
+
+1. **Compute → Instances → Create**: shape `VM.Standard.A1.Flex` (Always Free covers 4 OCPU / 24 GB in total;
+   2 OCPU / 12 GB is plenty for test), image **Canonical Ubuntu 24.04** (aarch64), boot volume 100 GB.
+2. Add your SSH public key. Keep the default VCN; note the public IP for the first login only.
+3. After Tailscale works (step 4), remove the **ingress rule for port 22** from the subnet's security list. The
+   security list then allows no inbound traffic at all.
+
+## 4. Harden the host
+
+As `ubuntu` over the public IP, once:
+
+```bash
+sudo adduser --disabled-password --gecos "" deploy
+sudo usermod -aG sudo deploy
+sudo install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
+sudo cp ~/.ssh/authorized_keys /home/deploy/.ssh/ && sudo chown deploy:deploy /home/deploy/.ssh/authorized_keys
+echo 'deploy ALL=(ALL) NOPASSWD:ALL' | sudo tee /etc/sudoers.d/deploy   # or set a password instead
+
+# SSH: keys only, no root
+sudo tee /etc/ssh/sshd_config.d/10-hardening.conf <<'EOF'
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+EOF
+sudo systemctl reload ssh
+
+# Security updates with an automatic reboot at 04:00 Manila (20:00 UTC)
+sudo apt update && sudo apt -y upgrade
+sudo apt -y install unattended-upgrades
+sudo dpkg-reconfigure -f noninteractive unattended-upgrades
+echo 'Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "20:00";' | sudo tee /etc/apt/apt.conf.d/52reboot
+
+# Tailscale; SSH only over the tailnet from here on
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up --advertise-tags=tag:server --hostname=gym-test
+```
+
+Reconnect as `deploy@<tailnet-host>` over Tailscale, then remove the port 22 rule in Oracle (step 3.3). Oracle's
+Ubuntu image also ships its own iptables rules; leave them, they only matter for inbound traffic.
+
+`ufw` is optional here (no inbound rules exist). If you enable it, allow SSH on `tailscale0` first:
+`sudo ufw allow in on tailscale0 to any port 22 && sudo ufw default deny incoming && sudo ufw enable`.
+
+## 5. Install Docker
+
+```bash
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] \
+  https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
+  | sudo tee /etc/apt/sources.list.d/docker.list
+sudo apt update && sudo apt -y install docker-ce docker-ce-cli containerd.io docker-compose-plugin
+sudo usermod -aG docker deploy    # log out and in again
+docker compose version
+```
+
+Membership of the `docker` group is root-equivalent; only `deploy` gets it.
+
+## 6. Create the env files
+
+```bash
+sudo install -d -m 0750 -o root -g deploy /etc/gym-saas
+sudo install -d -m 0755 -o deploy -g deploy /opt/gym-saas
+```
+
+Copy `deploy/compose.env.example` and `deploy/api.env.example` from the repository to `/etc/gym-saas/compose.env`
+and `/etc/gym-saas/api.env`, fill them in, then lock them down:
+
+```bash
+sudo chown root:deploy /etc/gym-saas/*.env && sudo chmod 0640 /etc/gym-saas/*.env
+```
+
+Generate every secret on the server, fresh for this environment (never reuse production values):
+
+```bash
+echo "POSTGRES_PASSWORD=$(openssl rand -hex 32)"     # compose.env (hex: safe inside a URL)
+echo "REDIS_PASSWORD=$(openssl rand -hex 32)"        # compose.env
+echo "JWT_SECRET=$(openssl rand -base64 48)"         # api.env
+echo "JWT_ADMIN_SECRET=$(openssl rand -base64 48)"   # api.env
+echo "MFA_ENCRYPTION_KEY=$(openssl rand -base64 32)" # api.env; back it up with the database
+```
+
+Notes on `api.env`:
+- Don't set `DATABASE_URL`, `REDIS_URL`, `NODE_ENV`, `PORT` or `API_PREFIX`: compose sets them.
+- Leave optional variables commented out rather than empty; `VAR=` with nothing after it fails the API's config
+  check (the Sentry variables are the exception and may be empty).
+- `AI_API_KEY` is needed to boot with `AI_PROVIDER=groq`.
+- `CORS_ORIGINS` lists `https://app.<test-domain>`, `https://admin.<test-domain>` and `https://<test-domain>`.
+- `TRUST_CF_CONNECTING_IP=true` (the API is reachable only through the tunnel).
+
+## 7. Cloudflare
+
+**Tunnel.** Zero Trust → Networks → Tunnels → Create a tunnel → Cloudflared → name `gym-saas-test` → choose
+Docker and copy the token after `--token` into `CLOUDFLARE_TUNNEL_TOKEN` in `compose.env`. Add public hostnames
+in this order (specific ones before the wildcard):
+
+| Public hostname | Service |
+|---|---|
+| `api.<test-domain>` | `http://api:9001` |
+| `admin.<test-domain>` | `http://admin:9003` |
+| `app.<test-domain>` | `http://web:9002` |
+| `*.<test-domain>` | `http://web:9002` (gym subdomains) |
+
+Cloudflare creates proxied CNAME records for each. If the wildcard record isn't created, add it by hand:
+`*` CNAME `<tunnel-id>.cfargotunnel.com`, proxied. The landing site (`<test-domain>`) is a Cloudflare Pages
+project, not part of this stack.
+
+**Zone settings** (`infrastructure-security.md` §1): SSL/TLS Full (strict), minimum TLS 1.2, Always Use HTTPS,
+HSTS; managed WAF ruleset on; rate limiting rule `/api/v1/auth/*` 20 requests / 10 s per IP → block 1 minute;
+Bot Fight Mode **off** (it breaks the mobile app); WebSockets on (the default; chat needs it).
+
+**Access** (Zero Trust → Access → Applications → Self-hosted): one application covering `app.<test-domain>`,
+`*.<test-domain>` and `admin.<test-domain>`, allow policy listing the team's and testers' emails, one-time PIN
+login, session 7 days. Do **not** put `api.<test-domain>` behind Access: TestFlight and Play test builds call it.
+
+## 8. GitHub
+
+**Environments** (Settings → Environments):
+
+| | `test` | `production` |
+|---|---|---|
+| Protection | none | **Required reviewers** (at least one); deployment branches and tags: tag pattern `v*` |
+| Secrets | see below | same names, production values |
+
+Environment secrets (the deploy job skips with a notice until the first three are set):
+
+| Secret | Value |
+|---|---|
+| `DEPLOY_HOST` | `<tailnet-host>` (e.g. `gym-test`) |
+| `DEPLOY_USER` | `deploy` |
+| `DEPLOY_SSH_KEY` | Private half of a key used only for deploys: `ssh-keygen -t ed25519 -f deploy_test -C gha-deploy-test`; append `deploy_test.pub` to `/home/deploy/.ssh/authorized_keys` |
+| `DEPLOY_KNOWN_HOSTS` | Output of `ssh-keyscan <tailnet-host>` run from a machine on the tailnet. Without it the job trusts the first key it sees (and warns) |
+| `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | Tailscale OAuth client with the `auth_keys` scope and tag `tag:ci`. The tailnet ACL must let `tag:ci` reach `tag:server` on port 22 |
+
+Optional environment variables: `DEPLOY_PATH` (default `/opt/gym-saas`), `DEPLOY_PORT` (default `22`).
+
+**Repository variables** (Settings → Variables → Actions; public values baked into the web image):
+
+| Variable | Example |
+|---|---|
+| `TEST_NEXT_PUBLIC_API_URL` | `https://api.<test-domain>/api/v1` |
+| `TEST_NEXT_PUBLIC_LANDING_URL` | `https://<test-domain>` |
+| `TEST_NEXT_PUBLIC_SENTRY_DSN` | browser DSN of the test web project (optional) |
+| `PRODUCTION_NEXT_PUBLIC_API_URL`, `PRODUCTION_NEXT_PUBLIC_LANDING_URL`, `PRODUCTION_NEXT_PUBLIC_SENTRY_DSN` | production values |
+
+Images go to `ghcr.io/jeeeyk1/gym-saas-{api,web,admin}` with the workflow's own token; nothing else is needed.
+
+## 9. First deploy
+
+1. Merge to `develop` (or push to it). **Deploy** (`.github/workflows/deploy.yml`) builds the three images for
+   amd64 and arm64, tags them `develop-<sha>` and deploys to `test`.
+2. The deploy job copies `docker-compose.prod.yml` and `remote-deploy.sh` to `/opt/gym-saas`, then the script pulls,
+   runs `migrate`, starts everything and waits until api, web and admin are healthy.
+3. Check: `https://api.<test-domain>/api/v1/health` returns 200; `https://app.<test-domain>` asks for the
+   Cloudflare Access login, then shows the app.
+
+By hand on the server (same thing the workflow does; log in to GHCR first if the packages are private:
+`echo <token with read:packages> | docker login ghcr.io -u <user> --password-stdin`):
+
+```bash
+/opt/gym-saas/remote-deploy.sh develop-1a2b3c4
+```
+
+Production: tag a commit on `main` (`git tag v1.0.0 && git push origin v1.0.0`). The workflow builds `v1.0.0`
+images with the production URLs and waits for a reviewer to approve the `production` deployment.
+
+## 10. Seed the demo gym (no dev fixtures)
+
+`migrate` already loaded roles, permissions, plans and the exercise library. The dev fixtures (demo logins with
+known passwords) are never loaded here. Create the rest through the product, as a real customer would be:
+
+```bash
+cd /opt/gym-saas
+alias dc='docker compose --env-file /etc/gym-saas/compose.env -f docker-compose.prod.yml'
+
+# First system admin (asks for the password so it stays out of the shell history)
+read -rp 'Admin email: ' ADMIN_EMAIL; read -rsp 'Admin password: ' ADMIN_PASSWORD; echo
+dc run --rm -T -e ADMIN_EMAIL="$ADMIN_EMAIL" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" migrate node db/seeds/seed-admin.js
+unset ADMIN_PASSWORD
+```
+
+Then sign in at `https://admin.<test-domain>` (it asks you to set up an authenticator on first sign-in), create
+the demo gym from the admin console, and activate the owner from the invite email (Resend must be able to send
+from the test domain). Members are invited from the web app or registered by staff, as in production.
+
+## 11. Rollback
+
+Every deploy records the tag it replaced. To go back:
+
+```bash
+cat /opt/gym-saas/previous-tag
+/opt/gym-saas/remote-deploy.sh "$(cat /opt/gym-saas/previous-tag)"
+```
+
+Or in GitHub: Actions → Deploy → Run workflow → environment and the image tag to deploy (no build; production
+still needs approval). Any tag in GHCR can be deployed this way.
+
+Migrations only go forward: rolling back the images does not undo them. That is safe when the migrations in
+between only add things (new tables, nullable columns, indexes). If a release dropped or renamed a column the old
+code uses, roll forward with a fix, or restore from backup.
+
+## 12. Logs and day-to-day operations
+
+```bash
+cd /opt/gym-saas    # with the dc alias from section 10
+dc ps                                   # state and health of every service
+dc logs -f --tail 100 api               # both API replicas
+dc logs api | grep 'req:<request-id>'   # everything about one request (id from the error or Sentry)
+dc logs migrate                         # what the last deploy migrated
+dc logs cloudflared                     # tunnel connection
+dc exec postgres psql -U gym gym_saas   # SQL shell
+dc run --rm -T migrate node db/scripts/reset-admin-mfa.js admin@example.com
+dc restart api
+```
+
+- Docker keeps each container's log as JSON under `/var/lib/docker/containers/`, rotated at 10 MB × 5 files.
+- Errors (5xx) also go to Sentry when `SENTRY_DSN` is set, tagged with the same request id.
+- Tunnel health: Cloudflare Zero Trust → Networks → Tunnels.
+- Disk: `docker system df`; the deploy script prunes dangling images after each deploy.
+
+Backups (encrypted `pg_dump` to R2) and least-privilege Postgres roles are separate tasks (F6, F7); until then take
+a manual dump before risky changes:
+`dc exec -T postgres pg_dump -U gym gym_saas | gzip > ~/gym_saas-$(date +%F).sql.gz`.

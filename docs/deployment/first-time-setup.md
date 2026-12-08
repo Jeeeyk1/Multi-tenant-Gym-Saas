@@ -1,4 +1,10 @@
-# First-Time Server Setup — Hetzner CPX31
+# First-Time Server Setup — Hetzner CPX31 (manual, without Docker)
+
+> **Superseded for test and production.** Environments are now deployed with Docker:
+> `docker-compose.prod.yml`, images from `.github/workflows/deploy.yml`, and the runbook in
+> `docs/deployment/test-environment.md` (Cloudflare Tunnel, no open ports, env files in `/etc/gym-saas/`).
+> This guide is kept as the **alternative** for a manual install on a box without Docker. Its environment table is
+> not the full list; `deploy/api.env.example` and `.env.example` are.
 
 This guide covers a **from-zero, single-box deployment** of the full stack: Postgres, Redis,
 the NestJS API (PM2 cluster), and the Next.js web dashboard on one CPX31 (4 vCPU / 8 GB).

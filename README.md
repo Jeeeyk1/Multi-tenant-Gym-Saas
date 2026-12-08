@@ -97,6 +97,10 @@ pnpm docker:logs   # Tail service logs
 PostgreSQL is exposed on `localhost:9006`.
 Redis is exposed on `localhost:9007`.
 
+`docker-compose.yml` is for local development only. Test and production run `docker-compose.prod.yml` (images built
+by `.github/workflows/deploy.yml`, no published ports, Cloudflare Tunnel); see
+`docs/deployment/test-environment.md`.
+
 ## Database workflow
 
 ```bash

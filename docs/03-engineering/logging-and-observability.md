@@ -1,7 +1,7 @@
 # Logging & Observability
 
-**Status:** request-correlation logging implemented 2026-07-17. Structured JSON (pino) and error
-tracking (Sentry) are documented follow-ups, not yet built.
+**Status:** request-correlation logging implemented 2026-07-17. Error tracking (Sentry) added 2026-12-09 for the
+API, web, admin and mobile; it is off unless a DSN is set. Structured JSON (pino) is a documented follow-up.
 
 Goal: when a user reports "it broke," an engineer can find exactly what happened from a single
 identifier, without guessing by timestamp.
@@ -50,6 +50,50 @@ Logs emitted outside a request (cron jobs, bootstrap) simply have no `[req:<id>]
    emitted during the same request.
 3. The failure line tells you *who*, *which gym/org*, *which route*, and the domain error `code`.
    For a 5xx the stack is right there.
+
+---
+
+## Error tracking (Sentry)
+
+Off by default: with no DSN nothing is sent, so local dev, tests and CI behave as before. Each app and each
+environment has its own Sentry project or DSN.
+
+| App | Where it starts | Turned on by |
+|---|---|---|
+| API | `src/instrument.ts` (first import in `main.ts`), settings in `common/observability/sentry.ts` | `SENTRY_DSN` in `/etc/gym-saas/api.env` |
+| Web, admin | `src/instrumentation.ts` (server, edge) and `src/instrumentation-client.ts` (browser), settings in `src/lib/sentry-options.ts` | `NEXT_PUBLIC_SENTRY_DSN` at **build** time (the deploy workflow passes it) |
+| Mobile | `src/lib/error-reporting.ts`, called from `app/_layout.tsx` | `EXPO_PUBLIC_SENTRY_DSN` at EAS build time |
+
+**What is reported.** The API reports from the global exception filter only, and only responses of 500 and above
+(`reportServerError`); 4xx are expected outcomes (validation, auth, business rules) and stay in the logs. The health
+probe's 503 isn't reported either (uptime monitoring covers it). Uncaught exceptions and unhandled rejections are
+reported by the SDK. Next.js reports server rendering, route handler and middleware errors (`onRequestError`) and
+browser errors. Mobile reports JS errors and native crashes.
+
+**Correlation.** Every API event carries the request id as the `request_id` tag (plus `status_code`, `http_method`,
+`user_type`, `gym_id`, `organization_id` when known, and the user id). Search Sentry for the id a user quotes, or
+take the id from a Sentry event and grep the logs for `req:<id>`.
+
+**What never leaves the server.** SDK v11 replaced `sendDefaultPii` with per-category `dataCollection` switches,
+set to collect no user fields beyond the id, no cookies, no request or response bodies, no AI prompts or outputs,
+no database values and no local variables. A `beforeSend` scrubber then removes credential headers
+(Authorization, Cookie, API keys), sensitive query parameters (`token`, `password`, `code`, …), the whole body of
+any `/auth/` request and sensitive keys anywhere else. Mobile sends no screenshots or view hierarchy (screens show
+health data).
+
+| Variable | App | Default |
+|---|---|---|
+| `SENTRY_DSN` | API | unset (off) |
+| `SENTRY_ENVIRONMENT` | API | `NODE_ENV` (`test` or `production` in the env file) |
+| `SENTRY_RELEASE` | API | set to the image tag by `docker-compose.prod.yml` |
+| `SENTRY_TRACES_SAMPLE_RATE` | API | `0` (no performance tracing) |
+| `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | web, admin (build args) | unset (off) |
+| `EXPO_PUBLIC_SENTRY_DSN`, `EXPO_PUBLIC_SENTRY_ENVIRONMENT` | mobile (EAS) | unset (off); the EAS profile sets the environment |
+| `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` | mobile (EAS) | unset: no source map upload |
+
+Not done yet: source map upload for web and admin (stack traces point at minified bundles), and for mobile until
+the Sentry config plugin is enabled and `ios/` regenerated (see `apps/mobile/README.md`). Alert rules (new issue,
+5xx spike) are set in the Sentry UI.
 
 ---
 
@@ -115,6 +159,4 @@ Adopting the helper elsewhere is a mechanical, low-risk follow-up (swap the manu
    (`{ requestId, context, level, msg, ... }`), filterable with `jq`/log tooling by `gymId` or
    `requestId`. The correlation model above is designed to carry over unchanged. Moderate change
    (swaps the logger); worthwhile once log volume grows.
-3. **Sentry** (also tracked as P2 in `production-readiness.md`). Captures exceptions with stack +
-   request context into a dashboard with alerting, tagged with the request id — often the fastest
-   path from "a user hit an error" to the root cause. Complements, doesn't replace, the logs.
+3. **Sentry source maps** for web, admin and mobile (see "Error tracking" above for what is built).

@@ -7,6 +7,7 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
+      "environment": "development",
       "android": {
         "buildType": "apk"
       },
@@ -14,32 +15,43 @@
         "simulator": true
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "http://localhost:9001/api",
+        "EXPO_PUBLIC_API_URL": "http://localhost:9001/api/v1",
         "EXPO_PUBLIC_LANDING_URL": "http://localhost:9004"
       }
     },
-    "preview": {
-      "distribution": "internal",
-      "android": {
-        "buildType": "apk"
-      },
-      "env": {
-        "EXPO_PUBLIC_API_URL": "REPLACE_WITH_STAGING_API_URL",
-        "EXPO_PUBLIC_LANDING_URL": "REPLACE_WITH_STAGING_LANDING_URL"
-      }
-    },
-    "production": {
+    "test": {
+      "distribution": "store",
+      "environment": "preview",
       "autoIncrement": true,
       "android": {
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "REPLACE_WITH_PRODUCTION_API_URL",
-        "EXPO_PUBLIC_LANDING_URL": "REPLACE_WITH_PRODUCTION_LANDING_URL"
+        "EXPO_PUBLIC_SENTRY_ENVIRONMENT": "test"
+      }
+    },
+    "test-apk": {
+      "extends": "test",
+      "distribution": "internal",
+      "autoIncrement": false,
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "production": {
+      "distribution": "store",
+      "environment": "production",
+      "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_SENTRY_ENVIRONMENT": "production"
       }
     }
   },
   "submit": {
+    "test": {},
     "production": {}
   }
 }

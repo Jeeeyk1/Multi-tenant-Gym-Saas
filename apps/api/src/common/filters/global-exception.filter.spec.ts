@@ -4,6 +4,9 @@ import { GlobalExceptionFilter } from './global-exception.filter';
 import { NotFoundError } from '../errors/not-found.error';
 import { ForbiddenError } from '../errors/forbidden.error';
 import type { ArgumentsHost } from '@nestjs/common';
+import { reportServerError } from '../observability/sentry';
+
+jest.mock('../observability/sentry', () => ({ reportServerError: jest.fn() }));
 
 function buildHost(url = '/test', method = 'GET') {
   const json = jest.fn();
@@ -27,6 +30,7 @@ describe('GlobalExceptionFilter', () => {
 
   beforeEach(() => {
     filter = new GlobalExceptionFilter();
+    jest.mocked(reportServerError).mockClear();
   });
 
   it('maps a DomainError (NotFoundError) to its status code and code field', () => {
@@ -95,5 +99,24 @@ describe('GlobalExceptionFilter', () => {
     expect(json).toHaveBeenCalledWith(
       expect.objectContaining({ path: '/api/test', timestamp: expect.any(String) }),
     );
+  });
+
+  it('reports 5xx errors to Sentry with the request context', () => {
+    const { host } = buildHost('/api/v1/members?page=2', 'POST');
+    const error = new Error('db down');
+    filter.catch(error, host);
+
+    expect(reportServerError).toHaveBeenCalledWith(
+      error,
+      expect.objectContaining({ method: 'POST', path: '/api/v1/members?page=2', statusCode: 500 }),
+    );
+  });
+
+  it('does not report 4xx errors to Sentry', () => {
+    const { host } = buildHost();
+    filter.catch(new NotFoundError('x'), host);
+    filter.catch(new HttpException('Bad', HttpStatus.BAD_REQUEST), host);
+
+    expect(reportServerError).not.toHaveBeenCalled();
   });
 });

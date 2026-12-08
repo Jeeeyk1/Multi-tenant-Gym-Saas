@@ -1,3 +1,4 @@
+import path from 'node:path';
 import type { NextConfig } from 'next';
 
 // Sent on every response. A Content-Security-Policy is not set here yet.
@@ -11,6 +12,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Self-contained server (.next/standalone) for the Docker image; `next dev` is unaffected.
+  // Tracing starts at the repo root so workspace packages and hoisted node_modules are included.
+  output: 'standalone',
+  outputFileTracingRoot: path.join(__dirname, '../..'),
   transpilePackages: ['@gym-saas/ui', '@gym-saas/contracts'],
   images: {
     remotePatterns: [{ protocol: 'https', hostname: 'res.cloudinary.com' }],

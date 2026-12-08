@@ -50,3 +50,15 @@ modules/<feature>/
 pnpm build   # nest build → dist/
 pnpm start   # node dist/main
 ```
+
+## Docker image
+
+`Dockerfile` (build from the repo root) produces the image used in test and production. It also contains the DB
+scripts as plain JS, so the compose `migrate` service runs `node db/scripts/apply-migrations.js`,
+`node db/scripts/apply-seeds.js` and `node db/seeds/seed-exercises.js` from the same image before the API starts.
+See `docs/deployment/test-environment.md`.
+
+```bash
+docker build -f apps/api/Dockerfile --build-arg NODE_VERSION=$(cat .nvmrc) -t gym-saas-api .
+```
+

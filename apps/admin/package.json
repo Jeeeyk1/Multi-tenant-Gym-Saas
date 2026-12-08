@@ -10,7 +10,9 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@gym-saas/contracts": "workspace:*",
     "@gym-saas/ui": "workspace:*",
+    "@sentry/nextjs": "^11.24.0",
     "autoprefixer": "^10.5.0",
     "axios": "^1.22.0",
     "clsx": "^2.1.1",

@@ -1,7 +1,8 @@
 import * as SecureStore from 'expo-secure-store';
 import { ClientErrorCode } from '../constants/enums';
+import { API_URL } from '../constants/env';
 
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:9001';
+const BASE_URL = API_URL;
 
 /** Extra fields attached to a thrown Error from a failed API call. */
 export interface ApiErrorFields {

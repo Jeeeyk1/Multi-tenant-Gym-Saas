@@ -1,0 +1,205 @@
+# Test and production stack on one server. See docs/deployment/test-environment.md.
+#
+#   docker compose --env-file /etc/gym-saas/compose.env -f docker-compose.prod.yml up -d
+#
+# Two root-owned files hold the config (templates in deploy/):
+#   /etc/gym-saas/compose.env  image tag, database/Redis passwords, tunnel token; read by compose
+#                              itself (--env-file) to fill in the ${...} values below
+#   /etc/gym-saas/api.env      API settings and provider keys; given to the api and migrate
+#                              containers only (env_file)
+#
+# Nothing publishes a port. Traffic arrives through cloudflared (outbound connection to
+# Cloudflare); Postgres and Redis sit on an internal network the internet can't reach.
+# `migrate` runs before the API on every `up`, from the same image as the API.
+
+name: gym-saas
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-api-env: &api-env
+  # Built here from the passwords in compose.env, so each secret lives in one place.
+  # Generate the passwords with `openssl rand -hex 32` (URL-safe).
+  DATABASE_URL: postgresql://${POSTGRES_USER:-gym}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in compose.env}@postgres:5432/${POSTGRES_DB:-gym_saas}?connection_limit=10&pool_timeout=15&connect_timeout=10
+  REDIS_URL: redis://${REDIS_USER:-gym_api}:${REDIS_PASSWORD:?set REDIS_PASSWORD in compose.env}@redis:6379
+  NODE_ENV: production
+  PORT: "9001"
+  API_PREFIX: api/v1
+  # Errors in Sentry are grouped by the version that produced them.
+  SENTRY_RELEASE: ${IMAGE_TAG:?set IMAGE_TAG in compose.env}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gym}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in compose.env}
+      POSTGRES_DB: ${POSTGRES_DB:-gym_saas}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    command:
+      - postgres
+      - -c
+      - password_encryption=scram-sha-256
+      - -c
+      - log_connections=on
+      - -c
+      - log_min_duration_statement=1000
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_USER: ${REDIS_USER:-gym_api}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in compose.env}
+    # The default user is switched off; the API logs in as REDIS_USER, which can't flush,
+    # reconfigure, debug or list keys. The ACL file is written at start so the password
+    # comes from the environment, not from a file in the repo.
+    command:
+      - sh
+      - -c
+      - >-
+        umask 077 &&
+        printf 'user default off\nuser %s on >%s ~* &* +@all -flushall -flushdb -config -debug -keys\n'
+        "$$REDIS_USER" "$$REDIS_PASSWORD" > /tmp/users.acl &&
+        chown redis:redis /tmp/users.acl &&
+        exec docker-entrypoint.sh redis-server --aclfile /tmp/users.acl --appendonly yes --protected-mode yes
+    volumes:
+      - redis_data:/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning --user \"$$REDIS_USER\" -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    logging: *logging
+
+  # One-shot: SQL migrations, then the seeds every environment needs (roles, permissions,
+  # plans, exercises). Dev fixtures are skipped because NODE_ENV=production.
+  # MIGRATE_DATABASE_URL, when set in api.env, runs this step as a separate owner role.
+  migrate:
+    image: ${REGISTRY:-ghcr.io/jeeeyk1}/gym-saas-api:${IMAGE_TAG:?set IMAGE_TAG in compose.env}
+    restart: "no"
+    env_file: ${API_ENV_FILE:-/etc/gym-saas/api.env}
+    environment: *api-env
+    command:
+      - sh
+      - -c
+      - >-
+        export DATABASE_URL="$${MIGRATE_DATABASE_URL:-$$DATABASE_URL}" &&
+        node db/scripts/apply-migrations.js &&
+        node db/scripts/apply-seeds.js &&
+        node db/seeds/seed-exercises.js
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [data]
+    read_only: true
+    tmpfs: [/tmp]
+    logging: *logging
+
+  # One container per process. Two replicas replace the PM2 two-worker cluster
+  # (apps/api/ecosystem.config.js): a crash or a CPU-heavy request in one doesn't stop the
+  # other. Crons take a Redis lock and sockets use the Redis adapter, so replicas don't
+  # duplicate work; clients use websocket-only Socket.IO, so no sticky sessions are needed.
+  # Docker's DNS spreads `api:9001` across both. Each holds connection_limit (10) Postgres
+  # connections.
+  api:
+    image: ${REGISTRY:-ghcr.io/jeeeyk1}/gym-saas-api:${IMAGE_TAG:?set IMAGE_TAG in compose.env}
+    restart: unless-stopped
+    init: true
+    env_file: ${API_ENV_FILE:-/etc/gym-saas/api.env}
+    environment: *api-env
+    deploy:
+      replicas: ${API_REPLICAS:-2}
+      resources:
+        limits:
+          memory: 1g
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [data, edge]
+    read_only: true
+    tmpfs: [/tmp]
+    logging: *logging
+
+  web:
+    image: ${REGISTRY:-ghcr.io/jeeeyk1}/gym-saas-web:${IMAGE_TAG:?set IMAGE_TAG in compose.env}
+    restart: unless-stopped
+    init: true
+    environment:
+      NODE_ENV: production
+      # Server-side calls (middleware token refresh) stay on the internal network.
+      API_URL: http://api:9001
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [edge]
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/apps/web/.next/cache:uid=1000,gid=1000
+    logging: *logging
+
+  admin:
+    image: ${REGISTRY:-ghcr.io/jeeeyk1}/gym-saas-admin:${IMAGE_TAG:?set IMAGE_TAG in compose.env}
+    restart: unless-stopped
+    init: true
+    environment:
+      NODE_ENV: production
+      API_URL: http://api:9001
+      CONSOLE_ENV: ${CONSOLE_ENV:-production}
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [edge]
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/apps/admin/.next/cache:uid=1000,gid=1000
+    logging: *logging
+
+  # Outbound-only connection to Cloudflare. Public hostnames and their targets
+  # (http://api:9001, http://web:9002, http://admin:9003) are set on the tunnel in the
+  # Cloudflare dashboard. The image has no shell, so there is no health check here;
+  # Cloudflare shows the tunnel as down if it disconnects.
+  cloudflared:
+    image: cloudflare/cloudflared:2026.10.0
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in compose.env}
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [edge]
+    read_only: true
+    logging: *logging
+
+networks:
+  # No route to the internet: only the API and the migrate step can reach the data stores.
+  data:
+    internal: true
+  edge: {}
+
+volumes:
+  postgres_data:
+  redis_data:

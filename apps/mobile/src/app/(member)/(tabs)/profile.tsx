@@ -667,6 +667,7 @@ export default function ProfileScreen() {
 
         {/* Nav rows */}
         <NavRow icon="flash-outline" label="AI coach" onPress={() => router.push('/(member)/ai')} C={C} />
+        <NavRow icon="ban-outline" label="Blocked people" onPress={() => router.push('/(member)/blocked-users')} C={C} />
 
         {/* Appearance toggle */}
         <Pressable style={s.appearanceRow} onPress={toggleColorScheme}>

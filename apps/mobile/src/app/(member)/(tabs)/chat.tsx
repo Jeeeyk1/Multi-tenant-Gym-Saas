@@ -1,6 +1,6 @@
 /* eslint-disable no-console */
-import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { View, TextInput, TouchableOpacity, FlatList, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { View, TextInput, TouchableOpacity, FlatList, StyleSheet, KeyboardAvoidingView, Platform, Alert, Pressable } from 'react-native';
 import { Text } from '../../../components/Text';
 import { io, Socket } from 'socket.io-client';
 import { useAuth } from '../../../context/AuthContext';
@@ -11,11 +11,17 @@ import { getAccessToken } from '../../../services/api';
 import { useEquippedBadgesMap } from '../../../hooks/badges';
 import { BadgeStack } from '../../../components/badges/BadgeStack';
 import { EquippedBadgesSheet } from '../../../components/badges/EquippedBadgesSheet';
-import { PressableScale, ScreenHeader } from '../../../components/ui';
+import { PressableScale, ScreenHeader, useToast } from '../../../components/ui';
+import { MessageActionsSheet } from '../../../components/chat/MessageActionsSheet';
+import { CommunityRulesSheet } from '../../../components/chat/CommunityRulesSheet';
+import { ChatSafetyErrorCode, type ReportReason } from '../../../constants/enums';
+import { formatApiError } from '../../../lib/format-error';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { chatSafetyKeys } from '../../../hooks/chat-safety';
 import { SPACING, RADIUS, FONT, type ColorPalette } from '../../../constants/theme';
-import type { ChatMessage, EquippedBadge } from '../../../types';
+import type { ChatMessage, CommunityRules, EquippedBadge } from '../../../types';
 
 // Socket.io connects to the server root — strip the /api/v1 REST prefix.
 const WS_BASE_URL = (() => {
@@ -28,11 +34,17 @@ function MessageBubble({
   currentUserId,
   senderBadges,
   onBadgesPress,
+  onLongPress,
+  hideReply,
 }: {
   msg: ChatMessage;
   currentUserId: string;
   senderBadges: EquippedBadge[];
   onBadgesPress: () => void;
+  /** Opens report / block for someone else's message. */
+  onLongPress: (msg: ChatMessage) => void;
+  /** The quoted message is from someone this member blocked. */
+  hideReply: boolean;
 }) {
   const { theme } = useTheme();
   const C = theme.colors;
@@ -65,8 +77,14 @@ function MessageBubble({
           <BadgeStack badges={senderBadges} size={16} onPress={onBadgesPress} />
         </View>
       )}
-      <View style={[styles.bubble, isMine ? styles.bubbleMine : styles.bubbleTheirs, isMine && { backgroundColor: theme.primary }]}>
-        {msg.replyTo && !msg.replyTo.isDeleted && (
+      <Pressable
+        onLongPress={isMine ? undefined : () => onLongPress(msg)}
+        delayLongPress={350}
+        accessibilityActions={isMine ? undefined : [{ name: 'longpress', label: 'Report or block' }]}
+        onAccessibilityAction={isMine ? undefined : () => onLongPress(msg)}
+        style={[styles.bubble, isMine ? styles.bubbleMine : styles.bubbleTheirs, isMine && { backgroundColor: theme.primary }]}
+      >
+        {msg.replyTo && !msg.replyTo.isDeleted && !hideReply && (
           <View style={[styles.replyBanner, { borderLeftColor: theme.primary + '99' }]}>
             <Text style={[styles.replyText, isMine && styles.messageTextMine]} numberOfLines={1}>
               ↩ {msg.replyTo.content}
@@ -77,13 +95,15 @@ function MessageBubble({
           {msg.content}
         </Text>
         <Text style={[styles.timeText, isMine && styles.timeTextMine]}>{time}</Text>
-      </View>
+      </Pressable>
     </View>
   );
 }
 
 export default function ChatScreen() {
-  const { user } = useAuth();
+  const { user, isStaff } = useAuth();
+  const toast = useToast();
+  const queryClient = useQueryClient();
   const router = useRouter();
   const { theme } = useTheme();
   const C = theme.colors;
@@ -96,6 +116,14 @@ export default function ChatScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isConnected, setIsConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [actionMessage, setActionMessage] = useState<ChatMessage | null>(null);
+  // Members accept the community rules before their first post. Staff don't need to.
+  const [rules, setRules] = useState<CommunityRules | null>(null);
+  const [rulesVisible, setRulesVisible] = useState(false);
+  const [acceptingRules, setAcceptingRules] = useState(false);
+  // The API leaves blocked people out of history and live messages, but a live reply from
+  // someone else can still quote them; those quotes are hidden here.
+  const [blockedIds, setBlockedIds] = useState<Set<string>>(new Set());
 
   const socketRef = useRef<Socket | null>(null);
   const flatListRef = useRef<FlatList>(null);
@@ -114,10 +142,18 @@ export default function ChatScreen() {
         if (!mounted) return;
         conversationIdRef.current = conv.id;
 
-        // 2. Load message history (newest-first from API, reverse for display)
-        const msgs = await chatService.getMessages(user!.gymId, conv.id, 50);
+        // 2. Load message history (newest-first from API, reverse for display).
+        // The API leaves out messages from people this member blocked.
+        const [msgs, rulesView, blocks] = await Promise.all([
+          chatService.getMessages(user!.gymId, conv.id, 50),
+          // Without the rules the app can't ask; the API still refuses a post if they're required.
+          chatService.getRules(user!.gymId).catch(() => null),
+          chatService.listBlocks(user!.gymId).catch(() => []),
+        ]);
         if (!mounted) return;
         setMessages([...msgs].reverse());
+        setRules(rulesView);
+        setBlockedIds(new Set(blocks.map((b) => b.userId)));
 
         // 3. Connect WebSocket
         const token = await getAccessToken();
@@ -224,11 +260,11 @@ export default function ChatScreen() {
     };
   }, [user?.id]);
 
-  const sendMessage = () => {
-    const content = input.trim();
+  const needsRules = !isStaff && rules !== null && !rules.accepted;
+
+  const emitMessage = (content: string) => {
     const convId = conversationIdRef.current;
     const socket = socketRef.current;
-    console.log('[Chat] sendMessage called — content:', !!content, 'convId:', convId, 'connected:', socket?.connected);
     if (!content || !convId || !socket?.connected) return;
 
     setInput('');
@@ -236,11 +272,121 @@ export default function ChatScreen() {
       'message.send',
       { conversationId: convId, content },
       (ack: { ok?: boolean; message?: ChatMessage; error?: string }) => {
-        console.log('[Chat] message.send ack:', ack);
-        if (ack?.error) {
-          setInput(content); // restore input on failure
+        if (!ack?.error) return;
+        setInput(content); // restore input on failure
+        if (ack.error === ChatSafetyErrorCode.COMMUNITY_RULES_NOT_ACCEPTED) {
+          setRules((prev) => (prev ? { ...prev, accepted: false } : prev));
+          setRulesVisible(true);
         }
       },
+    );
+  };
+
+  const sendMessage = () => {
+    if (needsRules) {
+      setRulesVisible(true);
+      return;
+    }
+    emitMessage(input.trim());
+  };
+
+  const acceptRules = async () => {
+    if (!user || !rules) return;
+    setAcceptingRules(true);
+    try {
+      const accepted = await chatService.acceptRules(user.gymId, rules.version);
+      setRules(accepted);
+      setRulesVisible(false);
+      // Send what they were about to post.
+      emitMessage(input.trim());
+    } catch (err: unknown) {
+      const e = err as { code?: string };
+      if (e.code === ChatSafetyErrorCode.RULES_OUTDATED) {
+        // The rules changed while the sheet was open: show the new ones.
+        const latest = await chatService.getRules(user.gymId).catch(() => null);
+        if (latest) setRules(latest);
+        toast.show('The rules were updated. Please read them again.', { tone: 'info' });
+      } else {
+        toast.show(formatApiError(err, 'Could not save. Try again.'), { tone: 'error' });
+      }
+    } finally {
+      setAcceptingRules(false);
+    }
+  };
+
+  const reloadHistory = useCallback(async () => {
+    const convId = conversationIdRef.current;
+    if (!user || !convId) return;
+    try {
+      const [msgs, blocks] = await Promise.all([
+        chatService.getMessages(user.gymId, convId, 50),
+        chatService.listBlocks(user.gymId),
+      ]);
+      setMessages([...msgs].reverse());
+      setBlockedIds(new Set(blocks.map((b) => b.userId)));
+    } catch {
+      // Keep what's on screen; the next visit loads it again.
+    }
+  }, [user]);
+
+  // Coming back from Profile → Blocked people: an unblock there brings their messages back.
+  const focusedOnce = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focusedOnce.current) void reloadHistory();
+      focusedOnce.current = true;
+    }, [reloadHistory]),
+  );
+
+  const reportMessage = async (msg: ChatMessage, reason: ReportReason) => {
+    if (!user) return;
+    try {
+      await chatService.reportMessage(user.gymId, msg.id, reason);
+      toast.show('Thanks for reporting. Gym staff will review it.');
+    } catch (err: unknown) {
+      const e = err as { code?: string };
+      if (e.code === ChatSafetyErrorCode.MESSAGE_NOT_FOUND) toast.show('That message was already removed.', { tone: 'info' });
+      else toast.show(formatApiError(err, 'Could not send the report. Try again.'), { tone: 'error' });
+    }
+  };
+
+  const unblock = async (userId: string, name: string) => {
+    if (!user) return;
+    try {
+      await chatService.unblock(user.gymId, userId);
+      toast.show(`Unblocked ${name}`);
+      void queryClient.invalidateQueries({ queryKey: chatSafetyKeys.blocks(user.gymId) });
+      await reloadHistory();
+    } catch (err: unknown) {
+      toast.show(formatApiError(err, 'Could not unblock. Try again.'), { tone: 'error' });
+    }
+  };
+
+  const confirmBlock = (msg: ChatMessage) => {
+    const { id: blockedId, fullName } = msg.sender;
+    Alert.alert(
+      `Block ${fullName}?`,
+      `You won't see their messages in chat. They aren't told. You can unblock them from Profile.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Block',
+          style: 'destructive',
+          onPress: async () => {
+            if (!user) return;
+            try {
+              await chatService.block(user.gymId, blockedId);
+              // The API hides them from now on; drop what's already on screen.
+              setMessages((prev) => prev.filter((m) => m.sender.id !== blockedId));
+              setBlockedIds((prev) => new Set(prev).add(blockedId));
+              void queryClient.invalidateQueries({ queryKey: chatSafetyKeys.blocks(user.gymId) });
+              toast.show(`Blocked ${fullName}`, { action: { label: 'Undo', onPress: () => unblock(blockedId, fullName) } });
+            } catch (err: unknown) {
+              toast.show(formatApiError(err, 'Could not block. Try again.'), { tone: 'error' });
+            }
+          },
+        },
+      ],
     );
   };
 
@@ -296,6 +442,8 @@ export default function ChatScreen() {
             onBadgesPress={() =>
               setBadgeOwner({ name: item.sender.fullName, badges: equippedBadgesQ.data?.get(item.sender.id) ?? [] })
             }
+            onLongPress={setActionMessage}
+            hideReply={Boolean(item.replyTo?.sender?.id && blockedIds.has(item.replyTo.sender.id))}
           />
         )}
         contentContainerStyle={styles.messageList}
@@ -344,6 +492,21 @@ export default function ChatScreen() {
         ownerName={badgeOwner?.name ?? null}
         badges={badgeOwner?.badges ?? []}
         onClose={() => setBadgeOwner(null)}
+      />
+
+      <MessageActionsSheet
+        message={actionMessage}
+        onClose={() => setActionMessage(null)}
+        onReport={reportMessage}
+        onBlock={confirmBlock}
+      />
+
+      <CommunityRulesSheet
+        visible={rulesVisible}
+        rules={rules}
+        accepting={acceptingRules}
+        onAccept={acceptRules}
+        onClose={() => setRulesVisible(false)}
       />
     </KeyboardAvoidingView>
   );

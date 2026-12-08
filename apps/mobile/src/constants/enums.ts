@@ -214,3 +214,21 @@ export enum BadgeCriteriaType {
   NUTRITION_MONTHS = 'NUTRITION_MONTHS',
   OVERLOAD_WEEKS   = 'OVERLOAD_WEEKS',
 }
+
+// Why a chat message is reported (apps/api/src/common/enums/report-reason.enum.ts)
+export enum ReportReason {
+  SPAM       = 'SPAM',
+  HARASSMENT = 'HARASSMENT',
+  HATE       = 'HATE',
+  SEXUAL     = 'SEXUAL',
+  VIOLENCE   = 'VIOLENCE',
+  OTHER      = 'OTHER',
+}
+
+// Error codes the chat safety endpoints and message.send return (apps/api/src/modules/chat)
+export enum ChatSafetyErrorCode {
+  COMMUNITY_RULES_NOT_ACCEPTED = 'COMMUNITY_RULES_NOT_ACCEPTED',
+  RULES_OUTDATED               = 'RULES_OUTDATED',
+  MESSAGE_NOT_FOUND            = 'MESSAGE_NOT_FOUND',
+  CANNOT_REPORT_OWN            = 'CANNOT_REPORT_OWN',
+}

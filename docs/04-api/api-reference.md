@@ -1332,7 +1332,7 @@ the routes about the caller's own place in chat: list, join, cancel, leave). Man
 | `DELETE /gyms/:gymId/channels/:channelId/join-request` | Withdraws the caller's pending request → `204`. `404 JOIN_REQUEST_NOT_FOUND` if there is none |
 | `POST /gyms/:gymId/channels/:channelId/leave` | `204`. `422 CANNOT_LEAVE_DEFAULT_CHANNEL` for General |
 | `GET /gyms/:gymId/channels/join-requests?page=1&limit=20&channelId=` | `chat.channels.manage`. Pending requests, oldest first (archived channels left out): `{ "data": [{ "id", "createdAt", "user": { "id", "fullName" }, "channel": { "id", "name" } }], "meta": { "total", "page", "limit", "totalPages" } }`. `limit` ≤ 50 |
-| `POST /gyms/:gymId/channels/join-requests/:requestId/approve` | `chat.channels.manage`. Adds the person → `{ "id", "status": "APPROVED" }` and sends them `channel.request` |
+| `POST /gyms/:gymId/channels/join-requests/:requestId/approve` | `chat.channels.manage`. Adds the person → `{ "id", "status": "APPROVED" }`, sends them `channel.request` and a push ("You're in! You can now chat in <channel>.", data `{ type: "CHANNEL_JOIN_APPROVED", screen: "channel", conversationId, name }`) |
 | `POST /gyms/:gymId/channels/join-requests/:requestId/decline` | `chat.channels.manage`. → `{ "id", "status": "DECLINED" }`. They can ask again |
 
 Rules: names are 2–40 characters once trimmed (inner spaces collapsed) and unique per gym ignoring case, General

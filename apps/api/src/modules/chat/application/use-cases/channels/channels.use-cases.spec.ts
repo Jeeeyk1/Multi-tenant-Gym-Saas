@@ -10,6 +10,7 @@ import { ListJoinRequestsUseCase } from './list-join-requests.use-case';
 import { DecideJoinRequestUseCase } from './decide-join-request.use-case';
 import type { ChannelRow, ChannelsRepository } from '../../../infrastructure/persistence/channels.repository';
 import type { ChatSessionsService } from '../../chat-sessions.service';
+import type { ChannelJoinNotifier } from '../../channel-join-notifier';
 import type { GymAuthUser } from '../../../../../common/types/auth.types';
 import { JoinRequestStatus } from '../../../../../common/enums';
 import { MAX_ACTIVE_CHANNELS } from '../../../domain/channel-rules';
@@ -36,12 +37,14 @@ const repo = {
   findRequest: jest.fn(),
   approveRequest: jest.fn(),
   declineRequest: jest.fn(),
+  findPushTargets: jest.fn(),
 } as unknown as jest.Mocked<ChannelsRepository>;
 const sessions = {
   removeFromChannel: jest.fn(),
   closeChannel: jest.fn(),
   announceJoinDecision: jest.fn(),
 } as unknown as jest.Mocked<ChatSessionsService>;
+const notifier = { notifyApproved: jest.fn() } as unknown as jest.Mocked<ChannelJoinNotifier>;
 
 const member: GymAuthUser = { type: 'gym', sub: 'u-member', gymId: 'gym-1', roles: ['MEMBER'], permissions: [] };
 const trainer: GymAuthUser = { type: 'gym', sub: 'u-trainer', gymId: 'gym-1', roles: ['TRAINER'], permissions: ['chat.manage'] };
@@ -411,8 +414,8 @@ describe('ListJoinRequestsUseCase', () => {
 
 describe('DecideJoinRequestUseCase', () => {
   const decide = (decision: JoinRequestStatus.APPROVED | JoinRequestStatus.DECLINED, caller: GymAuthUser = staff) =>
-    new DecideJoinRequestUseCase(repo, sessions).execute('gym-1', 'rq-1', decision, caller);
-  const pending = { id: 'rq-1', conversationId: 'ch-1', userId: 'u-member', status: JoinRequestStatus.PENDING, conversation: { archivedAt: null } };
+    new DecideJoinRequestUseCase(repo, sessions, notifier).execute('gym-1', 'rq-1', decision, caller);
+  const pending = { id: 'rq-1', conversationId: 'ch-1', userId: 'u-member', status: JoinRequestStatus.PENDING, conversation: { archivedAt: null, name: 'Runners' } };
 
   beforeEach(() => repo.findRequest.mockResolvedValue(pending));
 
@@ -422,6 +425,7 @@ describe('DecideJoinRequestUseCase', () => {
     expect(repo.findRequest).toHaveBeenCalledWith('rq-1', 'gym-1');
     expect(repo.approveRequest).toHaveBeenCalledWith(pending, 'u-staff');
     expect(sessions.announceJoinDecision).toHaveBeenCalledWith('gym-1', 'u-member', { conversationId: 'ch-1', status: JoinRequestStatus.APPROVED });
+    expect(notifier.notifyApproved).toHaveBeenCalledWith('gym-1', 'u-member', { id: 'ch-1', name: 'Runners' });
   });
 
   it('declines', async () => {
@@ -429,6 +433,7 @@ describe('DecideJoinRequestUseCase', () => {
     await expect(decide(JoinRequestStatus.DECLINED)).resolves.toEqual({ id: 'rq-1', status: JoinRequestStatus.DECLINED });
     expect(repo.declineRequest).toHaveBeenCalledWith('rq-1', 'u-staff');
     expect(repo.approveRequest).not.toHaveBeenCalled();
+    expect(notifier.notifyApproved).not.toHaveBeenCalled();
   });
 
   it('refuses a request that was already decided, also when it happens in the meantime', async () => {
@@ -438,10 +443,11 @@ describe('DecideJoinRequestUseCase', () => {
     repo.approveRequest.mockResolvedValue(false);
     await expect(decide(JoinRequestStatus.APPROVED)).rejects.toMatchObject({ code: 'JOIN_REQUEST_ALREADY_DECIDED' });
     expect(sessions.announceJoinDecision).not.toHaveBeenCalled();
+    expect(notifier.notifyApproved).not.toHaveBeenCalled();
   });
 
   it('refuses requests for an archived channel', async () => {
-    repo.findRequest.mockResolvedValue({ ...pending, conversation: { archivedAt: created } });
+    repo.findRequest.mockResolvedValue({ ...pending, conversation: { archivedAt: created, name: 'Runners' } });
     await expect(decide(JoinRequestStatus.APPROVED)).rejects.toMatchObject({ code: 'CHANNEL_ARCHIVED' });
   });
 

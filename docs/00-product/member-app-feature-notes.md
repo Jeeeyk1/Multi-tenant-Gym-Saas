@@ -120,6 +120,7 @@ are verified at the gym.*
   Staff, `chat.channels.manage`) create channels on the web, optionally needing approval, and approve or decline
   join requests there. Members browse, join or request to join, and leave channels in the app. Archived channels are
   hidden from members. See `docs/02-domains/community-chat.md` → Channels.
+  An approved request is pushed to the member ("You're in!"), and tapping it opens the channel (2026-12-09).
 - **Move to `free-exercise-db`:** done (2026-11-30). AI and custom plans share one exercise library
   (`exercise_library`). The old dataset's GIFs were removed: they are © Gym visual and not licensed to us.
 - **Exercise photos:** done (2026-11-30). The exercise sheet shows the start and finish photos under the muscle

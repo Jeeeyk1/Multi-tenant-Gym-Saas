@@ -70,7 +70,8 @@ enabling Metro to resolve `workspace:*` packages like `@gym-saas/contracts`.
   ones that need approval, cancel or repeat a request). A channel opens as a stack screen, `(member)/channels/[id]`,
   which renders `components/chat/ChatThread` (shared by General and every channel) and a Leave option for anything
   but General. Data comes from `hooks/channels.ts` (`GET …/channels`); the list refetches on focus, and the thread
-  refreshes it after marking read and when the socket sends `channel.request`. Staff chat switches between all
+  refreshes it after marking read and when the socket sends `channel.request`. Tapping the "You're in!" push of an
+  approved request opens that channel (`services/push.service.ts`, `screen: "channel"`). Staff chat switches between all
   channels with chips; creating channels and answering join requests are on the web.
 - Community chat safety (member chat): press and hold someone else's message to report it (with a reason) or
   block them (`components/chat/MessageActionsSheet`). The API leaves blocked people's messages out of history and

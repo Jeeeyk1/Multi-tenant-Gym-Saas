@@ -31,6 +31,7 @@ import { LeaveChannelUseCase } from './application/use-cases/channels/leave-chan
 import { ListJoinRequestsUseCase } from './application/use-cases/channels/list-join-requests.use-case';
 import { DecideJoinRequestUseCase } from './application/use-cases/channels/decide-join-request.use-case';
 import { ChannelsController } from './presentation/controllers/channels.controller';
+import { ChannelJoinNotifier } from './application/channel-join-notifier';
 
 @Module({
   imports: [PrismaModule],
@@ -64,6 +65,7 @@ import { ChannelsController } from './presentation/controllers/channels.controll
     LeaveChannelUseCase,
     ListJoinRequestsUseCase,
     DecideJoinRequestUseCase,
+    ChannelJoinNotifier,
   ],
   controllers: [ChatController, ConversationsController, ChatSafetyController, ChannelsController],
   exports: [ChatSessionsService],

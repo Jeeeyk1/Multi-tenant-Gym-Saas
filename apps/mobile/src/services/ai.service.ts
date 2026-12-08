@@ -1,4 +1,4 @@
-import { api } from './api';
+import { api, SLOW_REQUEST_TIMEOUT_MS } from './api';
 import type { WorkoutSuggestion, WorkoutPlanRequest, WorkoutExercise, MealSuggestion, MealPlanRequest, MealAnalysis, FoodLog, ExerciseInstructions, ExerciseMedia, AiUsage } from '../types';
 
 /** The numbers a logged meal can carry: whole calories, macros with at most one decimal. */
@@ -9,6 +9,9 @@ interface FoodLogFields {
   fatG?: number;
 }
 
+/** AI generation waits on the provider, so it gets longer than the default timeout. */
+const SLOW_AI = { timeoutMs: SLOW_REQUEST_TIMEOUT_MS };
+
 export const aiService = {
   getLatestWorkoutPlan: (gymId: string, memberId: string) =>
     api.get<{ suggestion: string; generatedAt: string } | null>(
@@ -16,7 +19,7 @@ export const aiService = {
     ),
 
   getWorkoutSuggestion: (gymId: string, memberId: string, params: WorkoutPlanRequest = {}) =>
-    api.post<WorkoutSuggestion>(`/gyms/${gymId}/members/${memberId}/ai/workout-suggestion`, params),
+    api.post<WorkoutSuggestion>(`/gyms/${gymId}/members/${memberId}/ai/workout-suggestion`, params, SLOW_AI),
 
   swapWorkoutExercise: (
     gymId: string,
@@ -26,6 +29,7 @@ export const aiService = {
     api.post<{ exercise: WorkoutExercise }>(
       `/gyms/${gymId}/members/${memberId}/ai/workout-exercise-swap`,
       body,
+      SLOW_AI,
     ),
 
   getLatestMealPlan: (gymId: string, memberId: string) =>
@@ -34,10 +38,10 @@ export const aiService = {
     ),
 
   getMealSuggestion: (gymId: string, memberId: string, params: MealPlanRequest) =>
-    api.post<MealSuggestion>(`/gyms/${gymId}/members/${memberId}/ai/meal-suggestion`, params),
+    api.post<MealSuggestion>(`/gyms/${gymId}/members/${memberId}/ai/meal-suggestion`, params, SLOW_AI),
 
   analyseMeal: (gymId: string, memberId: string, options: { description?: string; photoUrl?: string }) =>
-    api.post<MealAnalysis>(`/gyms/${gymId}/members/${memberId}/ai/analyse-meal`, options),
+    api.post<MealAnalysis>(`/gyms/${gymId}/members/${memberId}/ai/analyse-meal`, options, SLOW_AI),
 
   uploadFoodPhoto: async (gymId: string, memberId: string, photoUri: string): Promise<{ url: string }> => {
     const formData = new FormData();
@@ -70,7 +74,11 @@ export const aiService = {
     api.get<AiUsage>(`/gyms/${gymId}/members/${memberId}/ai/usage`),
 
   getExerciseInstructions: (gymId: string, memberId: string, exerciseName: string) =>
-    api.post<ExerciseInstructions>(`/gyms/${gymId}/members/${memberId}/ai/exercise-instructions`, { exerciseName }),
+    api.post<ExerciseInstructions>(
+      `/gyms/${gymId}/members/${memberId}/ai/exercise-instructions`,
+      { exerciseName },
+      SLOW_AI,
+    ),
 
   getExerciseMedia: (gymId: string, memberId: string, exerciseName: string) =>
     api.get<ExerciseMedia>(

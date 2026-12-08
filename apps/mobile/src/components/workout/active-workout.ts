@@ -1,6 +1,7 @@
 import { ROUTINE_LIMITS } from '../../constants/routine-limits';
 import { DEFAULT_SET_COUNT, STRENGTH_WORKOUT_TYPE, WORKOUT_LIMITS } from '../../constants/workout-limits';
 import { randomUuidV4 } from '../../lib/client-id';
+import { roundKg } from '../../lib/units';
 import { volumeKg } from '../../lib/exercise-format';
 import { compareWithLastTime, type ComparableSet, type OverloadComparison } from '../../lib/progressive-overload';
 import { OverloadResult } from '../../constants/enums';
@@ -15,7 +16,7 @@ export interface ActiveSet {
   key: string;
   reps: number | null;
   durationSeconds: number | null;
-  /** Always kg at full precision; rounded only when saving. */
+  /** Always kg, kept to the 2 decimals the API stores. */
   weightKg: number | null;
   done: boolean;
   completedAt: string | null;
@@ -373,10 +374,12 @@ export function currentExerciseKey(workout: ActiveWorkout): string | null {
  * same set (or the last one) from last time, else the AI plan's suggestion.
  */
 export function ghostValues(exercise: ActiveExercise, setIndex: number, lastTime: LastSets | undefined): SetPatch {
+  // A typed 0 isn't a loggable amount (ticking it is refused), so it's never offered as the next set's value.
+  const hasAmount = (value: number | null) => value !== null && value > 0;
   const previous = exercise.sets
     .slice(0, setIndex)
     .reverse()
-    .find((s) => s.done || s.reps !== null || s.durationSeconds !== null);
+    .find((s) => s.done || hasAmount(s.reps) || hasAmount(s.durationSeconds));
   const history: LoggedSet | undefined = lastTime?.sets[setIndex] ?? lastTime?.sets[lastTime.sets.length - 1];
   const source = previous ?? history;
   return {
@@ -411,14 +414,15 @@ export function finishedWeightCount(exercise: ActiveExercise): number {
 
 /**
  * What a set logged: reps or a duration, never both. The exercise's current mode wins when a set has both; a
- * finished set from before a mode switch keeps the field it was logged with.
+ * finished set from before a mode switch keeps the field it was logged with. A 0 logs nothing (the API takes 1 or
+ * more); a ticked set left with no amount when its edit ends is un-ticked (see the active workout screen).
  */
 export function setAmount(
   set: Pick<ActiveSet, 'reps' | 'durationSeconds'>,
   mode: SetMode,
 ): { reps: number } | { durationSeconds: number } | null {
-  const reps = set.reps !== null ? { reps: set.reps } : null;
-  const duration = set.durationSeconds !== null ? { durationSeconds: set.durationSeconds } : null;
+  const reps = set.reps ? { reps: set.reps } : null;
+  const duration = set.durationSeconds ? { durationSeconds: set.durationSeconds } : null;
   return mode === 'time' ? (duration ?? reps) : (reps ?? duration);
 }
 
@@ -429,14 +433,14 @@ export function setRowMode(set: ActiveSet, exerciseMode: SetMode): SetMode {
   return amount && 'durationSeconds' in amount ? 'time' : 'reps';
 }
 
-/** The sets that get saved: finished, with an amount. The summary counts exactly these. */
+/** The sets that get saved: finished, with an amount, weight rounded as sent. The summary counts exactly these. */
 function savedSets(exercise: ActiveExercise) {
   return exercise.sets
     .filter((s) => s.done)
     .slice(0, WORKOUT_LIMITS.maxSetsPerExercise)
     .flatMap((s) => {
       const amount = setAmount(s, exercise.mode);
-      return amount ? [{ amount, weightKg: s.weightKg }] : [];
+      return amount ? [{ amount, weightKg: s.weightKg === null ? null : roundKg(s.weightKg) }] : [];
     });
 }
 
@@ -459,7 +463,7 @@ function sessionExercises(workout: ActiveWorkout): SessionExerciseInput[] {
       exerciseId: e.exercise.id,
       sets: savedSets(e).map(({ amount, weightKg }) => ({
         ...amount,
-        ...(weightKg !== null ? { weightKg: Math.round(weightKg * 100) / 100 } : {}),
+        ...(weightKg !== null ? { weightKg } : {}),
       })),
     }))
     .filter((e) => e.sets.length > 0)

@@ -1,4 +1,4 @@
-/** Shared by Workout history and the session detail. */
+/** Shared by Workout history, the session detail, Train and the calendar. */
 
 /** "06:05 PM" */
 export function formatSessionTime(iso: string): string {
@@ -21,4 +21,9 @@ export function formatLocalTime(hhmm: string): string {
   const [h, m] = hhmm.split(':').map(Number);
   const hour12 = h % 12 === 0 ? 12 : h % 12;
   return `${String(hour12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/** "1 minute", "45 minutes": a session's length for screen readers. */
+export function spokenMinutes(minutes: number): string {
+  return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
 }

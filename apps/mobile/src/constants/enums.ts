@@ -159,6 +159,12 @@ export enum SessionErrorCode {
   SESSION_SAVE_CONFLICT = 'SESSION_SAVE_CONFLICT',
 }
 
+// Error codes the app raises itself (src/services/api.ts), not the API
+export enum ClientErrorCode {
+  /** The server didn't answer in time. Retryable, like being offline, but told apart from a failed connection. */
+  REQUEST_TIMEOUT = 'REQUEST_TIMEOUT',
+}
+
 // Progressive overload (apps/api/src/common/enums/progressive-overload.enum.ts)
 export enum OverloadResult {
   /** First time (or switched between reps and time): nothing like-for-like to compare. */

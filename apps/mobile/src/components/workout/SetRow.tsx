@@ -102,8 +102,9 @@ export const SetRow = memo(function SetRow({
   const changeAmount = (text: string) => {
     const digits = text.replace(/[^0-9]/g, '');
     setEditing({ field: 'amount', text: digits });
+    // A typed 0 stays 0, so it's refused on tick instead of being replaced by the greyed-out value.
     const value = digits ? Math.min(parseInt(digits, 10), amountMax) : null;
-    onChange(exerciseKey, set.key, { [amountKey]: value && value > 0 ? value : null });
+    onChange(exerciseKey, set.key, { [amountKey]: value });
   };
 
   const complete = () => {
@@ -138,9 +139,9 @@ export const SetRow = memo(function SetRow({
     haptic.tap();
     if (focused === 'weight') {
       const currentKg = set.weightKg ?? ghost.weightKg ?? 0;
-      const current = unit === 'lb' ? Number(formatWeight(currentKg, 'lb')) : currentKg;
+      const current = Number(formatWeight(currentKg, unit));
       const next = Math.max(0, current + direction * WEIGHT_STEP[unit]);
-      changeWeight(String(Math.round(next * 10) / 10));
+      changeWeight(String(Math.round(next * 100) / 100));
     } else if (focused === 'amount') {
       const current = set[amountKey] ?? ghost[amountKey] ?? 0;
       changeAmount(String(Math.max(0, current + direction * amountStep)));

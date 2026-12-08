@@ -80,6 +80,25 @@ Severity:
 
 Never put passwords, tokens or real people's data in a bug. Use the fixture member only.
 
+## Documenting the run
+
+Every run is documented in the repo, whether or not you found bugs. The repo is public, so never include the
+password or the bug board link.
+
+1. **Run log.** Add `docs/qa/runs/YYYY-MM-DD-workouts.md`. If the file already exists for today, append a new
+   "Run N" section. Record:
+   - the build, device and who ran it;
+   - every check you ran, with its result: **pass**, **fail (BUG-NNNN)**, **blocked (BUG-NNNN)** or
+     **not tested (reason)**;
+   - the bugs you found, and any notes.
+   Follow the format of the existing logs.
+2. **Catalogue.** Update `docs/qa/workouts.md`:
+   - set the "Last result" of each check you ran;
+   - add any new check you made up while exploring, with the next `WK-` id in its section;
+   - update the build and date line at the top.
+
+Don't commit. Leave the files for the person who launched you to review.
+
 ## Your report
 
 Finish with:
@@ -88,6 +107,7 @@ Finish with:
 - the bugs filed (id, severity, title),
 - duplicates updated,
 - what you couldn't test and why,
-- flow fixes you'd suggest.
+- flow fixes you'd suggest,
+- the run log and catalogue rows you wrote or changed.
 
 Keep it short and factual.

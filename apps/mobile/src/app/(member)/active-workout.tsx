@@ -38,6 +38,7 @@ import {
   doneSetCount,
   finishedWeightCount,
   openSetCount,
+  setAmount,
   toSessionInput,
   workoutTitle,
   workoutTotals,
@@ -161,9 +162,14 @@ export default function ActiveWorkoutScreen() {
     (exerciseKey: string, setKey: string) => {
       const current = workoutRef.current;
       const exercise = current?.exercises.find((e) => e.key === exerciseKey);
-      if (current && exercise?.sets.find((s) => s.key === setKey)?.done) checkCelebration(current, exercise);
+      const set = exercise?.sets.find((s) => s.key === setKey);
+      if (!current || !exercise || !set?.done) return;
+      // A ticked set left with nothing to log (reps or seconds cleared or 0) is un-ticked, not silently dropped from
+      // the save. Decided when the edit ends, so retyping "20" as "30" doesn't un-tick on the way through "0".
+      if (!setAmount(set, exercise.mode)) dispatch({ type: 'uncompleteSet', exerciseKey, setKey });
+      else checkCelebration(current, exercise);
     },
-    [checkCelebration],
+    [checkCelebration, dispatch],
   );
   const handleRemoveSet = useCallback(
     (exerciseKey: string, setKey: string) => {

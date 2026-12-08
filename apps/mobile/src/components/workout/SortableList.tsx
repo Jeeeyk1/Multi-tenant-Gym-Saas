@@ -328,8 +328,11 @@ function SortableRow({ itemKey, initialTop, drag, onLift, onDrop, onMeasure, han
   );
 
   return (
-    <Animated.View entering={FadeIn} exiting={FadeOut} style={[styles.row, rowStyle]}>
-      <View onLayout={(e) => onMeasure(e.nativeEvent.layout.height)}>{children(dragHandle)}</View>
+    // Fading on an inner view: a translateY set on a view that is still entering is dropped, which left rows stacked.
+    <Animated.View style={[styles.row, rowStyle]}>
+      <Animated.View entering={FadeIn} exiting={FadeOut} onLayout={(e) => onMeasure(e.nativeEvent.layout.height)}>
+        {children(dragHandle)}
+      </Animated.View>
     </Animated.View>
   );
 }

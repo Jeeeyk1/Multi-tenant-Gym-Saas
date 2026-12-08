@@ -39,9 +39,11 @@ interface Props {
   initialMessages: ChatMessage[];
   currentUserId: string;
   equippedBadges: Record<string, EquippedBadge[]>;
+  /** Archived channels keep their history for staff, but nobody can post. */
+  archived?: boolean;
 }
 
-export function ChatFeed({ token, gymId, conversationId, initialMessages, currentUserId, equippedBadges }: Props) {
+export function ChatFeed({ token, gymId, conversationId, initialMessages, currentUserId, equippedBadges, archived = false }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([...initialMessages].reverse());
   const messagesRef = useRef(messages);
   useEffect(() => {
@@ -69,15 +71,22 @@ export function ChatFeed({ token, gymId, conversationId, initialMessages, curren
 
     socketRef.current = socket;
 
+    // Staff are reading the open channel, so keep its unread count at zero.
+    const markRead = () => {
+      if (!archived) socket.emit('conversation.read', { conversationId });
+    };
+
     socket.on('connect', () => {
       setConnected(true);
       socket.emit('join', { conversationId });
+      markRead();
     });
 
     socket.on('disconnect', () => setConnected(false));
 
     socket.on('message.new', (msg: ChatMessage) => {
       setMessages((prev) => [...prev, msg]);
+      markRead();
     });
 
     socket.on('message.deleted', ({ messageId }: { messageId: string }) => {
@@ -91,7 +100,7 @@ export function ChatFeed({ token, gymId, conversationId, initialMessages, curren
     return () => {
       socket.disconnect();
     };
-  }, [token, conversationId]);
+  }, [token, conversationId, archived]);
 
   const handleSend = useCallback(
     async (e: React.FormEvent) => {
@@ -271,27 +280,32 @@ export function ChatFeed({ token, gymId, conversationId, initialMessages, curren
         <div ref={bottomRef} />
       </div>
 
-      {/* Send box */}
-      <div className="border-t border-border p-4 shrink-0">
-        {sendError && <p className="text-xs text-destructive mb-2">{sendError}</p>}
-        <form onSubmit={handleSend} className="flex gap-3">
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder={connected ? 'Write a message…' : 'Connecting…'}
-            disabled={sending || !connected}
-            className="flex-1 bg-surface py-2.5 text-sm border border-border rounded-md px-4 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition disabled:opacity-60"
-          />
-          <button
-            type="submit"
-            disabled={sending || !input.trim() || !connected}
-            className="bg-primary text-primary-foreground text-sm py-2.5 font-semibold px-4 rounded-md hover:bg-primary-hover transition disabled:bg-disabled disabled:text-disabled-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-          >
-            {sending ? '…' : 'Send'}
-          </button>
-        </form>
-      </div>
+      {archived ? (
+        <p className="border-t border-border p-4 shrink-0 text-sm text-center text-muted-foreground">
+          This channel is archived. Restore it to let people post again.
+        </p>
+      ) : (
+        <div className="border-t border-border p-4 shrink-0">
+          {sendError && <p className="text-xs text-destructive mb-2">{sendError}</p>}
+          <form onSubmit={handleSend} className="flex gap-3">
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder={connected ? 'Write a message…' : 'Connecting…'}
+              disabled={sending || !connected}
+              className="flex-1 bg-surface py-2.5 text-sm border border-border rounded-md px-4 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition disabled:opacity-60"
+            />
+            <button
+              type="submit"
+              disabled={sending || !input.trim() || !connected}
+              className="bg-primary text-primary-foreground text-sm py-2.5 font-semibold px-4 rounded-md hover:bg-primary-hover transition disabled:bg-disabled disabled:text-disabled-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            >
+              {sending ? '…' : 'Send'}
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

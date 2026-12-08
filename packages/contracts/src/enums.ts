@@ -50,3 +50,10 @@ export enum ReportReason {
   VIOLENCE = 'VIOLENCE',
   OTHER = 'OTHER',
 }
+
+/** A member's request to join a channel that needs staff approval (apps/api/src/common/enums/join-request-status.enum.ts). */
+export enum JoinRequestStatus {
+  PENDING = 'PENDING',
+  APPROVED = 'APPROVED',
+  DECLINED = 'DECLINED',
+}

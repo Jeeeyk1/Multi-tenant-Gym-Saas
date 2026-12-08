@@ -26,6 +26,7 @@ interface ButtonProps {
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
   accessibilityHint?: string;
+  testID?: string;
 }
 
 /** The app's one button. Uses the gym's colour for primary; presses and success give haptics. */
@@ -40,6 +41,7 @@ export function Button({
   disabled,
   style,
   accessibilityHint,
+  testID,
 }: ButtonProps) {
   const { theme } = useTheme();
   const C = theme.colors;
@@ -64,6 +66,7 @@ export function Button({
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!disabled, busy }}
+      testID={testID}
       style={[
         styles.base,
         {

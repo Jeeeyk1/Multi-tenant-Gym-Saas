@@ -60,6 +60,13 @@ enabling Metro to resolve `workspace:*` packages like `@gym-saas/contracts`.
 - Logged sessions: `(member)/workout-history/index` (the list, still linked as `/(member)/workout-history`) and
   `workout-history/[sessionId]` (one session with its exercises and sets). Rows in the list and in Train's "Recent
   sessions" open the detail.
+- Community chat channels: the Chat tab (`(tabs)/chat`) lists the member's channels (General first) with unread
+  counts, requests waiting for staff, and Browse channels (`(member)/channels/browse`: join open channels, ask to join
+  ones that need approval, cancel or repeat a request). A channel opens as a stack screen, `(member)/channels/[id]`,
+  which renders `components/chat/ChatThread` (shared by General and every channel) and a Leave option for anything
+  but General. Data comes from `hooks/channels.ts` (`GET …/channels`); the list refetches on focus, and the thread
+  refreshes it after marking read and when the socket sends `channel.request`. Staff chat switches between all
+  channels with chips; creating channels and answering join requests are on the web.
 - Community chat safety (member chat): press and hold someone else's message to report it (with a reason) or
   block them (`components/chat/MessageActionsSheet`). The API leaves blocked people's messages out of history and
   live delivery; the screen also drops them from what's already loaded and hides live replies that quote them

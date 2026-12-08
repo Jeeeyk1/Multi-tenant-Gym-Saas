@@ -179,15 +179,11 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
         });
         socketRef.current = socket;
 
-        console.log('[Chat] Connecting to', `${WS_BASE_URL}/chat`, 'token present:', !!token);
-
         socket.on('connect', () => {
-          console.log('[Chat] Connected! socket.id=', socket.id);
           if (!mounted) { socket.disconnect(); return; }
           setIsConnected(true);
           setError(null);
           socket.emit('join', { conversationId }, (ack: { ok?: boolean; error?: string }) => {
-            console.log('[Chat] join ack:', ack);
             if (!ack?.ok) {
               if (mounted && ack?.error === ChannelErrorCode.NOT_CONVERSATION_MEMBER) {
                 setError("You're not in this channel any more.");
@@ -208,12 +204,11 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
         });
 
         socket.on('disconnect', (reason) => {
-          console.log('[Chat] Disconnected, reason:', reason);
           if (mounted) setIsConnected(false);
         });
 
         socket.on('connect_error', (err) => {
-          console.warn('[Chat] connect_error:', err.message, err);
+          if (__DEV__) console.warn('[Chat] connect_error:', err.message);
           if (mounted) {
             setIsConnected(false);
             setError(`Connection failed: ${err.message}`);
@@ -221,7 +216,7 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
         });
 
         socket.on('error', (payload: { code: string; message: string }) => {
-          console.warn('[Chat] server error event:', payload);
+          if (__DEV__) console.warn('[Chat] server error event:', payload.code);
           if (mounted) setError(payload.message);
         });
 

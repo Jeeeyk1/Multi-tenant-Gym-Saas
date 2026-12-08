@@ -105,8 +105,13 @@ export async function getAdminSession(): Promise<{ id: string; email: string } |
   const token = store.get(ADMIN_COOKIE)?.value;
   if (!token) return null;
 
+  // Not verified here (the API verifies every call), but a cookie only counts as a session while
+  // it is an unexpired admin-audience token. Older or expired cookies go to the sign-in page
+  // instead of showing pages full of failed requests.
   const payload = decodeJwt(token);
   if (payload.type !== 'system_admin' || !payload.sub) return null;
+  if (payload.aud !== 'admin') return null;
+  if (typeof payload.exp !== 'number' || payload.exp * 1000 <= Date.now()) return null;
 
   return { id: payload.sub as string, email: payload.email as string };
 }

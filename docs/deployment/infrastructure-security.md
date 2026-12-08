@@ -125,7 +125,9 @@ Ubuntu 24.04 LTS on every server.
 - **Generated, not chosen:** `openssl rand -base64 48` for JWT secrets, 32+ random characters for database and Redis passwords.
 - **Where they live:**
   - Source of truth: **GitHub Environments** (`test`, `production`). `production` requires a reviewer to approve each deploy.
-  - On the server: `/etc/gym-saas/api.env`, owned `root:deploy`, mode `0640`. Compose reads it with `env_file`.
+  - On the server: `/etc/gym-saas/api.env` (API settings and provider keys, given to the API containers with
+    `env_file`) and `/etc/gym-saas/compose.env` (database and Redis passwords, tunnel token, image tag, read by
+    `docker compose --env-file`), both owned `root:deploy`, mode `0640`. Templates: `deploy/*.env.example`.
   - Never in the repo (it is public; gitleaks runs in CI), never baked into an image, never in logs.
 - **Client bundles are public.** Anything prefixed `NEXT_PUBLIC_` or `EXPO_PUBLIC_` ships to every browser
   and phone. Those prefixes are for URLs and feature flags only, never keys.

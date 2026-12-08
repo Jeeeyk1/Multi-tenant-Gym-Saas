@@ -146,6 +146,13 @@ who never activated) gets the activation link.
 - Raw token sent to client only (HTTP-only cookie on web, secure storage on mobile)
 - Rotated on every use
 
+### One-time tokens (invite, activation, password reset)
+
+- `randomBytes(32)`, hex; sent by email only
+- Stored in `user_tokens.token_hash` as the SHA-256 hex digest (`common/auth/token-hash.ts`, the same helper as
+  refresh tokens); the raw value is never written to the database
+- Lookup hashes the token from the link; single use (`is_used`), invite 7 days, reset 1 hour
+
 ---
 
 ## Token flow

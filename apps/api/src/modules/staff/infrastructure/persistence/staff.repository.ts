@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
 import { UserTokenType } from '../../../../common/enums';
 import { inviteExpiresAt } from '../../../../common/auth/invite-expiry';
+import { issueOneTimeToken } from '../../../../common/auth/token-hash';
 
 
 @Injectable()
@@ -114,18 +114,18 @@ export class StaffRepository {
 
       if (!input.issueInviteToken) return { staffId: staff.id, userId, inviteToken: null };
 
-      const rawToken = randomBytes(32).toString('hex');
+      const inviteToken = issueOneTimeToken();
 
       await tx.userToken.create({
         data: {
           userId,
-          token: rawToken,
+          tokenHash: inviteToken.hash,
           type: UserTokenType.INVITE,
           expiresAt,
         },
       });
 
-      return { staffId: staff.id, userId, inviteToken: rawToken };
+      return { staffId: staff.id, userId, inviteToken: inviteToken.raw };
     });
   }
 
@@ -194,16 +194,16 @@ export class StaffRepository {
    * Replaces the user's unused invite links with a new one, so only the latest email works.
    */
   async reissueInviteToken(userId: string): Promise<string> {
-    const rawToken = randomBytes(32).toString('hex');
+    const inviteToken = issueOneTimeToken();
     await this.prisma.$transaction([
       this.prisma.userToken.updateMany({
         where: { userId, type: UserTokenType.INVITE, isUsed: false },
         data: { isUsed: true },
       }),
       this.prisma.userToken.create({
-        data: { userId, token: rawToken, type: UserTokenType.INVITE, expiresAt: inviteExpiresAt() },
+        data: { userId, tokenHash: inviteToken.hash, type: UserTokenType.INVITE, expiresAt: inviteExpiresAt() },
       }),
     ]);
-    return rawToken;
+    return inviteToken.raw;
   }
 }

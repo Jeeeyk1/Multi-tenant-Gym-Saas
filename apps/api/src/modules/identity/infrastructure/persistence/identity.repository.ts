@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
 import type { RoleOverride } from '../../../../common/auth/role-settings';
 import { UserTokenType } from '../../../../common/enums';
+import { hashToken, issueOneTimeToken, issueToken } from '../../../../common/auth/token-hash';
 
 export interface RefreshTokenContext {
   type: 'org' | 'gym';
@@ -109,13 +109,11 @@ export class IdentityRepository {
    * Returns both the raw token (sent to client) and the hash (stored in DB).
    */
   generateRefreshTokenPair(): { raw: string; hash: string } {
-    const raw = randomBytes(48).toString('hex');
-    const hash = createHash('sha256').update(raw).digest('hex');
-    return { raw, hash };
+    return issueToken(48);
   }
 
   hashToken(raw: string): string {
-    return createHash('sha256').update(raw).digest('hex');
+    return hashToken(raw);
   }
 
   async saveRefreshToken(
@@ -163,10 +161,11 @@ export class IdentityRepository {
     });
   }
 
+  /** `token` is the raw value from the link; only its hash is stored. */
   findInviteToken(token: string) {
     return this.prisma.userToken.findFirst({
       where: {
-        token,
+        tokenHash: hashToken(token),
         type: { in: [UserTokenType.INVITE, UserTokenType.MEMBER_INVITE] },
         isUsed: false,
         expiresAt: { gt: new Date() },
@@ -223,10 +222,11 @@ export class IdentityRepository {
     });
   }
 
+  /** `token` is the raw value from the link; only its hash is stored. */
   findResetToken(token: string) {
     return this.prisma.userToken.findFirst({
       where: {
-        token,
+        tokenHash: hashToken(token),
         type: UserTokenType.PASSWORD_RESET,
         isUsed: false,
         expiresAt: { gt: new Date() },
@@ -235,9 +235,9 @@ export class IdentityRepository {
     });
   }
 
+  /** Returns the raw token for the email; the database keeps only its hash. */
   async createPasswordResetToken(userId: string): Promise<string> {
-    const { randomBytes } = await import('crypto');
-    const token = randomBytes(32).toString('hex');
+    const token = issueOneTimeToken();
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
 
     await this.prisma.$transaction([
@@ -246,11 +246,11 @@ export class IdentityRepository {
         data: { isUsed: true },
       }),
       this.prisma.userToken.create({
-        data: { userId, token, type: UserTokenType.PASSWORD_RESET, expiresAt },
+        data: { userId, tokenHash: token.hash, type: UserTokenType.PASSWORD_RESET, expiresAt },
       }),
     ]);
 
-    return token;
+    return token.raw;
   }
 
   async resetPassword(userId: string, passwordHash: string, tokenId: string): Promise<void> {

@@ -111,15 +111,12 @@ Each entry includes what it is, why it matters, and rough effort.
 
 ---
 
-## 8. Token hashing — `user_tokens` stores raw tokens
+## 8. Token hashing — `user_tokens` (done, migration 0066)
 
-**What:** `user_tokens.token` currently stores raw random tokens. If the database were ever breached, all active invite/reset tokens would be immediately usable.
-
-**Best practice:** Store a SHA-256 hash of the token in the DB; send only the raw token in URLs. On lookup, hash the incoming token and compare.
-
-**Impact:** Low immediate risk (tokens are short-lived), but worth fixing before any production launch.
-
-**Effort:** S (1 day) — schema unchanged, only persistence + lookup logic changes
+`user_tokens` stores only `token_hash`, the SHA-256 hex of the emailed token (`common/auth/token-hash.ts`,
+shared with refresh tokens). Lookups hash the token from the link. Rows that existed before 0066 were
+converted in Postgres, so links already sent keep working. The bulk-invite outbox clears its copy of the
+link once the email is sent.
 
 ---
 

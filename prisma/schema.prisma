@@ -83,7 +83,8 @@ model User {
 model UserToken {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId    String   @map("user_id") @db.Uuid
-  token     String   @unique
+  /// SHA-256 hex of the raw token in the emailed link. The raw value is never stored.
+  tokenHash String   @unique @map("token_hash") @db.VarChar(64)
   type      String
   isUsed    Boolean  @default(false) @map("is_used")
   expiresAt DateTime @map("expires_at") @db.Timestamptz
@@ -657,7 +658,8 @@ model MemberInviteOutbox {
   gymId     String    @map("gym_id") @db.Uuid
   email     String
   fullName  String    @map("full_name")
-  token     String
+  /// Raw invite link, kept only until the email is sent (then cleared).
+  token     String?
   attempts  Int       @default(0)
   sentAt    DateTime? @map("sent_at") @db.Timestamptz
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz

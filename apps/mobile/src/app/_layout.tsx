@@ -29,6 +29,8 @@ import { ToastProvider } from '../components/ui';
 import { BRAND, COLORS } from '../constants/theme';
 import { queryClient, subscribeAppStateToFocusManager } from '../lib/query-client';
 import { handleLaunchNotificationResponse, subscribeToNotificationTaps } from '../services/push.service';
+import { ENV_PROBLEMS } from '../constants/env';
+import { ConfigErrorScreen } from '../components/ConfigErrorScreen';
 
 function RootNavigator() {
   const { isLoading, subscriptionLocked, signOut } = useAuth();
@@ -69,6 +71,12 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
+  // A release build without its API or landing URL stops here instead of calling localhost.
+  if (ENV_PROBLEMS.length > 0) return <ConfigErrorScreen problems={ENV_PROBLEMS} />;
+  return <App />;
+}
+
+function App() {
   const [fontsLoaded] = useFonts({
     Manrope_500Medium,
     Manrope_700Bold,

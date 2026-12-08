@@ -17,11 +17,9 @@ import { unreadBadgeLabel } from '../../components/chat/channel-labels';
 import { useChannels, useInvalidateChannels } from '../../hooks/channels';
 import { EquippedBadgesSheet } from '../../components/badges/EquippedBadgesSheet';
 import type { ChatMessage, EquippedBadge } from '../../types';
+import { API_ORIGIN } from '../../constants/env';
 
-const WS_BASE_URL = (() => {
-  const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:9001/api/v1';
-  try { return new URL(apiUrl).origin; } catch { return 'http://localhost:9001'; }
-})();
+const WS_BASE_URL = API_ORIGIN;
 
 function MessageBubble({
   msg,

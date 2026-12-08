@@ -23,12 +23,10 @@ import { chatSafetyKeys } from '../../hooks/chat-safety';
 import { useInvalidateChannels } from '../../hooks/channels';
 import { SPACING, RADIUS, FONT, type ColorPalette } from '../../constants/theme';
 import type { ChatMessage, CommunityRules, EquippedBadge } from '../../types';
+import { API_ORIGIN } from '../../constants/env';
 
-// Socket.io connects to the server root — strip the /api/v1 REST prefix.
-const WS_BASE_URL = (() => {
-  const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:9001/api/v1';
-  try { return new URL(apiUrl).origin; } catch { return 'http://localhost:9001'; }
-})();
+// Socket.io connects to the server root, without the /api/v1 REST prefix.
+const WS_BASE_URL = API_ORIGIN;
 
 function MessageBubble({
   msg,

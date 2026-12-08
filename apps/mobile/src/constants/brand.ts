@@ -1,6 +1,5 @@
 import appConfig from '../../app.json';
-
-const LANDING_URL = process.env.EXPO_PUBLIC_LANDING_URL ?? 'http://localhost:9004';
+import { LANDING_URL } from './env';
 
 export const TERMS_URL = `${LANDING_URL}/terms`;
 export const PRIVACY_URL = `${LANDING_URL}/privacy`;

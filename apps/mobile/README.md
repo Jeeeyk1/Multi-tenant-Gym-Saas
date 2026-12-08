@@ -17,12 +17,32 @@ Scan the QR code with the Expo Go app, or press `i` for iOS simulator / `a` for 
 ## Environment
 
 Copy `.env.example` to `.env` and adjust as needed.
-Expo reads variables prefixed with `EXPO_PUBLIC_` at build time.
+Expo reads variables prefixed with `EXPO_PUBLIC_` at build time. They ship inside the app, so they are URLs and
+flags only, never keys. All of them are read in one place, `src/constants/env.ts`.
 
 | Variable               | Description                      |
 |------------------------|----------------------------------|
-| `EXPO_PUBLIC_API_URL`  | Base URL for the API             |
+| `EXPO_PUBLIC_API_URL`  | API base URL including the prefix, e.g. `https://api.<domain>/api/v1`. Socket.IO uses its origin |
 | `EXPO_PUBLIC_LANDING_URL` | Landing site, for the Terms and Privacy links |
+
+In development a missing URL falls back to the local stack (`http://localhost:9001/api/v1`, `http://localhost:9004`).
+A release build never does: if a URL is missing or isn't `https://`, the app shows "This build is not configured"
+instead of starting (`components/ConfigErrorScreen.tsx`), and EAS release profiles refuse to build at all
+(`app.config.ts`).
+
+## App identity
+
+`app.json` is the base config; `app.config.ts` extends it from the environment:
+
+| Variable | Default | Use |
+|---|---|---|
+| `APP_BUNDLE_ID` | `com.gymSaas.mobile` | iOS bundle identifier and Android package. The final id is still to be decided |
+| `APP_ANDROID_PACKAGE` | `APP_BUNDLE_ID` | Only if the Android package must differ (no hyphens allowed) |
+
+Set them in the EAS profile's `env` or as EAS environment variables. `ios/` is committed, so EAS builds iOS from
+the native project as it is: after changing `APP_BUNDLE_ID`, run
+`APP_BUNDLE_ID=<id> npx expo prebuild --platform ios` and commit the result. Android has no committed native
+project and picks the values up on every build.
 
 ## Monorepo config
 
@@ -152,11 +172,24 @@ upgrades one, run `pod install` in `ios/` and rebuild the app (`pnpm ios` alone 
 
 Don't hand-edit these in `ios/`; change the plugin instead.
 
-## Production builds
+## EAS builds
 
-Use [EAS Build](https://docs.expo.dev/build/introduction/) for production:
+| Profile | What it makes | EAS environment | API |
+|---|---|---|---|
+| `development` | Dev client (simulator / APK) | `development` | `http://localhost:9001/api/v1` from `eas.json` |
+| `test` | Store-signed build for TestFlight and Play internal testing | `preview` | Test environment URLs, from EAS environment variables |
+| `test-apk` | Same as `test` as an installable APK for Android testers | `preview` | Same |
+| `production` | Store release | `production` | Production URLs, from EAS environment variables |
+
+Before the first `test` or `production` build, set these on [expo.dev](https://expo.dev) → project → Environment
+variables, for the `preview` and `production` environments (visibility "Plain text"; they are public values):
+
+- `EXPO_PUBLIC_API_URL`, e.g. `https://api.<test-domain>/api/v1`
+- `EXPO_PUBLIC_LANDING_URL`, e.g. `https://<test-domain>`
 
 ```bash
-npm install -g eas-cli
-eas build --platform all
+eas build --profile test --platform all        # then: eas submit --profile test
+eas build --profile production --platform all
 ```
+
+Version numbers come from EAS (`appVersionSource: remote`, `autoIncrement` on the store profiles).

@@ -138,6 +138,9 @@ Adding a public route means adding it to this table in the same PR.
   User-supplied URLs are never fetched directly, which prevents server-side request forgery (SSRF)
   into the server's private network.
 - Every outbound call has a timeout and a response size limit.
+- Meal photo analysis only downloads a URL the member got from `POST .../ai/food-photo` (our
+  Cloudinary account, that member's folder; `StoragePort.isOwnImageUrl`). `downloadImage` refuses
+  redirects and non-image responses, and stops at 10 seconds or 10 MB.
 - Provider base URLs come from `ConfigService` (see CLAUDE.md), so a test env never points at prod.
 
 ---

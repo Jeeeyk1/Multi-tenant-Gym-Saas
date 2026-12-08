@@ -10,7 +10,7 @@ import type { ChatSessionsService } from '../../../chat/application/chat-session
 
 const repo = { findMemberForDeletion: jest.fn(), anonymiseMember: jest.fn() } as unknown as jest.Mocked<MembersRepository>;
 const rateLimiter = { hit: jest.fn() } as unknown as jest.Mocked<RateLimiterService>;
-const storage = { deleteImageByUrl: jest.fn() } as unknown as jest.Mocked<StoragePort>;
+const storage = { deleteImageByUrl: jest.fn(), isOwnImageUrl: jest.fn() } as unknown as jest.Mocked<StoragePort>;
 const cache = { del: jest.fn() } as unknown as jest.Mocked<CacheService>;
 const chatSessions = { disconnectUser: jest.fn() } as unknown as jest.Mocked<ChatSessionsService>;
 const memberRow = (overrides: Record<string, unknown> = {}) => ({

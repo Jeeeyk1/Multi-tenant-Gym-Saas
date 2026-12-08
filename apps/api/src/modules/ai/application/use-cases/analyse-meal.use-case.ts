@@ -1,11 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AI_PROVIDER_PORT, type AiProviderPort } from '../../../../common/adapters/ai/ai-provider.port';
 import { VISION_PROVIDER_PORT, type VisionProviderPort } from '../../../../common/adapters/ai/vision-provider.port';
+import { STORAGE_PORT, type StoragePort } from '../../../../common/adapters/storage/storage.port';
+import { foodPhotoFolder } from './upload-food-photo.use-case';
 import { MemberAiLimitsService } from '../member-ai-limits.service';
 import { parseAiJson } from '../parse-ai-json';
 import { AiRepository } from '../../infrastructure/persistence/ai.repository';
 import { AiFeature } from '../../../../common/enums';
-import { AiResponseError, NotFoundError } from '../../../../common/errors';
+import { AiResponseError, NotFoundError, ValidationError } from '../../../../common/errors';
 
 const TEXT_MAX_TOKENS = 512;
 const VISION_MAX_TOKENS = 768;
@@ -33,6 +35,7 @@ export class AnalyseMealUseCase {
   constructor(
     @Inject(AI_PROVIDER_PORT) private readonly aiProvider: AiProviderPort,
     @Inject(VISION_PROVIDER_PORT) private readonly visionProvider: VisionProviderPort,
+    @Inject(STORAGE_PORT) private readonly storage: StoragePort,
     private readonly aiRepository: AiRepository,
     private readonly limits: MemberAiLimitsService,
   ) {}
@@ -42,6 +45,12 @@ export class AnalyseMealUseCase {
     gymId: string,
     options: { description?: string; photoUrl?: string },
   ): Promise<MealAnalysis> {
+    // The server downloads this URL, so it must be a photo this member uploaded through
+    // POST .../ai/food-photo (our Cloudinary account, their folder). Checked before any AI allowance is used.
+    if (options.photoUrl && !this.storage.isOwnImageUrl(options.photoUrl, [foodPhotoFolder(memberId)])) {
+      throw new ValidationError('Upload the photo first, then analyse it.', 'INVALID_PHOTO_URL');
+    }
+
     const ctx = await this.aiRepository.findMemberContext(memberId, gymId);
     if (!ctx) throw new NotFoundError('Member not found', 'MEMBER_NOT_FOUND');
     const feature = options.photoUrl ? AiFeature.MEAL_PHOTO : AiFeature.MEAL_TEXT;

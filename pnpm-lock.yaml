@@ -71,6 +71,9 @@ importers:
 
   apps/admin:
     dependencies:
+      '@gym-saas/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@gym-saas/ui':
         specifier: workspace:*
         version: link:../../packages/ui

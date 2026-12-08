@@ -1,0 +1,35 @@
+# Build context for apps/*/Dockerfile (context = repo root).
+# Keep it small: only sources and manifests go in; installs happen inside the image.
+
+**/node_modules
+**/.next
+**/dist
+**/.turbo
+**/coverage
+**/*.tsbuildinfo
+**/.DS_Store
+**/*.log
+
+# Secrets never enter an image. Runtime config comes from the env file on the server.
+**/.env
+**/.env.*
+!**/.env.example
+
+.git
+.github
+.claude
+.qa-output
+docs
+design
+scripts
+
+# Mobile ships through EAS and landing through Cloudflare Pages, not Docker. Their package.json
+# stays in so pnpm sees the same workspace as pnpm-lock.yaml.
+apps/mobile/*
+!apps/mobile/package.json
+apps/landing/*
+!apps/landing/package.json
+
+deploy
+docker-compose*.yml
+**/Dockerfile

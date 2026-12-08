@@ -10,6 +10,7 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@gym-saas/contracts": "workspace:*",
     "@gym-saas/ui": "workspace:*",
     "autoprefixer": "^10.5.0",
     "axios": "^1.22.0",

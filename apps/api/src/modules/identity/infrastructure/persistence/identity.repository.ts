@@ -175,6 +175,20 @@ export class IdentityRepository {
     });
   }
 
+  /**
+   * Where a newly activated web user signs in: their first active gym (staff and gym owners),
+   * otherwise their organisation (organisation owners who have no gym yet).
+   */
+  findWebSignInTarget(userId: string) {
+    return this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        gymStaff: { where: { isActive: true }, take: 1, select: { gym: { select: { code: true } } } },
+        organizationMembers: { take: 1, select: { organization: { select: { slug: true } } } },
+      },
+    });
+  }
+
   findUserWithFirstGymStaff(userId: string) {
     return this.prisma.user.findUnique({
       where: { id: userId },

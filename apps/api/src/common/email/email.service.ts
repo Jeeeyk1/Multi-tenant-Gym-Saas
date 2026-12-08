@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Resend } from 'resend';
 import { normalizeHex, onAccent } from './accent';
+import { INVITE_EXPIRY_DAYS } from '../auth/invite-expiry';
 
 @Injectable()
 export class EmailService {
@@ -40,7 +41,7 @@ export class EmailService {
           </p>
           <p style="margin:0 0 24px">
             Click the button below to activate your account and set your password.
-            This link expires in <strong>7 days</strong>.
+            This link expires in <strong>${INVITE_EXPIRY_DAYS} days</strong>.
           </p>
         `,
         ctaLabel: 'Activate my account',
@@ -66,7 +67,7 @@ export class EmailService {
           </p>
           <p style="margin:0 0 24px">
             Click the button below to activate your account and set your password.
-            This link expires in <strong>48 hours</strong>.
+            This link expires in <strong>${INVITE_EXPIRY_DAYS} days</strong>.
           </p>
         `,
         ctaLabel: 'Activate my account',
@@ -98,7 +99,7 @@ export class EmailService {
             Activate your account and set your password to get started.
           </p>
           <p style="margin:0 0 24px">
-            This link expires in <strong>7 days</strong>.
+            This link expires in <strong>${INVITE_EXPIRY_DAYS} days</strong>.
           </p>
         `,
         ctaLabel: 'Activate my account',
@@ -188,7 +189,7 @@ export class EmailService {
             Activate your account to access your membership, track check-ins, and more.
           </p>
           <p style="margin:0 0 24px">
-            This link expires in <strong>7 days</strong>.
+            This link expires in <strong>${INVITE_EXPIRY_DAYS} days</strong>.
           </p>
         `,
         ctaLabel: 'Activate my membership',

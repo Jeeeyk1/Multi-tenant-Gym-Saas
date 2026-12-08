@@ -51,7 +51,7 @@ and roles in `docs/01-architecture/auth-and-rbac.md`.
 
 ### One-time tokens (invite, activation, password reset)
 
-- `randomBytes(32)`, stored hashed, single use, short life (reset 1 h, invite 72 h).
+- `randomBytes(32)`, stored hashed, single use, short life (reset 1 h, invite 7 days — `INVITE_EXPIRY_DAYS` in `common/auth/invite-expiry.ts`).
 - **Sent by email only. Never returned in an API response**, not even to the admin or staff member who
   triggered it. If someone needs to resend, they call a resend endpoint that emails again.
 

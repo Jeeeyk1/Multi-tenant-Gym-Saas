@@ -144,6 +144,8 @@ export interface StaffMember {
   joinedAt: string;
   user: { id: string; email: string; fullName: string; phone: string | null };
   roles: { id: string; assignedAt: string; role: { id: string; name: string } }[];
+  /** True until the person sets a password from their invite email. */
+  activationPending: boolean;
 }
 
 export interface GymRole {

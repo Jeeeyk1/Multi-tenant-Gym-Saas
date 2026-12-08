@@ -214,9 +214,10 @@ Request:
 }
 ```
 
-Response `200`:
+Response `200`: where a web user signs in next. Gym staff and gym owners get their gym code; organisation owners
+with no gym get their organisation slug; member invites get `null` (members use the app).
 ```json
-{ "ok": true }
+{ "signIn": { "type": "gym", "code": "IRONGYM" } }
 ```
 
 ---
@@ -380,6 +381,22 @@ The person is emailed. A new user, or an existing user who has never set a passw
 (`WEB_URL/activate?token=…`, 7 days). Someone who already has a password gets a "you were added to <gym>" email with
 a sign-in link and no token (`activationRequired: false`). `emailSent: false` means the email provider refused the
 message; the staff record is still created. The activation token is never in the response.
+
+---
+
+#### POST /gyms/:gymId/staff/:staffId/resend-invite
+Email a fresh activation link to a staff member who hasn't activated yet. Earlier links stop working.
+
+**Requires `staff.manage` permission.** Only an owner can resend to an owner.
+
+Response `200`:
+```json
+{ "email": "new@gym.com", "emailSent": true }
+```
+
+Errors: `404` not in this gym · `409 ALREADY_ACTIVATED` · `409 STAFF_INACTIVE`.
+
+`GET /gyms/:gymId/staff` rows include `activationPending: true` until the person sets a password.
 
 ---
 

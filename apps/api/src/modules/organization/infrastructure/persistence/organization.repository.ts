@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
 import { UserTokenType } from '../../../../common/enums';
+import { inviteExpiresAt } from '../../../../common/auth/invite-expiry';
 
 @Injectable()
 export class OrganizationRepository {
@@ -39,7 +40,7 @@ export class OrganizationRepository {
     ownerFullName: string;
   }): Promise<{ organizationId: string; inviteToken: string }> {
     const inviteToken = randomBytes(32).toString('hex');
-    const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000); // 48 hours
+    const expiresAt = inviteExpiresAt();
 
     const result = await this.prisma.$transaction(async (tx) => {
       const org = await tx.organization.create({

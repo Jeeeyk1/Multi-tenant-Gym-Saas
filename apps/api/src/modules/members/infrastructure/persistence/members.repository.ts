@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
 import { MemberStatus, UserTokenType } from '../../../../common/enums';
+import { inviteExpiresAt } from '../../../../common/auth/invite-expiry';
 
-const INVITE_TOKEN_EXPIRY_DAYS = 7;
 const MEMBERSHIP_NUMBER_PREFIX = 'MBR';
 const SAFE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
@@ -452,8 +452,7 @@ export class MembersRepository {
     planId?: string;
     expiryDate: Date;
   }): Promise<{ memberId: string; userId: string; membershipNumber: string; inviteToken: string }> {
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + INVITE_TOKEN_EXPIRY_DAYS);
+    const expiresAt = inviteExpiresAt();
 
     const membershipNumber = generateMembershipNumber();
     const qrCodeToken = generateQrToken();
@@ -527,8 +526,7 @@ export class MembersRepository {
     fullName: string;
     expiryDate: Date;
   }): Promise<void> {
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + INVITE_TOKEN_EXPIRY_DAYS);
+    const expiresAt = inviteExpiresAt();
     const membershipNumber = generateMembershipNumber();
     const qrCodeToken = generateQrToken();
     const rawToken = randomBytes(32).toString('hex');

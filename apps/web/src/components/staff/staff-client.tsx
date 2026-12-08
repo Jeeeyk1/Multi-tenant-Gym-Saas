@@ -1,10 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { banOutline, createOutline } from 'ionicons/icons';
+import { banOutline, createOutline, mailOutline } from 'ionicons/icons';
 import { Button, Dialog, RowActionsMenu, StatusPill, type RowAction } from '@gym-saas/ui';
 import { cn } from '@/lib/utils';
-import { inviteStaff, deactivateStaff } from '@/lib/actions/staff';
+import { inviteStaff, deactivateStaff, resendStaffInvite } from '@/lib/actions/staff';
 import { StaffRole } from '@gym-saas/contracts';
 import { ROLE_DESCRIPTION, ROLE_LABEL, roleLabel } from '@/lib/roles';
 import { useToast } from '@/components/ui/toast-provider';
@@ -115,9 +115,25 @@ function StaffRow({
     }
   }
 
+  async function handleResendInvite() {
+    try {
+      const result = await resendStaffInvite(gymId, member.id);
+      if (result.error) toast.error(result.error);
+      else if (result.emailSent) toast.success(`Invite email sent to ${result.email}.`);
+      else toast.error(`The invite email to ${result.email} could not be sent. Try again later.`);
+    } catch {
+      toast.error('Could not resend the invite. Check your connection and try again.');
+    }
+  }
+
+  const invitePending = member.isActive && member.activationPending;
+
   const actions: RowAction[] = canManage
     ? [
         ...(onEditRoles ? [{ id: 'edit-roles', label: 'Edit roles', icon: createOutline, onSelect: onEditRoles }] : []),
+        ...(invitePending
+          ? [{ id: 'resend-invite', label: 'Resend invite', icon: mailOutline, onSelect: handleResendInvite }]
+          : []),
         {
           id: 'deactivate',
           label: 'Deactivate',
@@ -139,6 +155,7 @@ function StaffRow({
       <div className="flex items-center gap-2 min-w-0">
         <p className="text-sm font-medium text-foreground truncate">{member.user.fullName}</p>
         {!member.isActive && <StatusPill tone="neutral">Inactive</StatusPill>}
+        {invitePending && <StatusPill tone="warning">Invite pending</StatusPill>}
       </div>
       <p className="text-sm text-muted-foreground truncate">{member.user.email}</p>
       <div className="flex flex-wrap gap-1.5">

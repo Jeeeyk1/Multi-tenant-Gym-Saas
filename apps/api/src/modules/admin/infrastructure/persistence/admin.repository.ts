@@ -9,6 +9,7 @@ import {
   generateInvoiceNumber,
   FIRST_INVOICE_DUE_DAYS,
 } from '../../../billing/domain/billing.constants';
+import { inviteExpiresAt } from '../../../../common/auth/invite-expiry';
 
 function timeStringToDate(time: string): Date {
   const [h, m, s] = time.split(':').map(Number);
@@ -167,7 +168,7 @@ export class AdminRepository {
 
   async resendInviteForGymOwner(userId: string): Promise<string> {
     const token = randomBytes(32).toString('hex');
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const expiresAt = inviteExpiresAt();
 
     await this.prisma.$transaction([
       this.prisma.userToken.updateMany({
@@ -285,7 +286,7 @@ export class AdminRepository {
         data: { gymStaffId: gymStaff.id, roleId: gymOwnerRole.id },
       });
 
-      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+      const expiresAt = inviteExpiresAt();
       await tx.userToken.create({
         data: { userId: user.id, token: inviteToken, type: UserTokenType.INVITE, expiresAt },
       });

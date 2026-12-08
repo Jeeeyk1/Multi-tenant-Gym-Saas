@@ -44,6 +44,21 @@ export async function deactivateStaff(gymId: string, staffId: string): Promise<{
   }
 }
 
+export async function resendStaffInvite(
+  gymId: string,
+  staffId: string,
+): Promise<{ error?: string; email?: string; emailSent?: boolean }> {
+  try {
+    const result = await api.post<{ email: string; emailSent: boolean }>(`/gyms/${gymId}/staff/${staffId}/resend-invite`, {});
+    return { email: result.email, emailSent: result.emailSent };
+  } catch (err: unknown) {
+    const e = err as { code?: string };
+    if (e.code === 'ALREADY_ACTIVATED') return { error: 'This person has already activated their account.' };
+    if (e.code === 'STAFF_INACTIVE') return { error: 'Reactivate this staff member before resending the invite.' };
+    return { error: formatApiError(err, 'Failed to resend the invite.') };
+  }
+}
+
 export async function assignRole(
   gymId: string,
   staffId: string,

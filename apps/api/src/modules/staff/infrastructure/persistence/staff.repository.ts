@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
 import { UserTokenType } from '../../../../common/enums';
+import { inviteExpiresAt } from '../../../../common/auth/invite-expiry';
 
-const INVITE_TOKEN_EXPIRY_DAYS = 7;
 
 @Injectable()
 export class StaffRepository {
@@ -85,8 +85,7 @@ export class StaffRepository {
     invitedBy?: string;
     issueInviteToken: boolean;
   }): Promise<{ staffId: string; userId: string; inviteToken: string | null }> {
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + INVITE_TOKEN_EXPIRY_DAYS);
+    const expiresAt = inviteExpiresAt();
 
     return this.prisma.$transaction(async (tx) => {
       let userId = input.existingUserId;
@@ -158,15 +157,16 @@ export class StaffRepository {
     });
   }
 
-  listStaff(gymId: string) {
-    return this.prisma.gymStaff.findMany({
+  /** `activationPending` is true until the person sets a password from their invite email. */
+  async listStaff(gymId: string) {
+    const rows = await this.prisma.gymStaff.findMany({
       where: { gymId },
       select: {
         id: true,
         isActive: true,
         joinedAt: true,
         user: {
-          select: { id: true, email: true, fullName: true, phone: true },
+          select: { id: true, email: true, fullName: true, phone: true, passwordHash: true },
         },
         roles: {
           select: {
@@ -178,5 +178,32 @@ export class StaffRepository {
       },
       orderBy: { joinedAt: 'asc' },
     });
+    return rows.map(({ user: { passwordHash, ...user }, ...row }) => ({
+      ...row,
+      user,
+      activationPending: passwordHash === null,
+    }));
+  }
+
+  async userHasPassword(userId: string): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { passwordHash: true } });
+    return user?.passwordHash != null;
+  }
+
+  /**
+   * Replaces the user's unused invite links with a new one, so only the latest email works.
+   */
+  async reissueInviteToken(userId: string): Promise<string> {
+    const rawToken = randomBytes(32).toString('hex');
+    await this.prisma.$transaction([
+      this.prisma.userToken.updateMany({
+        where: { userId, type: UserTokenType.INVITE, isUsed: false },
+        data: { isUsed: true },
+      }),
+      this.prisma.userToken.create({
+        data: { userId, token: rawToken, type: UserTokenType.INVITE, expiresAt: inviteExpiresAt() },
+      }),
+    ]);
+    return rawToken;
   }
 }

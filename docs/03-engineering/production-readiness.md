@@ -97,8 +97,9 @@ itself (like the subscription guard), so it needs no per-controller wiring:
 - `gym` token → `token.gymId` must equal the `:gymId` in the URL.
 - `org` token → the `:gymId` must belong to the caller's `organizationId` (gym→org lookup cached
   300s via `CacheService`; gyms never change org).
-- `system_admin` → allowed; no/invalid token or non-`:gymId` route → pass through (JwtAuthGuard
-  still 401s); unknown token shape → denied.
+- no/invalid token or non-`:gymId` route → pass through (JwtAuthGuard still 401s); unknown token
+  shape → denied. System admin tokens don't verify here at all (own secret and `aud: "admin"`), so
+  they get 401 on gym routes; admins reach gym data through `/admin/*`.
 
 Per-use-case `assertGymAccess` retained as defense-in-depth. **Test net:** `gym-access.guard.spec.ts`
 (10 cases — the full decision matrix). **Live-verified** against the running API with two real

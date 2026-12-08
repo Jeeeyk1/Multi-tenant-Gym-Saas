@@ -173,7 +173,9 @@ assertPermission(caller, Permission.MEMBERS_CREATE);
 const canModerate = hasPermission(caller, Permission.CHAT_MANAGE);
 ```
 
-Org tokens pass permission checks (`GymAccessGuard` has already scoped them to their own gyms). Don't
+Org tokens pass permission checks (`GymAccessGuard` has already scoped them to their own gyms). Any
+other token type fails closed; system admin tokens never reach these checks because `JwtAuthGuard`
+refuses them (see "Admin tokens" below). Don't
 copy these checks into a module; add a helper here if a new pattern is needed. `@RequirePermission` with
 `PermissionsGuard` also exists for controller-level checks.
 
@@ -193,13 +195,28 @@ if (user.roles.includes('STAFF'))
 
 ---
 
+## Admin tokens
+
+System admins (`system_admins` table, the admin console) sign in at `POST /auth/admin/login`. Their tokens
+are signed with `JWT_ADMIN_SECRET` (not `JWT_SECRET`), carry `aud: "admin"` and last 1 hour
+(`JWT_ADMIN_EXPIRES_IN`), with no refresh token. The password alone never returns an admin token: every admin
+uses an authenticator app (TOTP), and the admin token comes from `POST /auth/admin/mfa/verify` (or `/enable`
+on the first sign-in). See `docs/04-api/api-reference.md` and `docs/03-engineering/api-security.md` §1. Only `SystemAdminGuard` (the `/admin/*` routes and
+`POST /organizations`) accepts them; `JwtAuthGuard` and the gym guards refuse them. Gym and org tokens
+carry `aud: "app"`. Every token carries `iss` and is verified with HS256 only.
+
+---
+
 ## JWT rules
 
 - Access token lifetime: 15 minutes
 - Refresh token lifetime: 7 days
 - Refresh tokens stored as SHA-256 hash in DB, never raw
 - Refresh tokens stored in HTTP-only cookie (web) or secure storage (mobile)
-- Rotate refresh token on every use: revoke old, issue new in the same transaction
+- Rotate refresh token on every use: revoke old (conditionally), issue new in the same transaction
+- A rotated token presented again after 30 seconds revokes all of that user's refresh tokens (reuse detection)
+- Refresh re-checks the user, staff and membership state; suspended or removed members and deactivated
+  staff get no new token, and those changes also revoke the person's refresh tokens for that gym
 - Re-issue JWT after any role or permission change
 
 ---

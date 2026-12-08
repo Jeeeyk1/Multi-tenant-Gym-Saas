@@ -1,123 +1,189 @@
-import { RefreshTokenUseCase } from './refresh-token.use-case';
+import { Logger } from '@nestjs/common';
+import { RefreshTokenUseCase, REFRESH_REUSE_GRACE_MS } from './refresh-token.use-case';
 import { TokenInvalidError } from '../../domain/errors/token-invalid.error';
-import type { JwtService } from '@nestjs/jwt';
+import type { AccessTokenService } from '../../../../common/auth/access-token.service';
 import type { ConfigService } from '@nestjs/config';
 import type { IdentityRepository } from '../../infrastructure/persistence/identity.repository';
 
 const mockRepo = {
   hashToken: jest.fn().mockReturnValue('hashed'),
   findRefreshToken: jest.fn(),
+  isUserActive: jest.fn(),
   findOrgMember: jest.fn(),
   findGymStaffWithPermissions: jest.fn(),
   findGymMember: jest.fn(),
-  findGymRoleOverrides: jest.fn().mockResolvedValue([]),
-  findGymCode: jest.fn().mockResolvedValue('FITMNL'),
-  revokeRefreshTokenById: jest.fn().mockResolvedValue(undefined),
-  generateRefreshTokenPair: jest.fn().mockReturnValue({ raw: 'new-raw', hash: 'new-hash' }),
-  saveRefreshToken: jest.fn().mockResolvedValue(undefined),
-} as unknown as IdentityRepository;
+  findGymRoleOverrides: jest.fn(),
+  findGymCode: jest.fn(),
+  revokeRefreshTokenById: jest.fn(),
+  revokeAllRefreshTokens: jest.fn(),
+  rotateRefreshToken: jest.fn(),
+  generateRefreshTokenPair: jest.fn(),
+};
 
-const mockJwt = { sign: jest.fn().mockReturnValue('new-access') } as unknown as JwtService;
+const mockJwt = { signUser: jest.fn() };
 const mockConfig = { getOrThrow: jest.fn().mockReturnValue('7d') } as unknown as ConfigService;
+
+const FUTURE = new Date(Date.now() + 86_400_000);
+const stored = (over: Record<string, unknown> = {}) => ({
+  id: 'rt-1',
+  userId: 'user-1',
+  deviceInfo: { type: 'gym', gymId: 'gym-1' },
+  isRevoked: false,
+  replacedAt: null,
+  expiresAt: FUTURE,
+  ...over,
+});
+const staffRecord = {
+  id: 'staff-1',
+  roles: [{ role: { name: 'STAFF', rolePermissions: [{ permission: { key: 'members.view' } }] } }],
+};
 
 describe('RefreshTokenUseCase', () => {
   let useCase: RefreshTokenUseCase;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new RefreshTokenUseCase(mockRepo, mockJwt, mockConfig);
-  });
-
-  it('throws TokenInvalidError when token is not found', async () => {
-    (mockRepo.findRefreshToken as jest.Mock).mockResolvedValue(null);
-
-    await expect(useCase.execute('bad-token')).rejects.toThrow(TokenInvalidError);
-  });
-
-  it('rotates org refresh token and returns new tokens', async () => {
-    (mockRepo.findRefreshToken as jest.Mock).mockResolvedValue({
-      id: 'rt-1',
-      userId: 'user-1',
-      deviceInfo: { type: 'org', organizationId: 'org-1' },
-    });
-    (mockRepo.findOrgMember as jest.Mock).mockResolvedValue({ role: 'OWNER' });
-
-    const result = await useCase.execute('valid-raw-token');
-
-    expect(mockRepo.revokeRefreshTokenById).toHaveBeenCalledWith('rt-1');
-    expect(result.accessToken).toBe('new-access');
-    expect(result.refreshToken).toBe('new-raw');
-  });
-
-  it('rotates gym (staff) refresh token and returns new tokens', async () => {
-    (mockRepo.findRefreshToken as jest.Mock).mockResolvedValue({
-      id: 'rt-2',
-      userId: 'user-2',
-      deviceInfo: { type: 'gym', gymId: 'gym-1' },
-    });
-    (mockRepo.findGymStaffWithPermissions as jest.Mock).mockResolvedValue({
-      id: 'staff-1',
-      roles: [
-        {
-          role: {
-            name: 'MANAGER',
-            rolePermissions: [{ permission: { key: 'members.view' } }],
-          },
-        },
-      ],
-    });
-
-    const result = await useCase.execute('valid-gym-token');
-
-    expect(mockRepo.revokeRefreshTokenById).toHaveBeenCalledWith('rt-2');
-    expect(mockJwt.sign).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'gym', gymId: 'gym-1', gymCode: 'FITMNL', roles: ['MANAGER'] }),
-    );
-    expect(result.refreshToken).toBe('new-raw');
-  });
-
-  it('issues member JWT when user is not staff at that gym', async () => {
-    (mockRepo.findRefreshToken as jest.Mock).mockResolvedValue({
-      id: 'rt-3',
-      userId: 'user-3',
-      deviceInfo: { type: 'gym', gymId: 'gym-1' },
-    });
-    (mockRepo.findGymStaffWithPermissions as jest.Mock).mockResolvedValue(null);
-    (mockRepo.findGymMember as jest.Mock).mockResolvedValue({ id: 'member-3' });
-
-    await useCase.execute('member-token');
-
-    expect(mockJwt.sign).toHaveBeenCalledWith(
-      expect.objectContaining({
-        roles: ['MEMBER'],
-        permissions: ['checkins.self', 'announcements.view'],
-      }),
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    mockRepo.isUserActive.mockResolvedValue(true);
+    mockRepo.findGymStaffWithPermissions.mockResolvedValue(null);
+    mockRepo.findGymMember.mockResolvedValue(null);
+    mockRepo.findGymRoleOverrides.mockResolvedValue([]);
+    mockRepo.findGymCode.mockResolvedValue('FITMNL');
+    mockRepo.rotateRefreshToken.mockResolvedValue(true);
+    mockRepo.revokeAllRefreshTokens.mockResolvedValue(3);
+    mockRepo.generateRefreshTokenPair.mockReturnValue({ raw: 'new-raw', hash: 'new-hash' });
+    mockJwt.signUser.mockReturnValue('new-access');
+    useCase = new RefreshTokenUseCase(
+      mockRepo as unknown as IdentityRepository,
+      mockJwt as unknown as AccessTokenService,
+      mockConfig,
     );
   });
 
-  it('throws TokenInvalidError when org member record no longer exists', async () => {
-    (mockRepo.findRefreshToken as jest.Mock).mockResolvedValue({
-      id: 'rt-4',
-      userId: 'user-4',
-      deviceInfo: { type: 'org', organizationId: 'org-1' },
-    });
-    (mockRepo.findOrgMember as jest.Mock).mockResolvedValue(null);
+  describe('rotation', () => {
+    it('rotates an org token atomically and returns the new pair', async () => {
+      mockRepo.findRefreshToken.mockResolvedValue(stored({ deviceInfo: { type: 'org', organizationId: 'org-1' } }));
+      mockRepo.findOrgMember.mockResolvedValue({ role: 'OWNER' });
 
-    await expect(useCase.execute('stale-token')).rejects.toThrow(TokenInvalidError);
+      await expect(useCase.execute('raw')).resolves.toEqual({ accessToken: 'new-access', refreshToken: 'new-raw' });
+      expect(mockRepo.rotateRefreshToken).toHaveBeenCalledWith('rt-1', {
+        userId: 'user-1',
+        tokenHash: 'new-hash',
+        expiresAt: expect.any(Date),
+        context: { type: 'org', organizationId: 'org-1' },
+      });
+      expect(mockJwt.signUser).toHaveBeenCalledWith({ sub: 'user-1', type: 'org', organizationId: 'org-1', orgRole: 'OWNER' });
+    });
+
+    it('rotates a staff token with current permissions', async () => {
+      mockRepo.findRefreshToken.mockResolvedValue(stored());
+      mockRepo.findGymStaffWithPermissions.mockResolvedValue(staffRecord);
+
+      await useCase.execute('raw');
+
+      expect(mockJwt.signUser).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'gym', gymId: 'gym-1', gymCode: 'FITMNL', roles: ['STAFF'], permissions: ['members.view'] }),
+      );
+    });
+
+    it('refuses when the same token was rotated by a concurrent request (lost the conditional update)', async () => {
+      mockRepo.findRefreshToken.mockResolvedValue(stored());
+      mockRepo.findGymMember.mockResolvedValue({ id: 'm-1', status: 'ACTIVE' });
+      mockRepo.rotateRefreshToken.mockResolvedValue(false);
+
+      await expect(useCase.execute('raw')).rejects.toThrow(TokenInvalidError);
+      expect(mockJwt.signUser).not.toHaveBeenCalled();
+      expect(mockRepo.revokeAllRefreshTokens).not.toHaveBeenCalled();
+    });
+
+    it('refuses an unknown or expired token', async () => {
+      mockRepo.findRefreshToken.mockResolvedValue(null);
+      await expect(useCase.execute('raw')).rejects.toThrow(TokenInvalidError);
+      mockRepo.findRefreshToken.mockResolvedValue(stored({ expiresAt: new Date(Date.now() - 1000) }));
+      await expect(useCase.execute('raw')).rejects.toThrow(TokenInvalidError);
+      expect(mockRepo.rotateRefreshToken).not.toHaveBeenCalled();
+    });
   });
 
-  it('throws TokenInvalidError when the user is neither active staff nor a member of the gym', async () => {
-    (mockRepo.findRefreshToken as jest.Mock).mockResolvedValue({
-      id: 'rt-5',
-      userId: 'user-5',
-      deviceInfo: { type: 'gym', gymId: 'gym-1' },
-    });
-    (mockRepo.findGymStaffWithPermissions as jest.Mock).mockResolvedValue(null);
-    (mockRepo.findGymMember as jest.Mock).mockResolvedValue(null);
+  describe('reuse detection', () => {
+    it("revokes all the user's refresh tokens when a rotated token comes back after the grace window", async () => {
+      mockRepo.findRefreshToken.mockResolvedValue(
+        stored({ isRevoked: true, replacedAt: new Date(Date.now() - REFRESH_REUSE_GRACE_MS - 1000) }),
+      );
 
-    await expect(useCase.execute('stale-token')).rejects.toBeInstanceOf(TokenInvalidError);
-    expect(mockRepo.findGymMember).toHaveBeenCalledWith('user-5', 'gym-1');
-    expect(mockJwt.sign).not.toHaveBeenCalled();
-    expect(mockRepo.saveRefreshToken).not.toHaveBeenCalled();
+      await expect(useCase.execute('raw')).rejects.toThrow(TokenInvalidError);
+      expect(mockRepo.revokeAllRefreshTokens).toHaveBeenCalledWith('user-1');
+      expect(Logger.prototype.warn).toHaveBeenCalledWith(expect.stringContaining('user=user-1'));
+      expect(mockRepo.rotateRefreshToken).not.toHaveBeenCalled();
+    });
+
+    it('refuses without revoking the others inside the grace window (same client refreshing twice)', async () => {
+      mockRepo.findRefreshToken.mockResolvedValue(stored({ isRevoked: true, replacedAt: new Date(Date.now() - 1000) }));
+
+      await expect(useCase.execute('raw')).rejects.toThrow(TokenInvalidError);
+      expect(mockRepo.revokeAllRefreshTokens).not.toHaveBeenCalled();
+    });
+
+    it('simply refuses a token revoked by sign-out or deactivation (never rotated)', async () => {
+      mockRepo.findRefreshToken.mockResolvedValue(stored({ isRevoked: true, replacedAt: null }));
+
+      await expect(useCase.execute('raw')).rejects.toThrow(TokenInvalidError);
+      expect(mockRepo.revokeAllRefreshTokens).not.toHaveBeenCalled();
+    });
+
+    it('does not treat an expired rotated token as reuse', async () => {
+      mockRepo.findRefreshToken.mockResolvedValue(
+        stored({ isRevoked: true, replacedAt: new Date(Date.now() - 86_400_000), expiresAt: new Date(Date.now() - 1000) }),
+      );
+      await expect(useCase.execute('raw')).rejects.toThrow(TokenInvalidError);
+      expect(mockRepo.revokeAllRefreshTokens).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('current state', () => {
+    beforeEach(() => mockRepo.findRefreshToken.mockResolvedValue(stored()));
+
+    const expectRefused = async () => {
+      await expect(useCase.execute('raw')).rejects.toThrow(TokenInvalidError);
+      expect(mockRepo.revokeRefreshTokenById).toHaveBeenCalledWith('rt-1');
+      expect(mockRepo.rotateRefreshToken).not.toHaveBeenCalled();
+      expect(mockJwt.signUser).not.toHaveBeenCalled();
+    };
+
+    it('refuses a deactivated user', async () => {
+      mockRepo.isUserActive.mockResolvedValue(false);
+      mockRepo.findGymStaffWithPermissions.mockResolvedValue(staffRecord);
+      await expectRefused();
+    });
+
+    it('refuses deactivated staff who are not members (inactive staff rows are not returned)', async () => {
+      await expectRefused();
+    });
+
+    it.each(['SUSPENDED', 'DELETED'])('refuses a %s member who is not staff', async (status) => {
+      mockRepo.findGymMember.mockResolvedValue({ id: 'm-1', status });
+      await expectRefused();
+    });
+
+    it('issues a member token for an active or expired membership', async () => {
+      mockRepo.findGymMember.mockResolvedValue({ id: 'm-1', status: 'EXPIRED' });
+      await useCase.execute('raw');
+      expect(mockJwt.signUser).toHaveBeenCalledWith(
+        expect.objectContaining({ roles: ['MEMBER'], permissions: ['checkins.self', 'announcements.view'] }),
+      );
+    });
+
+    it('gives active staff whose membership is suspended a staff token without the member role', async () => {
+      mockRepo.findGymStaffWithPermissions.mockResolvedValue(staffRecord);
+      mockRepo.findGymMember.mockResolvedValue({ id: 'm-1', status: 'SUSPENDED' });
+      await useCase.execute('raw');
+      expect(mockJwt.signUser).toHaveBeenCalledWith(expect.objectContaining({ roles: ['STAFF'] }));
+    });
+
+    it('refuses an org owner no longer in the organization', async () => {
+      mockRepo.findRefreshToken.mockResolvedValue(stored({ deviceInfo: { type: 'org', organizationId: 'org-1' } }));
+      mockRepo.findOrgMember.mockResolvedValue(null);
+      await expectRefused();
+    });
   });
 });

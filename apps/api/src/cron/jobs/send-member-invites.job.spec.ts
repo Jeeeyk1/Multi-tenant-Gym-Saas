@@ -45,6 +45,15 @@ describe('SendMemberInvitesJob', () => {
     expect(members.markInviteSent).toHaveBeenCalledWith('b');
   });
 
+  it('skips a row whose link was already cleared', async () => {
+    members.listPendingInvites.mockResolvedValue([invite('a', { token: null })] as never);
+
+    await job.run();
+
+    expect(email.sendMemberInvite).not.toHaveBeenCalled();
+    expect(members.markInviteSent).not.toHaveBeenCalled();
+  });
+
   it('marks an invite failed (for retry) when the email send throws', async () => {
     members.listPendingInvites.mockResolvedValue([invite('a')] as never);
     email.sendMemberInvite.mockRejectedValueOnce(new Error('rate limited'));

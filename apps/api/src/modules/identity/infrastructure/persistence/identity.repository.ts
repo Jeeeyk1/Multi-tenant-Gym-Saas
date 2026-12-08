@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
 import type { RoleOverride } from '../../../../common/auth/role-settings';
 import { UserTokenType } from '../../../../common/enums';
+import { hashToken, issueOneTimeToken, issueToken } from '../../../../common/auth/token-hash';
 
 export interface RefreshTokenContext {
   type: 'org' | 'gym';
@@ -97,11 +97,21 @@ export class IdentityRepository {
     return rows.map((r) => ({ roleName: r.role.name, permissionKey: r.permission.key, isGranted: r.isGranted }));
   }
 
+  /** The user's membership at this gym, any status; callers decide which statuses give access. */
   findGymMember(userId: string, gymId: string) {
     return this.prisma.gymMember.findFirst({
       where: { userId, gymId },
-      select: { id: true },
+      select: { id: true, status: true },
     });
+  }
+
+  /** False for a deactivated, deleted or unknown user. */
+  async isUserActive(userId: string): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { isActive: true, deletedAt: true },
+    });
+    return Boolean(user?.isActive && !user.deletedAt);
   }
 
   /**
@@ -109,13 +119,11 @@ export class IdentityRepository {
    * Returns both the raw token (sent to client) and the hash (stored in DB).
    */
   generateRefreshTokenPair(): { raw: string; hash: string } {
-    const raw = randomBytes(48).toString('hex');
-    const hash = createHash('sha256').update(raw).digest('hex');
-    return { raw, hash };
+    return issueToken(48);
   }
 
   hashToken(raw: string): string {
-    return createHash('sha256').update(raw).digest('hex');
+    return hashToken(raw);
   }
 
   async saveRefreshToken(
@@ -134,19 +142,64 @@ export class IdentityRepository {
     });
   }
 
+  /** Any state (revoked and expired included), so the caller can tell a reused token apart. */
   findRefreshToken(tokenHash: string) {
-    return this.prisma.refreshToken.findFirst({
-      where: {
-        tokenHash,
-        isRevoked: false,
-        expiresAt: { gt: new Date() },
-      },
+    return this.prisma.refreshToken.findUnique({
+      where: { tokenHash },
       select: {
         id: true,
         userId: true,
         deviceInfo: true,
+        isRevoked: true,
+        replacedAt: true,
+        expiresAt: true,
       },
     });
+  }
+
+  /**
+   * Revokes the presented token and stores its replacement in one transaction. The revoke is
+   * conditional, so of two requests presenting the same token only one gets a new one.
+   * False when the token was already revoked (nothing is created).
+   */
+  async rotateRefreshToken(
+    oldTokenId: string,
+    next: { userId: string; tokenHash: string; expiresAt: Date; context: RefreshTokenContext },
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.refreshToken.updateMany({
+        where: { id: oldTokenId, isRevoked: false },
+        data: { isRevoked: true, replacedAt: new Date() },
+      });
+      if (count !== 1) return false;
+      await tx.refreshToken.create({
+        data: {
+          userId: next.userId,
+          tokenHash: next.tokenHash,
+          expiresAt: next.expiresAt,
+          deviceInfo: next.context as object,
+        },
+      });
+      return true;
+    });
+  }
+
+  /** Every active refresh token of the user, on every device and gym. Returns how many. */
+  async revokeAllRefreshTokens(userId: string): Promise<number> {
+    const { count } = await this.prisma.refreshToken.updateMany({
+      where: { userId, isRevoked: false },
+      data: { isRevoked: true },
+    });
+    return count;
+  }
+
+  /** The user's active refresh tokens for one gym (gym sign-ins carry the gym id). Returns how many. */
+  async revokeGymRefreshTokens(userId: string, gymId: string): Promise<number> {
+    const { count } = await this.prisma.refreshToken.updateMany({
+      where: { userId, isRevoked: false, deviceInfo: { path: ['gymId'], equals: gymId } },
+      data: { isRevoked: true },
+    });
+    return count;
   }
 
   async revokeRefreshToken(tokenHash: string): Promise<void> {
@@ -163,10 +216,11 @@ export class IdentityRepository {
     });
   }
 
+  /** `token` is the raw value from the link; only its hash is stored. */
   findInviteToken(token: string) {
     return this.prisma.userToken.findFirst({
       where: {
-        token,
+        tokenHash: hashToken(token),
         type: { in: [UserTokenType.INVITE, UserTokenType.MEMBER_INVITE] },
         isUsed: false,
         expiresAt: { gt: new Date() },
@@ -223,10 +277,11 @@ export class IdentityRepository {
     });
   }
 
+  /** `token` is the raw value from the link; only its hash is stored. */
   findResetToken(token: string) {
     return this.prisma.userToken.findFirst({
       where: {
-        token,
+        tokenHash: hashToken(token),
         type: UserTokenType.PASSWORD_RESET,
         isUsed: false,
         expiresAt: { gt: new Date() },
@@ -235,9 +290,9 @@ export class IdentityRepository {
     });
   }
 
+  /** Returns the raw token for the email; the database keeps only its hash. */
   async createPasswordResetToken(userId: string): Promise<string> {
-    const { randomBytes } = await import('crypto');
-    const token = randomBytes(32).toString('hex');
+    const token = issueOneTimeToken();
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
 
     await this.prisma.$transaction([
@@ -246,11 +301,11 @@ export class IdentityRepository {
         data: { isUsed: true },
       }),
       this.prisma.userToken.create({
-        data: { userId, token, type: UserTokenType.PASSWORD_RESET, expiresAt },
+        data: { userId, tokenHash: token.hash, type: UserTokenType.PASSWORD_RESET, expiresAt },
       }),
     ]);
 
-    return token;
+    return token.raw;
   }
 
   async resetPassword(userId: string, passwordHash: string, tokenId: string): Promise<void> {
@@ -301,7 +356,71 @@ export class IdentityRepository {
   findSystemAdminByEmail(email: string) {
     return this.prisma.systemAdmin.findUnique({
       where: { email: email.toLowerCase() },
-      select: { id: true, email: true, passwordHash: true },
+      select: { id: true, email: true, passwordHash: true, mfaEnabledAt: true },
     });
+  }
+
+  findSystemAdminForMfa(adminId: string) {
+    return this.prisma.systemAdmin.findUnique({
+      where: { id: adminId },
+      select: { id: true, email: true, mfaSecretEncrypted: true, mfaEnabledAt: true, mfaLastUsedStep: true },
+    });
+  }
+
+  /** Stores a new pending secret. False when the admin already finished enrolling. */
+  async saveAdminPendingMfaSecret(adminId: string, secretEncrypted: string): Promise<boolean> {
+    const { count } = await this.prisma.systemAdmin.updateMany({
+      where: { id: adminId, mfaEnabledAt: null },
+      data: { mfaSecretEncrypted: secretEncrypted, mfaLastUsedStep: null },
+    });
+    return count === 1;
+  }
+
+  /**
+   * Finishes enrolment: marks MFA enabled, records the code's time step and replaces the backup
+   * codes, in one transaction. False when another request enabled it first.
+   */
+  async enableAdminMfa(adminId: string, step: number, backupCodeHashes: string[]): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.systemAdmin.updateMany({
+        where: { id: adminId, mfaEnabledAt: null, mfaSecretEncrypted: { not: null } },
+        data: { mfaEnabledAt: new Date(), mfaLastUsedStep: step },
+      });
+      if (count !== 1) return false;
+      await tx.systemAdminBackupCode.deleteMany({ where: { systemAdminId: adminId } });
+      await tx.systemAdminBackupCode.createMany({
+        data: backupCodeHashes.map((codeHash) => ({ systemAdminId: adminId, codeHash })),
+      });
+      return true;
+    });
+  }
+
+  /**
+   * Records an accepted code's time step. Conditional, so two requests with the same code
+   * (or an older one) can't both succeed, across workers. False when the step was already used.
+   */
+  async recordAdminMfaStep(adminId: string, step: number): Promise<boolean> {
+    const { count } = await this.prisma.systemAdmin.updateMany({
+      where: {
+        id: adminId,
+        mfaEnabledAt: { not: null },
+        OR: [{ mfaLastUsedStep: null }, { mfaLastUsedStep: { lt: step } }],
+      },
+      data: { mfaLastUsedStep: step },
+    });
+    return count === 1;
+  }
+
+  /** Marks a backup code used. False when it doesn't exist or was already used. */
+  async useAdminBackupCode(adminId: string, codeHash: string): Promise<boolean> {
+    const { count } = await this.prisma.systemAdminBackupCode.updateMany({
+      where: { systemAdminId: adminId, codeHash, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+    return count === 1;
+  }
+
+  countUnusedAdminBackupCodes(adminId: string): Promise<number> {
+    return this.prisma.systemAdminBackupCode.count({ where: { systemAdminId: adminId, usedAt: null } });
   }
 }

@@ -17,25 +17,41 @@ and roles in `docs/01-architecture/auth-and-rbac.md`.
 |---|---|---|---|---|
 | `gym` (member, staff, trainer, owner) | `POST /auth/gym/login` | gym API | 15 min | 7 days, rotating |
 | `org` (organisation owner) | `POST /auth/org/login` | org API | 15 min | 7 days, rotating |
-| `system_admin` | `POST /auth/admin/login` | admin API | ≤ 1 h | none; log in again |
+| `system_admin` | `POST /auth/admin/mfa/verify` (after `/auth/admin/login`) | admin API | 1 h | none; log in again |
 
-- Admin tokens are signed with **their own secret** and carry `aud: "admin"`. A guard that accepts
-  gym or org tokens must reject an admin token, and the reverse. Admin access to gym data goes through
-  `/admin/*` routes, which are audited, not through the gym routes.
-- Every token carries `iss`, `aud`, `sub`, `type`, `iat` and `exp`, and verification checks all of them.
-  Algorithm is pinned to `HS256` on verify.
-- `JWT_SECRET` values are at least 32 bytes; config validation enforces the length.
+- Gym and org tokens are signed with `JWT_SECRET` and carry `aud: "app"`. Admin tokens are signed with
+  **their own secret** (`JWT_ADMIN_SECRET`) and carry `aud: "admin"`. A guard that accepts gym or org
+  tokens rejects an admin token, and the reverse. Admin access to gym data goes through `/admin/*`
+  routes, which are audited, not through the gym routes.
+- Every token carries `iss` (`JWT_ISSUER`, default `gym-saas-api`), `aud`, `sub`, `type`, `iat` and `exp`,
+  and verification checks all of them. Algorithm is pinned to `HS256` on verify.
+- All signing and verifying goes through `AccessTokenService` (`common/auth/access-token.service.ts`):
+  `verifyUser` (JwtAuthGuard, GymAccessGuard, SubscriptionStatusGuard, chat socket connect),
+  `verifyAdmin` (SystemAdminGuard), `verifyAdminMfa` (the admin MFA routes). No code calls
+  `JwtService.verify` directly.
+- `JWT_SECRET` and `JWT_ADMIN_SECRET` are at least 32 characters and must differ; config validation
+  enforces both. Changing either, or `JWT_ISSUER`, signs everyone out.
 
 ### Refresh tokens
 
 - Opaque random values (`randomBytes(48)`), stored as a SHA-256 hash, never in plain text.
-- **Rotation with reuse detection:** each refresh revokes the presented token and issues a new one in the
-  same transaction. Presenting an already-revoked token revokes the whole family for that user and
-  device, because it means the token was copied.
-- Refresh re-reads the user's current state. Deactivated staff, suspended members and gyms whose
-  subscription is cancelled get no new access token.
-- Deactivating, suspending or removing a user revokes all their refresh tokens immediately and
-  disconnects their open sockets.
+- **Rotation with reuse detection:** each refresh revokes the presented token (a conditional update, so
+  only one of two simultaneous requests wins) and stores the new one in the same transaction; the old
+  row gets `replaced_at`. Presenting a rotated token again more than 30 seconds later means it was
+  copied: every active refresh token of that user is revoked (the family is the user), a warning with
+  the user id is logged, and the answer is the usual `401 TOKEN_INVALID`. Within 30 seconds it is
+  treated as the same client refreshing twice and only refused. Tokens revoked by sign-out, a password
+  reset or a deactivation are simply refused.
+- Refresh re-reads the user's current state: an inactive or deleted user, deactivated staff, and a
+  suspended, deleted or removed membership get no new access token (staff whose own membership is
+  suspended still get a staff token, without the member role). A gym whose subscription is locked
+  gets 402 on its routes from `SubscriptionStatusGuard`.
+- Deactivating staff, removing a staff member's last role, suspending or removing a member, and a
+  member deleting their account revoke that person's refresh tokens for that gym
+  (`SessionRevocationService`) and disconnect their chat sockets for that gym on every instance. The
+  access token they hold lasts at most 15 more minutes.
+- Gym sign-in with the right password but only a suspended membership answers
+  `403 MEMBERSHIP_SUSPENDED`; a wrong password never reveals the suspension.
 
 ### Passwords
 
@@ -47,7 +63,13 @@ and roles in `docs/01-architecture/auth-and-rbac.md`.
   (org, gym, admin); a successful login clears the count. While locked, every attempt gets
   **429 "Too many attempts, try again later."**, even with the right password, and an email with
   no account is treated the same way (`LoginLockoutService`).
-- **MFA (TOTP)** is required for system admins and offered to gym owners.
+- **MFA (TOTP)** is required for system admins (offering it to gym owners is a later step). The admin
+  password step returns a 5-minute `mfaToken` (`aud: "admin-mfa"`, admin secret), never an admin token;
+  the admin token comes from `/auth/admin/mfa/verify` (or `/enable` on first sign-in). Secrets are
+  AES-256-GCM encrypted with `MFA_ENCRYPTION_KEY`; a code is accepted once (last used time step is
+  stored); 10 single-use backup codes are stored as SHA-256. Wrong codes count toward the per-account
+  lockout, and a correct password alone doesn't reset that count. Recovery when an admin loses both:
+  `pnpm db:reset-admin-mfa <email>` (deploy guide).
 
 ### One-time tokens (invite, activation, password reset)
 
@@ -66,7 +88,8 @@ and roles in `docs/01-architecture/auth-and-rbac.md`.
 - `GymAccessGuard` protects routes with a `:gymId` param. Gym-scoped routes must live under
   `/gyms/:gymId/...` with exactly that param name, or the guard does not run.
 - Permission checks use `assertPermission` / `assertGymAccess` from `common/auth/authorization.ts`.
-  A non-gym token never passes a gym permission check implicitly.
+  A non-gym token never passes a gym permission check implicitly: org tokens pass (GymAccessGuard has
+  scoped them to their own gyms), and any other token type fails closed.
 
 ### Tenancy
 
@@ -86,7 +109,7 @@ Public routes are the attack surface. Each one is rate limited and returns the m
 | Route | Why public | Limit |
 |---|---|---|
 | `GET /health` | Uptime checks | Returns status only, no versions |
-| `POST /auth/*/login`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/activate`, `/auth/refresh` | Sign-in flows | Auth throttle + per-account lockout |
+| `POST /auth/*/login`, `/auth/admin/mfa/{setup,enable,verify}`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/activate`, `/auth/refresh` | Sign-in flows | Auth throttle + per-account lockout |
 | `POST /auth/resolve-code`, `GET /gyms/:code` | Branded login page | Per-IP limit; name, colours and logo only |
 | `GET /public/plans`, `POST /public/chat`, `POST /public/signup-requests` | Landing site | Per-IP limits, length caps |
 

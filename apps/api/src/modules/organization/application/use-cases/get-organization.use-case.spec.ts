@@ -28,8 +28,8 @@ describe('GetOrganizationUseCase', () => {
     await expect(useCase.execute('fitlife', orgCaller('org-1'))).resolves.toEqual(org);
   });
 
-  it('returns the organization to a system admin', async () => {
-    await expect(useCase.execute('fitlife', adminCaller)).resolves.toEqual(org);
+  it('returns 404 to any other token shape (e.g. a system admin payload)', async () => {
+    await expect(useCase.execute('fitlife', adminCaller as never)).rejects.toThrow(NotFoundError);
   });
 
   it('returns 404 to an org token of another organization', async () => {

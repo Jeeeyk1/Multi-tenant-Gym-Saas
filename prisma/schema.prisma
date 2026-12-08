@@ -83,7 +83,8 @@ model User {
 model UserToken {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId    String   @map("user_id") @db.Uuid
-  token     String   @unique
+  /// SHA-256 hex of the raw token in the emailed link. The raw value is never stored.
+  tokenHash String   @unique @map("token_hash") @db.VarChar(64)
   type      String
   isUsed    Boolean  @default(false) @map("is_used")
   expiresAt DateTime @map("expires_at") @db.Timestamptz
@@ -100,6 +101,8 @@ model RefreshToken {
   tokenHash  String    @unique @map("token_hash")
   deviceInfo Json?     @map("device_info")
   isRevoked  Boolean   @default(false) @map("is_revoked")
+  /// Set when rotated (a newer token replaced this one). Presenting it again revokes the user's tokens.
+  replacedAt DateTime? @map("replaced_at") @db.Timestamptz
   expiresAt  DateTime  @map("expires_at") @db.Timestamptz
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
@@ -657,7 +660,8 @@ model MemberInviteOutbox {
   gymId     String    @map("gym_id") @db.Uuid
   email     String
   fullName  String    @map("full_name")
-  token     String
+  /// Raw invite link, kept only until the email is sent (then cleared).
+  token     String?
   attempts  Int       @default(0)
   sentAt    DateTime? @map("sent_at") @db.Timestamptz
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
@@ -1095,12 +1099,33 @@ model WorkoutSet {
 }
 
 model SystemAdmin {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email        String   @unique
-  passwordHash String   @map("password_hash")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email              String    @unique
+  passwordHash       String    @map("password_hash")
+  /// TOTP secret, AES-256-GCM with MFA_ENCRYPTION_KEY. Pending until mfaEnabledAt is set.
+  mfaSecretEncrypted String?   @map("mfa_secret_encrypted")
+  mfaEnabledAt       DateTime? @map("mfa_enabled_at") @db.Timestamptz
+  /// 30-second step of the last accepted code (a code is accepted once).
+  mfaLastUsedStep    Int?      @map("mfa_last_used_step")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  backupCodes SystemAdminBackupCode[]
 
   @@map("system_admins")
+}
+
+/// Single-use recovery codes for an admin's authenticator sign-in. Stored as SHA-256 hex.
+model SystemAdminBackupCode {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  systemAdminId String    @map("system_admin_id") @db.Uuid
+  codeHash      String    @map("code_hash") @db.VarChar(64)
+  usedAt        DateTime? @map("used_at") @db.Timestamptz
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  systemAdmin SystemAdmin @relation(fields: [systemAdminId], references: [id], onDelete: Cascade)
+
+  @@unique([systemAdminId, codeHash])
+  @@map("system_admin_backup_codes")
 }
 
 model SaasPlan {

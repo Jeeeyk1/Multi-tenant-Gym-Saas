@@ -2,13 +2,13 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { ForbiddenError, NotFoundError, TooManyRequestsError } from '../../../../common/errors';
 import { assertGymAccess } from '../../../../common/auth/authorization';
-import { MemberStatus } from '../../../../common/enums';
+import { MemberStatus, SessionEndReason } from '../../../../common/enums';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { RateLimiterService } from '../../../../common/rate-limiter/rate-limiter.service';
 import { STORAGE_PORT, type StoragePort } from '../../../../common/adapters/storage/storage.port';
 import { MembersRepository } from '../../infrastructure/persistence/members.repository';
 import { CacheService } from '../../../../common/cache/cache.service';
-import { ChatSessionsService } from '../../../chat/application/chat-sessions.service';
+import { SessionRevocationService } from '../../../identity/application/services/session-revocation.service';
 import { leaderboardCacheKey } from '../../../leaderboard/application/leaderboard-cache';
 
 // Password attempts per person, so this can't be used to guess a password.
@@ -34,7 +34,7 @@ export class DeleteMyAccountUseCase {
     private readonly rateLimiter: RateLimiterService,
     @Inject(STORAGE_PORT) private readonly storage: StoragePort,
     private readonly cache: CacheService,
-    private readonly chatSessions: ChatSessionsService,
+    private readonly sessions: SessionRevocationService,
   ) {}
 
   async execute(gymId: string, password: string, caller: AuthenticatedUser): Promise<DeleteMyAccountResult> {
@@ -70,17 +70,10 @@ export class DeleteMyAccountUseCase {
     await Promise.all([
       ...result.photoUrls.map((url) => this.deletePhoto(url, gymId, member.memberId)),
       this.cache.del(leaderboardCacheKey(gymId)),
-      member.isStaffHere ? Promise.resolve() : this.endChatSessions(gymId, caller.sub),
+      // Staff here keep their login; their next refresh no longer includes the member role.
+      member.isStaffHere ? Promise.resolve() : this.sessions.endGymSessions(caller.sub, gymId, SessionEndReason.ACCOUNT_DELETED),
     ]);
     return { loginDeleted: anonymiseLogin };
-  }
-
-  private async endChatSessions(gymId: string, userId: string): Promise<void> {
-    try {
-      await this.chatSessions.disconnectUser(gymId, userId);
-    } catch (err) {
-      this.logger.error(`chat sessions not ended user=${userId}`, err instanceof Error ? err.stack : String(err));
-    }
   }
 
   private async deletePhoto(url: string, gymId: string, memberId: string): Promise<void> {

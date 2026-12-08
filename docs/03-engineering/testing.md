@@ -129,13 +129,21 @@ const module = await Test.createTestingModule({
 }).compile();
 ```
 
-### Mock JwtService
+### Access tokens
+
+Code signs and verifies tokens through `AccessTokenService` (`common/auth/access-token.service.ts`), never
+`JwtService` directly. In a use case spec, mock the method it calls:
 
 ```typescript
-const mockJwtService = {
-  sign: jest.fn().mockReturnValue('signed-token'),
-  verify: jest.fn(),
-} as unknown as JwtService;
+const mockTokens = {
+  signUser: jest.fn().mockReturnValue('signed-token'),
+} as unknown as AccessTokenService;
+```
+
+Guard specs build a real one, so the audience and secret checks are exercised:
+
+```typescript
+const tokens = new AccessTokenService(new JwtService({}), config); // config maps jwt.* keys
 ```
 
 ### Mock ConfigService
@@ -146,7 +154,6 @@ const mockConfigService = {
     const map: Record<string, string> = {
       'jwt.accessSecret': 'test-secret',
       'jwt.accessExpiresIn': '15m',
-      'jwt.refreshSecret': 'test-refresh-secret',
       'jwt.refreshExpiresIn': '7d',
     };
     return map[key];

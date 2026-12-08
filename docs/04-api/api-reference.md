@@ -23,6 +23,11 @@ https://<domain>/api             ← production
 |------|-----------|----------|
 | Gym JWT | `POST /auth/gym/login` | All gym-scoped operations (staff and members) |
 | Org JWT | `POST /auth/org/login` | Org-level operations (owner dashboard) |
+| Admin JWT | `POST /auth/admin/mfa/verify` or `/enable` | `/admin/*` routes only (admin console) |
+
+Gym and org tokens carry `aud: "app"`; admin tokens are signed with a separate secret and carry `aud: "admin"`.
+Every token also carries `iss`. An admin token is refused on gym and org routes (401), and a gym or org token
+is refused on `/admin/*` (401).
 
 ### Sending the token
 
@@ -144,6 +149,8 @@ Response `200`:
 
 Errors:
 - `401 INVALID_CREDENTIALS` — wrong email or password
+- `403 MEMBERSHIP_SUSPENDED` — right password, but the person's only access to this gym is a suspended membership
+  (staff whose own membership is suspended still sign in, as staff)
 
 ---
 
@@ -181,8 +188,12 @@ Response `200`:
 }
 ```
 
+Each refresh token works once. The response carries a new one; store it and drop the old one. Refresh re-checks
+access, so a deactivated staff member or a suspended or removed member gets `401`.
+
 Errors:
-- `401 INVALID_REFRESH_TOKEN`
+- `401 TOKEN_INVALID` — unknown, expired, already used or revoked. Sending a token that was already rotated, more
+  than 30 seconds after it was rotated, also signs that user out on every device.
 
 ---
 
@@ -219,6 +230,63 @@ with no gym get their organisation slug; member invites get `null` (members use 
 ```json
 { "signIn": { "type": "gym", "code": "IRONGYM" } }
 ```
+
+---
+
+#### Admin sign-in (password, then authenticator code)
+
+System admins sign in in two steps. The password step returns a short-lived `mfaToken` (5 minutes, accepted only
+by the three MFA routes below), never an admin token. Every admin must use an authenticator app (TOTP, 6 digits,
+30 seconds). All four routes are public, rate limited per IP, and count failures toward the per-account lockout:
+a correct password alone doesn't clear the count, a completed sign-in does.
+
+##### POST /auth/admin/login
+
+Request: `{ "email": "admin@example.com", "password": "…" }`
+
+Response `200`, enrolled admin: `{ "mfaRequired": true, "mfaToken": "<jwt>" }`
+Response `200`, first sign-in: `{ "mfaSetupRequired": true, "mfaToken": "<jwt>" }`
+
+Errors: `401 INVALID_CREDENTIALS`, `429` while locked.
+
+##### POST /auth/admin/mfa/setup
+
+Request: `{ "mfaToken": "<jwt>" }`
+
+Response `200`: a new secret, stored encrypted as pending until `enable` succeeds. Calling it again replaces it.
+```json
+{
+  "secret": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+  "otpauthUrl": "otpauth://totp/VerSolutions:admin%40example.com?issuer=VerSolutions&secret=…&algorithm=SHA1&digits=6&period=30",
+  "qrCodeDataUrl": "data:image/png;base64,…"
+}
+```
+
+Errors: `401 MFA_TOKEN_INVALID` (expired: sign in again), `409 MFA_ALREADY_ENABLED`.
+
+##### POST /auth/admin/mfa/enable
+
+Request: `{ "mfaToken": "<jwt>", "code": "123456" }`
+
+Response `200`: the admin token, and 10 single-use backup codes shown only this once (stored as hashes).
+```json
+{ "accessToken": "<admin jwt>", "backupCodes": ["k7mq-2xzr-p9tf", "…"] }
+```
+
+Errors: `401 MFA_CODE_INVALID`, `401 MFA_TOKEN_INVALID`, `409 MFA_SETUP_REQUIRED` (call setup first),
+`409 MFA_ALREADY_ENABLED`, `429` while locked.
+
+##### POST /auth/admin/mfa/verify
+
+Request: `{ "mfaToken": "<jwt>", "code": "123456" }` or `{ "mfaToken": "<jwt>", "backupCode": "k7mq-2xzr-p9tf" }`
+
+Response `200`: `{ "accessToken": "<admin jwt>" }` (1 hour, no refresh token).
+
+A code is accepted once: the same code, or an older one, is refused after it was used. The previous and next
+30-second codes are accepted for clock drift. A backup code works once.
+
+Errors: `401 MFA_CODE_INVALID`, `401 MFA_TOKEN_INVALID`, `409 MFA_SETUP_REQUIRED`, `422 MFA_CODE_REQUIRED`
+(send exactly one of `code` and `backupCode`), `429` while locked.
 
 ---
 

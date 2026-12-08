@@ -1,8 +1,18 @@
-import { MEMBER_ROLE, Permission } from '../../../common/enums';
+import { MEMBER_ROLE, MemberStatus, Permission } from '../../../common/enums';
 import { applyRoleOverrides, type RoleOverride } from '../../../common/auth/role-settings';
 
 // Every member can check in and read announcements; not stored per gym.
 export const MEMBER_PERMISSIONS: readonly string[] = [Permission.CHECKINS_SELF, Permission.ANNOUNCEMENTS_VIEW];
+
+/**
+ * Membership statuses that still sign in as a member. Expired members can sign in to see that
+ * they need to renew; suspended and deleted ones can't.
+ */
+const MEMBER_ACCESS_STATUSES: ReadonlySet<string> = new Set([MemberStatus.ACTIVE, MemberStatus.EXPIRED]);
+
+export function memberHasAccess(member: { status: string } | null | undefined): boolean {
+  return Boolean(member && MEMBER_ACCESS_STATUSES.has(member.status));
+}
 
 export interface StaffWithRoles {
   roles: { role: { name: string; rolePermissions: { permission: { key: string } }[] } }[];

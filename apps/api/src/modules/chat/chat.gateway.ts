@@ -9,7 +9,7 @@ import {
   WebSocketGateway,
   WebSocketServer,
 } from '@nestjs/websockets';
-import { JwtService } from '@nestjs/jwt';
+import { AccessTokenService } from '../../common/auth/access-token.service';
 import { Server, Socket } from 'socket.io';
 import { ChatRepository } from './infrastructure/persistence/chat.repository';
 import { ChatSafetyRepository } from './infrastructure/persistence/chat-safety.repository';
@@ -92,7 +92,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   private readonly logger = new Logger(ChatGateway.name);
 
   constructor(
-    private readonly jwtService: JwtService,
+    private readonly tokens: AccessTokenService,
     private readonly repo: ChatRepository,
     private readonly sendMessageUseCase: SendMessageUseCase,
     private readonly deleteMessageUseCase: DeleteMessageUseCase,
@@ -118,7 +118,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
       const token = raw?.replace(/^Bearer\s+/i, '').trim();
       if (!token) throw new Error('No token provided');
 
-      const user = await this.jwtService.verifyAsync<GymAuthUser>(token);
+      const user = this.tokens.verifyUser(token);
       if (user.type !== 'gym') throw new Error('Org tokens cannot access chat');
 
       socket.data.user = user;

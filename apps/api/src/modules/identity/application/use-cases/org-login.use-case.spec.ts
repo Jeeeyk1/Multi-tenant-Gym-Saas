@@ -1,6 +1,6 @@
 import { OrgLoginUseCase } from './org-login.use-case';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
-import type { JwtService } from '@nestjs/jwt';
+import type { AccessTokenService } from '../../../../common/auth/access-token.service';
 import type { ConfigService } from '@nestjs/config';
 import type { IdentityRepository } from '../../infrastructure/persistence/identity.repository';
 import type { LoginLockoutService } from '../services/login-lockout.service';
@@ -22,7 +22,7 @@ const mockLockout = {
   run: jest.fn((_type: LoginType, _email: string, attempt: () => Promise<unknown>) => attempt()),
 } as unknown as LoginLockoutService;
 
-const mockJwt = { sign: jest.fn().mockReturnValue('access-token') } as unknown as JwtService;
+const mockJwt = { signUser: jest.fn().mockReturnValue('access-token') } as unknown as AccessTokenService;
 
 const mockConfig = {
   getOrThrow: jest.fn().mockReturnValue('7d'),

@@ -10,6 +10,7 @@ import {
   FIRST_INVOICE_DUE_DAYS,
 } from '../../../billing/domain/billing.constants';
 import { inviteExpiresAt } from '../../../../common/auth/invite-expiry';
+import { issueOneTimeToken } from '../../../../common/auth/token-hash';
 
 function timeStringToDate(time: string): Date {
   const [h, m, s] = time.split(':').map(Number);
@@ -167,7 +168,7 @@ export class AdminRepository {
   }
 
   async resendInviteForGymOwner(userId: string): Promise<string> {
-    const token = randomBytes(32).toString('hex');
+    const token = issueOneTimeToken();
     const expiresAt = inviteExpiresAt();
 
     await this.prisma.$transaction([
@@ -176,11 +177,11 @@ export class AdminRepository {
         data: { isUsed: true },
       }),
       this.prisma.userToken.create({
-        data: { userId, token, type: UserTokenType.INVITE, expiresAt },
+        data: { userId, tokenHash: token.hash, type: UserTokenType.INVITE, expiresAt },
       }),
     ]);
 
-    return token;
+    return token.raw;
   }
 
   updateGymStatus(gymId: string, status: string) {
@@ -226,7 +227,7 @@ export class AdminRepository {
   }
 
   async createGymClient(input: CreateGymClientInput): Promise<{ inviteToken: string; gymId: string; orgId: string }> {
-    const inviteToken = randomBytes(32).toString('hex');
+    const inviteToken = issueOneTimeToken();
     const checkinQrToken = randomBytes(24).toString('hex');
 
     const result = await this.prisma.$transaction(async (tx) => {
@@ -288,7 +289,7 @@ export class AdminRepository {
 
       const expiresAt = inviteExpiresAt();
       await tx.userToken.create({
-        data: { userId: user.id, token: inviteToken, type: UserTokenType.INVITE, expiresAt },
+        data: { userId: user.id, tokenHash: inviteToken.hash, type: UserTokenType.INVITE, expiresAt },
       });
 
       const now = new Date();
@@ -308,7 +309,7 @@ export class AdminRepository {
           },
         });
 
-        return { inviteToken, gymId: gym.id, orgId: org.id };
+        return { inviteToken: inviteToken.raw, gymId: gym.id, orgId: org.id };
       }
 
       // Pay-first: subscription starts PENDING_PAYMENT — the gym stays locked until the
@@ -345,7 +346,7 @@ export class AdminRepository {
         },
       });
 
-      return { inviteToken, gymId: gym.id, orgId: org.id };
+      return { inviteToken: inviteToken.raw, gymId: gym.id, orgId: org.id };
     });
 
     return result;

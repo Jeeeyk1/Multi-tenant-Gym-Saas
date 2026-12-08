@@ -25,6 +25,7 @@
     "db:seed": "tsx db/scripts/apply-seeds.ts",
     "db:reset": "pnpm db:migrate && pnpm db:seed",
     "db:check-drift": "tsx db/scripts/check-schema-drift.ts",
+    "db:reset-admin-mfa": "tsx db/scripts/reset-admin-mfa.ts",
     "seed:exercises": "tsx db/seeds/seed-exercises.ts",
     "seed:admin": "tsx db/seeds/seed-admin.ts",
     "dev:admin": "turbo run dev --filter=@gym-saas/admin",

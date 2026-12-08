@@ -18,6 +18,9 @@ import { ActivateAccountUseCase } from '../../application/use-cases/activate-acc
 import { AdminLoginUseCase } from '../../application/use-cases/admin-login.use-case';
 import { RequestPasswordResetUseCase } from '../../application/use-cases/request-password-reset.use-case';
 import { ResetPasswordUseCase } from '../../application/use-cases/reset-password.use-case';
+import { SetupAdminMfaUseCase } from '../../application/use-cases/setup-admin-mfa.use-case';
+import { EnableAdminMfaUseCase } from '../../application/use-cases/enable-admin-mfa.use-case';
+import { VerifyAdminMfaUseCase } from '../../application/use-cases/verify-admin-mfa.use-case';
 import { ResolveCodeDto } from '../dto/resolve-code.dto';
 import { OrgLoginDto } from '../dto/org-login.dto';
 import { GymLoginDto } from '../dto/gym-login.dto';
@@ -26,6 +29,7 @@ import { ActivateAccountDto } from '../dto/activate-account.dto';
 import { AdminLoginDto } from '../dto/admin-login.dto';
 import { RequestPasswordResetDto } from '../dto/request-password-reset.dto';
 import { ResetPasswordDto } from '../dto/reset-password.dto';
+import { AdminMfaTokenDto, EnableAdminMfaDto, VerifyAdminMfaDto } from '../dto/admin-mfa.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -39,6 +43,9 @@ export class AuthController {
     private readonly adminLogin: AdminLoginUseCase,
     private readonly requestPasswordReset: RequestPasswordResetUseCase,
     private readonly resetPassword: ResetPasswordUseCase,
+    private readonly setupAdminMfa: SetupAdminMfaUseCase,
+    private readonly enableAdminMfa: EnableAdminMfaUseCase,
+    private readonly verifyAdminMfa: VerifyAdminMfaUseCase,
   ) {}
 
   /**
@@ -109,13 +116,47 @@ export class AuthController {
 
   /**
    * POST /auth/admin/login
-   * Issues a system-admin JWT. Only valid for system_admins table entries.
+   * Password step for system admins. Returns a 5-minute mfaToken and whether the admin
+   * continues with a code (`mfaRequired`) or sets up an authenticator (`mfaSetupRequired`).
    */
   @Post('admin/login')
   @AuthThrottle()
   @HttpCode(HttpStatus.OK)
   async adminLoginEndpoint(@Body() dto: AdminLoginDto) {
     return this.adminLogin.execute(dto.email, dto.password);
+  }
+
+  /**
+   * POST /auth/admin/mfa/setup
+   * Starts authenticator enrolment: QR code, otpauth URL and the secret for manual entry.
+   */
+  @Post('admin/mfa/setup')
+  @AuthThrottle()
+  @HttpCode(HttpStatus.OK)
+  setupAdminMfaEndpoint(@Body() dto: AdminMfaTokenDto) {
+    return this.setupAdminMfa.execute(dto.mfaToken);
+  }
+
+  /**
+   * POST /auth/admin/mfa/enable
+   * Confirms the first code. Returns the admin access token and 10 backup codes (shown once).
+   */
+  @Post('admin/mfa/enable')
+  @AuthThrottle()
+  @HttpCode(HttpStatus.OK)
+  enableAdminMfaEndpoint(@Body() dto: EnableAdminMfaDto) {
+    return this.enableAdminMfa.execute(dto.mfaToken, dto.code);
+  }
+
+  /**
+   * POST /auth/admin/mfa/verify
+   * Code step for an enrolled admin: an authenticator code or a backup code. Returns the admin access token.
+   */
+  @Post('admin/mfa/verify')
+  @AuthThrottle()
+  @HttpCode(HttpStatus.OK)
+  verifyAdminMfaEndpoint(@Body() dto: VerifyAdminMfaDto) {
+    return this.verifyAdminMfa.execute(dto.mfaToken, { code: dto.code, backupCode: dto.backupCode });
   }
 
   /**

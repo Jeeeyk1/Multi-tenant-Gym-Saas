@@ -14,8 +14,17 @@ import { RateLimiterService } from '../../common/rate-limiter/rate-limiter.servi
 import { ClientIpService } from '../../common/rate-limiter/client-ip.service';
 import { AuthThrottleGuard } from './presentation/guards/auth-throttle.guard';
 import { LoginLockoutService } from './application/services/login-lockout.service';
+import { AdminMfaChallengeService } from './application/services/admin-mfa-challenge.service';
+import { SetupAdminMfaUseCase } from './application/use-cases/setup-admin-mfa.use-case';
+import { EnableAdminMfaUseCase } from './application/use-cases/enable-admin-mfa.use-case';
+import { VerifyAdminMfaUseCase } from './application/use-cases/verify-admin-mfa.use-case';
+import { MfaSecretCipher } from './infrastructure/mfa/mfa-secret-cipher';
+import { TotpAdapter } from './infrastructure/mfa/totp.adapter';
+import { SessionRevocationService } from './application/services/session-revocation.service';
+import { ChatModule } from '../chat/chat.module';
 
 @Module({
+  imports: [ChatModule],
   controllers: [AuthController],
   providers: [
     IdentityRepository,
@@ -32,6 +41,14 @@ import { LoginLockoutService } from './application/services/login-lockout.servic
     AdminLoginUseCase,
     RequestPasswordResetUseCase,
     ResetPasswordUseCase,
+    MfaSecretCipher,
+    TotpAdapter,
+    AdminMfaChallengeService,
+    SetupAdminMfaUseCase,
+    EnableAdminMfaUseCase,
+    VerifyAdminMfaUseCase,
+    SessionRevocationService,
   ],
+  exports: [SessionRevocationService],
 })
 export class IdentityModule {}

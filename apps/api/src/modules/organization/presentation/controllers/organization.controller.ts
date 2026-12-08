@@ -14,7 +14,7 @@ import { CurrentUser } from '../../../../common/decorators/current-user.decorato
 import { CreateOrganizationUseCase } from '../../application/use-cases/create-organization.use-case';
 import { GetOrganizationUseCase } from '../../application/use-cases/get-organization.use-case';
 import { CreateOrganizationDto } from '../dto/create-organization.dto';
-import type { AuthenticatedUser } from '../../../../common/types/auth.types';
+import type { AuthenticatedUser, SystemAdminAuthUser } from '../../../../common/types/auth.types';
 
 @Controller('organizations')
 export class OrganizationController {
@@ -37,11 +37,11 @@ export class OrganizationController {
 
   /**
    * GET /organizations/:slug
-   * Authenticated. Returns org details for org-level users.
+   * Org tokens for their own organization, and system admins. Anyone else gets 404.
    */
   @Get(':slug')
   @UseGuards(JwtAuthGuard)
-  getBySlug(@Param('slug') slug: string, @CurrentUser() user: AuthenticatedUser) {
+  getBySlug(@Param('slug') slug: string, @CurrentUser() user: AuthenticatedUser | SystemAdminAuthUser) {
     return this.getOrganization.execute(slug, user);
   }
 }

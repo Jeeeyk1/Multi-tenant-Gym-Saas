@@ -23,33 +23,29 @@ tags: [workouts, smoke]
     timeout: 15000
 - tapOn: "Workout name"
 - inputText: "QA Push day"
-- hideKeyboard
+- tapOn: "New workout"
 - tapOn:
     text: "Add (your first )?exercises?"
 - extendedWaitUntil:
     visible: "Search exercises"
     timeout: 15000
 - tapOn: "Search exercises"
-- inputText: "bench press"
+- inputText: "barbell bench"
 - extendedWaitUntil:
-    visible: ".*Bench Press.*"
+    visible: "Barbell Bench Press - Medium Grip, .*"
     timeout: 15000
-- tapOn:
-    text: ".*Bench Press.*"
-    index: 0
+# Match the result row ("Name, muscle · equipment"); a bare name also matches the search box.
+- tapOn: "Barbell Bench Press - Medium Grip, .*"
 - tapOn: "Clear search"
 - tapOn: "Search exercises"
-- inputText: "squat"
+- inputText: "barbell squat"
 - extendedWaitUntil:
-    visible: ".*Squat.*"
+    visible: "Barbell Squat, .*"
     timeout: 15000
-- tapOn:
-    text: ".*Squat.*"
-    index: 0
-- hideKeyboard
+- tapOn: "Barbell Squat, .*"
 - tapOn: "Add 2 exercises"
-- assertVisible: ".*Bench Press.*"
-- assertVisible: ".*Squat.*"
+- assertVisible: ".*Barbell Bench Press - Medium Grip.*"
+- assertVisible: ".*Barbell Squat.*"
 - takeScreenshot: workouts-01-builder
 - tapOn: "Save workout"
 - runFlow: ../subflows/open-train.yaml

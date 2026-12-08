@@ -1,0 +1,8 @@
+# A "New ... badge" sheet appears when a run earns a badge (e.g. the 5th session). Close it.
+appId: com.gymSaas.mobile
+---
+- runFlow:
+    when:
+      visible: "New .*badge"
+    commands:
+      - tapOn: "Later"

@@ -57,6 +57,20 @@ and is not stored in the repository.
 
 New area agents copy `qa-workouts.md` and change the area, the flows folder and the exploration list.
 
+## Simulator gotchas
+
+- A debug build keeps Metro's address in app storage, and `clearState` wipes it. Every `launchApp` passes
+  `RCT_jsLocation: localhost:9005`.
+- Maestro matches text without regard to case, and it also matches what's typed in text fields. Match result rows by
+  their full label (for example `"Barbell Squat, .*"`), not by a bare name that's also in the search box.
+- `hideKeyboard` is unreliable on iOS. Tap plain text instead. `back` is Android-only.
+- On a fresh install, iOS asks to save the password and for Health access, and a run can earn a badge. The
+  subflows in `subflows/dismiss-*.yaml` handle these.
+- After a native dependency changes (for example expo-video), rebuild the app with
+  `npx expo run:ios --no-bundler --device <udid>`. An old build fails with "Cannot find native module".
+- To read JS console output without DevTools, connect to Metro's inspector (`/json/list` on port 9005) and listen
+  for `Runtime.consoleAPICalled`.
+
 ## What the simulator can't test
 
 Haptics, lock-screen notifications (the rest timer alert), HealthKit, the camera, real-device performance, and media

@@ -23,6 +23,8 @@ tags: [workouts]
 - assertNotVisible: "Workout not found"
 - takeScreenshot: workouts-03-session-detail
 # Maestro's back is Android-only; relaunching (state kept) returns to the tabs.
-- launchApp
+- launchApp:
+    arguments:
+      RCT_jsLocation: localhost:9005
 - runFlow: ../subflows/delete-qa-routines.yaml
 - assertNotVisible: "QA Push day.*"

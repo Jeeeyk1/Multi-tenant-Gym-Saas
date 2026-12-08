@@ -57,8 +57,11 @@ Members have two ways to plan workouts:
 **Progressive overload**
 - Each exercise is compared to the last time the member did it.
 - It counts as progressive overload if the total volume (reps × weight) or the heaviest weight goes up.
-- When the member finishes an exercise and beats their last session, a full-screen celebration appears. Example:
-  *"Great job! You beat your last Lateral Raises workout. Keep going!"*
+- As soon as a ticked set puts an exercise ahead of the member's last session, a celebration appears over the
+  workout, once per exercise per workout. Example: *"Great job! You beat your last Lateral Raises workout. Keep
+  going!"*, with the gain (for example "New best: 62.5 kg"). It closes on a tap or after 2.5 seconds, and logging
+  and the rest timer carry on underneath. *(Decided 2026-12-01: celebrating at the moment of the win, rather than
+  when the exercise ends, works offline mid-workout.)*
 - The first time a member does an exercise, that workout becomes their baseline.
 
 **Deload weeks**

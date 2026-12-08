@@ -41,6 +41,14 @@ maestro test .maestro/workouts \
 
 Screenshots and logs go to `.qa-output/`, which is gitignored.
 
+## Test records
+
+Every test session is documented in [`docs/qa/`](../qa/README.md):
+- each area has a catalogue of checks with their latest result;
+- each session has a run log of what was tested and whether it passed.
+
+QA agents write both as part of their run.
+
 ## QA agents
 
 Each area has an agent in `.claude/agents/qa-<area>.md`. It runs that area's flows, explores edge cases, and records

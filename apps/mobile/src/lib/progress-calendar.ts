@@ -1,4 +1,5 @@
 import { NutritionDayStatus } from '../constants/enums';
+import { spokenMinutes } from './session-dates';
 import type { NutritionCalendarDay, WorkoutCalendarDay } from '../types';
 
 /** How a calendar day is drawn. Each has a label too, so colour is never the only signal. */
@@ -27,7 +28,7 @@ export function nutritionMarks(days: NutritionCalendarDay[]): Map<string, DayMar
 export function workoutMarks(days: WorkoutCalendarDay[]): Map<string, DayMark> {
   return new Map(
     days.map((d) => {
-      const sessions = `${d.sessions} ${d.sessions === 1 ? 'workout' : 'workouts'}, ${d.minutes} minutes`;
+      const sessions = `${d.sessions} ${d.sessions === 1 ? 'workout' : 'workouts'}, ${spokenMinutes(d.minutes)}`;
       return [
         d.date,
         d.improvedExercises > 0

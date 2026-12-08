@@ -10,7 +10,7 @@ import { useWorkoutSessions } from '../../../hooks/workouts';
 import { StartWorkoutSheet } from '../../../components/workout/StartWorkoutSheet';
 import { SPACING, RADIUS, FONT } from '../../../constants/theme';
 import { workoutTypeIcon, workoutTypeColor } from '../../../constants/workout-types';
-import { formatSessionDay, formatSessionTime } from '../../../lib/session-dates';
+import { formatSessionDay, formatSessionTime, spokenMinutes } from '../../../lib/session-dates';
 import { usePullToRefresh } from '../../../lib/use-pull-to-refresh';
 import { PressableScale } from '../../../components/ui';
 import type { WorkoutSession } from '../../../types';
@@ -226,7 +226,7 @@ export default function WorkoutHistoryScreen() {
                       onPress={() => router.push(`/(member)/workout-history/${session.id}`)}
                       style={[styles.sessionRow, idx > 0 && styles.sessionRowBorder]}
                       accessibilityRole="button"
-                      accessibilityLabel={`${session.workoutType}, ${formatSessionTime(session.startedAt)}, ${session.durationMinutes} minutes`}
+                      accessibilityLabel={`${session.workoutType}, ${formatSessionTime(session.startedAt)}, ${spokenMinutes(session.durationMinutes)}`}
                       accessibilityHint="Opens the session"
                     >
                       <View

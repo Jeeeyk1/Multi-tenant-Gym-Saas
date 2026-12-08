@@ -18,7 +18,7 @@ import { useDeloadWeeks, useWorkoutRoutines, useWorkoutSessions, useWorkoutSumma
 import { countDayStreak } from '../../../lib/day-streak';
 import { SPACING, RADIUS, FONT } from '../../../constants/theme';
 import { workoutTypeMeta, DEFAULT_WORKOUT_ICON, DEFAULT_WORKOUT_COLOR } from '../../../constants/workout-types';
-import { formatSessionDay, formatSessionTime } from '../../../lib/session-dates';
+import { formatSessionDay, formatSessionTime, spokenMinutes } from '../../../lib/session-dates';
 import { usePullToRefresh } from '../../../lib/use-pull-to-refresh';
 import type { WorkoutSession } from '../../../types';
 
@@ -404,7 +404,7 @@ export default function TrainScreen() {
                 onPress={() => router.push(`/(member)/workout-history/${session.id}`)}
                 style={[s.sessionRow, idx > 0 && s.sessionRowBorder]}
                 accessibilityRole="button"
-                accessibilityLabel={`${session.workoutType}, ${formatSessionDay(session.startedAt)}, ${session.durationMinutes} minutes`}
+                accessibilityLabel={`${session.workoutType}, ${formatSessionDay(session.startedAt)}, ${spokenMinutes(session.durationMinutes)}`}
                 accessibilityHint="Opens the session"
               >
                 <View style={[s.sessionIconBubble, { backgroundColor: iconColor + '22' }]}>

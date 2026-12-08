@@ -10,9 +10,14 @@ export function kgToLb(kg: number): number {
   return kg / KG_PER_LB;
 }
 
+/** Weights are kept to the 2 decimals the API stores, so what's shown, sent and summed is the same number. */
+export function roundKg(kg: number): number {
+  return Math.round(kg * 100) / 100;
+}
+
 /** Rounded to the 2 decimals the API accepts. */
 export function lbToKg(lb: number): number {
-  return Math.round(lb * KG_PER_LB * 100) / 100;
+  return roundKg(lb * KG_PER_LB);
 }
 
 export function cmToFeetInches(cm: number): { feet: number; inches: number } {
@@ -34,15 +39,17 @@ export function toNumber(value: number | string | null | undefined): number | nu
 
 export type WeightUnit = 'kg' | 'lb';
 
-/** Up to one decimal, without a trailing ".0": 60 → "60", 61.25 → "61.3". */
+/**
+ * Without trailing zeros: kg to the 2 decimals it's stored with (40, 62.5, 22.25); lb to 1, because kg kept to
+ * 2 decimals can't round-trip 2 decimals of lb (135 lb is stored as 61.23 kg, which is 134.99 lb).
+ */
 export function formatWeight(kg: number, unit: WeightUnit): string {
-  const value = unit === 'lb' ? kgToLb(kg) : kg;
-  return String(Math.round(value * 10) / 10);
+  return String(unit === 'lb' ? Math.round(kgToLb(kg) * 10) / 10 : roundKg(kg));
 }
 
 /** What the member typed, in their unit, as kg; null when it isn't a number. */
 export function parseWeight(text: string, unit: WeightUnit): number | null {
   const value = Number(text.replace(',', '.'));
   if (!text.trim() || !Number.isFinite(value) || value < 0) return null;
-  return unit === 'lb' ? lbToKg(value) : value;
+  return unit === 'lb' ? lbToKg(value) : roundKg(value);
 }

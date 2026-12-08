@@ -5,7 +5,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { workoutTypeColor, workoutTypeIcon } from '../../constants/workout-types';
 import { spokenDate } from '../../lib/calendar-dates';
-import { formatLocalTime } from '../../lib/session-dates';
+import { formatLocalTime, spokenMinutes } from '../../lib/session-dates';
 import { Text } from '../Text';
 import { PressableScale, Sheet } from '../ui';
 import type { WorkoutCalendarDay } from '../../types';
@@ -33,7 +33,7 @@ export function DaySessionsSheet({ day, onClose, onOpenSession }: DaySessionsShe
               onPress={() => onOpenSession(session.id)}
               style={[styles.row, { backgroundColor: C.background }]}
               accessibilityRole="button"
-              accessibilityLabel={`${session.workoutType}, ${formatLocalTime(session.localTime)}, ${session.durationMinutes} minutes`}
+              accessibilityLabel={`${session.workoutType}, ${formatLocalTime(session.localTime)}, ${spokenMinutes(session.durationMinutes)}`}
               accessibilityHint="Opens the session"
             >
               <View style={[styles.icon, { backgroundColor: color + '22' }]}>

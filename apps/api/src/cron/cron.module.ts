@@ -10,6 +10,7 @@ import { MarkSubscriptionsPastDueJob } from './jobs/mark-subscriptions-past-due.
 import { SuspendOverdueSubscriptionsJob } from './jobs/suspend-overdue-subscriptions.job';
 import { ConvertExpiredTrialsJob } from './jobs/convert-expired-trials.job';
 import { SendMemberInvitesJob } from './jobs/send-member-invites.job';
+import { AiCoachRetentionJob } from './jobs/ai-coach-retention.job';
 import { BadgesModule } from '../modules/badges/badges.module';
 import { BillingModule } from '../modules/billing/billing.module';
 import { MembersModule } from '../modules/members/members.module';
@@ -28,6 +29,7 @@ import { MembersModule } from '../modules/members/members.module';
     SuspendOverdueSubscriptionsJob,
     ConvertExpiredTrialsJob,
     SendMemberInvitesJob,
+    AiCoachRetentionJob,
   ],
 })
 export class CronModule {}

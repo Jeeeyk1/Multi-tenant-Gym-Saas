@@ -855,13 +855,60 @@ Response `200`:
     { "feature": "exercise_instructions", "used": 0, "limit": 60, "remaining": 60 },
     { "feature": "meal_suggestion", "used": 0, "limit": 30, "remaining": 30 },
     { "feature": "analyse_meal_photo", "used": 0, "limit": 20, "remaining": 20 },
-    { "feature": "analyse_meal_text", "used": 0, "limit": 60, "remaining": 60 }
+    { "feature": "analyse_meal_text", "used": 0, "limit": 60, "remaining": 60 },
+    { "feature": "coach_chat", "used": 4, "limit": 100, "remaining": 96 }
   ]
 }
 ```
 Every member AI route returns `429 MEMBER_AI_LIMIT_REACHED` once that feature's monthly limit is used up.
 A single-meal `ai/meal-suggestion` without explicit targets aims at what is left of today's plan,
 bounded between 200 kcal and 40% of the day.
+
+#### AI coach chat — `/gyms/:gymId/members/:memberId/ai/coach/…`
+The member chats with the AI coach about training, nutrition, recovery and their own progress
+(`docs/05-ai/coach-chat.md`). **The member themself only** (`MemberSelfGuard`): staff, trainers and org tokens get
+`403 MEMBER_ACCESS_DENIED`, the same rule as the fitness plan. A chat is always looked up with the member and gym, so
+another member's chat id returns `404 COACH_CONVERSATION_NOT_FOUND`. Chats are deleted 90 days after their last
+message, and with the account.
+
+Objects: a conversation is `{ id, title, createdAt, lastMessageAt }`; a message is
+`{ id, role: "USER" | "ASSISTANT", content, createdAt }`. Lists page with `?limit=` (1–50, default 20) and
+`?before=<nextCursor>`; each page returns `nextCursor` (null on the last page). A tampered cursor is
+`422 INVALID_CURSOR`.
+
+##### POST …/ai/coach/messages
+Send a message. Body: `{ "message": "1–1000 chars, trimmed", "conversationId"?: "<uuid>" }`. Without
+`conversationId` a new chat starts, titled with the first message (one line, at most 60 characters). The coach
+reads the last 10 messages of the chat and the member's own context, loaded on the server.
+
+Response `200`:
+```json
+{
+  "conversation": { "id": "…", "title": "What should I eat after training?", "createdAt": "…", "lastMessageAt": "…" },
+  "messages": [
+    { "id": "…", "role": "USER", "content": "What should I eat after training?", "createdAt": "…" },
+    { "id": "…", "role": "ASSISTANT", "content": "Aim for protein and carbs within a couple of hours…", "createdAt": "…" }
+  ]
+}
+```
+Nothing is saved when the call fails, so the app can send the same text again. Errors:
+- `404 COACH_CONVERSATION_NOT_FOUND` — not this member's chat, or deleted (also while the coach was answering).
+- `429 RATE_LIMITED` — more than 10 messages in a minute.
+- `429 MEMBER_AI_LIMIT_REACHED` — this month's 100 messages are used; the message gives the reset date.
+- `429 GYM_AI_ALLOWANCE_EXCEEDED` — the gym's monthly members' AI pool (by plan) is used up.
+- `502 AI_COACH_UNAVAILABLE` — the provider failed or took longer than 30 s (not counted). `502 AI_BAD_RESPONSE` —
+  an empty reply (counted).
+
+##### GET …/ai/coach/conversations
+The member's chats, most recent message first: `{ items: Conversation[], nextCursor }`.
+
+##### GET …/ai/coach/conversations/:conversationId
+`{ conversation, items: Message[], nextCursor }`. `items` is one page, oldest first; `nextCursor` loads older
+messages.
+
+##### PATCH …/ai/coach/conversations/:conversationId · DELETE …/ai/coach/conversations/:conversationId
+Rename with `{ "title": "1–60 chars" }` (inner spaces collapsed; returns the conversation), or delete the chat and
+its messages (`204`).
 
 #### GET /gyms/:gymId/members/:memberId/food-logs?limit=20&date=YYYY-MM-DD
 Most recent food logs. `limit` is 1–100 (default 20). `date` limits the list to that day in the
@@ -1285,7 +1332,7 @@ the routes about the caller's own place in chat: list, join, cancel, leave). Man
 | `DELETE /gyms/:gymId/channels/:channelId/join-request` | Withdraws the caller's pending request → `204`. `404 JOIN_REQUEST_NOT_FOUND` if there is none |
 | `POST /gyms/:gymId/channels/:channelId/leave` | `204`. `422 CANNOT_LEAVE_DEFAULT_CHANNEL` for General |
 | `GET /gyms/:gymId/channels/join-requests?page=1&limit=20&channelId=` | `chat.channels.manage`. Pending requests, oldest first (archived channels left out): `{ "data": [{ "id", "createdAt", "user": { "id", "fullName" }, "channel": { "id", "name" } }], "meta": { "total", "page", "limit", "totalPages" } }`. `limit` ≤ 50 |
-| `POST /gyms/:gymId/channels/join-requests/:requestId/approve` | `chat.channels.manage`. Adds the person → `{ "id", "status": "APPROVED" }` and sends them `channel.request` |
+| `POST /gyms/:gymId/channels/join-requests/:requestId/approve` | `chat.channels.manage`. Adds the person → `{ "id", "status": "APPROVED" }`, sends them `channel.request` and a push ("You're in! You can now chat in <channel>.", data `{ type: "CHANNEL_JOIN_APPROVED", screen: "channel", conversationId, name }`) |
 | `POST /gyms/:gymId/channels/join-requests/:requestId/decline` | `chat.channels.manage`. → `{ "id", "status": "DECLINED" }`. They can ask again |
 
 Rules: names are 2–40 characters once trimmed (inner spaces collapsed) and unique per gym ignoring case, General

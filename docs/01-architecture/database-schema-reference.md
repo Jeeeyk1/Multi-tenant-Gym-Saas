@@ -158,6 +158,8 @@ Safe set: `ABCDEFGHJKMNPQRSTUVWXYZ23456789`
 | announcements | Announcements | Staff broadcasts to members. |
 | announcement_reads | Announcements | Tracks who has read each announcement. |
 | ai_usage_log | AI | Token usage tracking per org. |
+| ai_coach_conversations | AI | A member's AI coach chat (0071): title (first message, ≤ 60 chars), `last_message_at` for the list and the 90-day retention sweep. Member only; deleted with the account. |
+| ai_coach_messages | AI | Messages in a coach chat (0071): `role` `USER`/`ASSISTANT`, `content`. Cost is in `ai_usage_log` (`coach_chat`). |
 | member_profiles | Members | Fitness profile from onboarding. `sex`, `health_caution`, `health_data_consent_at` are health data: staff responses omit the last two. |
 | member_fitness_plans | Members | Every calculated plan with its inputs and `calculator_version`; the newest row is the active plan. |
 | exercise_library | Workouts | Global exercise list from free-exercise-db (0058), loaded by `pnpm seed:exercises` from `db/seeds/data/`. Used by AI workout plans and, later, custom plans and set logging. Re-seeding matches on `source_id`, so ids stay stable. Replaced `exercise_media` (dropped in 0059). `is_common` + `muscle_group` (0060) come from `db/seeds/data/common-exercises.json`: common exercises are listed first to the AI and get a detailed muscle-map clip. Leaderboard lifts stay in `exercises`. |

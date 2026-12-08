@@ -1,5 +1,5 @@
 import OpenAI from 'openai';
-import type { AiProviderPort, AiResponse } from './ai-provider.port';
+import type { AiConversationRequest, AiProviderPort, AiResponse } from './ai-provider.port';
 
 export type ReasoningEffort = 'low' | 'medium' | 'high';
 
@@ -30,7 +30,24 @@ export class GroqProvider implements AiProviderPort {
       messages: [{ role: 'user', content: prompt }],
       ...this.reasoningOptions(),
     });
+    return this.toResponse(response);
+  }
 
+  async converse(request: AiConversationRequest): Promise<AiResponse> {
+    const response = await this.client.chat.completions.create(
+      {
+        model: this.model,
+        max_tokens: request.maxTokens,
+        messages: [{ role: 'system', content: request.system }, ...request.messages],
+        ...this.reasoningOptions(),
+      },
+      // No SDK retries: the caller shows a retry button, and a retried call would be billed twice.
+      request.timeoutMs ? { timeout: request.timeoutMs, maxRetries: 0 } : undefined,
+    );
+    return this.toResponse(response);
+  }
+
+  private toResponse(response: OpenAI.Chat.Completions.ChatCompletion): AiResponse {
     return {
       text: response.choices[0]?.message?.content ?? '',
       tokensUsed: response.usage?.total_tokens ?? 0,

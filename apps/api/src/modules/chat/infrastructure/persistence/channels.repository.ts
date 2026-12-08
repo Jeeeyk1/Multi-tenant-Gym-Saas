@@ -258,9 +258,18 @@ export class ChannelsRepository {
         conversationId: true,
         userId: true,
         status: true,
-        conversation: { select: { archivedAt: true } },
+        conversation: { select: { archivedAt: true, name: true } },
       },
     });
+  }
+
+  /** Where to send a push to this person: their devices and the gym's name for the title. */
+  async findPushTargets(userId: string, gymId: string): Promise<{ gymName: string; tokens: string[] }> {
+    const [gym, devices] = await Promise.all([
+      this.prisma.gym.findUnique({ where: { id: gymId }, select: { name: true } }),
+      this.prisma.deviceToken.findMany({ where: { userId }, select: { token: true } }),
+    ]);
+    return { gymName: gym?.name ?? '', tokens: devices.map((d) => d.token) };
   }
 
   /**

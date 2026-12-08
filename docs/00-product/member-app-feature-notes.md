@@ -114,10 +114,16 @@ are verified at the gym.*
 ---
 
 ## To-Do
+- **AI coach chat (§6):** done (2026-12-09). Members chat with the AI coach from the AI coach screen (Chat). Chats
+  are saved: the member lists them, opens and continues one, renames or deletes it. Chats are deleted 90 days after
+  their last message, and with the account. Only the member can read them. 100 messages a month (plus the gym's
+  plan pool), 10 a minute. Health details go into the prompt only with health data consent. See
+  `docs/05-ai/coach-chat.md`.
 - **Community chat channels:** done (2026-12-09). Every member is in General, which they can't leave. Staff (Owner and
   Staff, `chat.channels.manage`) create channels on the web, optionally needing approval, and approve or decline
   join requests there. Members browse, join or request to join, and leave channels in the app. Archived channels are
   hidden from members. See `docs/02-domains/community-chat.md` → Channels.
+  An approved request is pushed to the member ("You're in!"), and tapping it opens the channel (2026-12-09).
 - **Move to `free-exercise-db`:** done (2026-11-30). AI and custom plans share one exercise library
   (`exercise_library`). The old dataset's GIFs were removed: they are © Gym visual and not licensed to us.
 - **Exercise photos:** done (2026-11-30). The exercise sheet shows the start and finish photos under the muscle

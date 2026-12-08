@@ -3,6 +3,7 @@ import { View, StyleSheet, ScrollView, Pressable, ActivityIndicator, TextInput, 
 import { Text } from '../../components/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { Animated } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
@@ -42,6 +43,7 @@ export default function AIScreen() {
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(C, theme.onPrimary), [C, theme.onPrimary]);
   const { user } = useAuth();
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<Tab>('workout');
   const memberQ = useMyMember();
   const memberId = memberQ.data?.id ?? null;
@@ -56,6 +58,16 @@ export default function AIScreen() {
       >
         <Ionicons name="flash" size={22} color={theme.onPrimary} />
         <Text style={styles.headerTitle}>AI coach</Text>
+        <Pressable
+          onPress={() => router.push('/(member)/coach')}
+          style={[styles.chatLink, { borderColor: theme.onPrimary + '66' }]}
+          accessibilityRole="button"
+          accessibilityLabel="Chat with your coach"
+          testID="ai-coach-chat-link"
+        >
+          <Ionicons name="chatbubbles-outline" size={18} color={theme.onPrimary} />
+          <Text style={[styles.chatLinkText, { color: theme.onPrimary }]}>Chat</Text>
+        </Pressable>
       </LinearGradient>
 
       <View style={styles.tabs}>
@@ -1756,9 +1768,23 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     paddingBottom: SPACING.md,
   },
   headerTitle: {
+    flex: 1,
     fontSize: 20,
     ...FONT.bold,
     color: onAccent,
+  },
+  chatLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+  },
+  chatLinkText: {
+    fontSize: 14,
+    ...FONT.semibold,
   },
   tabs: {
     flexDirection: 'row',

@@ -127,7 +127,11 @@ Every gym has **General** (`is_default`). Staff with `chat.channels.manage` (Own
 - **Joining.** Members see every active channel in `GET /gyms/:gymId/channels` and join an open one straight away. A
   channel that needs approval creates a pending request (`conversation_join_requests`, one pending per person per
   channel). Staff approve (the person joins) or decline it (they can ask again). The person's open app gets a
-  `channel.request` event either way. Members can cancel a pending request and leave any channel except General.
+  `channel.request` event either way. An approval also sends an Expo push to the person's devices: "You're in! You
+  can now chat in <channel>." (`ChannelJoinNotifier`). Tapping it opens the channel in the app (`data.screen =
+  "channel"`, `conversationId`, `name`). Declines aren't pushed. Neither are the requests that are let in when staff
+  switch approval off. There are no notification preferences yet. Members can cancel a pending request and leave
+  any channel except General.
 - **Moderation.** Staff with `chat.manage` (Owner, Staff, Trainer) read and post in every channel without joining,
   so moderation (delete, the reports queue) works everywhere. Trainers moderate but don't manage channels, the same
   split as `leaderboard.review` and `leaderboard.manage`.
@@ -313,5 +317,5 @@ Not in MVP:
 - Group chat
 - Message editing
 - Per-message read receipts (schema exists, not used)
-- Push notifications
+- Push notifications for messages (only an approved join request is pushed)
 - Moderation beyond the reports queue (e.g. muting or banning a person from chat)

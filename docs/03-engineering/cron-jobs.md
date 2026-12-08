@@ -166,6 +166,25 @@ e.g. lock:cron:auto-checkout
 
 ---
 
+### 5. AiCoachRetentionJob
+
+**Purpose:** Delete members' AI coach chats 90 days after their last message (`docs/05-ai/coach-chat.md`).
+
+**Schedule:** Daily at `03:30 UTC` (`CRON_SCHEDULE.AI_COACH_RETENTION`)
+
+**Lock TTL:** 5 minutes (`lock:cron:ai-coach-retention`)
+
+**Logic:**
+1. Acquire lock
+2. Select up to 100 `ai_coach_conversations` with `last_message_at < now() - 90 days`, oldest first
+3. Delete those ids, checking the cutoff again so a chat that just got a message stays. Messages cascade.
+4. Repeat until a batch comes back short, then log the count and duration
+5. Release lock
+
+**Idempotency:** Safe. A second run finds nothing older than the cutoff.
+
+---
+
 ## Adding a new cron job
 
 Follow this checklist:

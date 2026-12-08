@@ -21,7 +21,7 @@ Notifications.setNotificationHandler({
   },
 });
 
-type NotificationData = { screen?: string; type?: string } | undefined;
+type NotificationData = { screen?: string; type?: string; conversationId?: string; name?: string } | undefined;
 
 /**
  * Subscribe to notification taps while the app is running. When the user taps a push, we route by the
@@ -53,6 +53,14 @@ function routeFromNotification(data: NotificationData) {
   switch (data.screen) {
     case 'membership':
       router.push('/(member)/membership');
+      return;
+    // A join request was approved: open that channel.
+    case 'channel':
+      if (data.conversationId) {
+        router.push({ pathname: '/(member)/channels/[id]', params: { id: data.conversationId, name: data.name ?? '' } });
+      } else {
+        router.push('/(member)/(tabs)/chat');
+      }
       return;
     default:
       return;

@@ -164,7 +164,7 @@ export default function DashboardScreen() {
           <LinkRow
             icon="sparkles"
             title="AI coach"
-            subtitle="Workouts, meal ideas and form tips"
+            subtitle="Chat, workouts, meal ideas and form tips"
             onPress={() => router.push('/(member)/ai')}
             accent
           />

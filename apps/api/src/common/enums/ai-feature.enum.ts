@@ -6,4 +6,5 @@ export enum AiFeature {
   MEAL_SUGGESTION       = 'meal_suggestion',
   MEAL_PHOTO            = 'analyse_meal_photo',
   MEAL_TEXT             = 'analyse_meal_text',
+  COACH_CHAT            = 'coach_chat',
 }

@@ -1,4 +1,4 @@
-import type { BadgeCategory, BadgeRarity, BadgeTier, JoinRequestStatus, NutritionDayStatus, OverloadKind, OverloadResult } from '../constants/enums';
+import type { AiCoachRole, BadgeCategory, BadgeRarity, BadgeTier, JoinRequestStatus, NutritionDayStatus, OverloadKind, OverloadResult } from '../constants/enums';
 // Auth
 export interface ResolveCodeResponse {
   type: 'GYM' | 'ORG';
@@ -936,4 +936,37 @@ export interface DeloadWeeks {
   nextAvailableWeek: string | null;
   /** One deload week in any this many weeks. */
   windowWeeks: number;
+}
+
+// AI coach chat (GET/POST /gyms/:gymId/members/:memberId/ai/coach/…)
+export interface CoachConversation {
+  id: string;
+  title: string;
+  createdAt: string;
+  lastMessageAt: string;
+}
+
+export interface CoachMessage {
+  id: string;
+  role: AiCoachRole;
+  content: string;
+  createdAt: string;
+}
+
+export interface CoachPage<T> {
+  items: T[];
+  /** Pass as `before` for the next (older) page; null when there is none. */
+  nextCursor: string | null;
+}
+
+/** GET …/ai/coach/conversations/:id — items are oldest first. */
+export interface CoachConversationPage extends CoachPage<CoachMessage> {
+  conversation: CoachConversation;
+}
+
+/** POST …/ai/coach/messages */
+export interface SendCoachMessageResult {
+  conversation: CoachConversation;
+  /** The member's message and the coach's reply. */
+  messages: CoachMessage[];
 }

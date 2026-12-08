@@ -60,12 +60,18 @@ enabling Metro to resolve `workspace:*` packages like `@gym-saas/contracts`.
 - Logged sessions: `(member)/workout-history/index` (the list, still linked as `/(member)/workout-history`) and
   `workout-history/[sessionId]` (one session with its exercises and sets). Rows in the list and in Train's "Recent
   sessions" open the detail.
+- AI coach chat: the Chat button on the AI coach screen opens `(member)/coach` (the member's saved chats, most
+  recent first; long press or the ••• button to rename or delete). `(member)/coach/[id]` is one chat, and `new`
+  starts one; the first reply's chat id replaces `new` in the route. Messages that fail stay on screen with Retry.
+  The composer shows what's left this month from `GET …/ai/usage` (`coach_chat`) and pauses at 0 or after a limit
+  error. Data comes from `hooks/coach.ts`. Components are in `components/coach/`, built from the UI kit.
 - Community chat channels: the Chat tab (`(tabs)/chat`) lists the member's channels (General first) with unread
   counts, requests waiting for staff, and Browse channels (`(member)/channels/browse`: join open channels, ask to join
   ones that need approval, cancel or repeat a request). A channel opens as a stack screen, `(member)/channels/[id]`,
   which renders `components/chat/ChatThread` (shared by General and every channel) and a Leave option for anything
   but General. Data comes from `hooks/channels.ts` (`GET …/channels`); the list refetches on focus, and the thread
-  refreshes it after marking read and when the socket sends `channel.request`. Staff chat switches between all
+  refreshes it after marking read and when the socket sends `channel.request`. Tapping the "You're in!" push of an
+  approved request opens that channel (`services/push.service.ts`, `screen: "channel"`). Staff chat switches between all
   channels with chips; creating channels and answering join requests are on the web.
 - Community chat safety (member chat): press and hold someone else's message to report it (with a reason) or
   block them (`components/chat/MessageActionsSheet`). The API leaves blocked people's messages out of history and

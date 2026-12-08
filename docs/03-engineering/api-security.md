@@ -43,7 +43,10 @@ and roles in `docs/01-architecture/auth-and-rbac.md`.
 - bcrypt cost 12.
 - Login errors are uniform: the same message and similar timing for a wrong email and a wrong password.
 - After 10 failed logins for one account within 15 minutes, that account waits 15 minutes,
-  whatever IP the attempts come from.
+  whatever IP the attempts come from. Counted per email (stored as a hash) and per login type
+  (org, gym, admin); a successful login clears the count. While locked, every attempt gets
+  **429 "Too many attempts, try again later."**, even with the right password, and an email with
+  no account is treated the same way (`LoginLockoutService`).
 - **MFA (TOTP)** is required for system admins and offered to gym owners.
 
 ### One-time tokens (invite, activation, password reset)
@@ -105,14 +108,17 @@ Adding a public route means adding it to this table in the same PR.
 
 ## 4. Rate limiting
 
-- The client IP comes from **one helper** that trusts only the proxy in front of the app: `req.ip`
-  with Express `trust proxy` set for that hop, or `CF-Connecting-IP` when the request arrived through
-  the Cloudflare tunnel. Never read the first value of a client-supplied `X-Forwarded-For`.
-- Auth routes: 10 attempts per minute per IP and route, plus the per-account lockout above.
+- The client IP comes from **one helper** (`ClientIpService`) that trusts only the proxy in front of
+  the app: `req.ip` with Express `trust proxy` set for that hop, or `CF-Connecting-IP` when
+  `TRUST_CF_CONNECTING_IP=true` (the API is reachable through the Cloudflare tunnel only). Never read
+  the first value of a client-supplied `X-Forwarded-For`.
+- Auth routes (`@AuthThrottle()`): 10 attempts per minute per IP and route, plus the per-account
+  lockout above. `/auth/refresh` and `/auth/resolve-code` allow 30 per minute, because real clients
+  call them on every app start.
 - Expensive routes (AI, uploads, bulk import, insights): a limit per user (`caller.sub`), plus the
   monthly AI allowance.
 - A global default limit (e.g. 300 requests per minute per user) catches everything else.
-- Counters use an atomic Redis operation (`INCR` + `EXPIRE` in one `MULTI` or a Lua script).
+- Counters use an atomic Redis operation (`INCR` + `EXPIRE` in one Lua script, see `RateLimiterService`).
 
 ---
 

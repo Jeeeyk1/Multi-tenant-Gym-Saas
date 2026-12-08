@@ -141,6 +141,7 @@ nano .env       # or your preferred editor
 | `NODE_ENV` | `production` |
 | `PORT` | `9001` (API port; Nginx proxies to this) |
 | `API_PREFIX` | `api/v1` |
+| `TRUST_CF_CONNECTING_IP` | `true` behind Cloudflare Tunnel, so rate limits see the visitor's IP rather than the tunnel's. Leave `false` on any host that also accepts traffic directly |
 | `DATABASE_URL` | `postgresql://gymsaas:PASSWORD@localhost:5432/gymsaas?connection_limit=10&pool_timeout=15&connect_timeout=10` |
 | `REDIS_URL` | `redis://:REDIS_PASSWORD@localhost:6379` |
 | `JWT_SECRET` | Generate: `openssl rand -base64 48` |

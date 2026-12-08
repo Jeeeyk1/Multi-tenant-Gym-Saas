@@ -4,6 +4,8 @@ import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
 import { IdentityRepository } from '../../infrastructure/persistence/identity.repository';
+import { LoginLockoutService } from '../services/login-lockout.service';
+import { LoginType } from '../../../../common/enums';
 import type { OrgAuthUser } from '../../../../common/types/auth.types';
 
 export interface OrgLoginResult {
@@ -18,6 +20,7 @@ export class OrgLoginUseCase {
     private readonly repo: IdentityRepository,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
+    private readonly lockout: LoginLockoutService,
   ) {}
 
   async execute(
@@ -25,6 +28,10 @@ export class OrgLoginUseCase {
     email: string,
     password: string,
   ): Promise<OrgLoginResult> {
+    return this.lockout.run(LoginType.ORG, email, () => this.attempt(orgSlug, email, password));
+  }
+
+  private async attempt(orgSlug: string, email: string, password: string): Promise<OrgLoginResult> {
     const org = await this.repo.findOrgBySlug(orgSlug);
     if (!org) throw new InvalidCredentialsError();
 

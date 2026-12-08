@@ -49,6 +49,9 @@ import { TokenAudience } from './common/enums';
       // CWD when the API starts is apps/api/, so ../../.env is the workspace root .env.
       // All config lives there — apps/api/.env is only for local overrides.
       envFilePath: ['../../.env', '.env'],
+      // Under Jest (NODE_ENV=test) only the environment counts, so the integration tests never
+      // pick up a developer's real keys or database from .env.
+      ignoreEnvFile: process.env.NODE_ENV === 'test',
       load: [appConfig, databaseConfig, redisConfig, jwtConfig, mfaConfig],
       validationSchema: Joi.object({
         NODE_ENV: Joi.string()

@@ -278,9 +278,18 @@ export default function ActiveWorkoutScreen() {
   }
 
   if (!workout) {
+    // Leaving the summary always lands on Train, where the new session shows, not on the screen the
+    // workout was started from.
+    const leaveSummary = () => {
+      clearCompleted();
+      router.dismissTo('/(member)/(tabs)/train');
+    };
     return (
       <View style={styles.container}>
-        <ScreenHeader title={completed ? 'Workout' : 'No workout'} onBack={() => router.back()} />
+        <ScreenHeader
+          title={completed ? 'Workout' : 'No workout'}
+          onBack={completed ? leaveSummary : () => router.back()}
+        />
         {completed ? (
           <WorkoutSummary
             stats={completed}
@@ -288,10 +297,7 @@ export default function ActiveWorkoutScreen() {
             progress={completed.progress}
             state={{
               status: 'saved',
-              onDone: () => {
-                clearCompleted();
-                router.back();
-              },
+              onDone: leaveSummary,
             }}
           />
         ) : (

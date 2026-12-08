@@ -54,10 +54,9 @@ tags: [workouts]
     timeout: 20000
 - takeScreenshot: workouts-02-summary
 - tapOn: "Done"
-# Done returns to where the workout was started, here the routine editor (BUG-0002).
-- runFlow:
-    when:
-      visible: "Edit workout"
-    commands:
-      - tapOn: "Back"
+# Done always lands on Train, even when the workout was started from the routine editor.
+- extendedWaitUntil:
+    visible: "Start workout"
+    timeout: 10000
+- assertNotVisible: "Edit workout"
 - runFlow: ../subflows/open-train.yaml

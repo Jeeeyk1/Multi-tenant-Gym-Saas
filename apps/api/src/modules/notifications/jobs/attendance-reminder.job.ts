@@ -1,9 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import { Cron } from '@nestjs/schedule';
 import Expo, { type ExpoPushMessage } from 'expo-server-sdk';
 import { NotificationsRepository } from '../infrastructure/persistence/notifications.repository';
+import { CronLockService } from '../../../cron/shared/cron-lock.service';
+import { CRON_LOCK_TTL, CRON_SCHEDULE } from '../../../config/cron.config';
 
 const NOTIFICATION_TYPE = 'ATTENDANCE_REMINDER';
+const LOCK_KEY = 'lock:cron:attendance-reminder';
 const INACTIVE_DAYS = 3;
 
 @Injectable()
@@ -11,10 +14,20 @@ export class AttendanceReminderJob {
   private readonly logger = new Logger(AttendanceReminderJob.name);
   private readonly expo = new Expo();
 
-  constructor(private readonly notificationsRepository: NotificationsRepository) {}
+  constructor(
+    private readonly notificationsRepository: NotificationsRepository,
+    private readonly lock: CronLockService,
+  ) {}
 
-  @Cron(CronExpression.EVERY_DAY_AT_8AM)
+  @Cron(CRON_SCHEDULE.ATTENDANCE_REMINDER)
   async run(): Promise<void> {
+    // Every API instance fires this cron; only the one that takes the lock sends.
+    await this.lock.withLock(LOCK_KEY, CRON_LOCK_TTL.ATTENDANCE_REMINDER, () => this.send(), {
+      holdUntilExpiry: true,
+    });
+  }
+
+  private async send(): Promise<void> {
     this.logger.log('Running attendance reminder job…');
 
     const targets = await this.notificationsRepository.findInactiveMembersWithTokens(

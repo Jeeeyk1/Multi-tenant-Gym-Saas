@@ -10,8 +10,17 @@ export class CronLockService {
   /**
    * Run `fn` under a distributed Redis lock.
    * Logs a skip message if the lock is already held by another instance.
+   *
+   * `holdUntilExpiry`: keep the lock until its TTL runs out instead of releasing it when `fn`
+   * finishes. Use it for work that isn't idempotent (push notifications), so another instance
+   * whose timer fires just after this one finished doesn't run it a second time.
    */
-  async withLock(key: string, ttlSeconds: number, fn: () => Promise<void>): Promise<void> {
+  async withLock(
+    key: string,
+    ttlSeconds: number,
+    fn: () => Promise<void>,
+    options: { holdUntilExpiry?: boolean } = {},
+  ): Promise<void> {
     const acquired = await this.redis.acquireLock(key, ttlSeconds);
     if (!acquired) {
       this.logger.log(`${key} — lock already held, skipping`);
@@ -20,7 +29,7 @@ export class CronLockService {
     try {
       await fn();
     } finally {
-      await this.redis.releaseLock(key);
+      if (!options.holdUntilExpiry) await this.redis.releaseLock(key);
     }
   }
 }

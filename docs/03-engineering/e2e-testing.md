@@ -58,8 +58,8 @@ and is not stored in the repository.
 | Agent | Area | Status |
 |-------|------|--------|
 | `qa-workouts` | My workouts, builder, active workout, rest timer, history | flows written |
-| `qa-overload-badges` | Overload celebration, badges, deload weeks | planned |
-| `qa-nutrition-calendar` | Meal logging, progress calendar | planned |
+| `qa-overload-badges` | Overload celebration, badges, deload weeks | flows written |
+| `qa-nutrition-calendar` | Meal logging, progress calendar | flows written |
 | `qa-auth-onboarding` | Gym code, sign-in, activation, onboarding | planned |
 | `qa-chat-community` | Chat and community | planned |
 

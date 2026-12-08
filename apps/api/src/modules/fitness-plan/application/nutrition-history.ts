@@ -9,8 +9,15 @@ export function judgeDays(days: FoodDayRow[], plans: PlanTargetRow[], timeZone: 
   const planDays = plans.map((p) => ({ from: localDate(p.createdAt, timeZone), kcal: p.targetKcal, proteinG: p.proteinG }));
   return days.map((day) => {
     const plan = planDays.filter((p) => p.from <= day.date).at(-1) ?? null;
+    // Judged on the exact protein total; returned to one decimal, as meals are logged, so 135.8 g never shows as 136.
     const result: NutritionDayResult = nutritionDayResult(day, plan);
-    return { ...day, targetKcal: plan?.kcal ?? null, targetProteinG: plan?.proteinG ?? null, ...result };
+    return {
+      ...day,
+      proteinG: Math.round(day.proteinG * 10) / 10,
+      targetKcal: plan?.kcal ?? null,
+      targetProteinG: plan?.proteinG ?? null,
+      ...result,
+    };
   });
 }
 

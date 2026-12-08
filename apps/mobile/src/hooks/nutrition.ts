@@ -78,14 +78,17 @@ export function useAnalyseMeal() {
   });
 }
 
-/** AI estimate of a meal photo (upload, then analyse). Counts toward the monthly photo limit. */
+/**
+ * AI estimate of a meal photo (upload, then analyse), with the uploaded photo's URL to log the meal with. Counts
+ * toward the monthly photo limit.
+ */
 export function useAnalyseMealPhoto() {
   const { gymId, memberId } = useIds();
   const refreshUsage = useRefreshAfterAi();
   return useMutation({
-    mutationFn: async (photoUri: string): Promise<MealAnalysis> => {
+    mutationFn: async (photoUri: string): Promise<MealAnalysis & { photoUrl: string }> => {
       const { url } = await aiService.uploadFoodPhoto(gymId!, memberId!, photoUri);
-      return aiService.analyseMeal(gymId!, memberId!, { photoUrl: url });
+      return { ...(await aiService.analyseMeal(gymId!, memberId!, { photoUrl: url })), photoUrl: url };
     },
     onSettled: refreshUsage,
   });
@@ -139,15 +142,18 @@ function useRefreshMeals() {
   };
 }
 
-/** Logs a meal now, or on an earlier day (`date`, YYYY-MM-DD in the gym's timezone, within the edit window). */
+/**
+ * Logs a meal now, or on an earlier day (`date`, YYYY-MM-DD in the gym's timezone, within the edit window).
+ * `photoUrl` is the uploaded photo of a photo-logged meal.
+ */
 export function useLogFood() {
   const { gymId, memberId } = useIds();
   const refresh = useRefreshMeals();
   // Adding or editing a meal can award a nutrition badge before the API responds; deleting never takes one away.
   const refreshBadges = useRefreshEarnedBadges();
-  return useMutation<FoodLog, Error, MealInput & { date?: string }>({
-    mutationFn: ({ date, ...data }) =>
-      aiService.logFood(gymId!, memberId!, { description: data.description, ...roundedNumbers(data), date }),
+  return useMutation<FoodLog, Error, MealInput & { date?: string; photoUrl?: string }>({
+    mutationFn: ({ date, photoUrl, ...data }) =>
+      aiService.logFood(gymId!, memberId!, { description: data.description, ...roundedNumbers(data), date, photoUrl }),
     onSuccess: () => {
       refresh();
       refreshBadges();

@@ -36,6 +36,22 @@ describe('GetNutritionCalendarUseCase', () => {
     ]);
   });
 
+  it('judges protein on the exact total and returns it to one decimal (135.8 g of a 151 g target is a miss)', async () => {
+    mockRepo.sumFoodLogsByDay.mockResolvedValue([
+      { date: '2026-12-04', entries: 2, estimatedEntries: 2, kcal: 2000, proteinG: 135.8 },
+      // A float8 sum can carry noise; the response must not.
+      { date: '2026-12-05', entries: 3, estimatedEntries: 3, kcal: 2000, proteinG: 135.90000000000003 },
+    ]);
+    mockRepo.listPlanTargetsForMonth.mockResolvedValue([
+      { createdAt: new Date('2026-11-01T02:00:00Z'), targetKcal: 2000, proteinG: 151 },
+    ]);
+
+    const { days } = await useCase.execute('gym-1', 'member-1', '2026-12');
+
+    expect(days[0]).toMatchObject({ proteinG: 135.8, proteinHit: false, status: NutritionDayStatus.ALMOST });
+    expect(days[1]).toMatchObject({ proteinG: 135.9, proteinHit: true, status: NutritionDayStatus.ON_TARGET });
+  });
+
   it('marks days before the first plan as having no target', async () => {
     mockRepo.sumFoodLogsByDay.mockResolvedValue([{ date: '2026-12-02', entries: 1, estimatedEntries: 1, kcal: 800, proteinG: 30 }]);
     mockRepo.listPlanTargetsForMonth.mockResolvedValue([]);

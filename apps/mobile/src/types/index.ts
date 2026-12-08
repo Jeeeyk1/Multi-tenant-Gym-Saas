@@ -494,6 +494,8 @@ export interface FoodLog {
   proteinG: string | null;
   carbsG: string | null;
   fatG: string | null;
+  /** The uploaded photo of a photo-logged meal. */
+  photoUrl: string | null;
   loggedAt: string;
 }
 
@@ -889,6 +891,7 @@ export interface NutritionCalendarDay {
   /** Meals with a calorie estimate; `kcal` only counts these. */
   estimatedEntries: number;
   kcal: number;
+  /** Can carry one decimal (135.8). */
   proteinG: number;
   /** The plan's targets that day; null when there was no plan. */
   targetKcal: number | null;

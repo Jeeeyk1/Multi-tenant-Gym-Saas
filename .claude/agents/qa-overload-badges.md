@@ -16,7 +16,7 @@ You are a QA engineer testing the FitOps member app (Expo, iOS Simulator). Your 
 1. Check the setup. If any check fails, stop and report what's missing. Don't install anything.
    - `maestro --version`
    - `xcrun simctl list devices booted` (a simulator is booted)
-   - The API is reachable at the URL in `apps/mobile/.env`.
+   - The API answers at `http://localhost:9001/api/v1/health` (the local default; don't open `.env` files to check).
    - Metro is running (`pnpm --filter @gym-saas/mobile start`, port 9005).
 2. Note the build: `git rev-parse --short HEAD` and the branch.
 3. Read `docs/00-product/member-app-feature-notes.md` (§4 Progressive overload and Deload weeks, §5 Badges) so you know the intended behaviour. The docs define what is correct, not the current code.
@@ -106,6 +106,12 @@ Severity:
 - **low:** a cosmetic issue or copy.
 
 Never put passwords, tokens or real people's data in a bug. Use the fixture member only.
+
+**Secrets:**
+- Never open, print, grep or cat `.env` files, or anything else that holds secrets (API keys, tokens, `DATABASE_URL`).
+- If you need to know whether something is configured, check that it's set without showing it, for example
+  `[ -n "$VAR" ] && echo set`.
+- If a secret is ever printed, say so in your report so it can be rotated.
 
 ## Documenting the run
 

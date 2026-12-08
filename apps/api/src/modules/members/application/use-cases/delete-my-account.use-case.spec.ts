@@ -11,7 +11,13 @@ import { SessionEndReason } from '../../../../common/enums';
 
 const repo = { findMemberForDeletion: jest.fn(), anonymiseMember: jest.fn() } as unknown as jest.Mocked<MembersRepository>;
 const rateLimiter = { hit: jest.fn() } as unknown as jest.Mocked<RateLimiterService>;
-const storage = { deleteImageByUrl: jest.fn(), isOwnImageUrl: jest.fn() } as unknown as jest.Mocked<StoragePort>;
+const storage = {
+  uploadImage: jest.fn(),
+  deleteImage: jest.fn(),
+  deleteImageByUrl: jest.fn(),
+  deleteImagesByPrefix: jest.fn(),
+  ownImageUrl: jest.fn(),
+} as unknown as jest.Mocked<StoragePort>;
 const cache = { del: jest.fn() } as unknown as jest.Mocked<CacheService>;
 const sessions = { endGymSessions: jest.fn() } as unknown as jest.Mocked<SessionRevocationService>;
 const memberRow = (overrides: Record<string, unknown> = {}) => ({
@@ -43,6 +49,7 @@ describe('DeleteMyAccountUseCase', () => {
     repo.findMemberForDeletion.mockResolvedValue(memberRow());
     repo.anonymiseMember.mockResolvedValue({ photoUrls: [] });
     storage.deleteImageByUrl.mockResolvedValue(true);
+    storage.deleteImagesByPrefix.mockResolvedValue(0);
     cache.del.mockResolvedValue(undefined);
     sessions.endGymSessions.mockResolvedValue(undefined);
   });
@@ -72,6 +79,18 @@ describe('DeleteMyAccountUseCase', () => {
     repo.anonymiseMember.mockResolvedValue(null);
     await expect(useCase().execute('gym-1', PASSWORD, member)).rejects.toMatchObject({ code: 'MEMBER_NOT_FOUND' });
     expect(storage.deleteImageByUrl).not.toHaveBeenCalled();
+    expect(storage.deleteImagesByPrefix).not.toHaveBeenCalled();
+  });
+
+  it("deletes everything under the member's own folder, including uploads no meal points to", async () => {
+    await useCase().execute('gym-1', PASSWORD, member);
+    expect(storage.deleteImagesByPrefix).toHaveBeenCalledWith('members/member-1/');
+  });
+
+  it('still succeeds when deleting the member folder fails, and logs it', async () => {
+    storage.deleteImagesByPrefix.mockRejectedValue(new Error('cloudinary down'));
+    await expect(useCase().execute('gym-1', PASSWORD, member)).resolves.toEqual({ loginDeleted: true });
+    expect(Logger.prototype.error).toHaveBeenCalledWith('member uploads not deleted gym=gym-1 member=member-1', expect.any(String));
   });
 
   it("only lets storage delete inside this member's upload folders", async () => {

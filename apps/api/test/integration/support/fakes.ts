@@ -57,9 +57,16 @@ export class FakeStorage implements StoragePort {
     return false;
   }
 
-  isOwnImageUrl(url: string, allowedFolders: string[]): boolean {
+  async deleteImagesByPrefix(): Promise<number> {
+    return 0;
+  }
+
+  /** The URL without query or fragment when it's one of this fake's uploads under an allowed folder, else null. */
+  ownImageUrl(url: string, allowedFolders: string[]): string | null {
     const prefix = 'https://res.cloudinary.com/integration-tests/image/upload/';
-    return url.startsWith(prefix) && allowedFolders.some((f) => url.slice(prefix.length).startsWith(`${f}/`));
+    const clean = url.split(/[?#]/)[0];
+    const ok = clean.startsWith(prefix) && allowedFolders.some((f) => clean.slice(prefix.length).startsWith(`${f}/`));
+    return ok ? clean : null;
   }
 }
 

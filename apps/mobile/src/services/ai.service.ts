@@ -52,8 +52,15 @@ export const aiService = {
     return api.upload<{ url: string }>(`/gyms/${gymId}/members/${memberId}/ai/food-photo`, formData);
   },
 
-  /** `date` (YYYY-MM-DD, gym timezone) adds the meal to an earlier day, up to 30 days back; omit for now. */
-  logFood: (gymId: string, memberId: string, data: FoodLogFields & { description: string; date?: string }) =>
+  /**
+   * `date` (YYYY-MM-DD, gym timezone) adds the meal to an earlier day, up to 30 days back; omit for now. `photoUrl`
+   * is only for a photo-logged meal: the URL uploadFoodPhoto returned.
+   */
+  logFood: (
+    gymId: string,
+    memberId: string,
+    data: FoodLogFields & { description: string; date?: string; photoUrl?: string },
+  ) =>
     api.post<FoodLog>(`/gyms/${gymId}/members/${memberId}/food-logs`, data),
 
   /** Only what's sent changes. Meals from today and the 30 days before only. */

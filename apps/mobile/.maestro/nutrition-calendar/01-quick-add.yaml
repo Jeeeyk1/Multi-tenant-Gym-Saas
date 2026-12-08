@@ -1,0 +1,39 @@
+# Log a meal by Quick add and check today's totals. Needs scenario `clean` (db/qa) so today starts empty.
+appId: com.gymSaas.mobile
+name: 01-quick-add
+tags: [nutrition-calendar, smoke]
+---
+- runFlow: ../subflows/sign-in.yaml
+- tapOn: "Home"
+- tapOn: "Log a meal"
+- tapOn: "Quick add.*"
+- tapOn: "Meal name"
+- inputText: "QA quick add"
+- tapOn:
+    text: "Calories"
+    index: 1
+- inputText: "500"
+- tapOn:
+    text: "Protein"
+    index: 1
+- inputText: "30"
+- tapOn: "Quick add"
+- tapOn: "Log it"
+# Meal rows read "<name>, <time>, protein N grams, N calories" (BUG-0021).
+- extendedWaitUntil:
+    visible: "QA quick add, .*protein 30 grams, 500 calories"
+    timeout: 10000
+- assertVisible: "Today: 500 of [0-9]+ calories eaten"
+- takeScreenshot: nutrition-01-logged
+# Clean up: delete the meal so the next run starts from an empty day.
+- tapOn: "QA quick add, .*"
+- tapOn: "Delete meal"
+- runFlow:
+    when:
+      visible: "Delete"
+    commands:
+      - tapOn:
+          text: "Delete"
+- extendedWaitUntil:
+    notVisible: "QA quick add, .*"
+    timeout: 10000

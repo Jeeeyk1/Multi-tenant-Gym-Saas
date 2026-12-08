@@ -16,10 +16,16 @@ export interface StoragePort {
    */
   deleteImageByUrl(url: string, allowedFolders: string[]): Promise<boolean>;
   /**
-   * True when `url` is an image delivery URL from our own account under one of `allowedFolders`.
-   * Use it before the server downloads a client-supplied URL.
+   * Deletes every image whose public id starts with `prefix` (e.g. "members/<id>/"). Must be at least two
+   * folders deep and end in "/". Returns how many were deleted.
    */
-  isOwnImageUrl(url: string, allowedFolders: string[]): boolean;
+  deleteImagesByPrefix(prefix: string): Promise<number>;
+  /**
+   * When `url` is an https delivery URL from our account under one of `allowedFolders`, the same image's
+   * standard URL rebuilt from its public id (client query and fragment dropped). Otherwise null, including
+   * for a URL with credentials or a non-default port.
+   */
+  ownImageUrl(url: string, allowedFolders: string[]): string | null;
 }
 
 export const STORAGE_PORT = Symbol('STORAGE_PORT');

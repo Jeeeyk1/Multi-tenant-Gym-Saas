@@ -66,7 +66,11 @@ export default function NutritionScreen() {
     setLastDateParam(params.date);
     setDate(requestedDate);
   }
-  const todayDate = useDailyNutrition().data?.date;
+  const todayQ = useDailyNutrition();
+  const todayDate = todayQ.data?.date;
+  // Today's targets come from the member's plan. An earlier day can have none because it's from before the plan, so
+  // only today says whether there's a plan to set up. Undefined until today is loaded.
+  const hasPlan = todayQ.data ? todayQ.data.targets !== null : undefined;
   // Today or a future day is shown as today (the same query as todayDate, so no second request).
   const date = pickedDate && todayDate && pickedDate >= todayDate ? undefined : pickedDate;
   const dailyQ = useDailyNutrition(date);
@@ -87,6 +91,9 @@ export default function NutritionScreen() {
   const [editing, setEditing] = useState<FoodLog | null>(null);
   const toast = useToast();
   const remaining = dailyQ.data?.remaining ?? null;
+  // The API won't suggest a meal under its minimum, so at or over target the idea would only push the day further over.
+  const targetReached = remaining !== null && remaining.kcal <= 0;
+  const addTitle = isToday ? 'Log a meal' : `Add a meal to ${inlineLabel}`;
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: C.background }]} edges={['top']}>
@@ -150,12 +157,18 @@ export default function NutritionScreen() {
               data={dailyQ.data}
               title={shownDate && todayDate ? dayLabel(shownDate, todayDate) : 'Today'}
             />
-          ) : dailyQ.data ? (
+          ) : dailyQ.data && hasPlan === false ? (
             <SetupPlanCard
               title="Set up your plan"
               subtitle="Get daily calorie and protein targets to track against."
               onPress={() => router.push('/onboarding')}
             />
+          ) : dailyQ.data && hasPlan ? (
+            <View style={[styles.card, { backgroundColor: C.surface, borderColor: C.border, alignItems: 'center' }]}>
+              <Text variant="label" style={{ color: C.textSecondary }}>
+                No plan on this day, so there are no targets.
+              </Text>
+            </View>
           ) : null}
 
           {/* Log a meal: today, or an earlier day within the edit window. Meal idea is today only (it fills what's left). */}
@@ -164,12 +177,13 @@ export default function NutritionScreen() {
               <Pressable
                 onPress={() => setSheet('add')}
                 accessibilityRole="button"
+                accessibilityLabel={`${addTitle}. Snap, describe or re-log`}
                 style={({ pressed }) => [styles.actionMain, { backgroundColor: theme.primary }, pressed && { opacity: 0.9 }]}
               >
                 <Ionicons name="add-circle" size={24} color={theme.onPrimary} />
                 <View style={{ flex: 1 }}>
                   <Text variant="bodyMed" style={{ color: theme.onPrimary, fontFamily: 'Inter_600SemiBold' }}>
-                    {isToday ? 'Log a meal' : `Add a meal to ${inlineLabel}`}
+                    {addTitle}
                   </Text>
                   <Text variant="caption" style={{ color: theme.onPrimary, opacity: 0.85 }}>
                     Snap, describe or re-log
@@ -179,11 +193,14 @@ export default function NutritionScreen() {
               {isToday && remaining && (
                 <Pressable
                   onPress={() => setSheet('idea')}
+                  disabled={targetReached}
                   accessibilityRole="button"
-                  accessibilityLabel="Meal idea"
+                  accessibilityLabel={targetReached ? "Meal idea. You've reached today's target" : 'Meal idea'}
+                  accessibilityState={{ disabled: targetReached }}
                   style={({ pressed }) => [
                     styles.actionSide,
                     { backgroundColor: C.surface, borderColor: theme.primary },
+                    targetReached && { opacity: 0.45 },
                     pressed && { opacity: 0.85 },
                   ]}
                 >
@@ -191,6 +208,11 @@ export default function NutritionScreen() {
                   <Text variant="label" style={{ color: theme.primary, fontFamily: 'Inter_600SemiBold' }}>
                     Meal idea
                   </Text>
+                  {targetReached && (
+                    <Text variant="caption" style={{ color: C.textSecondary, textAlign: 'center' }}>
+                      Target reached
+                    </Text>
+                  )}
                 </Pressable>
               )}
             </View>
@@ -219,34 +241,45 @@ export default function NutritionScreen() {
             </View>
           ) : (
             <View style={[styles.list, { backgroundColor: C.surface, borderColor: C.border }]}>
-              {logsQ.data!.map((log, i) => (
-                <Pressable
-                  key={log.id}
-                  onPress={() => setEditing(log)}
-                  disabled={!canEdit}
-                  accessibilityRole={canEdit ? 'button' : undefined}
-                  accessibilityHint={canEdit ? 'Edit or delete this meal' : undefined}
-                  style={({ pressed }) => [
-                    styles.logRow,
-                    i > 0 && { borderTopWidth: 1, borderTopColor: C.border },
-                    pressed && { opacity: 0.7 },
-                  ]}
-                >
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text variant="bodyMed" style={{ color: C.text }} numberOfLines={2}>
-                      {log.description}
+              {logsQ.data!.map((log, i) => {
+                const time = new Date(log.loggedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+                const protein = log.proteinG !== null ? Math.round(Number(log.proteinG)) : null;
+                const calories =
+                  log.calories === null ? 'calories not logged' : `${log.calories} ${log.calories === 1 ? 'calorie' : 'calories'}`;
+                return (
+                  <Pressable
+                    key={log.id}
+                    onPress={() => setEditing(log)}
+                    disabled={!canEdit}
+                    accessibilityRole={canEdit ? 'button' : undefined}
+                    accessibilityLabel={
+                      [log.description, time, protein !== null ? `protein ${protein} ${protein === 1 ? 'gram' : 'grams'}` : null, calories]
+                        .filter(Boolean)
+                        .join(', ')
+                    }
+                    accessibilityHint={canEdit ? 'Edit or delete this meal' : undefined}
+                    style={({ pressed }) => [
+                      styles.logRow,
+                      i > 0 && { borderTopWidth: 1, borderTopColor: C.border },
+                      pressed && { opacity: 0.7 },
+                    ]}
+                  >
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text variant="bodyMed" style={{ color: C.text }} numberOfLines={2}>
+                        {log.description}
+                      </Text>
+                      <Text variant="caption" style={{ color: C.textMuted }}>
+                        {time}
+                        {protein !== null ? ` · P ${protein} g` : ''}
+                      </Text>
+                    </View>
+                    <Text variant="bodyMed" style={{ color: C.text }}>
+                      {log.calories ?? '—'} kcal
                     </Text>
-                    <Text variant="caption" style={{ color: C.textMuted }}>
-                      {new Date(log.loggedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
-                      {log.proteinG !== null ? ` · P ${Math.round(Number(log.proteinG))} g` : ''}
-                    </Text>
-                  </View>
-                  <Text variant="bodyMed" style={{ color: C.text }}>
-                    {log.calories ?? '—'} kcal
-                  </Text>
-                  {canEdit && <Ionicons name="chevron-forward" size={16} color={C.textMuted} />}
-                </Pressable>
-              ))}
+                    {canEdit && <Ionicons name="chevron-forward" size={16} color={C.textMuted} />}
+                  </Pressable>
+                );
+              })}
             </View>
           )}
         </ScrollView>

@@ -38,11 +38,13 @@ export interface CreateFoodLogData {
   proteinG?: number;
   carbsG?: number;
   fatG?: number;
+  /** Already checked to be one of this member's uploads. */
+  photoUrl?: string;
   /** When the meal counts as eaten. Defaults to now. */
   loggedAt?: Date;
 }
 
-export type UpdateFoodLogData = Partial<Omit<CreateFoodLogData, 'loggedAt'>>;
+export type UpdateFoodLogData = Partial<Omit<CreateFoodLogData, 'loggedAt' | 'photoUrl'>>;
 
 const FOOD_LOG_SELECT = {
   id: true,
@@ -51,6 +53,7 @@ const FOOD_LOG_SELECT = {
   proteinG: true,
   carbsG: true,
   fatG: true,
+  photoUrl: true,
   loggedAt: true,
 } as const;
 
@@ -223,6 +226,7 @@ export class AiRepository {
         proteinG: data.proteinG,
         carbsG: data.carbsG,
         fatG: data.fatG,
+        photoUrl: data.photoUrl,
         ...(data.loggedAt && { loggedAt: data.loggedAt }),
       },
       select: FOOD_LOG_SELECT,
@@ -249,6 +253,11 @@ export class AiRepository {
   async deleteFoodLog(logId: string, memberId: string): Promise<boolean> {
     const { count } = await this.prisma.memberFoodLog.deleteMany({ where: { id: logId, memberId } });
     return count > 0;
+  }
+
+  /** True when one of the member's meals still has this photo. */
+  async isFoodPhotoInUse(memberId: string, photoUrl: string): Promise<boolean> {
+    return (await this.prisma.memberFoodLog.count({ where: { memberId, photoUrl } })) > 0;
   }
 
   /** Midday of a calendar day in `timeZone`: where a meal added to a past day is placed. */

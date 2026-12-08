@@ -12,6 +12,7 @@ export interface NutritionCalendarDay extends NutritionDayResult {
   /** Meals with a calorie estimate; `kcal` only counts these. */
   estimatedEntries: number;
   kcal: number;
+  /** Grams eaten, to one decimal (e.g. 135.8). */
   proteinG: number;
   /** The targets of the plan active that day; null when there was none. */
   targetKcal: number | null;

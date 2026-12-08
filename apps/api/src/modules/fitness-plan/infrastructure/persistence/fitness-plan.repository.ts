@@ -215,7 +215,7 @@ export class FitnessPlanRepository {
              COUNT(*)::int                                            AS "entries",
              COUNT(calories)::int                                     AS "estimatedEntries",
              COALESCE(SUM(calories), 0)::int                          AS "kcal",
-             ROUND(COALESCE(SUM(protein_g), 0))::int                  AS "proteinG"
+             COALESCE(SUM(protein_g), 0)::float8                      AS "proteinG"
       FROM member_food_logs
       WHERE member_id = ${memberId}::uuid AND logged_at >= ${start} AND logged_at < ${end}
       GROUP BY 1
@@ -241,6 +241,7 @@ export interface FoodDayRow {
   entries: number;
   estimatedEntries: number;
   kcal: number;
+  /** Not rounded, so a day is judged on what was eaten (135.8 g must not count as 136). */
   proteinG: number;
 }
 

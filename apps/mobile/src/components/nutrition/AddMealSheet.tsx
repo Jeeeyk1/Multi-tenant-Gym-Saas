@@ -8,7 +8,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAiUsage, useAnalyseMeal, useAnalyseMealPhoto, useLogFood, useRecentFoods } from '../../hooks/nutrition';
 import { NumberField, Notice, PrimaryButton, TextButton } from '../onboarding/controls';
 import { formatApiError } from '../../lib/format-error';
-import { foodLogErrorMessage } from '../../lib/food-log-errors';
+import { caloriesLimitError, foodLogErrorMessage, macroLimitError, mealLimitError } from '../../lib/food-log-errors';
 import { toNumber } from '../../lib/units';
 import { AiThinking } from './AiThinking';
 import { MealEstimateCard, type MealNumbers } from './MealEstimateCard';
@@ -28,6 +28,8 @@ interface Estimate {
   note: string | null;
   /** Where it came from; "Try again" only makes sense for AI estimates. */
   source: 'text' | 'photo' | 'recent';
+  /** The uploaded photo of a photo estimate, kept with the logged meal. */
+  photoUrl?: string;
 }
 
 function Tile({
@@ -158,6 +160,7 @@ export function AddMealSheet({
         meal: { description: a.description, calories: a.calories, proteinG: a.proteinG, carbsG: a.carbsG, fatG: a.fatG },
         note: a.notes || null,
         source: 'photo',
+        photoUrl: a.photoUrl,
       });
       setStep('result');
     } catch (err) {
@@ -182,8 +185,10 @@ export function AddMealSheet({
     setStep('result');
   }
 
-  async function save(meal: MealNumbers) {
-    setError(null);
+  async function save(meal: MealNumbers, photoUrl?: string) {
+    const overLimit = mealLimitError(meal);
+    setError(overLimit);
+    if (overLimit) return;
     try {
       await logFood.mutateAsync({
         description: meal.description,
@@ -192,6 +197,7 @@ export function AddMealSheet({
         carbsG: meal.carbsG ?? undefined,
         fatG: meal.fatG ?? undefined,
         date,
+        photoUrl,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       const after = date || kcalLeftToday === null ? null : kcalLeftToday - meal.calories;
@@ -210,6 +216,8 @@ export function AddMealSheet({
     }
   }
 
+  const kcalError = caloriesLimitError(toNumber(kcal));
+  const proteinError = macroLimitError(toNumber(protein));
   const textLeft = left(FEATURE_MEAL_TEXT);
   const photoLeft = left(FEATURE_MEAL_PHOTO);
   const title =
@@ -350,14 +358,21 @@ export function AddMealSheet({
             accessibilityLabel="Meal name"
           />
           <View style={styles.row}>
-            <NumberField label="Calories" value={kcal} onChange={setKcal} suffix="kcal" />
-            <NumberField label="Protein" value={protein} onChange={setProtein} suffix="g" decimal />
+            <NumberField label="Calories" value={kcal} onChange={setKcal} suffix="kcal" error={kcalError} />
+            <NumberField
+              label="Protein"
+              value={protein}
+              onChange={setProtein}
+              suffix="g"
+              decimal
+              error={proteinError}
+            />
           </View>
           {error && <Notice tone="error">{error}</Notice>}
           <PrimaryButton
             label="Log it"
             loading={logFood.isPending}
-            disabled={!description.trim() || toNumber(kcal) === null}
+            disabled={!description.trim() || toNumber(kcal) === null || Boolean(kcalError || proteinError)}
             onPress={() =>
               save({
                 description: description.trim(),
@@ -381,7 +396,11 @@ export function AddMealSheet({
         <View style={styles.gap}>
           <MealEstimateCard meal={estimate.meal} note={estimate.note} kcalLeftToday={kcalLeftToday} onPortionChange={setToLog}>
             {error && <Notice tone="error">{error}</Notice>}
-            <PrimaryButton label="Log it" loading={logFood.isPending} onPress={() => save(toLog ?? estimate.meal)} />
+            <PrimaryButton
+              label="Log it"
+              loading={logFood.isPending}
+              onPress={() => save(toLog ?? estimate.meal, estimate.photoUrl)}
+            />
           </MealEstimateCard>
           {estimate.source === 'text' && <TextButton label="Change the description" onPress={() => setStep('describe')} />}
           {estimate.source === 'photo' && <TextButton label="Try another photo" onPress={() => setStep('photo')} />}

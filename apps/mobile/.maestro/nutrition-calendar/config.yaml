@@ -1,0 +1,5 @@
+# Nutrition and calendar flows. Seed scenario `clean` first (db/qa) unless a flow's top comment names another.
+executionOrder:
+  continueOnFailure: false
+  flowsOrder:
+    - 01-quick-add

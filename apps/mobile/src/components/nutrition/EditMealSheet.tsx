@@ -3,7 +3,7 @@ import { Alert, StyleSheet, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '../../context/ThemeContext';
 import { useDeleteFoodLog, useUpdateFoodLog, type MealInput } from '../../hooks/nutrition';
-import { foodLogErrorMessage, isFoodLogGone } from '../../lib/food-log-errors';
+import { caloriesLimitError, foodLogErrorMessage, isFoodLogGone, macroLimitError } from '../../lib/food-log-errors';
 import { toNumber } from '../../lib/units';
 import { Button } from '../ui';
 import { NumberField, Notice, PrimaryButton } from '../onboarding/controls';
@@ -11,7 +11,6 @@ import { NutritionSheet } from './NutritionSheet';
 import type { FoodLog } from '../../types';
 
 const DESCRIPTION_MAX_LENGTH = 500;
-const MAX_CALORIES = 10000;
 
 interface EditMealSheetProps {
   /** The meal to edit; null closes the sheet. */
@@ -35,6 +34,16 @@ function asText(value: number | string | null): string {
   return value === null ? '' : String(value);
 }
 
+/**
+ * A number that had a value can't be cleared, since the API can't unset it: the member is asked for one instead of
+ * the old value being kept without a word.
+ */
+function numberError(text: string, before: number | string | null, limitError: (n: number | null) => string | null) {
+  const value = toNumber(text);
+  if (value === null && toNumber(before) !== null) return 'Enter a number (0 is fine).';
+  return limitError(value);
+}
+
 function EditMealForm({ log, onClose, onDone }: { log: FoodLog } & Omit<EditMealSheetProps, 'log'>) {
   const { theme } = useTheme();
   const C = theme.colors;
@@ -48,8 +57,11 @@ function EditMealForm({ log, onClose, onDone }: { log: FoodLog } & Omit<EditMeal
   const [error, setError] = useState<string | null>(null);
   const busy = update.isPending || remove.isPending;
 
-  const calories = toNumber(kcal);
-  const invalid = !description.trim() || (calories !== null && calories > MAX_CALORIES);
+  const kcalError = numberError(kcal, log.calories, caloriesLimitError);
+  const proteinError = numberError(protein, log.proteinG, macroLimitError);
+  const carbsError = numberError(carbs, log.carbsG, macroLimitError);
+  const fatError = numberError(fat, log.fatG, macroLimitError);
+  const invalid = !description.trim() || Boolean(kcalError || proteinError || carbsError || fatError);
 
   const failed = (err: unknown, fallback: string) => {
     if (isFoodLogGone(err)) {
@@ -60,8 +72,8 @@ function EditMealForm({ log, onClose, onDone }: { log: FoodLog } & Omit<EditMeal
     setError(foodLogErrorMessage(err, fallback));
   };
 
-  // Only fields that changed are sent (undefined ones are dropped from the request); a cleared number is left as it
-  // was, since the API can't unset it.
+  // Only fields that changed are sent (undefined ones are dropped from the request). An empty number here is one that
+  // never had a value, since a cleared one blocks saving.
   const changed = (text: string, before: number | string | null) => {
     const value = toNumber(text);
     return value !== null && value !== toNumber(before) ? value : undefined;
@@ -123,12 +135,12 @@ function EditMealForm({ log, onClose, onDone }: { log: FoodLog } & Omit<EditMeal
         accessibilityLabel="Meal description"
       />
       <View style={styles.row}>
-        <NumberField label="Calories" value={kcal} onChange={setKcal} suffix="kcal" />
-        <NumberField label="Protein" value={protein} onChange={setProtein} suffix="g" decimal />
+        <NumberField label="Calories" value={kcal} onChange={setKcal} suffix="kcal" error={kcalError} />
+        <NumberField label="Protein" value={protein} onChange={setProtein} suffix="g" decimal error={proteinError} />
       </View>
       <View style={styles.row}>
-        <NumberField label="Carbs" value={carbs} onChange={setCarbs} suffix="g" decimal />
-        <NumberField label="Fat" value={fat} onChange={setFat} suffix="g" decimal />
+        <NumberField label="Carbs" value={carbs} onChange={setCarbs} suffix="g" decimal error={carbsError} />
+        <NumberField label="Fat" value={fat} onChange={setFat} suffix="g" decimal error={fatError} />
       </View>
       {error && <Notice tone="error">{error}</Notice>}
       <PrimaryButton label="Save changes" loading={update.isPending} disabled={invalid || busy} onPress={save} />

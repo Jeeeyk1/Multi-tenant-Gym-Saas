@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
 import type { Prisma } from '@prisma/client';
-import { BillingCycle, GymStatus, InvoiceStatus, MemberStatus, StaffRole, SubscriptionStatus, UserTokenType } from '../../../../common/enums';
+import { BillingCycle, ConversationType, GymStatus, InvoiceStatus, MemberStatus, StaffRole, SubscriptionStatus, UserTokenType } from '../../../../common/enums';
 import {
   addBillingPeriod,
   addDays,
@@ -11,6 +11,7 @@ import {
 } from '../../../billing/domain/billing.constants';
 import { inviteExpiresAt } from '../../../../common/auth/invite-expiry';
 import { issueOneTimeToken } from '../../../../common/auth/token-hash';
+import { DEFAULT_CHANNEL_NAME } from '../../../chat/domain/channel-rules';
 
 function timeStringToDate(time: string): Date {
   const [h, m, s] = time.split(':').map(Number);
@@ -253,8 +254,8 @@ export class AdminRepository {
       await tx.conversation.create({
         data: {
           gymId: gym.id,
-          type: 'COMMUNITY',
-          name: `${input.gymName} Community`,
+          type: ConversationType.COMMUNITY,
+          name: DEFAULT_CHANNEL_NAME,
           isDefault: true,
         },
       });

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, TextInput, TouchableOpacity, FlatList, StyleSheet, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import { View, TextInput, TouchableOpacity, FlatList, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, Alert } from 'react-native';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,6 +13,8 @@ import { useToast } from '../../components/ui';
 import { formatApiError } from '../../lib/format-error';
 import { useEquippedBadgesMap } from '../../hooks/badges';
 import { BadgeStack } from '../../components/badges/BadgeStack';
+import { unreadBadgeLabel } from '../../components/chat/channel-labels';
+import { useChannels, useInvalidateChannels } from '../../hooks/channels';
 import { EquippedBadgesSheet } from '../../components/badges/EquippedBadgesSheet';
 import type { ChatMessage, EquippedBadge } from '../../types';
 
@@ -69,6 +71,14 @@ export default function StaffChatScreen() {
   const toast = useToast();
   const router = useRouter();
   const { user } = useAuth();
+  // Moderators can read and post in every channel without joining. Creating channels and answering
+  // join requests stay on the web.
+  const channelsQ = useChannels();
+  const invalidateChannels = useInvalidateChannels();
+  const channels = channelsQ.data ?? [];
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  // General (first in the list) until staff pick another; back to General if the picked one is archived.
+  const conversationId = channels.find((c) => c.id === pickedId)?.id ?? channels[0]?.id ?? null;
 
   const equippedBadgesQ = useEquippedBadgesMap();
   const [badgeOwner, setBadgeOwner] = useState<{ name: string; badges: EquippedBadge[] } | null>(null);
@@ -82,17 +92,16 @@ export default function StaffChatScreen() {
   const listRef = useRef<FlatList>(null);
   const conversationIdRef = useRef<string | null>(null);
 
+  const userId = user?.id;
+  const gymId = user?.gymId;
   useEffect(() => {
-    if (!user) return;
+    if (!userId || !gymId || !conversationId) return;
     let mounted = true;
+    conversationIdRef.current = conversationId;
 
-    async function setup() {
+    const setup = async () => {
       try {
-        const conv = await chatService.getDefaultConversation(user!.gymId);
-        if (!mounted) return;
-        conversationIdRef.current = conv.id;
-
-        const msgs = await chatService.getMessages(user!.gymId, conv.id, 50);
+        const msgs = await chatService.getMessages(gymId, conversationId, 50);
         if (!mounted) return;
         setMessages([...msgs].reverse());
 
@@ -106,7 +115,12 @@ export default function StaffChatScreen() {
           if (!mounted) { socket.disconnect(); return; }
           setIsConnected(true);
           setError(null);
-          socket.emit('join', { conversationId: conv.id });
+          socket.emit('join', { conversationId }, (ack: { ok?: boolean }) => {
+            if (!ack?.ok) return;
+            socket.emit('conversation.read', { conversationId }, () => {
+              void invalidateChannels();
+            });
+          });
         });
         socket.on('disconnect', () => { if (mounted) setIsConnected(false); });
         socket.on('connect_error', (err) => {
@@ -128,7 +142,7 @@ export default function StaffChatScreen() {
       } finally {
         if (mounted) setIsLoading(false);
       }
-    }
+    };
 
     setup();
     return () => {
@@ -137,7 +151,15 @@ export default function StaffChatScreen() {
       socketRef.current = null;
       conversationIdRef.current = null;
     };
-  }, [user?.id]);
+  }, [userId, gymId, conversationId, invalidateChannels]);
+
+  const switchChannel = (channelId: string) => {
+    if (channelId === conversationId) return;
+    setMessages([]);
+    setIsLoading(true);
+    setError(null);
+    setPickedId(channelId);
+  };
 
   const sendMessage = () => {
     const content = input.trim();
@@ -183,7 +205,48 @@ export default function StaffChatScreen() {
         </View>
       </View>
 
-      {isLoading ? (
+      {channels.length > 1 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipsRow}
+          style={styles.chipsScroll}
+        >
+          {channels.map((channel) => {
+            const active = channel.id === conversationId;
+            return (
+              <TouchableOpacity
+                key={channel.id}
+                onPress={() => switchChannel(channel.id)}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={
+                  channel.unreadCount > 0 ? `${channel.name}, ${channel.unreadCount} unread` : channel.name
+                }
+                testID={`staff-chat-channel-${channel.id}`}
+                style={[styles.chip, active ? { backgroundColor: COLORS.primary, borderColor: COLORS.primary } : null]}
+              >
+                <Text style={[styles.chipText, active ? styles.chipTextActive : null]}>
+                  {channel.name}
+                  {channel.unreadCount > 0 && !active ? (
+                    <Text style={styles.chipCount}> {unreadBadgeLabel(channel.unreadCount)}</Text>
+                  ) : null}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      ) : null}
+
+      {channelsQ.isError ? (
+        <View style={styles.centered}>
+          <Text style={styles.errorText}>Couldn&apos;t load channels.</Text>
+          <TouchableOpacity onPress={() => channelsQ.refetch()} style={styles.retryBtn} accessibilityRole="button">
+            <Text style={styles.retryText}>Try again</Text>
+          </TouchableOpacity>
+        </View>
+      ) : isLoading ? (
         <View style={styles.centered}>
           <AppLoader />
         </View>
@@ -257,6 +320,23 @@ const styles = StyleSheet.create({
   headerTitle: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   screenTitle: { fontSize: 22, color: COLORS.text, ...FONT.bold },
   statusDot: { width: 8, height: 8, borderRadius: 4 },
+
+  chipsScroll: { flexGrow: 0, borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  chipsRow: { paddingHorizontal: SPACING.lg, paddingVertical: SPACING.sm, gap: SPACING.sm },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+  },
+  chipText: { fontSize: 13, color: COLORS.textSecondary, ...FONT.semibold },
+  chipTextActive: { color: COLORS.onPrimary },
+  chipCount: { color: COLORS.primary, ...FONT.semibold },
+  retryBtn: { marginTop: SPACING.md, minHeight: 44, justifyContent: 'center', paddingHorizontal: SPACING.lg },
+  retryText: { color: COLORS.primary, fontSize: 14, ...FONT.semibold },
 
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.lg },
   errorText: { color: COLORS.error, fontSize: 14, textAlign: 'center' },

@@ -1,10 +1,23 @@
 import { api } from './api';
-import type { BlockedUser, ChatMessage, CommunityRules, Conversation } from '../types';
+import type { BlockedUser, ChannelView, ChatMessage, CommunityRules, JoinChannelResult } from '../types';
 import type { ReportReason } from '../constants/enums';
 
 export const chatService = {
-  getDefaultConversation: (gymId: string) =>
-    api.get<Conversation>(`/gyms/${gymId}/conversations/default`),
+  // A channel is a community conversation: messages and read marking use its id as the conversation id.
+  listChannels: (gymId: string) => api.get<ChannelView[]>(`/gyms/${gymId}/channels`),
+
+  /** Open channels join straight away; channels that need approval create a pending request. */
+  joinChannel: (gymId: string, channelId: string) =>
+    api.post<JoinChannelResult>(`/gyms/${gymId}/channels/${channelId}/join`),
+
+  cancelJoinRequest: (gymId: string, channelId: string) =>
+    api.delete<void>(`/gyms/${gymId}/channels/${channelId}/join-request`),
+
+  leaveChannel: (gymId: string, channelId: string) =>
+    api.post<void>(`/gyms/${gymId}/channels/${channelId}/leave`),
+
+  markRead: (gymId: string, conversationId: string) =>
+    api.post<{ lastReadAt: string }>(`/gyms/${gymId}/conversations/${conversationId}/read`),
 
   getMessages: (gymId: string, conversationId: string, limit = 50, before?: string) => {
     const query = before

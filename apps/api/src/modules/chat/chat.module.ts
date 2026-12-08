@@ -20,6 +20,17 @@ import { AcceptCommunityRulesUseCase, GetCommunityRulesUseCase } from './applica
 import { ListReportsUseCase } from './application/use-cases/list-reports.use-case';
 import { ResolveReportUseCase } from './application/use-cases/resolve-report.use-case';
 import { ChatSafetyController } from './presentation/controllers/chat-safety.controller';
+import { ChannelsRepository } from './infrastructure/persistence/channels.repository';
+import { ListChannelsUseCase } from './application/use-cases/channels/list-channels.use-case';
+import { CreateChannelUseCase } from './application/use-cases/channels/create-channel.use-case';
+import { UpdateChannelUseCase } from './application/use-cases/channels/update-channel.use-case';
+import { ArchiveChannelUseCase, RestoreChannelUseCase } from './application/use-cases/channels/archive-channel.use-case';
+import { JoinChannelUseCase } from './application/use-cases/channels/join-channel.use-case';
+import { CancelJoinRequestUseCase } from './application/use-cases/channels/cancel-join-request.use-case';
+import { LeaveChannelUseCase } from './application/use-cases/channels/leave-channel.use-case';
+import { ListJoinRequestsUseCase } from './application/use-cases/channels/list-join-requests.use-case';
+import { DecideJoinRequestUseCase } from './application/use-cases/channels/decide-join-request.use-case';
+import { ChannelsController } from './presentation/controllers/channels.controller';
 
 @Module({
   imports: [PrismaModule],
@@ -42,8 +53,19 @@ import { ChatSafetyController } from './presentation/controllers/chat-safety.con
     AcceptCommunityRulesUseCase,
     ListReportsUseCase,
     ResolveReportUseCase,
+    ChannelsRepository,
+    ListChannelsUseCase,
+    CreateChannelUseCase,
+    UpdateChannelUseCase,
+    ArchiveChannelUseCase,
+    RestoreChannelUseCase,
+    JoinChannelUseCase,
+    CancelJoinRequestUseCase,
+    LeaveChannelUseCase,
+    ListJoinRequestsUseCase,
+    DecideJoinRequestUseCase,
   ],
-  controllers: [ChatController, ConversationsController, ChatSafetyController],
+  controllers: [ChatController, ConversationsController, ChatSafetyController, ChannelsController],
   exports: [ChatSessionsService],
 })
 export class ChatModule {}

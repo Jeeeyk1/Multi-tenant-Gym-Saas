@@ -43,7 +43,8 @@ Three predefined system roles (`roles`, `is_system_role = true`), mirrored by `S
 | Delete members | ✓ | — | — |
 | Check-ins | ✓ | ✓ | ✓ |
 | Announcements: post | ✓ | ✓ | — (can read) |
-| Community chat moderation | ✓ | ✓ | ✓ |
+| Community chat moderation, in every channel (`chat.manage`) | ✓ | ✓ | ✓ |
+| Community channels: create, edit, archive, approve join requests (`chat.channels.manage`) | ✓ | ✓ | — |
 | Leaderboard: submit and review PRs | ✓ | ✓ | ✓ |
 | Leaderboard settings and lift ladders (`leaderboard.manage`) | ✓ | ✓ (owner can switch off) | — |
 | Badges: award | ✓ | ✓ | ✓ |
@@ -63,8 +64,8 @@ Three predefined system roles (`roles`, `is_system_role = true`), mirrored by `S
 - **Web pages** are guarded by the same permission as their menu item (e.g. Settings needs `gym.settings`, Staff
   needs `staff.manage`; member pages need `members.view`, adding a member needs `members.create`), so typing a URL
   leads back to the dashboard instead of an empty page.
-- The matrix lives in `db/seeds/003_role_permissions.sql` (fresh databases) and migration 0051 (existing ones).
-  Change both together.
+- The matrix lives in `db/seeds/003_role_permissions.sql` (fresh databases) and migrations 0051, 0053 and 0070
+  (existing ones). Change them together.
 
 ---
 

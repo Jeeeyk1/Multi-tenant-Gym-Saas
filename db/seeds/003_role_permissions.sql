@@ -5,7 +5,7 @@
 -- OWNER   → every permission
 -- STAFF   → front desk, members incl. details, community, leaderboard (see below)
 -- TRAINER → app only: check-ins, community, PR review, badge awarding; members' name and status only
--- Same matrix as migration 0051_roles_owner_staff_trainer; change both together.
+-- Same matrix as migrations 0051_roles_owner_staff_trainer (and 0053, 0070); change them together.
 
 INSERT INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id
@@ -23,7 +23,7 @@ JOIN permissions p ON (
     'members.view', 'members.details', 'members.create', 'members.edit', 'members.renew', 'members.suspend',
     'checkins.view', 'checkins.manage',
     'announcements.manage',
-    'chat.manage',
+    'chat.manage', 'chat.channels.manage',
     'plans.view',
     'leaderboard.view', 'leaderboard.submit', 'leaderboard.review', 'leaderboard.manage',
     'badges.award',
@@ -33,7 +33,8 @@ JOIN permissions p ON (
   OR
 
   -- TRAINER (app only): check-ins, chat moderation, PR review, badge awarding. Members' name and
-  -- status only: no members.details, so no contact or payment information.
+  -- status only: no members.details, so no contact or payment information. No chat.channels.manage:
+  -- trainers moderate every channel but don't create channels or approve join requests (migration 0070).
   (r.name = 'TRAINER' AND p.key IN (
     'members.view',
     'checkins.view', 'checkins.manage',

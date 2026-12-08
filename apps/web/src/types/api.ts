@@ -1,6 +1,6 @@
 // Shapes returned by the API — kept in sync with the backend response selects
 
-import type { BadgeCategory, BadgeRarity, BadgeTier } from '@gym-saas/contracts';
+import type { BadgeCategory, BadgeRarity, BadgeTier, JoinRequestStatus } from '@gym-saas/contracts';
 
 export interface MembershipPlan {
   id: string;
@@ -136,6 +136,47 @@ export interface Conversation {
   gymId: string;
   type: string;
   name: string | null;
+}
+
+/** A community channel as staff see it after creating, editing, archiving or restoring it. */
+export interface ChannelSummary {
+  id: string;
+  name: string;
+  description: string | null;
+  /** General: everyone is in it, it is always open and can't be archived. */
+  isDefault: boolean;
+  requiresApproval: boolean;
+  archived: boolean;
+  createdAt: string;
+}
+
+export interface JoinRequestView {
+  id: string;
+  status: JoinRequestStatus;
+  createdAt: string;
+  decidedAt: string | null;
+}
+
+/** A channel in the caller's list (GET /gyms/:gymId/channels). Moderators are always `joined`. */
+export interface ChannelView extends ChannelSummary {
+  memberCount: number;
+  joined: boolean;
+  joinRequest: JoinRequestView | null;
+  unreadCount: number;
+  lastReadAt: string | null;
+}
+
+/** A pending request in the staff queue (GET /gyms/:gymId/channels/join-requests). */
+export interface PendingJoinRequest {
+  id: string;
+  createdAt: string;
+  user: { id: string; fullName: string };
+  channel: { id: string; name: string };
+}
+
+export interface JoinRequestPage {
+  data: PendingJoinRequest[];
+  meta: { total: number; page: number; limit: number; totalPages: number };
 }
 
 export interface StaffMember {

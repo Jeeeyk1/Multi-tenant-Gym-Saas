@@ -30,7 +30,7 @@ const policy = { isEnforced: jest.fn(() => true) } as unknown as jest.Mocked<Com
 
 const member: AuthenticatedUser = { type: 'gym', sub: 'u-member', gymId: 'gym-1', roles: ['MEMBER'], permissions: [] };
 const moderator: AuthenticatedUser = { type: 'gym', sub: 'u-staff', gymId: 'gym-1', roles: ['STAFF'], permissions: ['chat.manage'] };
-const communityMessage = { id: 'msg-1', senderId: 'u-other', isDeleted: false, conversationId: 'conv-1', conversation: { type: 'COMMUNITY' } };
+const communityMessage = { id: 'msg-1', senderId: 'u-other', isDeleted: false, conversationId: 'conv-1', conversation: { type: 'COMMUNITY', isDefault: true } };
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -68,9 +68,20 @@ describe('ReportMessageUseCase', () => {
   });
 
   it('needs conversation membership outside community chat', async () => {
-    safety.findMessageInGym.mockResolvedValue({ ...communityMessage, conversation: { type: 'DIRECT' } });
+    safety.findMessageInGym.mockResolvedValue({ ...communityMessage, conversation: { type: 'DIRECT', isDefault: false } });
     safety.isConversationMember.mockResolvedValue(false);
     await expect(report()).rejects.toMatchObject({ code: 'NOT_CONVERSATION_MEMBER' });
+  });
+
+  it("needs membership of a channel other than General, and lets moderators report in any channel", async () => {
+    safety.findMessageInGym.mockResolvedValue({ ...communityMessage, conversation: { type: 'COMMUNITY', isDefault: false } });
+    safety.isConversationMember.mockResolvedValue(false);
+    await expect(report()).rejects.toMatchObject({ code: 'NOT_CONVERSATION_MEMBER' });
+    safety.isConversationMember.mockResolvedValue(true);
+    await expect(report()).resolves.toEqual({ ok: true });
+    safety.isConversationMember.mockResolvedValue(false);
+    safety.createReport.mockResolvedValue(true);
+    await expect(report(moderator)).resolves.toEqual({ ok: true });
   });
 
   it('refuses a caller from another gym before looking anything up', async () => {

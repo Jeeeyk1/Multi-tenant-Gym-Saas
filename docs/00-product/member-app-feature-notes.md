@@ -111,6 +111,10 @@ are verified at the gym.*
 ---
 
 ## To-Do
+- **Community chat channels:** done (2026-12-09). Every member is in General, which they can't leave. Staff (Owner and
+  Staff, `chat.channels.manage`) create channels on the web, optionally needing approval, and approve or decline
+  join requests there. Members browse, join or request to join, and leave channels in the app. Archived channels are
+  hidden from members. See `docs/02-domains/community-chat.md` → Channels.
 - **Move to `free-exercise-db`:** done (2026-11-30). AI and custom plans share one exercise library
   (`exercise_library`). The old dataset's GIFs were removed: they are © Gym visual and not licensed to us.
 - **Exercise photos:** done (2026-11-30). The exercise sheet shows the start and finish photos under the muscle

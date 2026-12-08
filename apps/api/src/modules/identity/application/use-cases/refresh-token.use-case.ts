@@ -1,18 +1,41 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AccessTokenService } from '../../../../common/auth/access-token.service';
 import { TokenInvalidError } from '../../domain/errors/token-invalid.error';
 import { IdentityRepository, RefreshTokenContext } from '../../infrastructure/persistence/identity.repository';
 import type { OrgAuthUser, GymAuthUser } from '../../../../common/types/auth.types';
-import { gymClaims } from '../../domain/gym-claims';
+import { gymClaims, memberHasAccess } from '../../domain/gym-claims';
 
 export interface RefreshTokenResult {
   accessToken: string;
   refreshToken: string;
 }
 
+/**
+ * A rotated token presented again within this window is most likely the same client refreshing
+ * twice at once (e.g. parallel requests on app start). It is refused, but the user's other
+ * sessions are left alone. Later than this, it means the token was copied.
+ */
+export const REFRESH_REUSE_GRACE_MS = 30_000;
+
+interface StoredRefreshToken {
+  id: string;
+  userId: string;
+  deviceInfo: unknown;
+  isRevoked: boolean;
+  replacedAt: Date | null;
+  expiresAt: Date;
+}
+
+/**
+ * Rotates a refresh token: the presented one is revoked and a new pair is issued, atomically.
+ * The access the new token carries is re-read from the database (staff active, membership not
+ * suspended, user active), so a change takes effect at the next refresh at the latest.
+ */
 @Injectable()
 export class RefreshTokenUseCase {
+  private readonly logger = new Logger(RefreshTokenUseCase.name);
+
   constructor(
     private readonly repo: IdentityRepository,
     private readonly tokens: AccessTokenService,
@@ -20,51 +43,82 @@ export class RefreshTokenUseCase {
   ) {}
 
   async execute(rawToken: string): Promise<RefreshTokenResult> {
-    const tokenHash = this.repo.hashToken(rawToken);
-    const stored = await this.repo.findRefreshToken(tokenHash);
-    if (!stored) throw new TokenInvalidError();
+    const stored = await this.repo.findRefreshToken(this.repo.hashToken(rawToken));
+    if (!stored || stored.expiresAt.getTime() <= Date.now()) throw new TokenInvalidError();
+    if (stored.isRevoked) {
+      await this.handleRevokedToken(stored);
+      throw new TokenInvalidError();
+    }
 
     const context = stored.deviceInfo as unknown as RefreshTokenContext;
+    const payload = await this.currentPayload(stored.userId, context);
+    if (!payload) {
+      // Access was taken away since sign-in: this token is done too.
+      await this.repo.revokeRefreshTokenById(stored.id);
+      throw new TokenInvalidError();
+    }
 
-    // Re-build the JWT payload from context
-    let payload: OrgAuthUser | GymAuthUser;
+    const { raw, hash } = this.repo.generateRefreshTokenPair();
+    const expiresAt = this.parseExpiresIn(this.config.getOrThrow<string>('jwt.refreshExpiresIn'));
+    const rotated = await this.repo.rotateRefreshToken(stored.id, {
+      userId: stored.userId,
+      tokenHash: hash,
+      expiresAt,
+      context,
+    });
+    // Another request rotated the same token a moment ago (a race, not a copy).
+    if (!rotated) throw new TokenInvalidError();
+
+    return { accessToken: this.tokens.signUser(payload), refreshToken: raw };
+  }
+
+  /**
+   * A rotated token used again after the grace window means two parties hold it, so every
+   * refresh token of that user is revoked (the copy and the legitimate one: they sign in again).
+   * Tokens revoked by sign-out, a password reset or a deactivation are simply refused.
+   */
+  private async handleRevokedToken(stored: StoredRefreshToken): Promise<void> {
+    if (!stored.replacedAt) return;
+    if (Date.now() - stored.replacedAt.getTime() <= REFRESH_REUSE_GRACE_MS) {
+      this.logger.debug(`refresh token used twice within the grace window user=${stored.userId}`);
+      return;
+    }
+    const revoked = await this.repo.revokeAllRefreshTokens(stored.userId);
+    this.logger.warn(`refresh token reuse detected user=${stored.userId}; revoked ${revoked} active refresh tokens`);
+  }
+
+  /** The access token payload for the user's current state, or null when they no longer have access. */
+  private async currentPayload(
+    userId: string,
+    context: RefreshTokenContext,
+  ): Promise<OrgAuthUser | GymAuthUser | null> {
+    if (!(await this.repo.isUserActive(userId))) return null;
 
     if (context.type === 'org' && context.organizationId) {
-      const member = await this.repo.findOrgMember(stored.userId, context.organizationId);
-      if (!member) throw new TokenInvalidError();
-
-      payload = {
-        sub: stored.userId,
+      const member = await this.repo.findOrgMember(userId, context.organizationId);
+      if (!member) return null;
+      return {
+        sub: userId,
         type: 'org',
         organizationId: context.organizationId,
         orgRole: member.role as OrgAuthUser['orgRole'],
       };
-    } else if (context.type === 'gym' && context.gymId) {
+    }
+
+    if (context.type === 'gym' && context.gymId) {
       const [staff, member, overrides, gymCode] = await Promise.all([
-        this.repo.findGymStaffWithPermissions(stored.userId, context.gymId),
-        this.repo.findGymMember(stored.userId, context.gymId),
+        this.repo.findGymStaffWithPermissions(userId, context.gymId),
+        this.repo.findGymMember(userId, context.gymId),
         this.repo.findGymRoleOverrides(context.gymId),
         this.repo.findGymCode(context.gymId),
       ]);
-      // Same rule as login: no longer staff and not a member means no new tokens.
-      const claims = gymClaims(staff, Boolean(member), overrides);
-      if (!claims) throw new TokenInvalidError();
-      payload = { sub: stored.userId, type: 'gym', gymId: context.gymId, gymCode: gymCode ?? undefined, ...claims };
-    } else {
-      throw new TokenInvalidError();
+      // Same rule as login: inactive staff and a suspended or removed membership give no access.
+      const claims = gymClaims(staff, memberHasAccess(member), overrides);
+      if (!claims) return null;
+      return { sub: userId, type: 'gym', gymId: context.gymId, gymCode: gymCode ?? undefined, ...claims };
     }
 
-    // Rotate: revoke old token, issue new pair
-    await this.repo.revokeRefreshTokenById(stored.id);
-
-    const accessToken = this.tokens.signUser(payload);
-    const { raw, hash } = this.repo.generateRefreshTokenPair();
-    const refreshExpiresIn = this.config.getOrThrow<string>('jwt.refreshExpiresIn');
-    const expiresAt = this.parseExpiresIn(refreshExpiresIn);
-
-    await this.repo.saveRefreshToken(stored.userId, hash, expiresAt, context);
-
-    return { accessToken, refreshToken: raw };
+    return null;
   }
 
   private parseExpiresIn(expiresIn: string): Date {

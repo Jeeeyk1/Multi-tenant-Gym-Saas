@@ -4,11 +4,15 @@ import { StaffRepository } from '../../infrastructure/persistence/staff.reposito
 import { assertCanManageStaff } from '../../domain/staff-management.rules';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
-import { Permission } from '../../../../common/enums';
+import { Permission, SessionEndReason } from '../../../../common/enums';
+import { SessionRevocationService } from '../../../identity/application/services/session-revocation.service';
 
 @Injectable()
 export class DeactivateStaffUseCase {
-  constructor(private readonly repo: StaffRepository) {}
+  constructor(
+    private readonly repo: StaffRepository,
+    private readonly sessions: SessionRevocationService,
+  ) {}
 
   async execute(gymId: string, staffId: string, caller: AuthenticatedUser) {
     assertGymAccess(caller, gymId);
@@ -21,6 +25,8 @@ export class DeactivateStaffUseCase {
 
     assertCanManageStaff(caller, staff);
 
-    return this.repo.deactivate(staffId);
+    const result = await this.repo.deactivate(staffId);
+    await this.sessions.endGymSessions(staff.userId, gymId, SessionEndReason.STAFF_DEACTIVATED);
+    return result;
   }
 }

@@ -213,7 +213,10 @@ carry `aud: "app"`. Every token carries `iss` and is verified with HS256 only.
 - Refresh token lifetime: 7 days
 - Refresh tokens stored as SHA-256 hash in DB, never raw
 - Refresh tokens stored in HTTP-only cookie (web) or secure storage (mobile)
-- Rotate refresh token on every use: revoke old, issue new in the same transaction
+- Rotate refresh token on every use: revoke old (conditionally), issue new in the same transaction
+- A rotated token presented again after 30 seconds revokes all of that user's refresh tokens (reuse detection)
+- Refresh re-checks the user, staff and membership state; suspended or removed members and deactivated
+  staff get no new token, and those changes also revoke the person's refresh tokens for that gym
 - Re-issue JWT after any role or permission change
 
 ---

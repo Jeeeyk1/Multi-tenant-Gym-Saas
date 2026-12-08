@@ -84,7 +84,7 @@ describe('GymLoginUseCase', () => {
     (mockRepo.findUserByEmail as jest.Mock).mockResolvedValue(validUser);
     (bcrypt.compare as jest.Mock).mockResolvedValue(true);
     (mockRepo.findGymStaffWithPermissions as jest.Mock).mockResolvedValue(staffRecord);
-    (mockRepo.findGymMember as jest.Mock).mockResolvedValue({ id: 'member-1' });
+    (mockRepo.findGymMember as jest.Mock).mockResolvedValue({ id: 'member-1', status: 'ACTIVE' });
 
     await useCase.execute('FITMNL', 'staff@gym.com', 'password');
 
@@ -101,7 +101,7 @@ describe('GymLoginUseCase', () => {
     (mockRepo.findUserByEmail as jest.Mock).mockResolvedValue(validUser);
     (bcrypt.compare as jest.Mock).mockResolvedValue(true);
     (mockRepo.findGymStaffWithPermissions as jest.Mock).mockResolvedValue(null);
-    (mockRepo.findGymMember as jest.Mock).mockResolvedValue({ id: 'member-1' });
+    (mockRepo.findGymMember as jest.Mock).mockResolvedValue({ id: 'member-1', status: 'ACTIVE' });
 
     const result = await useCase.execute('FITMNL', 'member@gym.com', 'password');
 
@@ -112,6 +112,50 @@ describe('GymLoginUseCase', () => {
         permissions: ['checkins.self', 'announcements.view'],
       }),
     );
+  });
+
+  it('tells a suspended member (correct password, not staff) that the membership is suspended', async () => {
+    (mockRepo.findGymByCode as jest.Mock).mockResolvedValue(validGym);
+    (mockRepo.findUserByEmail as jest.Mock).mockResolvedValue(validUser);
+    (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+    (mockRepo.findGymStaffWithPermissions as jest.Mock).mockResolvedValue(null);
+    (mockRepo.findGymMember as jest.Mock).mockResolvedValue({ id: 'member-1', status: 'SUSPENDED' });
+
+    await expect(useCase.execute('FITMNL', 'member@gym.com', 'password')).rejects.toMatchObject({
+      code: 'MEMBERSHIP_SUSPENDED',
+      statusCode: 403,
+    });
+    expect(mockJwt.signUser).not.toHaveBeenCalled();
+  });
+
+  it('does not reveal a suspension to a wrong password', async () => {
+    (mockRepo.findGymByCode as jest.Mock).mockResolvedValue(validGym);
+    (mockRepo.findUserByEmail as jest.Mock).mockResolvedValue(validUser);
+    (bcrypt.compare as jest.Mock).mockResolvedValue(false);
+    (mockRepo.findGymMember as jest.Mock).mockResolvedValue({ id: 'member-1', status: 'SUSPENDED' });
+
+    await expect(useCase.execute('FITMNL', 'member@gym.com', 'wrong')).rejects.toThrow(InvalidCredentialsError);
+  });
+
+  it('lets active staff whose own membership is suspended sign in as staff, without the member role', async () => {
+    (mockRepo.findGymByCode as jest.Mock).mockResolvedValue(validGym);
+    (mockRepo.findUserByEmail as jest.Mock).mockResolvedValue(validUser);
+    (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+    (mockRepo.findGymStaffWithPermissions as jest.Mock).mockResolvedValue(staffRecord);
+    (mockRepo.findGymMember as jest.Mock).mockResolvedValue({ id: 'member-1', status: 'SUSPENDED' });
+
+    await expect(useCase.execute('FITMNL', 'staff@gym.com', 'password')).resolves.toBeDefined();
+    expect(mockJwt.signUser).toHaveBeenCalledWith(expect.objectContaining({ roles: ['MANAGER'] }));
+  });
+
+  it('refuses a deleted membership like no membership', async () => {
+    (mockRepo.findGymByCode as jest.Mock).mockResolvedValue(validGym);
+    (mockRepo.findUserByEmail as jest.Mock).mockResolvedValue(validUser);
+    (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+    (mockRepo.findGymStaffWithPermissions as jest.Mock).mockResolvedValue(null);
+    (mockRepo.findGymMember as jest.Mock).mockResolvedValue({ id: 'member-1', status: 'DELETED' });
+
+    await expect(useCase.execute('FITMNL', 'member@gym.com', 'password')).rejects.toThrow(InvalidCredentialsError);
   });
 
   it('throws InvalidCredentialsError when gym is not found', async () => {

@@ -97,11 +97,21 @@ export class IdentityRepository {
     return rows.map((r) => ({ roleName: r.role.name, permissionKey: r.permission.key, isGranted: r.isGranted }));
   }
 
+  /** The user's membership at this gym, any status; callers decide which statuses give access. */
   findGymMember(userId: string, gymId: string) {
     return this.prisma.gymMember.findFirst({
       where: { userId, gymId },
-      select: { id: true },
+      select: { id: true, status: true },
     });
+  }
+
+  /** False for a deactivated, deleted or unknown user. */
+  async isUserActive(userId: string): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { isActive: true, deletedAt: true },
+    });
+    return Boolean(user?.isActive && !user.deletedAt);
   }
 
   /**
@@ -132,19 +142,64 @@ export class IdentityRepository {
     });
   }
 
+  /** Any state (revoked and expired included), so the caller can tell a reused token apart. */
   findRefreshToken(tokenHash: string) {
-    return this.prisma.refreshToken.findFirst({
-      where: {
-        tokenHash,
-        isRevoked: false,
-        expiresAt: { gt: new Date() },
-      },
+    return this.prisma.refreshToken.findUnique({
+      where: { tokenHash },
       select: {
         id: true,
         userId: true,
         deviceInfo: true,
+        isRevoked: true,
+        replacedAt: true,
+        expiresAt: true,
       },
     });
+  }
+
+  /**
+   * Revokes the presented token and stores its replacement in one transaction. The revoke is
+   * conditional, so of two requests presenting the same token only one gets a new one.
+   * False when the token was already revoked (nothing is created).
+   */
+  async rotateRefreshToken(
+    oldTokenId: string,
+    next: { userId: string; tokenHash: string; expiresAt: Date; context: RefreshTokenContext },
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.refreshToken.updateMany({
+        where: { id: oldTokenId, isRevoked: false },
+        data: { isRevoked: true, replacedAt: new Date() },
+      });
+      if (count !== 1) return false;
+      await tx.refreshToken.create({
+        data: {
+          userId: next.userId,
+          tokenHash: next.tokenHash,
+          expiresAt: next.expiresAt,
+          deviceInfo: next.context as object,
+        },
+      });
+      return true;
+    });
+  }
+
+  /** Every active refresh token of the user, on every device and gym. Returns how many. */
+  async revokeAllRefreshTokens(userId: string): Promise<number> {
+    const { count } = await this.prisma.refreshToken.updateMany({
+      where: { userId, isRevoked: false },
+      data: { isRevoked: true },
+    });
+    return count;
+  }
+
+  /** The user's active refresh tokens for one gym (gym sign-ins carry the gym id). Returns how many. */
+  async revokeGymRefreshTokens(userId: string, gymId: string): Promise<number> {
+    const { count } = await this.prisma.refreshToken.updateMany({
+      where: { userId, isRevoked: false, deviceInfo: { path: ['gymId'], equals: gymId } },
+      data: { isRevoked: true },
+    });
+    return count;
   }
 
   async revokeRefreshToken(tokenHash: string): Promise<void> {

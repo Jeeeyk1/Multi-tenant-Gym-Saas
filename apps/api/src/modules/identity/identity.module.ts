@@ -20,8 +20,11 @@ import { EnableAdminMfaUseCase } from './application/use-cases/enable-admin-mfa.
 import { VerifyAdminMfaUseCase } from './application/use-cases/verify-admin-mfa.use-case';
 import { MfaSecretCipher } from './infrastructure/mfa/mfa-secret-cipher';
 import { TotpAdapter } from './infrastructure/mfa/totp.adapter';
+import { SessionRevocationService } from './application/services/session-revocation.service';
+import { ChatModule } from '../chat/chat.module';
 
 @Module({
+  imports: [ChatModule],
   controllers: [AuthController],
   providers: [
     IdentityRepository,
@@ -44,6 +47,8 @@ import { TotpAdapter } from './infrastructure/mfa/totp.adapter';
     SetupAdminMfaUseCase,
     EnableAdminMfaUseCase,
     VerifyAdminMfaUseCase,
+    SessionRevocationService,
   ],
+  exports: [SessionRevocationService],
 })
 export class IdentityModule {}

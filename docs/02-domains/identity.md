@@ -165,8 +165,10 @@ who never activated) gets the activation link.
 
 ### Refresh
 1. Client sends refresh token
-2. System validates: not revoked, not expired
-3. Old token revoked, new access + refresh tokens issued in one transaction
+2. System validates: not revoked, not expired. A token that was already rotated and comes back more than
+   30 seconds later revokes all of that user's refresh tokens (it was copied)
+3. System re-reads the user's access: active user, active staff, membership not suspended or deleted
+4. Old token revoked (conditional update), new access + refresh tokens issued in one transaction
 
 ### Logout
 1. Refresh token revoked in DB
@@ -177,7 +179,9 @@ who never activated) gets the activation link.
 ## Error cases
 
 - Invalid credentials → generic error (do not reveal whether email exists)
-- `users.is_active = false` → reject login
+- `users.is_active = false` → reject login and refresh
+- Only a suspended membership at this gym (correct password) → `403 MEMBERSHIP_SUSPENDED`
+- Already-rotated refresh token reused → `401 TOKEN_INVALID`, and all the user's refresh tokens are revoked
 - Email not verified → reject login
 - Code not found (`/auth/resolve-code`) → 404
 - User has no account at the resolved gym/org → reject login

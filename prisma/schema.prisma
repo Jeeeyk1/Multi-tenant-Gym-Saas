@@ -101,6 +101,8 @@ model RefreshToken {
   tokenHash  String    @unique @map("token_hash")
   deviceInfo Json?     @map("device_info")
   isRevoked  Boolean   @default(false) @map("is_revoked")
+  /// Set when rotated (a newer token replaced this one). Presenting it again revokes the user's tokens.
+  replacedAt DateTime? @map("replaced_at") @db.Timestamptz
   expiresAt  DateTime  @map("expires_at") @db.Timestamptz
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
 

@@ -149,6 +149,8 @@ Response `200`:
 
 Errors:
 - `401 INVALID_CREDENTIALS` — wrong email or password
+- `403 MEMBERSHIP_SUSPENDED` — right password, but the person's only access to this gym is a suspended membership
+  (staff whose own membership is suspended still sign in, as staff)
 
 ---
 
@@ -186,8 +188,12 @@ Response `200`:
 }
 ```
 
+Each refresh token works once. The response carries a new one; store it and drop the old one. Refresh re-checks
+access, so a deactivated staff member or a suspended or removed member gets `401`.
+
 Errors:
-- `401 INVALID_REFRESH_TOKEN`
+- `401 TOKEN_INVALID` — unknown, expired, already used or revoked. Sending a token that was already rotated, more
+  than 30 seconds after it was rotated, also signs that user out on every device.
 
 ---
 

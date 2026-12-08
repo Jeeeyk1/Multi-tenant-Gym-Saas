@@ -12,7 +12,9 @@ import { RoleSettingsController } from './presentation/controllers/role-settings
 import { ListRoleSettingsUseCase } from './application/use-cases/list-role-settings.use-case';
 import { UpdateRoleSettingUseCase } from './application/use-cases/update-role-setting.use-case';
 
+import { IdentityModule } from '../identity/identity.module';
 @Module({
+  imports: [IdentityModule],
   controllers: [StaffController, RoleSettingsController],
   providers: [
     StaffRepository,

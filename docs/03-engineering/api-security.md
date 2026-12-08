@@ -35,13 +35,23 @@ and roles in `docs/01-architecture/auth-and-rbac.md`.
 ### Refresh tokens
 
 - Opaque random values (`randomBytes(48)`), stored as a SHA-256 hash, never in plain text.
-- **Rotation with reuse detection:** each refresh revokes the presented token and issues a new one in the
-  same transaction. Presenting an already-revoked token revokes the whole family for that user and
-  device, because it means the token was copied.
-- Refresh re-reads the user's current state. Deactivated staff, suspended members and gyms whose
-  subscription is cancelled get no new access token.
-- Deactivating, suspending or removing a user revokes all their refresh tokens immediately and
-  disconnects their open sockets.
+- **Rotation with reuse detection:** each refresh revokes the presented token (a conditional update, so
+  only one of two simultaneous requests wins) and stores the new one in the same transaction; the old
+  row gets `replaced_at`. Presenting a rotated token again more than 30 seconds later means it was
+  copied: every active refresh token of that user is revoked (the family is the user), a warning with
+  the user id is logged, and the answer is the usual `401 TOKEN_INVALID`. Within 30 seconds it is
+  treated as the same client refreshing twice and only refused. Tokens revoked by sign-out, a password
+  reset or a deactivation are simply refused.
+- Refresh re-reads the user's current state: an inactive or deleted user, deactivated staff, and a
+  suspended, deleted or removed membership get no new access token (staff whose own membership is
+  suspended still get a staff token, without the member role). A gym whose subscription is locked
+  gets 402 on its routes from `SubscriptionStatusGuard`.
+- Deactivating staff, removing a staff member's last role, suspending or removing a member, and a
+  member deleting their account revoke that person's refresh tokens for that gym
+  (`SessionRevocationService`) and disconnect their chat sockets for that gym on every instance. The
+  access token they hold lasts at most 15 more minutes.
+- Gym sign-in with the right password but only a suspended membership answers
+  `403 MEMBERSHIP_SUSPENDED`; a wrong password never reveals the suspension.
 
 ### Passwords
 

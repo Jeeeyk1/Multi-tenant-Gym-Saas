@@ -100,7 +100,8 @@ export class MembersController {
 
   /**
    * POST /gyms/:gymId/members/bulk-invite/validate
-   * Parse an uploaded .xlsx/.csv and return a preview (ready/skip/invalid). No writes.
+   * Parse an uploaded .xlsx/.csv (at most 2,000 members, 50 columns) and return a preview
+   * (ready/skip/invalid). No writes.
    * Requires members.create permission.
    */
   @Post('bulk-invite/validate')
@@ -109,7 +110,7 @@ export class MembersController {
     FileInterceptor('file', {
       limits: { fileSize: 5 * 1024 * 1024 },
       fileFilter: (_req, file, cb) => {
-        const ok = /\.(xlsx|xls|csv)$/i.test(file.originalname);
+        const ok = /\.(xlsx|csv)$/i.test(file.originalname);
         cb(ok ? null : new BadRequestException('Upload an .xlsx or .csv file'), ok);
       },
     }),
@@ -207,15 +208,16 @@ export class MembersController {
 
   /**
    * POST /gyms/:gymId/members/me/device-token
-   * Register or refresh the Expo push token for the authenticated user.
+   * Register or refresh the Expo push token for the authenticated user at this gym.
    */
   @Post('me/device-token')
   @HttpCode(HttpStatus.NO_CONTENT)
   registerDeviceToken(
+    @Param('gymId') gymId: string,
     @Body() dto: RegisterDeviceTokenDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.registerDeviceTokenUseCase.execute(dto, user);
+    return this.registerDeviceTokenUseCase.execute(gymId, dto, user);
   }
 
   /**

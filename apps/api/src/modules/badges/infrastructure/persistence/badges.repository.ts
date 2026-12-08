@@ -685,14 +685,20 @@ export class BadgesRepository {
     return { activeMembers, holders };
   }
 
-  /** The user id and push tokens for a member, to tell them about a new badge. */
-  findMemberPushTargets(memberId: string) {
-    return this.prisma.gymMember.findUnique({
+  /**
+   * The user id and push tokens for a member, to tell them about a new badge. Only tokens registered at
+   * the member's gym (or before tokens recorded a gym).
+   */
+  async findMemberPushTargets(memberId: string) {
+    const member = await this.prisma.gymMember.findUnique({
       where: { id: memberId },
-      select: {
-        gym: { select: { name: true } },
-        user: { select: { id: true, deviceTokens: { select: { token: true } } } },
-      },
+      select: { gymId: true, gym: { select: { name: true } }, user: { select: { id: true } } },
     });
+    if (!member) return null;
+    const deviceTokens = await this.prisma.deviceToken.findMany({
+      where: { userId: member.user.id, OR: [{ gymId: member.gymId }, { gymId: null }] },
+      select: { token: true },
+    });
+    return { gym: member.gym, user: { id: member.user.id, deviceTokens } };
   }
 }

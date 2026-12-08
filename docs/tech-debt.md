@@ -223,7 +223,6 @@ TanStack Query is **not a replacement for axios or fetch**. It's a server-state 
 
 - `bcrypt@5` installs its binary through `@mapbox/node-pre-gyp`, which uses `tar@6`. Moving to `bcrypt@6`
   (no installer download) removes it. Install time only, but it is the last critical outside mobile.
-- `xlsx@0.18.5` for bulk invite: replace with a maintained parser (planned separately).
 - `sharp@0.34` (optional Next.js image dependency) is fixed in `0.35`, a breaking 0.x release; comes with a Next.js update.
 - `browserslist` (via `update-browserslist-db`), `socket.io-client`'s parser and `ws` on web are shared with the
   mobile toolchain, so they wait for the mobile pass below.

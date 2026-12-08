@@ -19,6 +19,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { MemberAccessGuard } from '../../../../common/guards/member-access.guard';
 import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
+import { ImageFilePipe, imageMimeFilter, PHOTO_FORMATS } from '../../../../common/uploads/image-file';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { WorkoutSuggestionUseCase } from '../../application/use-cases/workout-suggestion.use-case';
 import { SwapWorkoutExerciseUseCase } from '../../application/use-cases/swap-workout-exercise.use-case';
@@ -134,19 +135,13 @@ export class AiController {
   @UseInterceptors(
     FileInterceptor('photo', {
       limits: { fileSize: 10 * 1024 * 1024 },
-      fileFilter: (_req, file, cb) => {
-        if (!file.mimetype.startsWith('image/')) {
-          return cb(new BadRequestException('Only image files are allowed'), false);
-        }
-        cb(null, true);
-      },
+      fileFilter: imageMimeFilter(PHOTO_FORMATS),
     }),
   )
   uploadFoodPhoto(
     @Param('memberId') memberId: string,
-    @UploadedFile() file: Express.Multer.File,
+    @UploadedFile(new ImageFilePipe(PHOTO_FORMATS)) file: Express.Multer.File,
   ) {
-    if (!file) throw new BadRequestException('Photo is required');
     return this.uploadFoodPhotoUseCase.execute(memberId, file.buffer);
   }
 

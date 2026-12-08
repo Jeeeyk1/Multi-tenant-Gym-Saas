@@ -55,7 +55,8 @@ and roles in `docs/01-architecture/auth-and-rbac.md`.
 
 ### Passwords
 
-- 8–72 characters (bcrypt ignores bytes past 72), checked against a short list of common passwords.
+- 8–72 characters (bcrypt ignores bytes past 72; `ActivateAccountDto` and `ResetPasswordDto` refuse
+  longer), checked against a short list of common passwords.
 - bcrypt cost 12.
 - Login errors are uniform: the same message and similar timing for a wrong email and a wrong password.
 - After 10 failed logins for one account within 15 minutes, that account waits 15 minutes,
@@ -148,9 +149,14 @@ Adding a public route means adding it to this table in the same PR.
 ## 5. File uploads
 
 - Every upload has a size limit and a file-type check on the **content** (magic bytes), not only the
-  client's `mimetype` or the filename.
+  client's `mimetype` or the filename. Image routes use `common/uploads/image-file.ts`: `imageMimeFilter`
+  in the `FileInterceptor` and `ImageFilePipe` on `@UploadedFile()`. Photos (PR proof, food): JPEG, PNG,
+  WebP, HEIC. Logos: JPEG, PNG, WebP. Anything else answers `400 UNSUPPORTED_IMAGE`.
 - Images go to Cloudinary with `resource_type: 'image'`; SVG is not accepted.
-- Spreadsheet imports are parsed by a maintained library with row and column limits.
+- Spreadsheet imports are parsed by a maintained library with row and column limits: the bulk member
+  import (`members/application/bulk-invite/spreadsheet-parser.ts`) reads .xlsx with `exceljs` and .csv
+  with its own RFC 4180 reader; at most 2,000 members and 50 columns, and an .xlsx whose zip directory
+  says it unpacks to more than 50 MB is refused before it is opened. Old binary .xls is not accepted.
 - Each upload route checks the caller's permission like any other write.
 
 ---
@@ -185,7 +191,10 @@ Adding a public route means adding it to this table in the same PR.
 - CORS allows only the origins in `CORS_ORIGINS` (exact origins, no wildcards) with credentials.
   The WebSocket adapter uses the same list.
 - WebSocket clients send the token in the `auth` payload of the handshake, not the query string,
-  because query strings end up in proxy logs.
+  because query strings end up in proxy logs. The gateway reads it from there only.
+- Socket event payloads go through the same validation as REST bodies (DTOs, whitelist), and the
+  subscription lock applies to socket events (global guards don't run for gateways, so the chat
+  gateway applies `SubscriptionStatusGuard` itself).
 
 ---
 
@@ -205,6 +214,8 @@ Copy into the PR description for any new or changed route.
 
 - Unit specs cover the permission and scoping branches of each use case.
 - The integration suite on real Postgres runs a **cross-tenant sweep**: two gyms, a token from gym A
-  against every `/gyms/:gymId` route of gym B, expecting 403 or 404 everywhere.
+  against every `/gyms/:gymId` route of gym B, expecting 403 or 404 everywhere, and gym B's record ids
+  in gym A's URLs, expecting 403 or 404. `pnpm --filter @gym-saas/api test:int`; how it works and what
+  to add for a new route is in [testing.md](./testing.md#integration-tests-1).
 - Before each release: `pnpm audit --prod`, plus a short manual check of the public routes and the
   rate limits against the test environment.

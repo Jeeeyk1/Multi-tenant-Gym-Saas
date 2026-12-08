@@ -263,11 +263,17 @@ export class ChannelsRepository {
     });
   }
 
-  /** Where to send a push to this person: their devices and the gym's name for the title. */
+  /**
+   * Where to send a push to this person: their devices registered at this gym (or before tokens
+   * recorded a gym), and the gym's name for the title.
+   */
   async findPushTargets(userId: string, gymId: string): Promise<{ gymName: string; tokens: string[] }> {
     const [gym, devices] = await Promise.all([
       this.prisma.gym.findUnique({ where: { id: gymId }, select: { name: true } }),
-      this.prisma.deviceToken.findMany({ where: { userId }, select: { token: true } }),
+      this.prisma.deviceToken.findMany({
+        where: { userId, OR: [{ gymId }, { gymId: null }] },
+        select: { token: true },
+      }),
     ]);
     return { gymName: gym?.name ?? '', tokens: devices.map((d) => d.token) };
   }

@@ -164,11 +164,14 @@ sent → [displayed]
 ## Real-time event flow
 
 ```
-1. Client connects to WebSocket /chat namespace with JWT
+1. Client connects to WebSocket /chat namespace with the JWT in the handshake auth payload
+   (io('/chat', { auth: { token } })); a token anywhere else is not read
 2. Server validates token on handshake — invalid tokens are rejected immediately
 3. Client emits 'join' for each conversation it needs live events from
 4. Server validates conversation membership before allowing join
-5. Client sends messages via 'message.send'
+5. Client sends messages via 'message.send'. Every event payload is validated with the REST DTOs
+   (same limits, e.g. 4000 characters; unknown fields refused): a bad payload is acked
+   { error: 'VALIDATION_FAILED' }. A gym whose subscription is locked gets { error: 'SUBSCRIPTION_INACTIVE' }
 6. Server persists message, then broadcasts 'message.new' to all room members
 7. All room members (including sender) receive 'message.new'
 8. Delete and reaction events follow the same broadcast pattern

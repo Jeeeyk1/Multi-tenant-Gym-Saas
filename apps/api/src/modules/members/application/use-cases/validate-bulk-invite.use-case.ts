@@ -17,7 +17,7 @@ export class ValidateBulkInviteUseCase {
   async execute(gymId: string, buffer: Buffer, caller: AuthenticatedUser): Promise<BulkInvitePreview> {
     assertPermission(caller, Permission.MEMBERS_CREATE);
 
-    const parsed = parseMemberSpreadsheet(buffer);
+    const parsed = await parseMemberSpreadsheet(buffer);
 
     const candidateEmails = [...new Set(parsed.filter((r) => EMAIL_RE.test(r.email)).map((r) => r.email))];
     const existing = candidateEmails.length ? await this.repo.findExistingEmails(candidateEmails) : new Set<string>();

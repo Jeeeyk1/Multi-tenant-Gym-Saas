@@ -78,10 +78,10 @@ describe('ChatGateway join', () => {
     expect(repo.upsertMembership).toHaveBeenCalledWith(conversationId, 'u-staff');
   });
 
-  it('hides an archived channel from members and rejects ids that are not uuids', async () => {
+  // Ids that are not uuids are refused by the validation pipe before the handler (integration suite).
+  it('hides an archived channel from members', async () => {
     repo.findConversation.mockResolvedValue({ ...channel, archivedAt: new Date() });
     repo.findMembership.mockResolvedValue({ id: 'm' });
     await expect(gateway().handleJoin(socketFor(member) as never, { conversationId })).resolves.toMatchObject({ error: 'CONVERSATION_NOT_FOUND' });
-    await expect(gateway().handleJoin(socketFor(member) as never, { conversationId: 'nope' })).resolves.toMatchObject({ error: 'CONVERSATION_NOT_FOUND' });
   });
 });

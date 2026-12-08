@@ -176,7 +176,67 @@ jobs:
       - name: Check schema.prisma matches the migrated database
         run: pnpm db:check-drift
 
-  # ─── Job 5: Security ──────────────────────────────────────────────────────────
+  # ─── Job 5: Integration tests ─────────────────────────────────────────────────
+  # The real API on a real Postgres and Redis (apps/api/test/integration, docs/03-engineering/testing.md):
+  # the cross-tenant sweep over every gym route, auth flows, roles, the subscription lock, rate limits.
+  # The suite creates its own database (name must end in _inttest) and uses Redis db 15.
+  integration:
+    name: Integration tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: gym_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d gym_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # Throwaway values for this job only. Provider keys are not needed: the suite replaces email,
+    # storage, AI and push with fakes and refuses outbound requests.
+    env:
+      TEST_DATABASE_URL: postgresql://ci:ci@localhost:5432/gym_saas_inttest
+      TEST_REDIS_URL: redis://localhost:6379/15
+      JWT_SECRET: ci-only-ci-only-ci-only-ci-only-ci-only-ci-only
+      JWT_ADMIN_SECRET: ci-admin-ci-admin-ci-admin-ci-admin-ci-admin
+      MFA_ENCRYPTION_KEY: AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm prisma generate
+
+      - name: Run API integration tests
+        run: pnpm --filter @gym-saas/api test:int
+
+  # ─── Job 6: Security ──────────────────────────────────────────────────────────
   # Secret scan: blocks the PR if a key, token or password was committed.
   # Dependency audit: reports known vulnerabilities in production dependencies.
   # Not blocking yet: the remaining critical advisories need a major upgrade or the mobile

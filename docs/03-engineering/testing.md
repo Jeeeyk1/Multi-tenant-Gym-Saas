@@ -333,7 +333,7 @@ Files live in `apps/api/test/integration/` (`*.int-spec.ts`), with their own Jes
 | | Database | Redis |
 |---|---|---|
 | Local | `gym_saas_inttest` on the server in the root `.env` `DATABASE_URL` | db 15 on the root `.env` `REDIS_URL` |
-| CI | `TEST_DATABASE_URL` | `TEST_REDIS_URL` |
+| CI (job "Integration tests") | `TEST_DATABASE_URL` (Postgres 16 service) | `TEST_REDIS_URL` (Redis 7 service) |
 
 The database name must end with `_inttest` and Redis must be db 15; setup refuses anything else, so a
 run can never drop or flush another database. Under Jest (`NODE_ENV=test`) the app ignores `.env`

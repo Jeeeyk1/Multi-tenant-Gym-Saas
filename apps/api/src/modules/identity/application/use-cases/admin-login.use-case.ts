@@ -5,11 +5,15 @@ import { IdentityRepository } from '../../infrastructure/persistence/identity.re
 import { LoginLockoutService } from '../services/login-lockout.service';
 import { LoginType } from '../../../../common/enums';
 import { AccessTokenService } from '../../../../common/auth/access-token.service';
-import type { SystemAdminAuthUser } from '../../../../common/types/auth.types';
 
-export interface AdminLoginResult {
-  accessToken: string;
-}
+/**
+ * The password step. No admin token yet: the admin continues with an authenticator code
+ * (`mfaRequired`) or, on their first sign-in, sets one up (`mfaSetupRequired`).
+ * `mfaToken` lasts 5 minutes and only the /auth/admin/mfa/* routes accept it.
+ */
+export type AdminLoginResult =
+  | { mfaRequired: true; mfaToken: string }
+  | { mfaSetupRequired: true; mfaToken: string };
 
 @Injectable()
 export class AdminLoginUseCase {
@@ -20,7 +24,8 @@ export class AdminLoginUseCase {
   ) {}
 
   async execute(email: string, password: string): Promise<AdminLoginResult> {
-    return this.lockout.run(LoginType.ADMIN, email, () => this.attempt(email, password));
+    // A correct password doesn't clear the failure count; finishing the code step does.
+    return this.lockout.run(LoginType.ADMIN, email, () => this.attempt(email, password), { clearOnSuccess: false });
   }
 
   private async attempt(email: string, password: string): Promise<AdminLoginResult> {
@@ -30,12 +35,7 @@ export class AdminLoginUseCase {
     const valid = await bcrypt.compare(password, admin.passwordHash);
     if (!valid) throw new InvalidCredentialsError();
 
-    const payload: SystemAdminAuthUser = {
-      sub: admin.id,
-      type: 'system_admin',
-      email: admin.email,
-    };
-
-    return { accessToken: this.tokens.signAdmin(payload) };
+    const mfaToken = this.tokens.signAdminMfa(admin.id);
+    return admin.mfaEnabledAt ? { mfaRequired: true, mfaToken } : { mfaSetupRequired: true, mfaToken };
   }
 }

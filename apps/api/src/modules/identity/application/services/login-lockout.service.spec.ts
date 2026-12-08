@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { LoginLockoutService, LOGIN_FAILURE_LIMIT } from './login-lockout.service';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
+import { InvalidMfaCodeError } from '../../domain/errors/invalid-mfa-code.error';
 import { TooManyRequestsError } from '../../../../common/errors';
 import { LoginType } from '../../../../common/enums';
 import type { RateLimiterService } from '../../../../common/rate-limiter/rate-limiter.service';
@@ -31,6 +32,18 @@ describe('LoginLockoutService', () => {
     expect(result).toBe('tokens');
     expect(mockRateLimiter.reset).toHaveBeenCalledWith(`login-lockout:gym:${hashOf('member@gym.com')}:failures`);
     expect(mockRateLimiter.increment).not.toHaveBeenCalled();
+  });
+
+  it('keeps the failure count after a success when clearOnSuccess is false (admin password step)', async () => {
+    await service.run(LoginType.ADMIN, 'admin@x.com', async () => 'mfa-step', { clearOnSuccess: false });
+    expect(mockRateLimiter.reset).not.toHaveBeenCalled();
+  });
+
+  it('counts a wrong authenticator code as a failed sign-in', async () => {
+    const attempt = jest.fn().mockRejectedValue(new InvalidMfaCodeError());
+
+    await expect(service.run(LoginType.ADMIN, 'admin@x.com', attempt)).rejects.toThrow(InvalidMfaCodeError);
+    expect(mockRateLimiter.increment).toHaveBeenCalledWith(`login-lockout:admin:${hashOf('admin@x.com')}:failures`, 900);
   });
 
   it('counts a failed sign-in and rethrows the same error', async () => {

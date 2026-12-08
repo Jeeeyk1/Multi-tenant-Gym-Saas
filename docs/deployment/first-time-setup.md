@@ -149,6 +149,8 @@ nano .env       # or your preferred editor
 | `JWT_REFRESH_EXPIRES_IN` | `7d` |
 | `JWT_ADMIN_SECRET` | Admin console tokens. Generate: `openssl rand -base64 48`; must differ from `JWT_SECRET` |
 | `JWT_ADMIN_EXPIRES_IN` | `1h` (default) |
+| `MFA_ENCRYPTION_KEY` | Encrypts admin authenticator secrets. Generate: `openssl rand -base64 32` (exactly 32 bytes). Back it up with the database backups: if it is lost, every admin has to set up their authenticator again |
+| `MFA_ISSUER` | Optional. The name the authenticator app shows (default `VerSolutions`) |
 | `WEB_URL` | `https://your-domain.com` |
 | `LANDING_URL` | `https://your-landing-domain.com` |
 | `EMAIL_FROM` | `noreply@your-domain.com` |
@@ -166,6 +168,7 @@ nano .env       # or your preferred editor
 ```bash
 echo "JWT_SECRET=$(openssl rand -base64 48)"
 echo "JWT_ADMIN_SECRET=$(openssl rand -base64 48)"
+echo "MFA_ENCRYPTION_KEY=$(openssl rand -base64 32)"
 ```
 
 Changing `JWT_SECRET`, `JWT_ADMIN_SECRET` or `JWT_ISSUER` signs everyone out: tokens signed with the old values no
@@ -198,6 +201,9 @@ pnpm db:seed
 # Seed the first superadmin (prompts for email/password)
 pnpm seed:admin
 ```
+
+The admin's first sign-in at the admin console asks them to set up an authenticator app (scan a QR code, enter
+a code) and shows 10 backup codes once. Every later sign-in asks for a code after the password.
 
 Verify the DB is clean:
 ```bash
@@ -391,6 +397,18 @@ pnpm --filter @gym-saas/web build
 pm2 reload gym-api
 pm2 restart gym-web
 ```
+
+### Admin lost their authenticator and backup codes
+
+After confirming the request really comes from that admin (call them, don't trust the email alone):
+
+```bash
+cd /home/deploy/gym-saas
+pnpm db:reset-admin-mfa admin@example.com
+```
+
+Their password still works; their next sign-in asks them to set up an authenticator again. The old backup codes
+stop working.
 
 ### View logs
 

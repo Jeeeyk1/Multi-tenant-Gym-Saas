@@ -17,7 +17,7 @@ and roles in `docs/01-architecture/auth-and-rbac.md`.
 |---|---|---|---|---|
 | `gym` (member, staff, trainer, owner) | `POST /auth/gym/login` | gym API | 15 min | 7 days, rotating |
 | `org` (organisation owner) | `POST /auth/org/login` | org API | 15 min | 7 days, rotating |
-| `system_admin` | `POST /auth/admin/login` | admin API | ≤ 1 h | none; log in again |
+| `system_admin` | `POST /auth/admin/mfa/verify` (after `/auth/admin/login`) | admin API | 1 h | none; log in again |
 
 - Gym and org tokens are signed with `JWT_SECRET` and carry `aud: "app"`. Admin tokens are signed with
   **their own secret** (`JWT_ADMIN_SECRET`) and carry `aud: "admin"`. A guard that accepts gym or org
@@ -53,7 +53,13 @@ and roles in `docs/01-architecture/auth-and-rbac.md`.
   (org, gym, admin); a successful login clears the count. While locked, every attempt gets
   **429 "Too many attempts, try again later."**, even with the right password, and an email with
   no account is treated the same way (`LoginLockoutService`).
-- **MFA (TOTP)** is required for system admins and offered to gym owners.
+- **MFA (TOTP)** is required for system admins (offering it to gym owners is a later step). The admin
+  password step returns a 5-minute `mfaToken` (`aud: "admin-mfa"`, admin secret), never an admin token;
+  the admin token comes from `/auth/admin/mfa/verify` (or `/enable` on first sign-in). Secrets are
+  AES-256-GCM encrypted with `MFA_ENCRYPTION_KEY`; a code is accepted once (last used time step is
+  stored); 10 single-use backup codes are stored as SHA-256. Wrong codes count toward the per-account
+  lockout, and a correct password alone doesn't reset that count. Recovery when an admin loses both:
+  `pnpm db:reset-admin-mfa <email>` (deploy guide).
 
 ### One-time tokens (invite, activation, password reset)
 
@@ -93,7 +99,7 @@ Public routes are the attack surface. Each one is rate limited and returns the m
 | Route | Why public | Limit |
 |---|---|---|
 | `GET /health` | Uptime checks | Returns status only, no versions |
-| `POST /auth/*/login`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/activate`, `/auth/refresh` | Sign-in flows | Auth throttle + per-account lockout |
+| `POST /auth/*/login`, `/auth/admin/mfa/{setup,enable,verify}`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/activate`, `/auth/refresh` | Sign-in flows | Auth throttle + per-account lockout |
 | `POST /auth/resolve-code`, `GET /gyms/:code` | Branded login page | Per-IP limit; name, colours and logo only |
 | `GET /public/plans`, `POST /public/chat`, `POST /public/signup-requests` | Landing site | Per-IP limits, length caps |
 

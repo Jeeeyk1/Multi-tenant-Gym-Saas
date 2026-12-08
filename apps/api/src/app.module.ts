@@ -7,6 +7,7 @@ import * as Joi from 'joi';
 import { appConfig } from './config/app.config';
 import { databaseConfig } from './config/database.config';
 import { jwtConfig } from './config/jwt.config';
+import { decodeMfaKey, mfaConfig } from './config/mfa.config';
 import { redisConfig } from './config/redis.config';
 import { PrismaModule } from './common/prisma/prisma.module';
 import { RedisModule } from './common/redis/redis.module';
@@ -48,7 +49,7 @@ import { TokenAudience } from './common/enums';
       // CWD when the API starts is apps/api/, so ../../.env is the workspace root .env.
       // All config lives there — apps/api/.env is only for local overrides.
       envFilePath: ['../../.env', '.env'],
-      load: [appConfig, databaseConfig, redisConfig, jwtConfig],
+      load: [appConfig, databaseConfig, redisConfig, jwtConfig, mfaConfig],
       validationSchema: Joi.object({
         NODE_ENV: Joi.string()
           .valid('development', 'production', 'test')
@@ -67,6 +68,12 @@ import { TokenAudience } from './common/enums';
           .messages({ 'any.invalid': 'JWT_ADMIN_SECRET must differ from JWT_SECRET' }),
         JWT_ADMIN_EXPIRES_IN: Joi.string().default('1h'),
         JWT_ISSUER: Joi.string().default('gym-saas-api'),
+        // Encrypts admin authenticator secrets: 32 bytes, base64 (openssl rand -base64 32).
+        MFA_ENCRYPTION_KEY: Joi.string().required().custom((value: string) => {
+          decodeMfaKey(value);
+          return value;
+        }),
+        MFA_ISSUER: Joi.string().max(64).default('VerSolutions'),
         // Text AI provider (Groq by default)
         AI_PROVIDER: Joi.string().valid('groq', 'anthropic').default('groq'),
         AI_API_KEY: Joi.string().optional(),

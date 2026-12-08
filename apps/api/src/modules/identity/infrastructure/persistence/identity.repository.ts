@@ -301,7 +301,71 @@ export class IdentityRepository {
   findSystemAdminByEmail(email: string) {
     return this.prisma.systemAdmin.findUnique({
       where: { email: email.toLowerCase() },
-      select: { id: true, email: true, passwordHash: true },
+      select: { id: true, email: true, passwordHash: true, mfaEnabledAt: true },
     });
+  }
+
+  findSystemAdminForMfa(adminId: string) {
+    return this.prisma.systemAdmin.findUnique({
+      where: { id: adminId },
+      select: { id: true, email: true, mfaSecretEncrypted: true, mfaEnabledAt: true, mfaLastUsedStep: true },
+    });
+  }
+
+  /** Stores a new pending secret. False when the admin already finished enrolling. */
+  async saveAdminPendingMfaSecret(adminId: string, secretEncrypted: string): Promise<boolean> {
+    const { count } = await this.prisma.systemAdmin.updateMany({
+      where: { id: adminId, mfaEnabledAt: null },
+      data: { mfaSecretEncrypted: secretEncrypted, mfaLastUsedStep: null },
+    });
+    return count === 1;
+  }
+
+  /**
+   * Finishes enrolment: marks MFA enabled, records the code's time step and replaces the backup
+   * codes, in one transaction. False when another request enabled it first.
+   */
+  async enableAdminMfa(adminId: string, step: number, backupCodeHashes: string[]): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.systemAdmin.updateMany({
+        where: { id: adminId, mfaEnabledAt: null, mfaSecretEncrypted: { not: null } },
+        data: { mfaEnabledAt: new Date(), mfaLastUsedStep: step },
+      });
+      if (count !== 1) return false;
+      await tx.systemAdminBackupCode.deleteMany({ where: { systemAdminId: adminId } });
+      await tx.systemAdminBackupCode.createMany({
+        data: backupCodeHashes.map((codeHash) => ({ systemAdminId: adminId, codeHash })),
+      });
+      return true;
+    });
+  }
+
+  /**
+   * Records an accepted code's time step. Conditional, so two requests with the same code
+   * (or an older one) can't both succeed, across workers. False when the step was already used.
+   */
+  async recordAdminMfaStep(adminId: string, step: number): Promise<boolean> {
+    const { count } = await this.prisma.systemAdmin.updateMany({
+      where: {
+        id: adminId,
+        mfaEnabledAt: { not: null },
+        OR: [{ mfaLastUsedStep: null }, { mfaLastUsedStep: { lt: step } }],
+      },
+      data: { mfaLastUsedStep: step },
+    });
+    return count === 1;
+  }
+
+  /** Marks a backup code used. False when it doesn't exist or was already used. */
+  async useAdminBackupCode(adminId: string, codeHash: string): Promise<boolean> {
+    const { count } = await this.prisma.systemAdminBackupCode.updateMany({
+      where: { systemAdminId: adminId, codeHash, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+    return count === 1;
+  }
+
+  countUnusedAdminBackupCodes(adminId: string): Promise<number> {
+    return this.prisma.systemAdminBackupCode.count({ where: { systemAdminId: adminId, usedAt: null } });
   }
 }

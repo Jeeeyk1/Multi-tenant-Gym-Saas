@@ -199,7 +199,9 @@ if (user.roles.includes('STAFF'))
 
 System admins (`system_admins` table, the admin console) sign in at `POST /auth/admin/login`. Their tokens
 are signed with `JWT_ADMIN_SECRET` (not `JWT_SECRET`), carry `aud: "admin"` and last 1 hour
-(`JWT_ADMIN_EXPIRES_IN`), with no refresh token. Only `SystemAdminGuard` (the `/admin/*` routes and
+(`JWT_ADMIN_EXPIRES_IN`), with no refresh token. The password alone never returns an admin token: every admin
+uses an authenticator app (TOTP), and the admin token comes from `POST /auth/admin/mfa/verify` (or `/enable`
+on the first sign-in). See `docs/04-api/api-reference.md` and `docs/03-engineering/api-security.md` §1. Only `SystemAdminGuard` (the `/admin/*` routes and
 `POST /organizations`) accepts them; `JwtAuthGuard` and the gym guards refuse them. Gym and org tokens
 carry `aud: "app"`. Every token carries `iss` and is verified with HS256 only.
 

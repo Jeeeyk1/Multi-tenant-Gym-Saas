@@ -1097,12 +1097,33 @@ model WorkoutSet {
 }
 
 model SystemAdmin {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email        String   @unique
-  passwordHash String   @map("password_hash")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email              String    @unique
+  passwordHash       String    @map("password_hash")
+  /// TOTP secret, AES-256-GCM with MFA_ENCRYPTION_KEY. Pending until mfaEnabledAt is set.
+  mfaSecretEncrypted String?   @map("mfa_secret_encrypted")
+  mfaEnabledAt       DateTime? @map("mfa_enabled_at") @db.Timestamptz
+  /// 30-second step of the last accepted code (a code is accepted once).
+  mfaLastUsedStep    Int?      @map("mfa_last_used_step")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  backupCodes SystemAdminBackupCode[]
 
   @@map("system_admins")
+}
+
+/// Single-use recovery codes for an admin's authenticator sign-in. Stored as SHA-256 hex.
+model SystemAdminBackupCode {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  systemAdminId String    @map("system_admin_id") @db.Uuid
+  codeHash      String    @map("code_hash") @db.VarChar(64)
+  usedAt        DateTime? @map("used_at") @db.Timestamptz
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  systemAdmin SystemAdmin @relation(fields: [systemAdminId], references: [id], onDelete: Cascade)
+
+  @@unique([systemAdminId, codeHash])
+  @@map("system_admin_backup_codes")
 }
 
 model SaasPlan {

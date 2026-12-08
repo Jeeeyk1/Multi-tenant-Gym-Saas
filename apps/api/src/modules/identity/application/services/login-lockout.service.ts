@@ -4,6 +4,7 @@ import { TooManyRequestsError } from '../../../../common/errors';
 import { LoginType } from '../../../../common/enums';
 import { RateLimiterService } from '../../../../common/rate-limiter/rate-limiter.service';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
+import { InvalidMfaCodeError } from '../../domain/errors/invalid-mfa-code.error';
 
 export const LOGIN_FAILURE_LIMIT = 10;
 const FAILURE_WINDOW_SECONDS = 15 * 60;
@@ -18,6 +19,10 @@ const LOCK_SECONDS = 15 * 60;
  * treated the same whether or not an account exists, so the lockout reveals nothing.
  *
  * Redis keys hold a hash of the normalised email, never the email itself.
+ *
+ * A wrong authenticator or backup code counts as a failure too. The admin password step runs with
+ * `clearOnSuccess: false`, so a correct password alone doesn't reset the count: only a completed
+ * sign-in (password and code) does. Otherwise the password could be re-entered to get more code tries.
  */
 @Injectable()
 export class LoginLockoutService {
@@ -25,7 +30,12 @@ export class LoginLockoutService {
 
   constructor(private readonly rateLimiter: RateLimiterService) {}
 
-  async run<T>(type: LoginType, email: string, attempt: () => Promise<T>): Promise<T> {
+  async run<T>(
+    type: LoginType,
+    email: string,
+    attempt: () => Promise<T>,
+    options: { clearOnSuccess?: boolean } = {},
+  ): Promise<T> {
     const id = emailHash(email);
     const failuresKey = `login-lockout:${type}:${id}:failures`;
     const lockKey = `login-lockout:${type}:${id}:locked`;
@@ -38,7 +48,7 @@ export class LoginLockoutService {
     try {
       result = await attempt();
     } catch (err) {
-      if (err instanceof InvalidCredentialsError) {
+      if (err instanceof InvalidCredentialsError || err instanceof InvalidMfaCodeError) {
         const failures = await this.rateLimiter.increment(failuresKey, FAILURE_WINDOW_SECONDS);
         if (failures >= LOGIN_FAILURE_LIMIT) {
           await this.rateLimiter.block(lockKey, LOCK_SECONDS);
@@ -49,7 +59,7 @@ export class LoginLockoutService {
       throw err;
     }
 
-    await this.rateLimiter.reset(failuresKey);
+    if (options.clearOnSuccess !== false) await this.rateLimiter.reset(failuresKey);
     return result;
   }
 }

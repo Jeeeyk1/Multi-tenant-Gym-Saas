@@ -207,15 +207,16 @@ export class MembersController {
 
   /**
    * POST /gyms/:gymId/members/me/device-token
-   * Register or refresh the Expo push token for the authenticated user.
+   * Register or refresh the Expo push token for the authenticated user at this gym.
    */
   @Post('me/device-token')
   @HttpCode(HttpStatus.NO_CONTENT)
   registerDeviceToken(
+    @Param('gymId') gymId: string,
     @Body() dto: RegisterDeviceTokenDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.registerDeviceTokenUseCase.execute(dto, user);
+    return this.registerDeviceTokenUseCase.execute(gymId, dto, user);
   }
 
   /**

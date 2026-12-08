@@ -203,6 +203,7 @@ model Gym {
   convertedSignups     SignupRequest[]
   memberInviteOutbox   MemberInviteOutbox[]
   roleOverrides        GymRolePermissionOverride[]
+  deviceTokens         DeviceToken[]
 
   @@map("gyms")
 }
@@ -706,12 +707,15 @@ model LibraryExercise {
 model DeviceToken {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId    String   @map("user_id") @db.Uuid
+  /// Gym the token was registered at (0072). Null for tokens registered before then: every gym's pushes.
+  gymId     String?  @map("gym_id") @db.Uuid
   token     String   @unique
   platform  String
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gym  Gym? @relation(fields: [gymId], references: [id], onDelete: Cascade)
 
   @@map("notification_tokens")
 }

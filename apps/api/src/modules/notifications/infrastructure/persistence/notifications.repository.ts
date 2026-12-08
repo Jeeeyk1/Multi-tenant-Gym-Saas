@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
 
+/** A gym's pushes go to devices registered at that gym, plus tokens from before tokens recorded a gym. */
+function tokensForGym(tokens: { token: string; gymId: string | null }[], gymId: string): string[] {
+  return tokens.filter((t) => t.gymId === gymId || t.gymId === null).map((t) => t.token);
+}
+
 @Injectable()
 export class NotificationsRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -42,23 +47,26 @@ export class NotificationsRepository {
         ],
       },
       select: {
+        gymId: true,
         gym: { select: { name: true } },
         user: {
           select: {
             id: true,
             fullName: true,
-            deviceTokens: { select: { token: true } },
+            deviceTokens: { select: { token: true, gymId: true } },
           },
         },
       },
     });
 
-    return members.map((m) => ({
-      userId: m.user.id,
-      fullName: m.user.fullName,
-      gymName: m.gym.name,
-      tokens: m.user.deviceTokens.map((t) => t.token),
-    }));
+    return members
+      .map((m) => ({
+        userId: m.user.id,
+        fullName: m.user.fullName,
+        gymName: m.gym.name,
+        tokens: tokensForGym(m.user.deviceTokens, m.gymId),
+      }))
+      .filter((m) => m.tokens.length > 0);
   }
 
   /**
@@ -97,24 +105,27 @@ export class NotificationsRepository {
       },
       select: {
         expiryDate: true,
+        gymId: true,
         gym: { select: { name: true } },
         user: {
           select: {
             id: true,
             fullName: true,
-            deviceTokens: { select: { token: true } },
+            deviceTokens: { select: { token: true, gymId: true } },
           },
         },
       },
     });
 
-    return members.map((m) => ({
-      userId: m.user.id,
-      fullName: m.user.fullName,
-      gymName: m.gym.name,
-      expiryDate: m.expiryDate,
-      tokens: m.user.deviceTokens.map((t) => t.token),
-    }));
+    return members
+      .map((m) => ({
+        userId: m.user.id,
+        fullName: m.user.fullName,
+        gymName: m.gym.name,
+        expiryDate: m.expiryDate,
+        tokens: tokensForGym(m.user.deviceTokens, m.gymId),
+      }))
+      .filter((m) => m.tokens.length > 0);
   }
 
   async logNotification(userId: string, type: string): Promise<void> {

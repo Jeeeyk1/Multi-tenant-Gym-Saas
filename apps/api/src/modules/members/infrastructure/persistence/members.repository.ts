@@ -600,11 +600,25 @@ export class MembersRepository {
     return this.prisma.memberInviteOutbox.update({ where: { id }, data: { attempts: { increment: 1 } } });
   }
 
-  async upsertDeviceToken(userId: string, token: string, platform: string): Promise<void> {
-    await this.prisma.deviceToken.upsert({
-      where: { token },
-      create: { userId, token, platform },
-      update: { userId, platform, updatedAt: new Date() },
+  /**
+   * Saves the push token for (userId, gymId). A token is one device, so if it was registered to someone
+   * else (another person signed in on that device) it moves to this caller. Returns who had it before.
+   */
+  async upsertDeviceToken(
+    userId: string,
+    gymId: string,
+    token: string,
+    platform: string,
+  ): Promise<{ id: string; previousUserId: string | null; previousGymId: string | null }> {
+    return this.prisma.$transaction(async (tx) => {
+      const previous = await tx.deviceToken.findUnique({ where: { token }, select: { userId: true, gymId: true } });
+      const saved = await tx.deviceToken.upsert({
+        where: { token },
+        create: { userId, gymId, token, platform },
+        update: { userId, gymId, platform, updatedAt: new Date() },
+        select: { id: true },
+      });
+      return { id: saved.id, previousUserId: previous?.userId ?? null, previousGymId: previous?.gymId ?? null };
     });
   }
 }

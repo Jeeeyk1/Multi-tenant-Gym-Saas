@@ -712,6 +712,8 @@ export default function ProfileScreen() {
           <Text style={s.signOutText}>{signingOut ? 'Signing out…' : 'Sign out'}</Text>
         </Pressable>
 
+        <NavRow icon="trash-outline" label="Delete account" onPress={() => router.push('/(member)/delete-account')} C={C} />
+
         {/* About */}
         <View style={s.about}>
           <PoweredByFitOps />

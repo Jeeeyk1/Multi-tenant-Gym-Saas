@@ -34,6 +34,10 @@ export const memberService = {
   updateMyProfile: (gymId: string, data: MemberProfileUpdate) =>
     api.patch<MemberProfile>(`/gyms/${gymId}/members/me/profile`, data),
 
+  /** Deletes the member side of the account. `loginDeleted` is false when a staff login (or another gym) keeps it. */
+  deleteMyAccount: (gymId: string, password: string) =>
+    api.post<{ loginDeleted: boolean }>(`/gyms/${gymId}/members/me/delete-account`, { password }),
+
   registerDeviceToken: (gymId: string, token: string, platform: 'ios' | 'android') =>
     api.post<void>(`/gyms/${gymId}/members/me/device-token`, { token, platform }),
 

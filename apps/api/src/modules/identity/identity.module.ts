@@ -11,14 +11,18 @@ import { RequestPasswordResetUseCase } from './application/use-cases/request-pas
 import { ResetPasswordUseCase } from './application/use-cases/reset-password.use-case';
 import { IdentityRepository } from './infrastructure/persistence/identity.repository';
 import { RateLimiterService } from '../../common/rate-limiter/rate-limiter.service';
+import { ClientIpService } from '../../common/rate-limiter/client-ip.service';
 import { AuthThrottleGuard } from './presentation/guards/auth-throttle.guard';
+import { LoginLockoutService } from './application/services/login-lockout.service';
 
 @Module({
   controllers: [AuthController],
   providers: [
     IdentityRepository,
     RateLimiterService,
+    ClientIpService,
     AuthThrottleGuard,
+    LoginLockoutService,
     ResolveCodeUseCase,
     OrgLoginUseCase,
     GymLoginUseCase,

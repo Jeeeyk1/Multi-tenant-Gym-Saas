@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req } from '@nestjs/
 import type { Request } from 'express';
 import { LandingChatUseCase } from '../../application/use-cases/landing-chat.use-case';
 import { PublicRepository } from '../../infrastructure/persistence/public.repository';
+import { ClientIpService } from '../../../../common/rate-limiter/client-ip.service';
 import { CreateSignupRequestUseCase } from '../../../leads/application/use-cases/create-signup-request.use-case';
 import { LandingChatDto } from '../dto/landing-chat.dto';
 import { CreateSignupRequestDto } from '../../../leads/presentation/dto/create-signup-request.dto';
@@ -12,6 +13,7 @@ export class PublicController {
     private readonly repo: PublicRepository,
     private readonly landingChat: LandingChatUseCase,
     private readonly createSignupRequest: CreateSignupRequestUseCase,
+    private readonly clientIp: ClientIpService,
   ) {}
 
   @Get('plans')
@@ -22,7 +24,7 @@ export class PublicController {
   /** POST /public/chat — landing assistant. Unauthenticated, so rate-limited by IP. */
   @Post('chat')
   async chat(@Body() dto: LandingChatDto, @Req() req: Request) {
-    const reply = await this.landingChat.execute(dto.message, dto.history ?? [], req.ip ?? 'unknown');
+    const reply = await this.landingChat.execute(dto.message, dto.history ?? [], this.clientIp.resolve(req));
     return { reply };
   }
 
@@ -30,7 +32,7 @@ export class PublicController {
   @Post('signup-requests')
   @HttpCode(HttpStatus.CREATED)
   async submitSignupRequest(@Body() dto: CreateSignupRequestDto, @Req() req: Request) {
-    await this.createSignupRequest.execute(dto, req.ip ?? 'unknown');
+    await this.createSignupRequest.execute(dto, this.clientIp.resolve(req));
     return { received: true };
   }
 }

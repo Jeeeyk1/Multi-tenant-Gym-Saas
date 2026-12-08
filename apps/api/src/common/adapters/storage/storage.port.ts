@@ -15,6 +15,11 @@ export interface StoragePort {
    * file or a gym logo). Returns false when it deleted nothing.
    */
   deleteImageByUrl(url: string, allowedFolders: string[]): Promise<boolean>;
+  /**
+   * True when `url` is an image delivery URL from our own account under one of `allowedFolders`.
+   * Use it before the server downloads a client-supplied URL.
+   */
+  isOwnImageUrl(url: string, allowedFolders: string[]): boolean;
 }
 
 export const STORAGE_PORT = Symbol('STORAGE_PORT');

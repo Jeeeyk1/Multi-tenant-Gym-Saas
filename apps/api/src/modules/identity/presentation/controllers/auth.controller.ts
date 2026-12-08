@@ -4,9 +4,11 @@ import {
   HttpCode,
   HttpStatus,
   Post,
-  UseGuards,
 } from '@nestjs/common';
-import { AuthThrottleGuard } from '../guards/auth-throttle.guard';
+import { AuthThrottle } from '../guards/auth-throttle.guard';
+
+/** Token refresh and the login-page lookup run on every app start, so they get more room than sign-in. */
+const FREQUENT_AUTH_ROUTE_LIMIT = 30;
 import { ResolveCodeUseCase } from '../../application/use-cases/resolve-code.use-case';
 import { OrgLoginUseCase } from '../../application/use-cases/org-login.use-case';
 import { GymLoginUseCase } from '../../application/use-cases/gym-login.use-case';
@@ -44,6 +46,7 @@ export class AuthController {
    * Public. Resolves an org slug or gym code and returns the context for the login screen.
    */
   @Post('resolve-code')
+  @AuthThrottle(FREQUENT_AUTH_ROUTE_LIMIT)
   @HttpCode(HttpStatus.OK)
   async resolveCode(@Body() dto: ResolveCodeDto) {
     return this.resolveCodeUseCase.execute(dto.code);
@@ -54,7 +57,7 @@ export class AuthController {
    * Issues an org-level JWT for org owners and admins.
    */
   @Post('org/login')
-  @UseGuards(AuthThrottleGuard)
+  @AuthThrottle()
   @HttpCode(HttpStatus.OK)
   async orgLogin(@Body() dto: OrgLoginDto) {
     return this.orgLoginUseCase.execute(dto.orgSlug, dto.email, dto.password);
@@ -65,7 +68,7 @@ export class AuthController {
    * Issues a gym-level JWT for gym staff and members.
    */
   @Post('gym/login')
-  @UseGuards(AuthThrottleGuard)
+  @AuthThrottle()
   @HttpCode(HttpStatus.OK)
   async gymLogin(@Body() dto: GymLoginDto) {
     return this.gymLoginUseCase.execute(dto.gymCode, dto.email, dto.password);
@@ -76,6 +79,7 @@ export class AuthController {
    * Rotates the refresh token and issues a new access token.
    */
   @Post('refresh')
+  @AuthThrottle(FREQUENT_AUTH_ROUTE_LIMIT)
   @HttpCode(HttpStatus.OK)
   async refresh(@Body() dto: RefreshTokenDto) {
     return this.refreshToken.execute(dto.refreshToken);
@@ -97,6 +101,7 @@ export class AuthController {
    * Consumes the one-time invitation token.
    */
   @Post('activate')
+  @AuthThrottle()
   @HttpCode(HttpStatus.NO_CONTENT)
   async activate(@Body() dto: ActivateAccountDto) {
     await this.activateAccount.execute(dto.token, dto.password);
@@ -107,7 +112,7 @@ export class AuthController {
    * Issues a system-admin JWT. Only valid for system_admins table entries.
    */
   @Post('admin/login')
-  @UseGuards(AuthThrottleGuard)
+  @AuthThrottle()
   @HttpCode(HttpStatus.OK)
   async adminLoginEndpoint(@Body() dto: AdminLoginDto) {
     return this.adminLogin.execute(dto.email, dto.password);
@@ -118,7 +123,7 @@ export class AuthController {
    * Public. Always returns 204 to prevent email enumeration. The reset link is emailed, never returned.
    */
   @Post('forgot-password')
-  @UseGuards(AuthThrottleGuard)
+  @AuthThrottle()
   @HttpCode(HttpStatus.NO_CONTENT)
   async forgotPassword(@Body() dto: RequestPasswordResetDto) {
     await this.requestPasswordReset.execute(dto.email);
@@ -129,6 +134,7 @@ export class AuthController {
    * Public. Validates the reset token, updates the password, and revokes all active sessions.
    */
   @Post('reset-password')
+  @AuthThrottle()
   @HttpCode(HttpStatus.NO_CONTENT)
   async resetUserPassword(@Body() dto: ResetPasswordDto) {
     await this.resetPassword.execute(dto.token, dto.password);

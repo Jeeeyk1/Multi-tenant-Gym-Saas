@@ -217,3 +217,24 @@ TanStack Query is **not a replacement for axios or fetch**. It's a server-state 
 - Phase 4 (web client components): **2–3 days**
 - Phase 5 (guardrails + cleanup): **½ day**
 - **Realistic total: 8–12 dev-days**, ideally spread across 3–4 PR-sized increments rather than one big-bang merge.
+
+---
+
+## 11. Dependency updates that need a major upgrade or a mobile pass
+
+**What:** `pnpm audit --prod` still reports advisories that a patch or minor update can't clear:
+
+- `bcrypt@5` installs its binary through `@mapbox/node-pre-gyp`, which uses `tar@6`. Moving to `bcrypt@6`
+  (no installer download) removes it. Install time only, but it is the last critical outside mobile.
+- `xlsx@0.18.5` for bulk invite: replace with a maintained parser (planned separately).
+- `sharp@0.34` (optional Next.js image dependency) is fixed in `0.35`, a breaking 0.x release; comes with a Next.js update.
+- `browserslist` (via `update-browserslist-db`), `socket.io-client`'s parser and `ws` on web are shared with the
+  mobile toolchain, so they wait for the mobile pass below.
+- **Mobile:** the Expo / React Native toolchain carries most of the remaining advisories (`cross-spawn`,
+  `shell-quote`, `tar@7`, `ws`, `undici`, `node-forge`, ...). Mobile dependencies were left as they are on purpose.
+  The root `pnpm.overrides` pins `compression@1.8.1` and `joi@17.13.3` for the Expo and React Native CLI
+  packages only, so the API's updates to those didn't change the mobile tree. Remove those pins in the mobile pass.
+
+**Why it matters:** The CI audit step can only block on critical advisories once these are gone.
+
+**Effort:** bcrypt ½ day (re-test login and password reset); mobile pass 1–2 days with device testing.

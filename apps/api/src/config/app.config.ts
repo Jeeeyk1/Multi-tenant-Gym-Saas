@@ -11,4 +11,7 @@ export const appConfig = registerAs('app', () => ({
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean),
+  // Use Cloudflare's CF-Connecting-IP header as the client IP for rate limiting.
+  // Only set to true when the API is reachable through Cloudflare alone.
+  trustCfConnectingIp: process.env.TRUST_CF_CONNECTING_IP?.toLowerCase() === 'true',
 }));

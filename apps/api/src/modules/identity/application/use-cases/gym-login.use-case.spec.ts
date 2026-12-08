@@ -3,6 +3,8 @@ import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials
 import type { JwtService } from '@nestjs/jwt';
 import type { ConfigService } from '@nestjs/config';
 import type { IdentityRepository } from '../../infrastructure/persistence/identity.repository';
+import type { LoginLockoutService } from '../services/login-lockout.service';
+import { LoginType } from '../../../../common/enums';
 import * as bcrypt from 'bcrypt';
 
 jest.mock('bcrypt');
@@ -16,6 +18,11 @@ const mockRepo = {
   generateRefreshTokenPair: jest.fn().mockReturnValue({ raw: 'raw-token', hash: 'hash' }),
   saveRefreshToken: jest.fn().mockResolvedValue(undefined),
 } as unknown as IdentityRepository;
+
+// Pass-through: the lockout itself is covered in login-lockout.service.spec.ts.
+const mockLockout = {
+  run: jest.fn((_type: LoginType, _email: string, attempt: () => Promise<unknown>) => attempt()),
+} as unknown as LoginLockoutService;
 
 const mockJwt = { sign: jest.fn().mockReturnValue('access-token') } as unknown as JwtService;
 const mockConfig = { getOrThrow: jest.fn().mockReturnValue('7d') } as unknown as ConfigService;
@@ -49,7 +56,7 @@ describe('GymLoginUseCase', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new GymLoginUseCase(mockRepo, mockJwt, mockConfig);
+    useCase = new GymLoginUseCase(mockRepo, mockJwt, mockConfig, mockLockout);
   });
 
   it('returns staff JWT with permissions union on valid staff login', async () => {
@@ -176,5 +183,12 @@ describe('GymLoginUseCase', () => {
       (p: string) => p === 'members.view',
     ).length;
     expect(permCount).toBe(1);
+  });
+
+  it('counts the attempt against the gym sign-in lockout for that email', async () => {
+    (mockRepo.findGymByCode as jest.Mock).mockResolvedValue(null);
+
+    await expect(useCase.execute('FITMNL', 'staff@gym.com', 'password')).rejects.toThrow(InvalidCredentialsError);
+    expect(mockLockout.run).toHaveBeenCalledWith(LoginType.GYM, 'staff@gym.com', expect.any(Function));
   });
 });

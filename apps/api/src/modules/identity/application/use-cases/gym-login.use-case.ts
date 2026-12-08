@@ -4,6 +4,8 @@ import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
 import { IdentityRepository } from '../../infrastructure/persistence/identity.repository';
+import { LoginLockoutService } from '../services/login-lockout.service';
+import { LoginType } from '../../../../common/enums';
 import type { GymAuthUser } from '../../../../common/types/auth.types';
 import { gymClaims } from '../../domain/gym-claims';
 
@@ -19,6 +21,7 @@ export class GymLoginUseCase {
     private readonly repo: IdentityRepository,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
+    private readonly lockout: LoginLockoutService,
   ) {}
 
   async execute(
@@ -26,6 +29,10 @@ export class GymLoginUseCase {
     email: string,
     password: string,
   ): Promise<GymLoginResult> {
+    return this.lockout.run(LoginType.GYM, email, () => this.attempt(gymCode, email, password));
+  }
+
+  private async attempt(gymCode: string, email: string, password: string): Promise<GymLoginResult> {
     const gym = await this.repo.findGymByCode(gymCode);
     if (!gym) throw new InvalidCredentialsError();
 

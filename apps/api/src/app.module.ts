@@ -53,6 +53,7 @@ import { GymAccessGuard } from './common/guards/gym-access.guard';
           .default('development'),
         PORT: Joi.number().default(9001),
         CORS_ORIGINS: Joi.string().optional(),
+        TRUST_CF_CONNECTING_IP: Joi.boolean().default(false),
         DATABASE_URL: Joi.string().required(),
         REDIS_URL: Joi.string().required(),
         JWT_SECRET: Joi.string().required(),

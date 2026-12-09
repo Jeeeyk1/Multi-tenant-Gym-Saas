@@ -206,13 +206,17 @@ Every provider gets a separate project or key per environment, with the narrowes
 
 ## 9. Backups and recovery
 
-- Nightly `pg_dump` as `gym_backup`, encrypted with `age` (the private key is kept off the server),
-  uploaded to a private Cloudflare R2 bucket.
-- The upload token can **write but not delete**, and a bucket lifecycle rule removes dumps after 30 days.
-  A compromised server can't erase its own backups.
+- Nightly `pg_dump -Fc` as `gym_backup`, encrypted with `age` to a public key (the private key is kept off the
+  server), uploaded to a private Cloudflare R2 bucket with `rclone`: the `backup` compose service
+  (`deploy/backup/backup.sh`, image `gym-saas-backup`), a heartbeat ping reports missed or failed nights.
+- The upload token is **Object Read & Write on that bucket only** (R2 has no put-only permission). A **bucket lock**
+  retains every object for 30 days, so the token can't delete or overwrite a dump, and a **lifecycle rule** deletes
+  dumps after 31 days. A compromised server can't erase its own backups or read them. Restores use a separate
+  read-only token kept with the age key.
 - Weekly provider snapshots of the server on top of that.
-- **Restore drill every month:** restore the latest dump into a scratch database and run the smoke tests.
-  A backup that hasn't been restored doesn't count.
+- **Restore drill every month:** restore the latest dump into a scratch database (`deploy/backup/restore.sh`,
+  which refuses a non-empty target without `--overwrite`), compare row counts and run the smoke tests.
+  A backup that hasn't been restored doesn't count. Steps: `test-environment.md` §14.
 
 ---
 

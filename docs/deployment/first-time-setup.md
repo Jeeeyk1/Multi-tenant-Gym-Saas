@@ -453,12 +453,18 @@ pm2 list                # summary
 
 ### Backup Postgres
 
+Use the same encrypted off-box backup as the Docker setup (`test-environment.md` §14), with the scripts in
+`deploy/backup/` run from cron instead of the compose service. Install `age` and `rclone`
+(`sudo apt install -y age rclone`), put the `PG*` and `BACKUP_*` variables in a root-only file
+(`/etc/gym-saas/backup.env`, mode 0600, `PGUSER=gym_backup`), then:
+
 ```bash
-# Manual backup (as the read-only role)
-pg_dump -U gym_backup -h localhost gymsaas | gzip > backup-$(date +%F).sql.gz
+# Daily at 03:00 (server in Asia/Manila)
+sudo crontab -e
+# 0 3 * * * set -a; . /etc/gym-saas/backup.env; /home/deploy/gym-saas/deploy/backup/backup.sh >> /var/log/gym-backup.log 2>&1
 ```
 
-Encrypted off-box backups: separate task (F7).
+A local `pg_dump` on the same disk is not a backup. Run the monthly restore drill from `test-environment.md` §14.
 
 ---
 
@@ -482,4 +488,4 @@ Encrypted off-box backups: separate task (F7).
 - [ ] Health check returns 200: `curl https://your-domain.com/api/v1/health`
 - [ ] Anthropic spend cap set in console
 - [ ] PM2 startup registered (`pm2 startup` + `pm2 save`)
-- [ ] Backup cron added
+- [ ] Encrypted backup cron added, first backup restored once

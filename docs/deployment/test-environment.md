@@ -25,6 +25,8 @@ cloudflared ──► web:9002     app.<test-domain>, *.<test-domain> (gym subdo
                    │
            ┌───────┴────────┐   internal network, no internet, no published ports
         postgres:5432   redis:6379
+             │
+          backup ──► Cloudflare R2 (encrypted dumps; its own network with internet access)
 ```
 
 | Service | Image | Notes |
@@ -37,6 +39,7 @@ cloudflared ──► web:9002     app.<test-domain>, *.<test-domain> (gym subdo
 | `web` | `gym-saas-web` | Built per environment (its public URLs are in the browser bundle) |
 | `admin` | `gym-saas-admin` | Same image for every environment |
 | `cloudflared` | `cloudflare/cloudflared` | Tunnel token from `compose.env` |
+| `backup` | `gym-saas-backup` | Nightly encrypted `pg_dump` to R2 as `gym_backup` (§14). On with `COMPOSE_PROFILES=backup` |
 
 Files on the server:
 
@@ -291,8 +294,7 @@ dc restart api
 - Tunnel health: Cloudflare Zero Trust → Networks → Tunnels.
 - Disk: `docker system df`; the deploy script prunes dangling images after each deploy.
 
-Encrypted backups to R2 are a separate task (F7); until then take a manual dump before risky changes:
-`dc exec -T postgres pg_dump -U gym -Fc gym_saas > ~/gym_saas-$(date +%F).dump`.
+Before a risky change, take an extra backup on top of the nightly one: `dc run --rm backup backup.sh` (§14).
 
 ## 13. Postgres roles
 
@@ -330,3 +332,90 @@ needs no `GRANT`.
      # the API's connections show as gym_app
      ```
 - **Manual install without Docker:** see `first-time-setup.md` §3 (`pnpm db:bootstrap-roles`).
+
+## 14. Backups and restore
+
+Every night at `BACKUP_TIME_UTC` (default 19:00 UTC, 03:00 Manila) the `backup` service runs
+`deploy/backup/backup.sh`:
+
+1. `pg_dump -Fc` as `gym_backup` (read-only).
+2. Encrypts the stream with `age` to `BACKUP_AGE_RECIPIENT`, the **public** key. The private key never touches the
+   server, so a compromised server can't read its own backups. The plaintext dump never touches the disk.
+3. Uploads `<BACKUP_PREFIX><db>-<YYYYMMDDTHHMMSSZ>.dump.age` to R2 with `rclone` and checks the uploaded size.
+4. Pings `BACKUP_HEARTBEAT_URL` on success and `<url>/fail` on failure, so a missing or failed night raises an alert.
+
+The schedule is a loop inside the container: no host cron or systemd unit to set up, and it restarts with the
+stack. A failed night is logged and reported and the loop carries on. The image (`deploy/backup/Dockerfile`:
+`postgres:16-alpine` plus age and rclone) is built and tagged with the others by the deploy workflow.
+
+### One-time setup
+
+1. **age keypair**, on an admin's machine (never the server): `age-keygen -o gym-saas-<env>-backup.key`. The
+   printed public key (`age1…`) goes in `BACKUP_AGE_RECIPIENT`. Keep the key file in the team password manager plus
+   an offline copy. **Losing it loses every backup.** One keypair per environment.
+2. **R2 bucket** (Cloudflare dashboard → R2): one private bucket per environment, e.g. `gym-saas-test-backups`.
+   No public access, no custom domain.
+   - **Bucket lock** (bucket → Settings → Bucket lock rules): retain all objects for 30 days. Inside that window
+     nobody can delete or overwrite a dump, the upload token included.
+   - **Lifecycle** (bucket → Settings → Object lifecycle rules): delete objects 31 days after upload, and abort
+     incomplete multipart uploads after 1 day. A lock rule wins over a lifecycle rule, so deletion only happens
+     after the lock has expired.
+3. **Upload token** (R2 → Manage API tokens → Create API token): permission **Object Read & Write**, applied to
+   **this bucket only**. R2 has no put-only permission: the bucket lock is what stops this token deleting or
+   overwriting dumps, and it can't change lock or lifecycle rules (those need an Admin token). Access key id and
+   secret go in `compose.env`; the endpoint is `https://<account-id>.r2.cloudflarestorage.com`.
+4. **Restore token**, kept off the server with the age key: permission **Object Read only**, same bucket.
+5. **Heartbeat** (recommended): a Better Stack heartbeat or a healthchecks.io check expecting one ping a day with a
+   few hours' grace. Its URL goes in `BACKUP_HEARTBEAT_URL`.
+6. In `compose.env`: `COMPOSE_PROFILES=backup` and the `BACKUP_*` values (template: `deploy/compose.env.example`).
+   Deploy, then take the first backup by hand and check it arrived:
+   ```bash
+   dc run --rm backup backup.sh
+   dc logs backup        # "next backup in …s"
+   ```
+
+### Restore drill (monthly)
+
+A backup that hasn't been restored doesn't count. Once a month, on an admin's machine with Docker, the age key file
+and the read-only token:
+
+```bash
+docker network create restore-drill
+docker run -d --name restore-drill-db --network restore-drill -e POSTGRES_PASSWORD=drill \
+  -p 127.0.0.1:55432:5432 postgres:16-alpine
+cat > drill.env <<'ENV'
+BACKUP_S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
+BACKUP_S3_BUCKET=gym-saas-test-backups
+BACKUP_S3_ACCESS_KEY_ID=<read-only token id>
+BACKUP_S3_SECRET_ACCESS_KEY=<read-only token secret>
+BACKUP_PREFIX=test/
+BACKUP_AGE_IDENTITY=/keys/backup.key
+ENV
+drill() { docker run --rm --env-file drill.env --network restore-drill \
+  -v "$PWD/gym-saas-test-backup.key:/keys/backup.key:ro" ghcr.io/jeeeyk1/gym-saas-backup:<tag> "$@"; }
+
+drill restore.sh --list                                                         # what's there
+drill restore.sh --target postgresql://postgres:drill@restore-drill-db:5432/postgres  # restores the newest
+```
+
+Then:
+
+1. Compare the row counts it prints with the live ones, from the server:
+   `dc run --rm backup restore.sh --counts "postgresql://gym_backup:<GYM_BACKUP_PASSWORD>@postgres/gym_saas"`.
+   Tables written since the dump may be a little ahead; nothing should be missing or empty.
+2. Point a local API at the copy (`DATABASE_URL=postgresql://postgres:drill@127.0.0.1:55432/postgres`) and run the
+   smoke checks: `/api/v1/health` is 200, a staff login works, the member list loads.
+3. `docker rm -f restore-drill-db && docker network rm restore-drill`, delete `drill.env`, and record the date, dump name, size and result in
+   `docs/progress/`.
+
+`restore.sh` refuses a target that already has tables. Restoring over a live database (disaster recovery) needs
+`--overwrite`, which drops and recreates the objects in one transaction (a failure leaves the old data):
+
+```bash
+dc stop api                       # nothing writes during the restore
+# from the admin machine over Tailscale: restore.sh --target <gym_migrator URL> --object <name> --overwrite
+dc up -d                          # db-roles re-applies ownership and grants, then the API starts
+```
+
+Ownership and grants are not taken from the dump (`--no-owner --no-privileges`): restore as `gym_migrator` and
+redeploy, and `db-roles` puts the grants back.

@@ -30,6 +30,9 @@ export interface MemberContext {
   preferredStyle: string | null;
   dietType: string;
   injuries: string | null;
+  /** Allergen keys and the member's note. Always loaded: they keep food suggestions safe (allergy-rules.ts). */
+  allergies: string[];
+  allergyNote: string | null;
   recentCheckInsCount: number;
 }
 
@@ -95,6 +98,8 @@ export class AiRepository {
             preferredStyle: true,
             dietType: true,
             injuries: true,
+            allergies: true,
+            allergyNote: true,
             healthDataConsentAt: true,
           },
         },
@@ -132,6 +137,8 @@ export class AiRepository {
       preferredStyle: member.profile?.preferredStyle ?? null,
       dietType: member.profile?.dietType ?? 'NONE',
       injuries: health?.injuries ?? null,
+      allergies: profile?.allergies ?? [],
+      allergyNote: profile?.allergyNote ?? null,
       recentCheckInsCount: member.checkIns.length,
     };
   }

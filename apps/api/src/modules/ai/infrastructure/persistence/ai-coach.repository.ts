@@ -160,6 +160,8 @@ export class AiCoachRepository {
             preferredStyle: true,
             dietType: true,
             injuries: true,
+            allergies: true,
+            allergyNote: true,
             unitSystem: true,
             healthCaution: true,
             healthDataConsentAt: true,
@@ -222,6 +224,8 @@ export class AiCoachRepository {
       preferredStyle: profile?.preferredStyle ?? null,
       daysPerWeek: profile?.daysPerWeek ?? null,
       dietType: profile?.dietType ?? 'NONE',
+      allergies: profile?.allergies ?? [],
+      allergyNote: profile?.allergyNote ?? null,
       health:
         consented && profile
           ? {

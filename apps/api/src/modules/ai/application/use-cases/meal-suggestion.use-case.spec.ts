@@ -33,6 +33,8 @@ const ctx: MemberContext = {
   preferredStyle: 'WEIGHTS',
   dietType: 'VEGETARIAN',
   injuries: null,
+  allergies: [],
+  allergyNote: null,
   recentCheckInsCount: 8,
 };
 
@@ -171,6 +173,16 @@ describe('MealSuggestionUseCase and health data consent', () => {
     // The plan's targets come from body data, so they aren't read either.
     expect(mockRepo.findActivePlanTargets).not.toHaveBeenCalled();
     expect(result.healthDataUsed).toBe(false);
+  });
+
+  it('sends allergies even without consent, as a rule every meal must follow', async () => {
+    mockRepo.findMemberContext.mockResolvedValue({ ...noConsent, allergies: ['SHELLFISH'], allergyNote: 'mango' });
+    await new MealSuggestionUseCase(mockProvider, mockRepo, mockLimits).execute('member-1', 'gym-1', {
+      mode: MealPlanMode.SINGLE_MEAL,
+    });
+    expect(sentPrompt()).toContain('- Allergies: see the rules below');
+    expect(sentPrompt()).toContain('- Food allergies: never suggest any food or dish containing shellfish');
+    expect(sentPrompt()).toContain('"mango"');
   });
 
   it('keeps targets the member typed in without consent', async () => {

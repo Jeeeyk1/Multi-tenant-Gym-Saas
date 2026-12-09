@@ -9,6 +9,8 @@ const base: CoachContext = {
   preferredStyle: null,
   daysPerWeek: 4,
   dietType: 'HALAL',
+  allergies: [],
+  allergyNote: null,
   health: null,
   eatenToday: { kcal: 1200, proteinG: 80, meals: 3 },
   workouts: { sessionsLast30Days: 6, recent: [{ date: '2026-12-08', type: 'Push day', minutes: 55 }] },
@@ -37,6 +39,18 @@ describe('coachTitle', () => {
 });
 
 describe('buildCoachSystemPrompt', () => {
+  it('always includes the allergies on file, also without health data consent', () => {
+    const prompt = buildCoachSystemPrompt({ ...base, health: null, allergies: ['PEANUTS'], allergyNote: 'kiwi' });
+    expect(prompt).toContain('- Food allergies: on file');
+    expect(prompt).toContain('never suggest any food or dish containing peanuts');
+    expect(prompt).toContain('"kiwi"');
+    expect(prompt).toContain("hasn't agreed to share health data");
+  });
+
+  it('says nothing about allergies when none are on file', () => {
+    expect(buildCoachSystemPrompt(base)).not.toContain('Food allergies');
+  });
+
   it('sets scope and safety rules, and treats member text as data', () => {
     const prompt = buildCoachSystemPrompt(base);
     expect(prompt).toContain('only help with fitness and nutrition');

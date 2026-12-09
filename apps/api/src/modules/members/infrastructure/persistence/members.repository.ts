@@ -54,6 +54,8 @@ export interface ProfileUpdateData {
   preferredStyle?: string;
   dietType?: string;
   injuries?: string | null;
+  allergies?: string[];
+  allergyNote?: string | null;
   healthCaution?: boolean;
   /** null withdraws consent; undefined leaves it unchanged. */
   healthDataConsentAt?: Date | null;

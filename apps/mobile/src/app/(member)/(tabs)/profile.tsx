@@ -19,6 +19,8 @@ import { BadgeStack } from '../../../components/badges/BadgeStack';
 import { CATEGORY_LABEL, CATEGORY_ORDER, memberBadgeKey, memberBadgeView } from '../../../components/badges/badge-labels';
 import {
   ActivityLevel,
+  ALLERGY_NOTE_MAX_LENGTH,
+  Allergen,
   DietType,
   ExperienceLevel,
   FitnessGoal,
@@ -64,6 +66,18 @@ const STYLE_LABELS: Record<PreferredStyle, string> = {
   [PreferredStyle.HIIT]: 'HIIT',
 };
 
+const ALLERGEN_LABELS: Record<Allergen, string> = {
+  [Allergen.PEANUTS]: 'Peanuts',
+  [Allergen.TREE_NUTS]: 'Tree nuts',
+  [Allergen.DAIRY]: 'Dairy',
+  [Allergen.EGGS]: 'Eggs',
+  [Allergen.FISH]: 'Fish',
+  [Allergen.SHELLFISH]: 'Shellfish',
+  [Allergen.SOY]: 'Soy',
+  [Allergen.GLUTEN]: 'Gluten',
+  [Allergen.SESAME]: 'Sesame',
+};
+
 const DIET_LABELS: Record<DietType, string> = {
   [DietType.NONE]: 'None',
   [DietType.VEGETARIAN]: 'Vegetarian',
@@ -73,6 +87,13 @@ const DIET_LABELS: Record<DietType, string> = {
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+
+/** "Peanuts, Shellfish, kiwi" — the list, then the member's own note; null with neither. */
+function allergySummary(p: MemberProfile): string | null {
+  const parts = (p.allergies ?? []).map((a) => ALLERGEN_LABELS[a as Allergen] ?? a);
+  if (p.allergyNote) parts.push(p.allergyNote);
+  return parts.length > 0 ? parts.join(', ') : null;
+}
 
 function getInitials(name: string) {
   return name.split(' ').slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
@@ -258,6 +279,40 @@ function ChipPicker<T extends string>({ options, labels, value, onChange, C, pri
   );
 }
 
+/** Chips where any number can be on; they wrap instead of scrolling so every option is visible. */
+function MultiChipPicker<T extends string>({ options, labels, value, onChange, C, primary }: {
+  options: readonly T[]; labels: Record<T, string>; value: readonly T[]; onChange: (v: T[]) => void;
+  C: ColorPalette; primary: string;
+}) {
+  const toggle = (opt: T) => onChange(value.includes(opt) ? value.filter((v) => v !== opt) : [...value, opt]);
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs, marginTop: SPACING.xs }}>
+      {options.map((opt) => {
+        const on = value.includes(opt);
+        return (
+          <Pressable
+            key={opt}
+            style={{
+              paddingHorizontal: SPACING.md, paddingVertical: 8, borderRadius: RADIUS.pill,
+              backgroundColor: on ? primary : C.background,
+              borderWidth: 1, borderColor: on ? primary : C.border,
+            }}
+            onPress={() => toggle(opt)}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: on }}
+            accessibilityLabel={labels[opt]}
+            testID={`profile-allergen-${opt}`}
+          >
+            <Text style={{ color: on ? onAccent(primary) : C.textSecondary, fontSize: 13, ...FONT.semibold }}>
+              {labels[opt]}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 function DaysPicker({ value, onChange, C, primary }: {
   value: number | null; onChange: (v: number) => void; C: ColorPalette; primary: string;
 }) {
@@ -303,6 +358,7 @@ interface ProfileForm {
   daysPerWeek: number | null; fitnessGoal: FitnessGoal | null;
   activityLevel: ActivityLevel | null; experienceLevel: ExperienceLevel | null;
   preferredStyle: PreferredStyle | null; dietType: DietType | null; injuries: string;
+  allergies: Allergen[]; allergyNote: string;
 }
 
 function weightForForm(kg: number | string | null | undefined, imperial: boolean): string {
@@ -328,6 +384,8 @@ function profileToForm(p: MemberProfile | null, imperial: boolean): ProfileForm 
     preferredStyle: (p?.preferredStyle as PreferredStyle) ?? null,
     dietType: (p?.dietType as DietType) ?? null,
     injuries: p?.injuries ?? '',
+    allergies: (p?.allergies ?? []).filter((a): a is Allergen => a in ALLERGEN_LABELS),
+    allergyNote: p?.allergyNote ?? '',
   };
 }
 
@@ -373,6 +431,8 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
       ...(form.preferredStyle != null && { preferredStyle: form.preferredStyle }),
       ...(form.dietType != null && { dietType: form.dietType }),
       ...(form.injuries !== '' && { injuries: form.injuries }),
+      ...(changed('allergies') && { allergies: form.allergies }),
+      ...(changed('allergyNote') && { allergyNote: form.allergyNote.trim() || null }),
     };
     updateProfile.mutate(data, {
       onSuccess: () => onClose(),
@@ -408,6 +468,7 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
       borderWidth: 1, borderColor: C.border,
       padding: SPACING.sm, minHeight: 72, textAlignVertical: 'top', marginTop: SPACING.xs,
     },
+    hint: { color: C.textMuted, fontSize: 12, ...FONT.regular, marginTop: SPACING.xs },
     errorBanner: { backgroundColor: C.errorBg, borderRadius: RADIUS.xl, padding: SPACING.md, marginTop: SPACING.md },
     errorText: { color: C.error, fontSize: 14 },
   }), [C]);
@@ -471,6 +532,36 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
           <View style={s.formCard}>
             <Text style={s.formLabel}>Diet type</Text>
             <ChipPicker options={Object.values(DietType)} labels={DIET_LABELS} value={form.dietType} onChange={(v) => set('dietType', v)} C={C} primary={theme.primary} />
+          </View>
+
+          <Text style={s.formSection}>Food allergies</Text>
+          <View style={s.formCard}>
+            <Text style={s.formLabel}>I&apos;m allergic to</Text>
+            <MultiChipPicker
+              options={Object.values(Allergen)}
+              labels={ALLERGEN_LABELS}
+              value={form.allergies}
+              onChange={(v) => set('allergies', v)}
+              C={C}
+              primary={theme.primary}
+            />
+            <View style={s.divider} />
+            <Text style={s.formLabel}>Anything else</Text>
+            <TextInput
+              style={s.textArea}
+              value={form.allergyNote}
+              onChangeText={(v) => set('allergyNote', v)}
+              placeholder="e.g. kiwi, mango"
+              placeholderTextColor={C.textMuted}
+              maxLength={ALLERGY_NOTE_MAX_LENGTH}
+              multiline
+              numberOfLines={2}
+              accessibilityLabel="Other food allergies"
+              testID="profile-allergy-note"
+            />
+            <Text style={s.hint}>
+              Meal plans and your AI coach leave these foods out. Always check ingredients yourself.
+            </Text>
           </View>
 
           <Text style={s.formSection}>Health notes</Text>
@@ -657,6 +748,7 @@ export default function ProfileScreen() {
               {profile!.targetWeightKg != null && <Row label="Target" value={formatWeight(profile!.targetWeightKg, imperial)} C={C} />}
               {profile!.heightCm != null && <Row label="Height" value={formatHeight(profile!.heightCm, imperial)} C={C} />}
               {profile!.injuries && <Row label="Injuries" value={profile!.injuries} C={C} />}
+              {allergySummary(profile!) && <Row label="Allergies" value={allergySummary(profile!)!} C={C} />}
             </>
           ) : (
             <Text style={s.emptyText}>Tap Edit to complete your fitness profile</Text>

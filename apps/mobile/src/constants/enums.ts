@@ -37,6 +37,22 @@ export enum DietType {
   GLUTEN_FREE  = 'GLUTEN_FREE',
 }
 
+/** Food allergens on the profile; meal plans and the coach leave them out. Mirrors the API's Allergen enum. */
+export enum Allergen {
+  PEANUTS   = 'PEANUTS',
+  TREE_NUTS = 'TREE_NUTS',
+  DAIRY     = 'DAIRY',
+  EGGS      = 'EGGS',
+  FISH      = 'FISH',
+  SHELLFISH = 'SHELLFISH',
+  SOY       = 'SOY',
+  GLUTEN    = 'GLUTEN',
+  SESAME    = 'SESAME',
+}
+
+/** Same limit as the API (ALLERGY_NOTE_MAX_LENGTH). */
+export const ALLERGY_NOTE_MAX_LENGTH = 200;
+
 // Fitness plan — see apps/api/src/modules/fitness-plan
 
 export enum Sex {

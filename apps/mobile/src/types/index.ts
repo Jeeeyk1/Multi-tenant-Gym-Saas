@@ -216,6 +216,9 @@ export interface MemberProfile {
   preferredStyle?: string | null;
   dietType?: string | null;
   injuries?: string | null;
+  /** Allergen values (constants/enums Allergen). Members only; staff don't see them. */
+  allergies?: string[];
+  allergyNote?: string | null;
   /** Calorie formula only. MALE | FEMALE | UNSPECIFIED */
   sex?: string | null;
   /** Display preference; values are always stored in kg / cm. METRIC | IMPERIAL */

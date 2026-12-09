@@ -31,6 +31,8 @@ const ctx: MemberContext = {
   preferredStyle: null,
   dietType: 'NONE',
   injuries: 'Left knee',
+  allergies: [],
+  allergyNote: null,
   recentCheckInsCount: 4,
 };
 

@@ -6,6 +6,7 @@ import { AiRepository, type MemberContext, type PlanTargets } from '../../infras
 import { NotFoundError, ValidationError } from '../../../../common/errors';
 import { AiFeature, DietType, FitnessGoal, MealPlanMode, MealStyle } from '../../../../common/enums';
 import { DIET_RULES } from '../../domain/diet-rules';
+import { allergyRule } from '../../domain/allergy-rules';
 
 const MAX_TOKENS = 1500;
 // Below this a full day of eating isn't a safe target.
@@ -126,6 +127,7 @@ function buildMealPrompt(
   const goal = ctx.fitnessGoal ?? FitnessGoal.GET_FIT;
   const level = ctx.activityLevel ?? 'MODERATE';
   const dietRule = DIET_RULES[ctx.dietType as DietType] ?? null;
+  const allergies = allergyRule(ctx.allergies, ctx.allergyNote);
 
   const calorieHint =
     goal === FitnessGoal.LOSE_WEIGHT
@@ -171,6 +173,7 @@ ${bodyLines(ctx)}
 - Activity level: ${level.replace(/_/g, ' ')}
 - Gym sessions in last 30 days: ${ctx.recentCheckInsCount}
 - Diet: ${dietRule ?? 'no restrictions'}
+- Allergies: ${allergies ? 'see the rules below' : 'none on file'}
 
 Request:
 ${requestLines.join('\n')}
@@ -200,7 +203,7 @@ Schema:
 
 Rules:
 - ${mealsSchemaNote}
-- Use realistic Filipino-friendly foods and portions where sensible.${dietRule ? `\n- Every item must follow the diet: ${dietRule}` : ''}
+- Use realistic Filipino-friendly foods and portions where sensible.${dietRule ? `\n- Every item must follow the diet: ${dietRule}` : ''}${allergies ? `\n- ${allergies}` : ''}
 - Keep each tip under 15 words. Provide 2-3 tips.
 - All macro numbers are grams, calories are kcal, integers only.`;
 }

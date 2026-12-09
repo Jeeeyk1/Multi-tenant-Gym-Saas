@@ -20,6 +20,16 @@ export class GetOrganizationUseCase {
 
     return org;
   }
+
+  /** The caller's own organization, from the id in their org token (GET /organizations/me). */
+  async executeForCaller(caller: AuthenticatedUser) {
+    if (caller.type !== 'org') throw notFound();
+
+    const org = await this.repo.findById(caller.organizationId);
+    if (!org) throw notFound();
+
+    return org;
+  }
 }
 
 function notFound(): NotFoundError {

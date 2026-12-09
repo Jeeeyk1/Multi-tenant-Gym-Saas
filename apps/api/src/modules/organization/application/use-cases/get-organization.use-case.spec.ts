@@ -7,6 +7,7 @@ const org = { id: 'org-1', name: 'Fitlife PH', slug: 'fitlife', status: 'ACTIVE'
 
 const mockRepo = {
   findBySlug: jest.fn(),
+  findById: jest.fn(),
   findUserByEmail: jest.fn(),
   createWithOwner: jest.fn(),
 };
@@ -44,5 +45,30 @@ describe('GetOrganizationUseCase', () => {
   it('returns 404 for an unknown slug', async () => {
     mockRepo.findBySlug.mockResolvedValue(null);
     await expect(useCase.execute('nope', orgCaller('org-1'))).rejects.toThrow(NotFoundError);
+  });
+});
+
+describe('GetOrganizationUseCase.executeForCaller (GET /organizations/me)', () => {
+  let useCase: GetOrganizationUseCase;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockRepo.findById.mockResolvedValue(org);
+    useCase = new GetOrganizationUseCase(mockRepo as unknown as OrganizationRepository);
+  });
+
+  it("returns the org token's own organization, looked up by the id in the token", async () => {
+    await expect(useCase.executeForCaller(orgCaller('org-1'))).resolves.toEqual(org);
+    expect(mockRepo.findById).toHaveBeenCalledWith('org-1');
+  });
+
+  it('returns 404 to a gym token without a lookup', async () => {
+    await expect(useCase.executeForCaller(gymCaller)).rejects.toThrow(NotFoundError);
+    expect(mockRepo.findById).not.toHaveBeenCalled();
+  });
+
+  it('returns 404 when the organization no longer exists', async () => {
+    mockRepo.findById.mockResolvedValue(null);
+    await expect(useCase.executeForCaller(orgCaller('org-1'))).rejects.toThrow(NotFoundError);
   });
 });

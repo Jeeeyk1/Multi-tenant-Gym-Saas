@@ -5,6 +5,7 @@ import type { EmailService } from '../../../../common/email/email.service';
 
 const mockRepo = {
   findBySlug: jest.fn(),
+  findById: jest.fn(),
   findUserByEmail: jest.fn(),
   createWithOwner: jest.fn(),
 } as unknown as OrganizationRepository;

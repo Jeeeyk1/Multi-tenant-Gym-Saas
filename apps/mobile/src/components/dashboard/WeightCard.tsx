@@ -7,7 +7,7 @@ import { Text } from '../Text';
 import { useTheme } from '../../context/ThemeContext';
 import { useWeighIn, useWeightLogs } from '../../hooks/fitness-plan';
 import { NumberField, Notice, PrimaryButton, TextButton } from '../onboarding/controls';
-import { formatWeight, parseWeight, toNumber } from '../../lib/units';
+import { formatWeight, kgToLb, parseWeight, toNumber } from '../../lib/units';
 import { formatApiError } from '../../lib/format-error';
 import { BODY_LIMITS } from '../../constants/body-limits';
 import { FitnessDirection } from '../../constants/enums';
@@ -75,7 +75,7 @@ export function WeightCard({
   const [minKg, maxKg] = BODY_LIMITS.weightKg;
   const rangeError =
     typedKg !== null && (typedKg < minKg || typedKg > maxKg)
-      ? `Enter a weight between ${formatWeight(minKg, unit)} and ${formatWeight(maxKg, unit)} ${unit}.`
+      ? `Enter a weight between ${limitLabel(minKg, unit, 'up')} and ${limitLabel(maxKg, unit, 'down')} ${unit}.`
       : null;
 
   async function save() {
@@ -167,6 +167,13 @@ export function WeightCard({
       </Modal>
     </View>
   );
+}
+
+/** A limit in the member's unit, rounded inward to lb's 1 decimal so typing the number shown is accepted. */
+function limitLabel(kg: number, unit: 'kg' | 'lb', round: 'up' | 'down'): string {
+  if (unit === 'kg') return formatWeight(kg, unit);
+  const tenths = kgToLb(kg) * 10;
+  return String((round === 'up' ? Math.ceil(tenths) : Math.floor(tenths)) / 10);
 }
 
 const styles = StyleSheet.create({

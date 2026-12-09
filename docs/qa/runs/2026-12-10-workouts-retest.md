@@ -64,3 +64,72 @@ was unchanged by the fix.
   at 60 s.
 - Cleanup: both weigh-ins were deleted and the profile weight set back to 84 kg. The member is on scenario
   `clean` (no sessions, no deload weeks, no saved workouts), and units are back to metric.
+
+## Run 2: re-test of BUG-0034 to BUG-0038 on fix/qa-round-2 (not merged)
+
+- **Build:** `fix/qa-round-2@e7e0bb2` (debug build, Metro on port 9005 serving the branch, API on the branch)
+- **Device:** iPhone 17 Pro simulator, iOS 26.4
+- **Who:** `qa-workouts` agent
+
+### Scripted flows
+
+| Flow | Result |
+|------|--------|
+| 01-create-routine | pass |
+| 02-log-sets-and-finish | pass |
+| 03-history | pass |
+| 04-empty-workout-discard | pass |
+
+### Bug re-tests
+
+Each was checked twice with the board's steps. Screen-reader checks used `maestro hierarchy`, not VoiceOver.
+
+| Check | Bug | Result |
+|-------|-----|--------|
+| Weigh-in sheet shows the "Today's weight" label, a full-height input with the kg suffix and Save below it; tapping the box focuses it and 72.25 is visible while typing and after the keyboard closes | BUG-0034 | pass (fixed) |
+| 25, 29.99, 300.01 and 350 kg show "Enter a weight between 30 and 300 kg." and Save stays disabled; 30 and 300 kg enable Save; a tap on the disabled Save sends nothing and no raw API text appears. In lb, 50 and 700 lb show "Enter a weight between 66.1 and 661.4 lb." | BUG-0035 | pass (fixed); the lb limits themselves are rejected (BUG-0039) |
+| At 72.25, 75.5 and 76 kg (goal 76 kg, loss plan) the card says "Goal 76 kg · reached"; in lb "Goal 167.6 lb · reached" | BUG-0036 | pass (fixed) |
+| The goal notice's label is exactly "You reached your goal weight! Tap to set your next goal."; 0 glyph elements on Home | BUG-0037 | pass (fixed) |
+| Leaderboard + reads "Submit a PR"; Camera, Gallery and Remove photo are labelled with no glyphs | BUG-0038 | pass (fixed) |
+| 72.25 kg after the weigh-in change: Home, Me > Fitness profile and the Edit profile form all show 72.25 | BUG-0012 | pass (still fixed) |
+
+### Exploration around the fixes
+
+| Area | Check | Result |
+|------|-------|--------|
+| Weigh-in | Typing exactly the limits the lb message shows (66.1 and 661.4 lb) | fail (BUG-0039) |
+| Weigh-in | Exactly at the goal (76 kg) reads "reached"; back above it (80, 83 kg) reads "4 kg to go" / "7 kg to go" | pass |
+| Weigh-in | Plan-updated notice after gaining 3 kg on a loss plan | fail (BUG-0043) |
+| Leaderboard | Remove photo brings back Camera and Gallery | pass |
+| Leaderboard | Comma decimal weight "61,5" in Submit PR | fail (BUG-0040) |
+| Leaderboard | Weight and Reps inputs have screen-reader labels | fail (BUG-0041) |
+| Leaderboard | A 1000 kg PR gets a readable message | fail (BUG-0042) |
+| Weigh-in | Gain-direction plan past the goal | not tested (fixture plan is loss) |
+| Leaderboard | Weight below 1 kg, reps above 60 | not tested (time) |
+| Leaderboard | Camera button | not tested (simulator has no camera) |
+| Device only | Haptics, lock-screen rest alert, HealthKit, VoiceOver itself | not tested (simulator) |
+
+### Bugs found
+
+| Id | Severity | Title |
+|----|----------|-------|
+| BUG-0039 | low | Weigh-in in lb: typing the limits the message shows (66.1 or 661.4 lb) is rejected |
+| BUG-0040 | medium | Submit PR: a weight typed with a comma ("61,5") is saved as 61 kg |
+| BUG-0041 | low | Submit PR: the Weight and Reps inputs have no accessibility label |
+| BUG-0042 | medium | Submit PR: a weight over 999 kg shows the raw API message "weightKg must not be greater than 999" |
+| BUG-0043 | low | Weigh-in says "Nice progress!" after the member gains weight on a weight-loss plan |
+
+None is a regression from this branch. BUG-0039 comes from the new range check, and the others were already in
+the code before e7e0bb2.
+
+### Notes
+- The first PR submission showed "Internal server error" and went through on retry. That matches the Cloudinary
+  upload timeouts from this network noted on BUG-0027 (environment, not filed).
+- Weigh-ins of 80, 83 and 86 kg each saved a recalculated fitness plan. Cleanup removed those plans with the
+  weigh-ins, so the member is back on the original 2,310 kcal plan.
+- For the lb checks the fixture profile's unit system was switched in the local database and switched back to
+  metric afterwards, as in Run 1.
+- `maestro hierarchy` still hangs now and then with the keyboard open. Ad-hoc runs cap it at 60 s.
+- Cleanup: all 6 weigh-ins, 3 recalculated plans and 1 PR submission were deleted, and the profile weight was set
+  back to 84 kg (metric). Scenario `clean` was seeded (it removed flow 02's session). Home shows 84 kg, "Goal 76 kg ·
+  8 kg to go" and 2,310 kcal.

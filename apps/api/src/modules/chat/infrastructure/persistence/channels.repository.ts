@@ -78,11 +78,15 @@ export class ChannelsRepository {
    * Null when the new name was taken in the meantime. With `admitPendingBy`, everyone waiting is let in, in the same
    * transaction (approval was switched off, so their requests are approved by that person).
    */
+  /**
+   * Saves the changes. With `admitPendingBy` (approval switched off) everyone waiting is approved and joins,
+   * in the same transaction; their user ids come back so they can be told. Null on a duplicate name.
+   */
   async updateChannel(
     channelId: string,
     data: { name?: string; description?: string | null; requiresApproval?: boolean },
     admitPendingBy?: string,
-  ): Promise<ChannelRow | null> {
+  ): Promise<{ channel: ChannelRow; admittedUserIds: string[] } | null> {
     try {
       return await this.prisma.$transaction(async (tx) => {
         const channel = await tx.conversation.update({
@@ -90,21 +94,23 @@ export class ChannelsRepository {
           data: { ...data, updatedAt: new Date() },
           select: CHANNEL_SELECT,
         });
-        if (admitPendingBy) {
-          const pending = await tx.conversationJoinRequest.findMany({
-            where: { conversationId: channelId, status: JoinRequestStatus.PENDING },
-            select: { userId: true },
-          });
-          await tx.conversationJoinRequest.updateMany({
-            where: { conversationId: channelId, status: JoinRequestStatus.PENDING },
-            data: { status: JoinRequestStatus.APPROVED, decidedBy: admitPendingBy, decidedAt: new Date() },
-          });
-          await tx.conversationMember.createMany({
-            data: pending.map(({ userId }) => ({ conversationId: channelId, userId })),
-            skipDuplicates: true,
-          });
-        }
-        return channel;
+        if (!admitPendingBy) return { channel, admittedUserIds: [] };
+        const pending = await tx.conversationJoinRequest.findMany({
+          where: { conversationId: channelId, status: JoinRequestStatus.PENDING },
+          select: { userId: true },
+        });
+        const admittedUserIds = pending.map((p) => p.userId);
+        if (admittedUserIds.length === 0) return { channel, admittedUserIds };
+        // Only the requests read above: one made in between is left pending rather than approved without a membership.
+        await tx.conversationJoinRequest.updateMany({
+          where: { conversationId: channelId, status: JoinRequestStatus.PENDING, userId: { in: admittedUserIds } },
+          data: { status: JoinRequestStatus.APPROVED, decidedBy: admitPendingBy, decidedAt: new Date() },
+        });
+        await tx.conversationMember.createMany({
+          data: admittedUserIds.map((userId) => ({ conversationId: channelId, userId })),
+          skipDuplicates: true,
+        });
+        return { channel, admittedUserIds };
       });
     } catch (err) {
       if (isUniqueViolation(err)) return null;

@@ -152,6 +152,11 @@ Notes on `api.env`:
 - `CORS_ORIGINS` lists `https://app.<test-domain>`, `https://admin.<test-domain>` and `https://<test-domain>`.
 - `TRUST_CF_CONNECTING_IP=true` (the API is reachable only through the tunnel).
 
+Notes on `compose.env`:
+- `CSP_REPORT_ONLY=true` on test until a few days of normal use show no Content-Security-Policy violations
+  (browser console, or Sentry when a browser DSN is set); then `false`. Production keeps `false` (enforced).
+  Read at container start, so changing it needs `docker compose up -d web admin`, not a rebuild.
+
 ## 7. Cloudflare
 
 **Tunnel.** Zero Trust → Networks → Tunnels → Create a tunnel → Cloudflared → name `gym-saas-test` → choose

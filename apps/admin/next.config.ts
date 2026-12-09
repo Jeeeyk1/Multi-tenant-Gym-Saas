@@ -1,7 +1,8 @@
 import path from 'node:path';
 import type { NextConfig } from 'next';
 
-// Sent on every response. A Content-Security-Policy is not set here yet.
+// Sent on every response. The Content-Security-Policy is set per request in src/middleware.ts
+// (it carries a fresh script nonce).
 const securityHeaders = [
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -16,7 +17,7 @@ const nextConfig: NextConfig = {
   // Tracing starts at the repo root so workspace packages and hoisted node_modules are included.
   output: 'standalone',
   outputFileTracingRoot: path.join(__dirname, '../..'),
-  transpilePackages: ['@gym-saas/ui', '@gym-saas/contracts'],
+  transpilePackages: ['@gym-saas/ui', '@gym-saas/contracts', '@gym-saas/utils'],
   images: {
     remotePatterns: [{ protocol: 'https', hostname: 'res.cloudinary.com' }],
   },

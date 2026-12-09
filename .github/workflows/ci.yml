@@ -126,6 +126,10 @@ jobs:
       - name: Run API unit tests
         run: pnpm --filter @gym-saas/api test -- --passWithNoTests
 
+      # Builds the package, then runs node:test against dist/ (the CSP policy builder).
+      - name: Run shared utils tests
+        run: pnpm --filter @gym-saas/utils test
+
   # ─── Job 4: Migrations & schema drift ─────────────────────────────────────────
   # Unit tests mock Prisma, so a broken migration or a schema.prisma that no longer
   # matches the real database only shows up at runtime. This job:

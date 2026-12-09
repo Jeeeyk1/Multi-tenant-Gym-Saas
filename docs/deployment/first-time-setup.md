@@ -187,6 +187,10 @@ NEXT_PUBLIC_API_URL=https://your-domain.com/api/v1
 NEXT_PUBLIC_LANDING_URL=https://your-landing-domain.com
 ```
 
+`NEXT_PUBLIC_API_URL` (and `NEXT_PUBLIC_SENTRY_DSN`, when set) also feed the Content-Security-Policy's
+`connect-src`. At runtime, `CSP_REPORT_ONLY=true` sends the policy as report-only (nothing blocked); leave it unset
+or `false` in production.
+
 ---
 
 ## 7. Database setup

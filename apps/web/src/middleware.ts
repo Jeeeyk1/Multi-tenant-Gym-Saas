@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { SESSION_COOKIE_OPTS } from './lib/session-cookie';
+import { cspForRequest, withCspRequestHeaders, type RequestCsp } from './lib/content-security-policy';
 
 function decodeJwtPayload(token: string): Record<string, unknown> {
   try {
@@ -37,10 +38,24 @@ async function tryRefresh(
   }
 }
 
+/** Every page response carries the Content-Security-Policy; auth runs only on /dashboard and /org. */
 export async function middleware(request: NextRequest) {
+  const csp = cspForRequest(request);
+  const response = await authenticate(request, csp);
+  response.headers.set(csp.headerName, csp.policy);
+  return response;
+}
+
+function next(request: NextRequest, csp: RequestCsp, headers: Headers = request.headers): NextResponse {
+  return NextResponse.next({ request: { headers: withCspRequestHeaders(headers, csp) } });
+}
+
+async function authenticate(request: NextRequest, csp: RequestCsp): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
   const isDashboard = pathname.startsWith('/dashboard');
   const isOrg = pathname.startsWith('/org');
+
+  if (!isDashboard && !isOrg) return next(request, csp);
 
   const token = request.cookies.get('access_token')?.value;
 
@@ -69,14 +84,14 @@ export async function middleware(request: NextRequest) {
             .filter(Boolean)
             .join('; ');
 
-          const response = NextResponse.next({
-            request: {
-              headers: new Headers({
-                ...Object.fromEntries(request.headers),
-                cookie: newCookieHeader,
-              }),
-            },
-          });
+          const response = next(
+            request,
+            csp,
+            new Headers({
+              ...Object.fromEntries(request.headers),
+              cookie: newCookieHeader,
+            }),
+          );
           response.cookies.set('access_token', newTokens.accessToken, SESSION_COOKIE_OPTS);
           response.cookies.set('refresh_token', newTokens.refreshToken, SESSION_COOKIE_OPTS);
           return response;
@@ -96,7 +111,7 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(new URL('/org', request.url));
     }
 
-    return NextResponse.next();
+    return next(request, csp);
   } catch {
     return redirectToLogin(request);
   }
@@ -106,5 +121,7 @@ export const config = {
   matcher: [
     '/dashboard/:path*',
     '/org/:path*',
+    // Every other page, for the CSP. Skips route handlers, build assets and files with an extension.
+    '/((?!api/|_next/static|_next/image|.*\\..*).*)',
   ],
 };

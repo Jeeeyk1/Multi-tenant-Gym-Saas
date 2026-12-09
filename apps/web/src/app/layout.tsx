@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Manrope, Inter, JetBrains_Mono } from 'next/font/google';
+import { headers } from 'next/headers';
 import { UIProviders } from '@/providers/ui-providers';
 import '@gym-saas/ui/tokens.css';
 import './globals.css';
@@ -40,11 +41,15 @@ const themeScript = `
 }catch{}})();
 `;
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Set by middleware. Reading request headers also renders every page per request, which the
+  // nonce needs (a prerendered page would carry no nonce and its scripts would be blocked).
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
     <html lang="en" className={`${manrope.variable} ${inter.variable} ${jetbrainsMono.variable}`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {/* Browsers hide nonce values from the DOM, so React 18 would report a mismatch. */}
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
         <UIProviders>{children}</UIProviders>

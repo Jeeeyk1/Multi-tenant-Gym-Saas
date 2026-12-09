@@ -18,7 +18,7 @@ export function MemberHomeScreen({ color }: { color: string }) {
 
       <div className="rounded-xl border bg-member-surface p-3" style={{ borderColor: color }}>
         <div className="flex justify-between text-[10px] text-member-secondary">
-          <span>PLAN</span>
+          <span>Plan</span>
           <span className="rounded-full bg-member-success-bg px-2 py-px font-semibold text-member-success">Active</span>
         </div>
         <div className="mt-1 text-sm font-bold">{DEMO_MEMBERSHIP.plan}</div>
@@ -37,7 +37,7 @@ export function MemberHomeScreen({ color }: { color: string }) {
         Check in
       </div>
 
-      <div className="mt-1 text-[10px] tracking-eyebrow text-member-secondary">RECENT VISITS</div>
+      <div className="mt-1 text-[10px] text-member-secondary">Recent visits</div>
       {DEMO_MEMBERSHIP.recentVisits.map((visit) => (
         <div key={visit.date} className="flex justify-between rounded-xl bg-member-surface p-3">
           <span>{visit.date}</span>
@@ -51,7 +51,7 @@ export function MemberHomeScreen({ color }: { color: string }) {
 export function AiCoachScreen({ color }: { color: string }) {
   return (
     <PhoneFrame className={SCREEN_CLASS}>
-      <div className="font-display text-[17px] font-extrabold">AI Coach</div>
+      <div className="font-display text-[17px] font-extrabold">AI coach</div>
       <div className="flex gap-3.5">
         <span className="border-b-2 pb-[3px] font-semibold" style={{ color, borderColor: color }}>
           Workout
@@ -117,7 +117,7 @@ export function LeaderboardScreen({ color }: { color: string }) {
         </div>
       ))}
 
-      <div className="mt-1 text-[10px] tracking-eyebrow text-member-secondary">YOUR BADGES</div>
+      <div className="mt-1 text-[10px] text-member-secondary">Your badges</div>
       <div className="flex gap-1.5">
         {DEMO_LEADERBOARD.badges.map((badge) => (
           <span

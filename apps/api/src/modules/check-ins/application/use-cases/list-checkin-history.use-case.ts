@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { CheckInsRepository } from '../../infrastructure/persistence/check-ins.repository';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertGymAccess, assertPermission, hasPermission } from '../../../../common/auth/authorization';
-import { addCalendarDays, localDate, startOfLocalDayUtc } from '../../../../common/time/local-date';
+import { addDays, localDate, startOfLocalDayUtc } from '../../../../common/time/local-date';
 import { Permission } from '../../../../common/enums';
 import { withoutMemberDetails } from '../../../../common/auth/member-details';
 
@@ -30,7 +30,7 @@ export class ListCheckinHistoryUseCase {
     let since: Date | undefined;
     if (query.days) {
       const timeZone = await this.repo.getGymTimezone(gymId);
-      since = startOfLocalDayUtc(addCalendarDays(localDate(now, timeZone), -(query.days - 1)), timeZone);
+      since = startOfLocalDayUtc(addDays(localDate(now, timeZone), -(query.days - 1)), timeZone);
     }
     // Trainers see names only, so they may only search by name (not membership number).
     const filters = { search: query.search, since, matchDetails: hasPermission(caller, Permission.MEMBERS_DETAILS) };

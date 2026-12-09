@@ -1,0 +1,38 @@
+# Start an empty workout, add an exercise, then discard; nothing is saved.
+appId: com.gymSaas.mobile
+name: 04-empty-workout-discard
+tags: [workouts]
+---
+- runFlow: ../subflows/sign-in.yaml
+- runFlow: ../subflows/open-train.yaml
+- scrollUntilVisible:
+    element: "Start workout"
+    direction: UP
+- tapOn: "Start workout"
+- extendedWaitUntil:
+    visible: "Empty workout.*"
+    timeout: 5000
+- tapOn: "Empty workout.*"
+- runFlow: ../subflows/dismiss-system-prompts.yaml
+- extendedWaitUntil:
+    visible: "Add your first exercise"
+    timeout: 15000
+- tapOn: "Add your first exercise"
+- tapOn: "Search exercises"
+- inputText: "plank"
+- extendedWaitUntil:
+    visible: "Plank, .*"
+    timeout: 15000
+- tapOn: "Plank, .*"
+- tapOn: "Add 1 exercise"
+# Exercises added to an empty workout start in reps mode.
+- assertVisible: "Set 1 reps"
+- tapOn: "Workout options"
+- tapOn: "Discard workout"
+- extendedWaitUntil:
+    visible: "Discard this workout?"
+    timeout: 5000
+- tapOn: "Discard"
+- extendedWaitUntil:
+    visible: "Start workout"
+    timeout: 15000

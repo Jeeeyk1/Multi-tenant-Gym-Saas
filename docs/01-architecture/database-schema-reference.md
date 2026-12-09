@@ -127,7 +127,7 @@ Safe set: `ABCDEFGHJKMNPQRSTUVWXYZ23456789`
 | Table | Domain | Key notes |
 |---|---|---|
 | users | Identity | Global unique email. One account per gym context. |
-| user_tokens | Identity | Email verification, password reset, invite tokens |
+| user_tokens | Identity | Email verification, password reset, invite tokens (stored as `token_hash`, SHA-256) |
 | refresh_tokens | Identity | Hashed. Rotated on every use. |
 | organizations | Org | Tenant root. Has a `slug` for org-level login. |
 | organization_members | Org | Org-level roles: OWNER, CO_OWNER, ORG_ADMIN |
@@ -158,8 +158,17 @@ Safe set: `ABCDEFGHJKMNPQRSTUVWXYZ23456789`
 | announcements | Announcements | Staff broadcasts to members. |
 | announcement_reads | Announcements | Tracks who has read each announcement. |
 | ai_usage_log | AI | Token usage tracking per org. |
+| ai_coach_conversations | AI | A member's AI coach chat (0071): title (first message, ≤ 60 chars), `last_message_at` for the list and the 90-day retention sweep. Member only; deleted with the account. |
+| ai_coach_messages | AI | Messages in a coach chat (0071): `role` `USER`/`ASSISTANT`, `content`. Cost is in `ai_usage_log` (`coach_chat`). |
+| notification_tokens | Notifications | Expo push token per device (`token` unique). `user_id` is whoever registered it last on that device; `gym_id` (0072) the gym it was registered at, and that gym's pushes go only there (null: registered before 0072, gets every gym's pushes). |
 | member_profiles | Members | Fitness profile from onboarding. `sex`, `health_caution`, `health_data_consent_at` are health data: staff responses omit the last two. |
 | member_fitness_plans | Members | Every calculated plan with its inputs and `calculator_version`; the newest row is the active plan. |
+| exercise_library | Workouts | Global exercise list from free-exercise-db (0058), loaded by `pnpm seed:exercises` from `db/seeds/data/`. Used by AI workout plans and, later, custom plans and set logging. Re-seeding matches on `source_id`, so ids stay stable. Replaced `exercise_media` (dropped in 0059). `is_common` + `muscle_group` (0060) come from `db/seeds/data/common-exercises.json`: common exercises are listed first to the AI and get a detailed muscle-map clip. Leaderboard lifts stay in `exercises`. |
+| workout_sessions | Workouts | One per finished workout (timer, HealthKit). `routine_id` (0061) links the routine it was started from. `client_session_id` (0062, unique per member when set) makes saves safe to retry. |
+| workout_routines | Workouts | A member's saved workouts, e.g. "Push Day" (0061). Called routines to avoid confusion with `member_workout_plans` (AI). At most 50 per member. |
+| workout_routine_exercises | Workouts | Exercises in a routine, by `position`, with `rest_seconds` and optional `target_sets`. |
+| workout_sets | Workouts | Every logged set: reps **or** `duration_seconds` (CHECK), optional `weight_kg`. `member_id` is copied from the session so "last time" is one indexed query. |
+| workout_exercise_results | Workouts | Progressive overload per exercise per session (0063): `BASELINE` / `IMPROVED` / `NOT_IMPROVED`, what was compared and the before/after values, plus the clip `muscle_group` at save time. Written once on save; history and the overload badges read it. |
 
 ---
 
@@ -186,7 +195,7 @@ CREATE UNIQUE INDEX idx_organizations_slug ON organizations(slug);
 
 -- Auth
 CREATE INDEX idx_users_email ON users(email);
-CREATE INDEX idx_user_tokens_token ON user_tokens(token) WHERE is_used = FALSE;
+-- user_tokens.token_hash is UNIQUE (SHA-256 of the emailed token; the raw value is never stored)
 CREATE INDEX idx_refresh_tokens_hash ON refresh_tokens(token_hash) WHERE is_revoked = FALSE;
 
 -- Gym queries

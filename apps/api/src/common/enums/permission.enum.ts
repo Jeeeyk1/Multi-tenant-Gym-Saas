@@ -21,7 +21,10 @@ export enum Permission {
   STAFF_MANAGE = 'staff.manage',
   ANNOUNCEMENTS_VIEW = 'announcements.view',
   ANNOUNCEMENTS_MANAGE = 'announcements.manage',
+  /** Moderate community chat: delete messages, the reports queue, read every channel. */
   CHAT_MANAGE = 'chat.manage',
+  /** Create, edit and archive community channels; approve or decline join requests. Owner and Staff. */
+  CHAT_CHANNELS_MANAGE = 'chat.channels.manage',
   PLANS_VIEW = 'plans.view',
   GYM_SETTINGS = 'gym.settings',
   LEADERBOARD_VIEW = 'leaderboard.view',

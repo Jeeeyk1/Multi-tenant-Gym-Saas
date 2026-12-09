@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { Logger, UseFilters, UseGuards, UsePipes } from '@nestjs/common';
 import {
   ConnectedSocket,
   MessageBody,
@@ -9,7 +9,7 @@ import {
   WebSocketGateway,
   WebSocketServer,
 } from '@nestjs/websockets';
-import { JwtService } from '@nestjs/jwt';
+import { AccessTokenService } from '../../common/auth/access-token.service';
 import { Server, Socket } from 'socket.io';
 import { ChatRepository } from './infrastructure/persistence/chat.repository';
 import { ChatSafetyRepository } from './infrastructure/persistence/chat-safety.repository';
@@ -19,33 +19,17 @@ import { ReactToMessageUseCase } from './application/use-cases/react-to-message.
 import { MarkConversationReadUseCase } from './application/use-cases/mark-conversation-read.use-case';
 import type { GymAuthUser } from '../../common/types/auth.types';
 import { ChatSessionsService, conversationRoom, gymUserRoom } from './application/chat-sessions.service';
-
-// ─── Payload shapes ───────────────────────────────────────────────────────────
-
-interface JoinPayload {
-  conversationId: string;
-}
-
-interface SendPayload {
-  conversationId: string;
-  content: string;
-  replyToId?: string;
-}
-
-interface DeletePayload {
-  conversationId: string;
-  messageId: string;
-}
-
-interface ReactPayload {
-  conversationId: string;
-  messageId: string;
-  emoji: string;
-}
-
-interface ReadPayload {
-  conversationId: string;
-}
+import { openConversation } from './application/conversation-access';
+import {
+  ConversationEventDto,
+  DeleteMessageEventDto,
+  ReactToMessageEventDto,
+  SendMessageEventDto,
+} from './presentation/dto/chat-socket-events.dto';
+import { JsonPayloadPipe } from './presentation/socket/json-payload.pipe';
+import { socketValidationPipe } from './presentation/socket/socket-validation.pipe';
+import { SocketAckExceptionFilter } from './presentation/socket/socket-ack-exception.filter';
+import { SubscriptionStatusGuard } from '../billing/application/subscription-status.guard';
 
 // ─── Gateway ──────────────────────────────────────────────────────────────────
 
@@ -62,10 +46,14 @@ interface ReadPayload {
  *   conversation record and enrol the users; the gateway handles the rest.
  *
  * Auth:
- *   JWT must be passed in the socket.io handshake:
+ *   JWT must be passed in the socket.io handshake auth payload (never the URL, where proxies log it):
  *     socket = io('/chat', { auth: { token: '<jwt>' } })
  *   The token is validated in handleConnection; invalid connections are
  *   rejected immediately.
+ *
+ * Payloads are validated with the REST DTOs (presentation/dto/chat-socket-events.dto.ts), so the same
+ * limits apply (e.g. 4000 characters per message). Global guards don't run for socket events, so the
+ * subscription lock is applied here: a gym whose subscription is locked gets SUBSCRIPTION_INACTIVE.
  *
  * Events (client → server):
  *   join               { conversationId }                  → join a room
@@ -79,12 +67,18 @@ interface ReadPayload {
  *   message.deleted    { messageId, conversationId }
  *   message.reaction   { messageId, conversationId, userId, action, emoji }
  *
+ * Events (server → one person, from REST):
+ *   channel.request    { conversationId, status }           → their join request was approved or declined
+ *
  * All client→server events return an acknowledgement:
  *   success → { ok: true, ...data }
- *   failure → { error: '<ERROR_CODE>', message: '<human text>' }
+ *   failure → { error: '<ERROR_CODE>', message: '<human text>' }   (VALIDATION_FAILED for a bad payload)
  */
 // CORS for the socket is set centrally in RedisIoAdapter.createIOServer (from app.corsOrigins).
 @WebSocketGateway({ namespace: '/chat' })
+@UseGuards(SubscriptionStatusGuard)
+@UsePipes(new JsonPayloadPipe(), socketValidationPipe())
+@UseFilters(new SocketAckExceptionFilter())
 export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
   private readonly server!: Server;
@@ -92,7 +86,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   private readonly logger = new Logger(ChatGateway.name);
 
   constructor(
-    private readonly jwtService: JwtService,
+    private readonly tokens: AccessTokenService,
     private readonly repo: ChatRepository,
     private readonly sendMessageUseCase: SendMessageUseCase,
     private readonly deleteMessageUseCase: DeleteMessageUseCase,
@@ -110,15 +104,11 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
 
   async handleConnection(socket: Socket) {
     try {
-      const raw: string | undefined =
-        socket.handshake.auth?.token ??
-        (socket.handshake.query?.token as string | undefined) ??
-        socket.handshake.headers?.authorization;
-
-      const token = raw?.replace(/^Bearer\s+/i, '').trim();
+      const raw: unknown = socket.handshake.auth?.token;
+      const token = typeof raw === 'string' ? raw.replace(/^Bearer\s+/i, '').trim() : undefined;
       if (!token) throw new Error('No token provided');
 
-      const user = await this.jwtService.verifyAsync<GymAuthUser>(token);
+      const user = this.tokens.verifyUser(token);
       if (user.type !== 'gym') throw new Error('Org tokens cannot access chat');
 
       socket.data.user = user;
@@ -151,20 +141,18 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   @SubscribeMessage('join')
   async handleJoin(
     @ConnectedSocket() socket: Socket,
-    @MessageBody() payload: JoinPayload,
+    @MessageBody() { conversationId }: ConversationEventDto,
   ) {
     const user: GymAuthUser = socket.data.user;
-    const { conversationId } = this.parse<JoinPayload>(payload);
 
-    const conversation = await this.repo.findConversation(conversationId, user.gymId);
-    if (!conversation) return { error: 'CONVERSATION_NOT_FOUND' };
-
-    const membership =
-      conversation.type === 'COMMUNITY'
-        ? await this.repo.upsertMembership(conversationId, user.sub)
-        : await this.repo.findMembership(conversationId, user.sub);
-
-    if (!membership) return { error: 'NOT_CONVERSATION_MEMBER' };
+    // Same check as the REST routes: General is open to everyone, other channels need membership (joining or an
+    // approved request), so a socket `join` can't get anyone into a channel that needs approval.
+    try {
+      await openConversation(this.repo, user.gymId, conversationId, user);
+    } catch (err) {
+      const { code, message } = err as { code?: string; message?: string };
+      return { error: code ?? 'JOIN_FAILED', message };
+    }
 
     await socket.join(this.room(conversationId));
     this.logger.debug(`User ${user.sub} joined ${this.room(conversationId)}`);
@@ -180,10 +168,9 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   @SubscribeMessage('message.send')
   async handleSendMessage(
     @ConnectedSocket() socket: Socket,
-    @MessageBody() payload: SendPayload,
+    @MessageBody() { conversationId, content, replyToId }: SendMessageEventDto,
   ) {
     const user: GymAuthUser = socket.data.user;
-    const { conversationId, content, replyToId } = this.parse<SendPayload>(payload);
     try {
       const message = await this.sendMessageUseCase.execute(
         user.gymId,
@@ -212,10 +199,9 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   @SubscribeMessage('message.delete')
   async handleDeleteMessage(
     @ConnectedSocket() socket: Socket,
-    @MessageBody() payload: DeletePayload,
+    @MessageBody() { conversationId, messageId }: DeleteMessageEventDto,
   ) {
     const user: GymAuthUser = socket.data.user;
-    const { conversationId, messageId } = this.parse<DeletePayload>(payload);
     try {
       await this.deleteMessageUseCase.execute(
         user.gymId,
@@ -241,10 +227,9 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   @SubscribeMessage('message.react')
   async handleReaction(
     @ConnectedSocket() socket: Socket,
-    @MessageBody() payload: ReactPayload,
+    @MessageBody() { conversationId, messageId, emoji }: ReactToMessageEventDto,
   ) {
     const user: GymAuthUser = socket.data.user;
-    const { conversationId, messageId, emoji } = this.parse<ReactPayload>(payload);
     try {
       const result = await this.reactToMessageUseCase.execute(
         user.gymId,
@@ -276,10 +261,9 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   @SubscribeMessage('conversation.read')
   async handleMarkRead(
     @ConnectedSocket() socket: Socket,
-    @MessageBody() payload: ReadPayload,
+    @MessageBody() { conversationId }: ConversationEventDto,
   ) {
     const user: GymAuthUser = socket.data.user;
-    const { conversationId } = this.parse<ReadPayload>(payload);
     try {
       const result = await this.markConversationReadUseCase.execute(
         user.gymId,
@@ -310,21 +294,5 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
 
   private room(conversationId: string): string {
     return conversationRoom(conversationId);
-  }
-
-  /**
-   * Some Socket.IO test clients (e.g. Hoppscotch) send event data as a JSON
-   * string rather than a parsed object. This helper normalises both forms so
-   * the gateway works correctly regardless of the client.
-   */
-  private parse<T>(payload: T | string): T {
-    if (typeof payload === 'string') {
-      try {
-        return JSON.parse(payload) as T;
-      } catch {
-        return {} as T;
-      }
-    }
-    return payload;
   }
 }

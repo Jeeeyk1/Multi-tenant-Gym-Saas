@@ -1,0 +1,9 @@
+# Workouts flows build on each other (01 saves the routine 02 starts; 03 reads 02's session and cleans up),
+# so they run in this order and stop at the first failure.
+executionOrder:
+  continueOnFailure: false
+  flowsOrder:
+    - 01-create-routine
+    - 02-log-sets-and-finish
+    - 03-history
+    - 04-empty-workout-discard

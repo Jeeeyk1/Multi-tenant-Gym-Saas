@@ -4,7 +4,7 @@ import { cloudOfflineOutline, enterOutline } from 'ionicons/icons';
 import { EmptyState, StatCard, StatusPill } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
-import { CheckOutButton } from '@/components/dashboard/check-out-button';
+import { CheckInRowActions } from '@/components/dashboard/check-in-row-actions';
 import { CheckinsTrendChart } from '@/components/dashboard/checkins-trend-chart';
 import { RetryButton } from '@/components/dashboard/retry-button';
 import { cn } from '@/lib/utils';
@@ -117,7 +117,7 @@ export default async function DashboardPage() {
           live
           label="In the gym now"
           value={activeCheckIns ? activeCheckIns.length : '—'}
-          sub={activeCheckIns ? (activeCheckIns.length === 1 ? 'member checked in' : 'members checked in') : "Couldn't load"}
+          sub={activeCheckIns ? (activeCheckIns.length === 1 ? 'Member checked in' : 'Members checked in') : "Couldn't load"}
         />
         {canViewReports && (
           <StatCard
@@ -134,7 +134,7 @@ export default async function DashboardPage() {
               expiring ? (
                 expiring.expired > 0 ? (
                   <span>
-                    <span className="font-semibold text-warning">{expiring.expired} already expired</span>
+                    <span className="font-semibold text-destructive-text">{expiring.expired} already expired</span>
                   </span>
                 ) : (
                   'active memberships ending soon'
@@ -148,7 +148,7 @@ export default async function DashboardPage() {
         <StatCard
           label="Members"
           value={totalMembers ?? '—'}
-          sub={totalMembers !== null ? 'across all plans' : "Couldn't load"}
+          sub={totalMembers !== null ? 'Across all plans' : "Couldn't load"}
         />
       </div>
 
@@ -156,7 +156,7 @@ export default async function DashboardPage() {
       {canRenew && expiring && expiring.soonest.length > 0 && (
         <section aria-labelledby="renewals-heading">
           <div className="mb-3 flex items-center justify-between">
-            <h2 id="renewals-heading" className="text-eyebrow uppercase text-muted">
+            <h2 id="renewals-heading" className="text-eyebrow text-muted">
               Renewals due
             </h2>
             <span className="text-sm text-muted">
@@ -194,7 +194,7 @@ export default async function DashboardPage() {
       {/* Who's in right now */}
       <section aria-labelledby="active-heading">
         <div className="mb-3 flex items-center justify-between">
-          <h2 id="active-heading" className="text-eyebrow uppercase text-muted">
+          <h2 id="active-heading" className="text-eyebrow text-muted">
             In the gym now
           </h2>
           {activeCheckIns && activeCheckIns.length > 0 ? (
@@ -229,7 +229,12 @@ export default async function DashboardPage() {
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-foreground">{checkin.member.user.fullName}</p>
+                      <Link
+                        href={`/dashboard/members/${checkin.member.id}`}
+                        className="block truncate text-sm font-medium text-foreground transition hover:text-primary"
+                      >
+                        {checkin.member.user.fullName}
+                      </Link>
                       <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <span className="font-mono">{checkin.member.membershipNumber}</span>
                         {checkin.isOutOfHours && <StatusPill tone="warning">Out of hours</StatusPill>}
@@ -245,7 +250,12 @@ export default async function DashboardPage() {
                     </div>
 
                     <div className="shrink-0">
-                      <CheckOutButton gymId={user.gymId} checkinId={checkin.id} />
+                      <CheckInRowActions
+                        gymId={user.gymId}
+                        checkinId={checkin.id}
+                        memberId={checkin.member.id}
+                        memberName={checkin.member.user.fullName}
+                      />
                     </div>
                   </li>
                 );

@@ -4,31 +4,31 @@
 
 INSERT INTO exercises (name, category, gym_id) VALUES
   -- Chest
-  ('Bench Press',           'CHEST',     NULL),
-  ('Incline Bench Press',   'CHEST',     NULL),
-  ('Dumbbell Bench Press',  'CHEST',     NULL),
+  ('Bench press',           'CHEST',     NULL),
+  ('Incline bench press',   'CHEST',     NULL),
+  ('Dumbbell bench press',  'CHEST',     NULL),
 
   -- Back
-  ('Conventional Deadlift', 'BACK',      NULL),
-  ('Sumo Deadlift',         'BACK',      NULL),
-  ('Barbell Row',           'BACK',      NULL),
-  ('Weighted Pull-up',      'BACK',      NULL),
-  ('Lat Pulldown',          'BACK',      NULL),
+  ('Conventional deadlift', 'BACK',      NULL),
+  ('Sumo deadlift',         'BACK',      NULL),
+  ('Barbell row',           'BACK',      NULL),
+  ('Weighted pull-up',      'BACK',      NULL),
+  ('Lat pulldown',          'BACK',      NULL),
 
   -- Legs
-  ('Back Squat',            'LEGS',      NULL),
-  ('Front Squat',           'LEGS',      NULL),
-  ('Leg Press',             'LEGS',      NULL),
-  ('Romanian Deadlift',     'LEGS',      NULL),
-  ('Leg Curl',              'LEGS',      NULL),
-  ('Leg Extension',         'LEGS',      NULL),
+  ('Back squat',            'LEGS',      NULL),
+  ('Front squat',           'LEGS',      NULL),
+  ('Leg press',             'LEGS',      NULL),
+  ('Romanian deadlift',     'LEGS',      NULL),
+  ('Leg curl',              'LEGS',      NULL),
+  ('Leg extension',         'LEGS',      NULL),
 
   -- Shoulders
-  ('Overhead Press',        'SHOULDERS', NULL),
-  ('Seated Dumbbell Press', 'SHOULDERS', NULL),
+  ('Overhead press',        'SHOULDERS', NULL),
+  ('Seated dumbbell press', 'SHOULDERS', NULL),
 
   -- Arms
-  ('Barbell Curl',          'ARMS',      NULL),
-  ('Tricep Pushdown',       'ARMS',      NULL)
+  ('Barbell curl',          'ARMS',      NULL),
+  ('Tricep pushdown',       'ARMS',      NULL)
 
 ON CONFLICT (name, gym_id) DO NOTHING;

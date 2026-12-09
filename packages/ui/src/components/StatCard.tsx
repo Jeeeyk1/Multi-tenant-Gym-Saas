@@ -16,7 +16,7 @@ interface StatCardProps {
 export function StatCard({ label, value, sub, live, className }: StatCardProps) {
   return (
     <div className={cn('rounded-xl border border-border bg-surface p-5', className)}>
-      <p className="mb-3 flex items-center gap-2 text-eyebrow uppercase text-muted">
+      <p className="mb-3 flex items-center gap-2 text-eyebrow text-muted">
         {live ? (
           <span className="relative flex h-2 w-2" aria-hidden>
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" />

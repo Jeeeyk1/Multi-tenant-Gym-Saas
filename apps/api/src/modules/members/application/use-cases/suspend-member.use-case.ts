@@ -3,11 +3,15 @@ import { ConflictError, NotFoundError } from '../../../../common/errors';
 import { MembersRepository } from '../../infrastructure/persistence/members.repository';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
-import { MemberStatus, Permission } from '../../../../common/enums';
+import { MemberStatus, Permission, SessionEndReason } from '../../../../common/enums';
+import { SessionRevocationService } from '../../../identity/application/services/session-revocation.service';
 
 @Injectable()
 export class SuspendMemberUseCase {
-  constructor(private readonly repo: MembersRepository) {}
+  constructor(
+    private readonly repo: MembersRepository,
+    private readonly sessions: SessionRevocationService,
+  ) {}
 
   async execute(gymId: string, memberId: string, caller: AuthenticatedUser) {
     assertGymAccess(caller, gymId);
@@ -22,10 +26,13 @@ export class SuspendMemberUseCase {
       throw new ConflictError('This member deleted their account', 'MEMBER_DELETED');
     }
 
-    if (member.status === 'SUSPENDED') {
+    if (member.status === MemberStatus.SUSPENDED) {
       throw new ConflictError('Member is already suspended', 'ALREADY_SUSPENDED');
     }
 
-    return this.repo.updateStatus(memberId, 'SUSPENDED');
+    const result = await this.repo.updateStatus(memberId, MemberStatus.SUSPENDED);
+    // Staff who are also this member sign in again and keep their staff access, without the member role.
+    await this.sessions.endGymSessions(member.user.id, gymId, SessionEndReason.MEMBER_SUSPENDED);
+    return result;
   }
 }

@@ -14,7 +14,7 @@ import {
 } from '../../../hooks/members';
 import { useMyBadges } from '../../../hooks/badges';
 import type { EquippedBadge, GymMember, MemberBadge, MemberProfile } from '../../../types';
-import { BadgeMedal } from '../../../components/badges/BadgeMedal';
+import { BadgeMedal, rareMedalRoom } from '../../../components/badges/BadgeMedal';
 import { BadgeStack } from '../../../components/badges/BadgeStack';
 import { CATEGORY_LABEL, CATEGORY_ORDER, memberBadgeKey, memberBadgeView } from '../../../components/badges/badge-labels';
 import {
@@ -36,18 +36,18 @@ import { setPreferredView } from '../../../lib/preferred-view';
 // ─── Display label maps ───────────────────────────────────────────────────────
 
 const GOAL_LABELS: Record<FitnessGoal, string> = {
-  [FitnessGoal.LOSE_WEIGHT]: 'Lose Weight',
-  [FitnessGoal.BUILD_MUSCLE]: 'Build Muscle',
-  [FitnessGoal.GET_FIT]: 'Get Fit',
-  [FitnessGoal.STAY_HEALTHY]: 'Stay Healthy',
+  [FitnessGoal.LOSE_WEIGHT]: 'Lose weight',
+  [FitnessGoal.BUILD_MUSCLE]: 'Build muscle',
+  [FitnessGoal.GET_FIT]: 'Get fit',
+  [FitnessGoal.STAY_HEALTHY]: 'Stay healthy',
   [FitnessGoal.OTHER]: 'Other',
 };
 
 const ACTIVITY_LABELS: Record<ActivityLevel, string> = {
-  [ActivityLevel.SEDENTARY]: 'Mostly Sitting',
-  [ActivityLevel.LIGHT]: 'Lightly Active',
-  [ActivityLevel.MODERATE]: 'Moderately Active',
-  [ActivityLevel.VERY_ACTIVE]: 'Very Active',
+  [ActivityLevel.SEDENTARY]: 'Mostly sitting',
+  [ActivityLevel.LIGHT]: 'Lightly active',
+  [ActivityLevel.MODERATE]: 'Moderately active',
+  [ActivityLevel.VERY_ACTIVE]: 'Very active',
   [ActivityLevel.ATHLETE]: 'Athlete',
 };
 
@@ -69,7 +69,7 @@ const DIET_LABELS: Record<DietType, string> = {
   [DietType.VEGETARIAN]: 'Vegetarian',
   [DietType.VEGAN]: 'Vegan',
   [DietType.HALAL]: 'Halal',
-  [DietType.GLUTEN_FREE]: 'Gluten Free',
+  [DietType.GLUTEN_FREE]: 'Gluten-free',
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -150,6 +150,8 @@ function equippedBadges(badges: MemberBadge[]): EquippedBadge[] {
     .map((b) => ({ memberBadgeId: b.id, key: memberBadgeKey(b), awardedAt: b.awardedAt, ...memberBadgeView(b) }));
 }
 
+const EQUIPPED_MEDAL_SIZE = 44;
+
 function EquippedSlots({ equipped, hasBadges, onPress }: { equipped: EquippedBadge[]; hasBadges: boolean; onPress: () => void }) {
   const { theme } = useTheme();
   const C = theme.colors;
@@ -166,9 +168,21 @@ function EquippedSlots({ equipped, hasBadges, onPress }: { equipped: EquippedBad
           return (
             <View key={category} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
               {badge ? (
-                <BadgeMedal category={category} tier={badge.tier} color={badge.color} icon={badge.icon} size={44} rarity={badge.rarity} />
+                <BadgeMedal category={category} tier={badge.tier} color={badge.color} icon={badge.icon} size={EQUIPPED_MEDAL_SIZE} rarity={badge.rarity} alignWithRare />
               ) : (
-                <View style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderStyle: 'dashed', borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}>
+                <View
+                  style={{
+                    width: EQUIPPED_MEDAL_SIZE,
+                    height: EQUIPPED_MEDAL_SIZE,
+                    borderRadius: EQUIPPED_MEDAL_SIZE / 2,
+                    borderWidth: 2,
+                    borderStyle: 'dashed',
+                    borderColor: C.border,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    ...rareMedalRoom(EQUIPPED_MEDAL_SIZE),
+                  }}
+                >
                   <Ionicons name="add" size={18} color={C.textMuted} />
                 </View>
               )}
@@ -385,7 +399,6 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
     },
     formSection: {
       color: C.textSecondary, fontSize: 12, ...FONT.semibold,
-      textTransform: 'uppercase', letterSpacing: 0.8,
       marginTop: SPACING.lg, marginBottom: SPACING.xs, paddingHorizontal: 2,
     },
     formLabel: { color: C.textSecondary, fontSize: 14, ...FONT.medium, marginBottom: 2 },
@@ -406,7 +419,7 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
           <Pressable onPress={onClose} style={s.headerBtn}>
             <Text style={s.cancel}>Cancel</Text>
           </Pressable>
-          <Text style={s.title}>Edit Profile</Text>
+          <Text style={s.title}>Edit profile</Text>
           <Pressable onPress={saving ? undefined : handleSave} style={[s.headerBtn, saving && { opacity: 0.5 }]}>
             <Text style={{ color: theme.primary, fontSize: 16, ...FONT.semibold, textAlign: 'right' }}>
               {saving ? 'Saving…' : 'Save'}
@@ -417,13 +430,13 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: SPACING.md, paddingBottom: SPACING.xxl, gap: SPACING.xs }} keyboardShouldPersistTaps="handled">
           {error && <View style={s.errorBanner}><Text style={s.errorText}>{error}</Text></View>}
 
-          <Text style={s.formSection}>Body Metrics</Text>
+          <Text style={s.formSection}>Body metrics</Text>
           <View style={s.formCard}>
             <NumericInput label="Age" unit="yrs" value={form.age} onChange={(v) => set('age', v)} C={C} />
             <View style={s.divider} />
             <NumericInput label="Weight" unit={imperial ? 'lb' : 'kg'} value={form.weight} onChange={(v) => set('weight', v)} C={C} />
             <View style={s.divider} />
-            <NumericInput label="Target Weight" unit={imperial ? 'lb' : 'kg'} value={form.targetWeight} onChange={(v) => set('targetWeight', v)} C={C} />
+            <NumericInput label="Target weight" unit={imperial ? 'lb' : 'kg'} value={form.targetWeight} onChange={(v) => set('targetWeight', v)} C={C} />
             <View style={s.divider} />
             {imperial ? (
               <>
@@ -438,16 +451,16 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
 
           <Text style={s.formSection}>Training</Text>
           <View style={s.formCard}>
-            <Text style={s.formLabel}>Fitness Goal</Text>
+            <Text style={s.formLabel}>Fitness goal</Text>
             <ChipPicker options={Object.values(FitnessGoal)} labels={GOAL_LABELS} value={form.fitnessGoal} onChange={(v) => set('fitnessGoal', v)} C={C} primary={theme.primary} />
             <View style={s.divider} />
-            <Text style={s.formLabel}>Activity Level</Text>
+            <Text style={s.formLabel}>Activity level</Text>
             <ChipPicker options={Object.values(ActivityLevel)} labels={ACTIVITY_LABELS} value={form.activityLevel} onChange={(v) => set('activityLevel', v)} C={C} primary={theme.primary} />
             <View style={s.divider} />
-            <Text style={s.formLabel}>Experience Level</Text>
+            <Text style={s.formLabel}>Experience level</Text>
             <ChipPicker options={Object.values(ExperienceLevel)} labels={EXPERIENCE_LABELS} value={form.experienceLevel} onChange={(v) => set('experienceLevel', v)} C={C} primary={theme.primary} />
             <View style={s.divider} />
-            <Text style={s.formLabel}>Preferred Style</Text>
+            <Text style={s.formLabel}>Preferred style</Text>
             <ChipPicker options={Object.values(PreferredStyle)} labels={STYLE_LABELS} value={form.preferredStyle} onChange={(v) => set('preferredStyle', v)} C={C} primary={theme.primary} />
             <View style={s.divider} />
             <Text style={s.formLabel}>Days per Week</Text>
@@ -456,11 +469,11 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
 
           <Text style={s.formSection}>Nutrition</Text>
           <View style={s.formCard}>
-            <Text style={s.formLabel}>Diet Type</Text>
+            <Text style={s.formLabel}>Diet type</Text>
             <ChipPicker options={Object.values(DietType)} labels={DIET_LABELS} value={form.dietType} onChange={(v) => set('dietType', v)} C={C} primary={theme.primary} />
           </View>
 
-          <Text style={s.formSection}>Health Notes</Text>
+          <Text style={s.formSection}>Health notes</Text>
           <View style={s.formCard}>
             <Text style={s.formLabel}>Injuries / Limitations</Text>
             <TextInput
@@ -626,7 +639,7 @@ export default function ProfileScreen() {
         {/* Fitness Profile */}
         <View style={s.card}>
           <View style={s.cardHeader}>
-            <Text style={s.sectionTitle}>Fitness Profile</Text>
+            <Text style={s.sectionTitle}>Fitness profile</Text>
             <Pressable onPress={() => setEditVisible(true)} style={{ paddingVertical: 4, paddingHorizontal: SPACING.sm }}>
               <Text style={{ color: theme.primary, fontSize: 14, ...FONT.medium }}>Edit</Text>
             </Pressable>
@@ -667,7 +680,8 @@ export default function ProfileScreen() {
         </View>
 
         {/* Nav rows */}
-        <NavRow icon="flash-outline" label="AI Coach" onPress={() => router.push('/(member)/ai')} C={C} />
+        <NavRow icon="flash-outline" label="AI coach" onPress={() => router.push('/(member)/ai')} C={C} />
+        <NavRow icon="ban-outline" label="Blocked people" onPress={() => router.push('/(member)/blocked-users')} C={C} />
 
         {/* Appearance toggle */}
         <Pressable style={s.appearanceRow} onPress={toggleColorScheme}>
@@ -710,8 +724,10 @@ export default function ProfileScreen() {
           style={[s.signOutBtn, signingOut && { opacity: 0.6 }]}
           onPress={signingOut ? undefined : handleSignOut}
         >
-          <Text style={s.signOutText}>{signingOut ? 'Signing out…' : 'Sign Out'}</Text>
+          <Text style={s.signOutText}>{signingOut ? 'Signing out…' : 'Sign out'}</Text>
         </Pressable>
+
+        <NavRow icon="trash-outline" label="Delete account" onPress={() => router.push('/(member)/delete-account')} C={C} />
 
         {/* About */}
         <View style={s.about}>
@@ -720,6 +736,7 @@ export default function ProfileScreen() {
             Version {APP_VERSION} ·{' '}
             <Text style={s.aboutLink} onPress={() => Linking.openURL(TERMS_URL)}>Terms</Text> ·{' '}
             <Text style={s.aboutLink} onPress={() => Linking.openURL(PRIVACY_URL)}>Privacy</Text> ·{' '}
+            <Text style={s.aboutLink} onPress={() => router.push('/(member)/credits')}>Credits</Text> ·{' '}
             <Text style={s.aboutLink} onPress={() => Linking.openURL(VERSOLUTIONS_URL)}>VerSolutions</Text>
           </Text>
         </View>

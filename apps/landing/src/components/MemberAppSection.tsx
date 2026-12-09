@@ -8,7 +8,7 @@ import { motionDelay } from '@/lib/motion';
 
 const SCREENS = [
   { title: 'Home', text: 'Membership card, days left, check-in and recent visits.', Screen: MemberHomeScreen },
-  { title: 'AI Coach', text: 'Workouts with exercise swaps, meal plans and meal advice.', Screen: AiCoachScreen },
+  { title: 'AI coach', text: 'Workouts with exercise swaps, meal plans and meal advice.', Screen: AiCoachScreen },
   {
     title: 'Leaderboard',
     text: 'Weekly and monthly rankings, points from check-ins and badges.',

@@ -101,8 +101,12 @@ Suspension is **gym-scoped**, not account-global.
 
 1. Gym owner subscribes to the platform
 2. Platform team (or automated flow) creates organization + owner account
-3. Invitation email sent to owner with activation link
+3. Invitation email sent to owner with activation link (`POST /organizations` and `POST /admin/gyms`;
+   `POST /admin/gyms/:id/resend-invite` emails a new link and voids the old one)
 4. Owner sets password → account activated
+
+Invite tokens are only ever sent by email, never returned in an API response. Links are built from the API's
+`WEB_URL`.
 
 ### Staff onboarding
 
@@ -110,7 +114,11 @@ Suspension is **gym-scoped**, not account-global.
 2. System creates user account (no password yet)
 3. System generates invitation token (`user_tokens` with type `INVITE`)
 4. Email sent to staff with activation link
-5. Staff sets password → `email_verified_at` set → account active
+5. Staff sets password → `email_verified_at` set → account active → web sign-in with the gym code
+
+If the email already belongs to a user who has a password, no token is created: they get an email saying they
+were added to the gym and sign in with their existing password. A user without a password (for example a member
+who never activated) gets the activation link.
 
 ### Member onboarding
 
@@ -135,8 +143,17 @@ Suspension is **gym-scoped**, not account-global.
 
 - Long-lived: 7 days
 - Stored as SHA-256 hash in `refresh_tokens` table
-- Raw token sent to client only (HTTP-only cookie on web, secure storage on mobile)
+- Raw token sent to client only (HTTP-only cookie on web, secure storage on mobile). The web cookies
+  (`access_token`, `refresh_token`) last 7 days like the refresh token (`apps/web/src/lib/session-cookie.ts`)
+  and are set again at every refresh
 - Rotated on every use
+
+### One-time tokens (invite, activation, password reset)
+
+- `randomBytes(32)`, hex; sent by email only
+- Stored in `user_tokens.token_hash` as the SHA-256 hex digest (`common/auth/token-hash.ts`, the same helper as
+  refresh tokens); the raw value is never written to the database
+- Lookup hashes the token from the link; single use (`is_used`), invite 7 days, reset 1 hour
 
 ---
 
@@ -150,8 +167,10 @@ Suspension is **gym-scoped**, not account-global.
 
 ### Refresh
 1. Client sends refresh token
-2. System validates: not revoked, not expired
-3. Old token revoked, new access + refresh tokens issued in one transaction
+2. System validates: not revoked, not expired. A token that was already rotated and comes back more than
+   30 seconds later revokes all of that user's refresh tokens (it was copied)
+3. System re-reads the user's access: active user, active staff, membership not suspended or deleted
+4. Old token revoked (conditional update), new access + refresh tokens issued in one transaction
 
 ### Logout
 1. Refresh token revoked in DB
@@ -162,7 +181,9 @@ Suspension is **gym-scoped**, not account-global.
 ## Error cases
 
 - Invalid credentials → generic error (do not reveal whether email exists)
-- `users.is_active = false` → reject login
+- `users.is_active = false` → reject login and refresh
+- Only a suspended membership at this gym (correct password) → `403 MEMBERSHIP_SUSPENDED`
+- Already-rotated refresh token reused → `401 TOKEN_INVALID`, and all the user's refresh tokens are revoked
 - Email not verified → reject login
 - Code not found (`/auth/resolve-code`) → 404
 - User has no account at the resolved gym/org → reject login

@@ -1,13 +1,12 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
 import { PrismaService } from '../../../common/prisma/prisma.service';
 import { CacheService } from '../../../common/cache/cache.service';
 import { PaymentRequiredError } from '../../../common/errors';
 import { SubscriptionStatus } from '../../../common/enums';
 import type { AuthenticatedUser } from '../../../common/types/auth.types';
+import { AccessTokenService } from '../../../common/auth/access-token.service';
 import { ALLOW_INACTIVE_SUBSCRIPTION } from './allow-inactive-subscription.decorator';
 
 // Statuses that lock the gym. PAST_DUE is a grace window (still usable); a gym with no
@@ -21,15 +20,16 @@ const STATUS_TTL_SECONDS = 30;
 
 /**
  * Global guard. Decodes the JWT itself (so it needs no per-controller wiring) and blocks
- * gym-scoped requests with 402 when the gym's subscription is locked. Non-gym tokens,
+ * gym-scoped requests with 402 when the gym's subscription is locked. The chat gateway applies it to
+ * its socket events too (global guards don't run there); the caller is then the user verified when
+ * the socket connected. Non-gym tokens,
  * missing/invalid tokens, and @AllowInactiveSubscription routes pass through.
  */
 @Injectable()
 export class SubscriptionStatusGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
-    private readonly jwt: JwtService,
-    private readonly config: ConfigService,
+    private readonly tokens: AccessTokenService,
     private readonly prisma: PrismaService,
     private readonly cache: CacheService,
   ) {}
@@ -41,9 +41,12 @@ export class SubscriptionStatusGuard implements CanActivate {
     ]);
     if (allowInactive) return true;
 
-    const request = context.switchToHttp().getRequest<Request>();
-    const user = this.decode(request);
-    // Only gym-scoped callers are gated here. No/invalid token or org/admin token → let the
+    // Chat socket events carry the user the gateway verified at connect; HTTP requests carry a bearer token.
+    const user =
+      context.getType() === 'ws'
+        ? (context.switchToWs().getClient<{ data?: { user?: AuthenticatedUser } }>().data?.user ?? null)
+        : this.decode(context.switchToHttp().getRequest<Request>());
+    // Only gym-scoped callers are gated here. No/invalid token (admin tokens included) or org token → let the
     // real auth guard handle it.
     if (!user || user.type !== 'gym') return true;
 
@@ -61,8 +64,7 @@ export class SubscriptionStatusGuard implements CanActivate {
     const [type, token] = request.headers.authorization?.split(' ') ?? [];
     if (type !== 'Bearer' || !token) return null;
     try {
-      const secret = this.config.getOrThrow<string>('jwt.accessSecret');
-      return this.jwt.verify<AuthenticatedUser>(token, { secret });
+      return this.tokens.verifyUser(token);
     } catch {
       return null;
     }

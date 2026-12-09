@@ -6,9 +6,14 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import type { Request, Response } from 'express';
 import { DomainError } from '../errors/domain.error';
 import { requestContext } from '../context/request-context';
+import { reportServerError } from '../observability/sentry';
+
+/** Code for a write refused by a unique constraint that no use case turned into its own error. */
+export const DUPLICATE_RECORD_CODE = 'DUPLICATE_RECORD';
 
 interface RequestUser {
   sub?: string;
@@ -25,7 +30,9 @@ interface RequestUser {
  *    → mapped to their declared statusCode + code field
  * 2. NestJS HttpExceptions (thrown by guards, pipes, or controllers)
  *    → mapped to their HTTP status
- * 3. Everything else
+ * 3. A unique constraint violation (Prisma P2002), e.g. two requests racing to create the same row
+ *    → 409 DUPLICATE_RECORD (the database refused the second one; nothing is wrong with the server)
+ * 4. Everything else
  *    → 500 Internal Server Error (detail hidden from client)
  *
  * Response shape:
@@ -62,6 +69,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
           ? res
           : (res as Record<string, unknown>).message?.toString() ??
             exception.message;
+    } else if (exception instanceof Prisma.PrismaClientKnownRequestError && exception.code === 'P2002') {
+      statusCode = HttpStatus.CONFLICT;
+      code = DUPLICATE_RECORD_CODE;
+      message = 'This record already exists';
     } else {
       statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
       message = 'Internal server error';
@@ -80,6 +91,16 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     if (statusCode >= 500) {
       this.logger.error(summary, exception instanceof Error ? exception.stack : String(exception));
+      reportServerError(exception, {
+        requestId,
+        method: request.method,
+        path: request.url,
+        statusCode,
+        userId: user?.sub,
+        userType: user?.type,
+        gymId: user?.gymId,
+        organizationId: user?.organizationId,
+      });
     } else {
       this.logger.warn(summary);
     }

@@ -20,8 +20,10 @@ import { BadgeRarityService } from './application/badge-rarity.service';
 import { LadderService } from './application/ladder.service';
 import { BadgesController } from './presentation/controllers/badges.controller';
 import { BadgesService } from './badges.service';
+import { FitnessPlanModule } from '../fitness-plan/fitness-plan.module';
 
 @Module({
+  imports: [FitnessPlanModule],
   controllers: [BadgesController],
   providers: [
     BadgesRepository,

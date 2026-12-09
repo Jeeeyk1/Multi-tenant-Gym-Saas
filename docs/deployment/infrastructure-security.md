@@ -2,8 +2,9 @@
 
 How the test and production environments are protected, from the edge down to the database.
 Application-level rules (auth, tenancy, validation) live in `docs/03-engineering/api-security.md`.
-Server setup steps live in `docs/deployment/first-time-setup.md`; this document says what each
-layer must look like, and that guide says how to build it.
+Server setup steps live in `docs/deployment/test-environment.md` (Docker, the default) and
+`docs/deployment/first-time-setup.md` (manual alternative); this document says what each layer must look like,
+and those guides say how to build it.
 
 The model is defence in depth: each layer assumes the one in front of it can fail.
 
@@ -125,7 +126,9 @@ Ubuntu 24.04 LTS on every server.
 - **Generated, not chosen:** `openssl rand -base64 48` for JWT secrets, 32+ random characters for database and Redis passwords.
 - **Where they live:**
   - Source of truth: **GitHub Environments** (`test`, `production`). `production` requires a reviewer to approve each deploy.
-  - On the server: `/etc/gym-saas/api.env`, owned `root:deploy`, mode `0640`. Compose reads it with `env_file`.
+  - On the server: `/etc/gym-saas/api.env` (API settings and provider keys, given to the API containers with
+    `env_file`) and `/etc/gym-saas/compose.env` (database and Redis passwords, tunnel token, image tag, read by
+    `docker compose --env-file`), both owned `root:deploy`, mode `0640`. Templates: `deploy/*.env.example`.
   - Never in the repo (it is public; gitleaks runs in CI), never baked into an image, never in logs.
 - **Client bundles are public.** Anything prefixed `NEXT_PUBLIC_` or `EXPO_PUBLIC_` ships to every browser
   and phone. Those prefixes are for URLs and feature flags only, never keys.

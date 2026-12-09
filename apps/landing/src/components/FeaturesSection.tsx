@@ -23,7 +23,7 @@ const HIGHLIGHTS = [
     text: 'Every membership due and expired, with reminders sent to members in one tap.',
   },
   { icon: CheckIcon, title: 'Smart check-ins', text: 'QR code and manual check-ins, live attendance and duplicate guard.' },
-  { icon: SparkleIcon, title: 'AI Insights', text: 'Ask questions about your gym data in plain language.' },
+  { icon: SparkleIcon, title: 'AI insights', text: 'Ask questions about your gym data in plain language.' },
 ];
 
 const MORE_FEATURES = [

@@ -1,4 +1,51 @@
-import { IsDateString, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsDateString,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import { MAX_EXERCISES_PER_WORKOUT, MAX_SETS_PER_EXERCISE } from '../../domain/workout-limits';
+
+/** One set: reps or a duration in seconds (checked in the use case), plus optional weight in kg. */
+export class LoggedSetDto {
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  reps?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(36000)
+  durationSeconds?: number;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(1000)
+  weightKg?: number;
+}
+
+export class LoggedExerciseDto {
+  @IsUUID()
+  declare exerciseId: string;
+
+  /** May be empty: exercises with no sets are dropped, so the app can send its exercise list as is. */
+  @IsArray()
+  @ArrayMaxSize(MAX_SETS_PER_EXERCISE)
+  @ValidateNested({ each: true })
+  @Type(() => LoggedSetDto)
+  declare sets: LoggedSetDto[];
+}
 
 export class LogWorkoutSessionDto {
   @IsString()
@@ -29,4 +76,20 @@ export class LogWorkoutSessionDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @IsOptional()
+  @IsUUID()
+  routineId?: string;
+
+  /** Random id the app gives the workout when it starts, so a retried save doesn't create a duplicate. */
+  @IsOptional()
+  @IsUUID()
+  clientSessionId?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_EXERCISES_PER_WORKOUT)
+  @ValidateNested({ each: true })
+  @Type(() => LoggedExerciseDto)
+  exercises?: LoggedExerciseDto[];
 }

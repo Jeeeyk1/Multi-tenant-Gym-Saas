@@ -6,6 +6,7 @@ import { BadgesRepository } from '../../infrastructure/persistence/badges.reposi
 import { catalogProgress, type Progress } from '../../domain/badge-stats';
 import { LADDER_TIERS } from '../../domain/lift-ladder';
 import { loadBadgeStats } from '../badge-stats-loader';
+import { NutritionHistory } from '../../../fitness-plan/application/nutrition-history';
 import { LadderService } from '../ladder.service';
 import { CheckAutoBadgesUseCase } from './check-auto-badges.use-case';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
@@ -32,6 +33,8 @@ export interface CollectionBadge {
   icon: string;
   color: string;
   tier: string | null;
+  /** Catalog badges: the rule they're earned by (BadgeCriteriaType), so the app can explain it. Null otherwise. */
+  criteriaType: BadgeCriteriaType | null;
   /** Ladder and milestone badges: the lift they belong to. */
   exercise: { id: string; name: string } | null;
   /** The member's most recent award of this badge, or null if locked. */
@@ -59,6 +62,8 @@ const UNIT: Partial<Record<BadgeCriteriaType, string>> = {
   [BadgeCriteriaType.NIGHT_OWL]: 'late check-ins',
   [BadgeCriteriaType.WEEKLY_CONSISTENT]: 'weeks',
   [BadgeCriteriaType.MEMBERSHIP_MONTHS]: 'months',
+  [BadgeCriteriaType.NUTRITION_MONTHS]: 'consistent months',
+  [BadgeCriteriaType.OVERLOAD_WEEKS]: 'weeks',
 };
 
 /**
@@ -75,6 +80,7 @@ export class GetBadgeCollectionUseCase {
     private readonly ladders: LadderService,
     private readonly rarity: BadgeRarityService,
     private readonly checkAuto: CheckAutoBadgesUseCase,
+    private readonly nutrition: NutritionHistory,
   ) {}
 
   async execute(gymId: string, memberId: string, caller: AuthenticatedUser): Promise<BadgeCollection> {
@@ -91,7 +97,7 @@ export class GetBadgeCollectionUseCase {
     const now = new Date();
     const [catalog, stats, bestLifts, rarityOf] = await Promise.all([
       this.repo.listCatalogForGym(gymId),
-      loadBadgeStats(this.repo, memberId, gymId, now),
+      loadBadgeStats(this.repo, this.nutrition, memberId, gymId, now),
       this.repo.getBestApprovedLifts(memberId, gymId),
       this.rarity.lookup(gymId),
     ]);
@@ -159,7 +165,8 @@ export class GetBadgeCollectionUseCase {
           description: b.description,
           icon: b.icon,
           color: b.color,
-          tier: null,
+          tier: b.tier,
+          criteriaType: b.criteriaType as BadgeCriteriaType,
           exercise: null,
           ...earnedFor(key),
           progress: progress ? { ...progress, unit: UNIT[b.criteriaType as BadgeCriteriaType] ?? '' } : null,
@@ -184,6 +191,7 @@ export class GetBadgeCollectionUseCase {
             icon: m.icon,
             color: m.color,
             tier: m.tier,
+            criteriaType: null,
             exercise: { id: m.exercise.id, name: m.exercise.name },
             ...earnedFor(key),
             progress: { current: Math.min(bestLifts.get(m.exercise.id) ?? 0, target), target, unit: 'kg' },
@@ -200,6 +208,7 @@ export class GetBadgeCollectionUseCase {
           icon: c.icon,
           color: c.color,
           tier: null,
+          criteriaType: null,
           exercise: null,
           ...earnedFor(key),
           progress: null,

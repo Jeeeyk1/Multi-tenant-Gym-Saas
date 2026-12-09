@@ -88,6 +88,8 @@ export class CheckInUseCase {
       processedBy,
       isOutOfHours: outOfHours,
     });
+    // Another check-in for this member won the race since the check above.
+    if (!checkin) throw new ConflictError('Member is already checked in', 'ALREADY_CHECKED_IN');
 
     // Fire-and-forget: badge errors must not fail the check-in
     void this.badges.checkAuto(member.id, gymId);

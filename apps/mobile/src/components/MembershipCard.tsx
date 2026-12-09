@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../context/ThemeContext';
 import { SPACING, RADIUS, FONT } from '../constants/theme';
 import type { GymMember } from '../types';
+import { enumLabel } from '../lib/enum-label';
 
 interface MembershipCardProps {
   member: GymMember;
@@ -46,8 +47,6 @@ export function MembershipCard({ member }: MembershipCardProps) {
     label: {
       fontSize: 11,
       ...FONT.medium,
-      textTransform: 'uppercase',
-      letterSpacing: 0.8,
       marginBottom: 2,
     },
     planName: { fontSize: 15, color: C.text, ...FONT.semibold },
@@ -57,7 +56,7 @@ export function MembershipCard({ member }: MembershipCardProps) {
       paddingHorizontal: 10,
       paddingVertical: 3,
     },
-    statusText: { fontSize: 11, ...FONT.semibold, textTransform: 'uppercase', letterSpacing: 0.5 },
+    statusText: { fontSize: 11, ...FONT.semibold },
     memberName: { fontSize: 20, color: C.text, ...FONT.bold, marginBottom: 2 },
     memberNumber: { fontSize: 12, ...FONT.regular, marginBottom: SPACING.lg },
     footer: {
@@ -85,7 +84,7 @@ export function MembershipCard({ member }: MembershipCardProps) {
           <Text style={s.planName}>{member.plan.name}</Text>
         </View>
         <View style={[s.statusBadge, { backgroundColor: statusColor + '33', borderColor: statusColor }]}>
-          <Text style={[s.statusText, { color: statusColor }]}>{member.status}</Text>
+          <Text style={[s.statusText, { color: statusColor }]}>{enumLabel(member.status)}</Text>
         </View>
       </View>
 

@@ -121,7 +121,7 @@ export function CommandPalette({ open, onClose, items, placeholder = 'Search pag
         ) : (
           Object.entries(groups).map(([group, groupItems]) => (
             <li key={group} role="presentation">
-              <p className="px-3 pb-1 pt-2 text-eyebrow uppercase text-muted">{group}</p>
+              <p className="px-3 pb-1 pt-2 text-eyebrow text-muted">{group}</p>
               <ul role="presentation">
                 {groupItems.map((item) => {
                   index += 1;

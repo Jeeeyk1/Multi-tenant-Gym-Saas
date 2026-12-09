@@ -3,6 +3,7 @@ import { View, StyleSheet, ScrollView, Pressable, ActivityIndicator, TextInput, 
 import { Text } from '../../components/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { Animated } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
@@ -12,9 +13,13 @@ import { useMyMember, useMyProfile } from '../../hooks/members';
 import { AiGeneratingLoader } from '../../components/AiGeneratingLoader';
 import { aiService } from '../../services/ai.service';
 import { formatApiError } from '../../lib/format-error';
-import { useToast } from '../../components/ui';
+import { Button, useToast } from '../../components/ui';
+import { useStartWorkout } from '../../components/workout/useStartWorkout';
+import { parseWorkoutPlan, todaysPlanDay, useLatestWorkoutPlan, useSetLatestWorkoutPlan } from '../../hooks/ai-workout-plan';
+import { MuscleMapClip } from '../../components/workout/MuscleMapClip';
+import { ExercisePhotos } from '../../components/workout/ExercisePhotos';
 import { SPACING, FONT, RADIUS, type ColorPalette } from '../../constants/theme';
-import type { FoodLog, MealAnalysis, MealPlan, MealPlanMode, MealPlanRequest, WorkoutWeekPlan, WorkoutDay, WorkoutExercise, ExerciseInstructions, WorkoutPlanRequest, WorkoutFocus, WorkoutEmphasis } from '../../types';
+import type { FoodLog, MealAnalysis, MealPlan, MealPlanMode, MealPlanRequest, WorkoutWeekPlan, WorkoutDay, WorkoutExercise, ExerciseInstructions, ExerciseMedia, WorkoutPlanRequest, WorkoutFocus, WorkoutEmphasis } from '../../types';
 
 type Tab = 'workout' | 'nutrition' | 'diary';
 
@@ -38,6 +43,7 @@ export default function AIScreen() {
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(C, theme.onPrimary), [C, theme.onPrimary]);
   const { user } = useAuth();
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<Tab>('workout');
   const memberQ = useMyMember();
   const memberId = memberQ.data?.id ?? null;
@@ -51,7 +57,17 @@ export default function AIScreen() {
         style={styles.header}
       >
         <Ionicons name="flash" size={22} color={theme.onPrimary} />
-        <Text style={styles.headerTitle}>AI Coach</Text>
+        <Text style={styles.headerTitle}>AI coach</Text>
+        <Pressable
+          onPress={() => router.push('/(member)/coach')}
+          style={[styles.chatLink, { borderColor: theme.onPrimary + '66' }]}
+          accessibilityRole="button"
+          accessibilityLabel="Chat with your coach"
+          testID="ai-coach-chat-link"
+        >
+          <Ionicons name="chatbubbles-outline" size={18} color={theme.onPrimary} />
+          <Text style={[styles.chatLinkText, { color: theme.onPrimary }]}>Chat</Text>
+        </Pressable>
       </LinearGradient>
 
       <View style={styles.tabs}>
@@ -62,7 +78,7 @@ export default function AIScreen() {
             onPress={() => setActiveTab(t)}
           >
             <Text style={[styles.tabText, activeTab === t && styles.tabTextActive, activeTab === t && { color: theme.primary }]}>
-              {t === 'workout' ? 'Workout' : t === 'nutrition' ? 'Meal Plan' : 'Food Diary'}
+              {t === 'workout' ? 'Workout' : t === 'nutrition' ? 'Meal plan' : 'Food diary'}
             </Text>
           </Pressable>
         ))}
@@ -84,44 +100,31 @@ export default function AIScreen() {
 // ─── Workout Tab ──────────────────────────────────────────────────────────────
 
 const TODAY_NAME = new Date().toLocaleDateString('en-US', { weekday: 'long' });
+const MUSCLE_CLIP_HEIGHT = 240;
 
 function WorkoutTab({ gymId, memberId, theme }: TabProps) {
   const toast = useToast();
+  const { startAiDay, isPreparing, isReady } = useStartWorkout();
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(C, theme.onPrimary), [C, theme.onPrimary]);
   const profileQ = useMyProfile();
-  const [weekPlan, setWeekPlan] = useState<WorkoutWeekPlan | null>(null);
-  const [selectedDay, setSelectedDay] = useState<string | null>(null);
-  const [generatedAt, setGeneratedAt] = useState<string | null>(null);
+  const planQ = useLatestWorkoutPlan();
+  const setPlan = useSetLatestWorkoutPlan();
+  const weekPlan = planQ.data?.plan ?? null;
+  const generatedAt = planQ.data?.generatedAt ?? null;
+  const initialising = planQ.isLoading;
+  // The day the member picked; until then today (or the first day), also after a new plan is generated.
+  const [pickedDay, setPickedDay] = useState<string | null>(null);
+  const selectedDay =
+    (pickedDay && weekPlan?.weekPlan.some((d) => d.day === pickedDay) ? pickedDay : null) ??
+    (todaysPlanDay(weekPlan)?.day ?? weekPlan?.weekPlan[0]?.day ?? null);
   const [loading, setLoading] = useState(false);
-  const [initialising, setInitialising] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [selectedExercise, setSelectedExercise] = useState<WorkoutExercise | null>(null);
   const [swapTarget, setSwapTarget] = useState<{ day: string; sectionTitle: string; ex: WorkoutExercise } | null>(null);
   const [swappingKey, setSwappingKey] = useState<string | null>(null);
   const instructionsCache = useRef<Map<string, ExerciseInstructions>>(new Map());
-  const gifCache = useRef<Map<string, string | null>>(new Map());
-
-  const applyPlan = (parsed: WorkoutWeekPlan, generatedDate?: string) => {
-    if (!Array.isArray(parsed.weekPlan) || parsed.weekPlan.length === 0) return;
-    setWeekPlan(parsed);
-    const todayEntry = parsed.weekPlan.find((d) => d.day === TODAY_NAME);
-    setSelectedDay(todayEntry ? todayEntry.day : (parsed.weekPlan[0]?.day ?? null));
-    if (generatedDate) setGeneratedAt(generatedDate);
-  };
-
-  useEffect(() => {
-    if (!gymId || !memberId) return;
-    aiService
-      .getLatestWorkoutPlan(gymId, memberId)
-      .then((saved) => {
-        if (saved) {
-          try { applyPlan(JSON.parse(saved.suggestion), saved.generatedAt); } catch { /* stale plan */ }
-        }
-      })
-      .catch(() => {})
-      .finally(() => setInitialising(false));
-  }, [gymId, memberId]);
+  const mediaCache = useRef<Map<string, ExerciseMedia | null>>(new Map());
 
   const generate = useCallback(
     async (params: WorkoutPlanRequest) => {
@@ -130,14 +133,17 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
       setLoading(true);
       try {
         const res = await aiService.getWorkoutSuggestion(gymId, memberId, params);
-        applyPlan(JSON.parse(res.suggestion), new Date().toISOString());
+        const plan = parseWorkoutPlan(res.suggestion);
+        if (!plan) throw new Error('Could not read the generated plan. Try again.');
+        setPickedDay(null);
+        setPlan(() => ({ plan, generatedAt: new Date().toISOString() }));
       } catch (err) {
         toast.show(formatApiError(err, 'Could not generate a workout plan. Try again.'), { tone: 'error' });
       } finally {
         setLoading(false);
       }
     },
-    [gymId, memberId, toast],
+    [gymId, memberId, toast, setPlan],
   );
 
   const swapExercise = useCallback(
@@ -152,14 +158,17 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
           exerciseName: ex.name,
           reason: reason?.trim() || undefined,
         });
-        setWeekPlan((prev) => replaceExercise(prev, dayName, sectionTitle, ex.name, res.exercise));
+        setPlan((saved) => {
+          const plan = saved && replaceExercise(saved.plan, dayName, sectionTitle, ex.name, res.exercise);
+          return saved && plan ? { ...saved, plan } : saved;
+        });
       } catch {
         toast.show('Could not find an alternative right now. Try again.', { tone: 'error' });
       } finally {
         setSwappingKey(null);
       }
     },
-    [gymId, memberId, toast],
+    [gymId, memberId, toast, setPlan],
   );
 
   const profile = profileQ.data;
@@ -186,7 +195,7 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
         ) : (
           <>
             <Ionicons name="flash-outline" size={16} color={theme.onPrimary} />
-            <Text style={styles.generateBtnText}>{weekPlan ? 'Regenerate Plan' : 'Generate Weekly Plan'}</Text>
+            <Text style={styles.generateBtnText}>{weekPlan ? 'Regenerate plan' : 'Generate weekly plan'}</Text>
           </>
         )}
       </Pressable>
@@ -219,7 +228,7 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
                     styles.dayPill,
                     isActive && { backgroundColor: theme.primary, borderColor: theme.primary },
                   ]}
-                  onPress={() => setSelectedDay(d.day)}
+                  onPress={() => setPickedDay(d.day)}
                 >
                   <Text style={[styles.dayPillText, isActive && styles.dayPillTextActive]}>
                     {d.day.slice(0, 3)}
@@ -251,6 +260,15 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
                   )}
                 </View>
               </View>
+
+              <Button
+                label={activeDay.day === TODAY_NAME ? "Start today's workout" : `Start ${activeDay.day}'s workout`}
+                icon="play"
+                status={isPreparing ? 'loading' : 'idle'}
+                disabled={!isReady}
+                onPress={() => startAiDay(activeDay)}
+                style={{ marginBottom: SPACING.md }}
+              />
 
               {/* Exercise sections */}
               {activeDay.sections.map((section) => (
@@ -328,7 +346,7 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
           <View style={[styles.iconCircle, { backgroundColor: theme.primary + '18' }]}>
             <Ionicons name="barbell-outline" size={32} color={theme.primary} />
           </View>
-          <Text style={styles.heroTitle}>Weekly Workout Plan</Text>
+          <Text style={styles.heroTitle}>Weekly workout plan</Text>
           <Text style={styles.heroSub}>
             Generate a full week of personalised sessions based on your goals and how many days you train.
           </Text>
@@ -343,7 +361,7 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
           memberId={memberId}
           theme={theme}
           cache={instructionsCache}
-          gifCache={gifCache}
+          mediaCache={mediaCache}
           onClose={() => setSelectedExercise(null)}
         />
       )}
@@ -692,7 +710,7 @@ function WorkoutPlanModal({
               </View>
               <Pressable style={[styles.generateBtn, styles.mealGenerateBtn, { backgroundColor: theme.primary }]} onPress={submit}>
                 <Ionicons name="flash-outline" size={16} color={theme.onPrimary} />
-                <Text style={styles.generateBtnText}>Generate My Plan</Text>
+                <Text style={styles.generateBtnText}>Generate my plan</Text>
               </Pressable>
             </WizardQuestion>
           )}
@@ -800,7 +818,7 @@ function ExerciseDetailModal({
   memberId,
   theme,
   cache,
-  gifCache,
+  mediaCache,
   onClose,
 }: {
   exercise: WorkoutExercise;
@@ -808,7 +826,7 @@ function ExerciseDetailModal({
   memberId: string;
   theme: ReturnType<typeof useTheme>['theme'];
   cache: React.RefObject<Map<string, ExerciseInstructions>>;
-  gifCache: React.RefObject<Map<string, string | null>>;
+  mediaCache: React.RefObject<Map<string, ExerciseMedia | null>>;
   onClose: () => void;
 }) {
   const C = theme.colors;
@@ -817,9 +835,7 @@ function ExerciseDetailModal({
     cache.current.get(exercise.name) ?? null,
   );
   const [loading, setLoading] = useState(!cache.current.has(exercise.name));
-  const [gifUrl, setGifUrl] = useState<string | null>(
-    gifCache.current.has(exercise.name) ? (gifCache.current.get(exercise.name) ?? null) : null,
-  );
+  const [media, setMedia] = useState<ExerciseMedia | null>(mediaCache.current.get(exercise.name) ?? null);
 
   useEffect(() => {
     if (cache.current.has(exercise.name)) return;
@@ -834,15 +850,15 @@ function ExerciseDetailModal({
   }, [exercise.name, gymId, memberId, cache]);
 
   useEffect(() => {
-    if (gifCache.current.has(exercise.name)) return;
+    if (mediaCache.current.has(exercise.name)) return;
     aiService
       .getExerciseMedia(gymId, memberId, exercise.name)
-      .then(({ gifUrl: url }) => {
-        gifCache.current.set(exercise.name, url);
-        setGifUrl(url);
+      .then((data) => {
+        mediaCache.current.set(exercise.name, data);
+        setMedia(data);
       })
-      .catch(() => gifCache.current.set(exercise.name, null));
-  }, [exercise.name, gymId, memberId, gifCache]);
+      .catch(() => mediaCache.current.set(exercise.name, null));
+  }, [exercise.name, gymId, memberId, mediaCache]);
 
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
@@ -882,18 +898,20 @@ function ExerciseDetailModal({
         ) : (
           <ScrollView contentContainerStyle={styles.exModalBody}>
 
-            {/* Exercise GIF */}
-            {gifUrl ? (
-              <Image
-                source={{ uri: gifUrl }}
-                style={styles.exModalGif}
-                resizeMode="contain"
+            {/* Muscle map */}
+            {media?.muscleClipUrl && media.muscleGroup ? (
+              <MuscleMapClip
+                uri={media.muscleClipUrl}
+                muscleLabel={media.muscleGroup.replace(/_/g, ' ')}
+                height={MUSCLE_CLIP_HEIGHT}
               />
             ) : null}
 
+            {media ? <ExercisePhotos urls={media.imageUrls} /> : null}
+
             {/* Target muscles */}
             <View style={styles.exSection}>
-              <Text style={styles.exSectionLabel}>Target Muscles</Text>
+              <Text style={styles.exSectionLabel}>Target muscles</Text>
               <View style={styles.muscleRow}>
                 {instructions.targetMuscles.map((m) => (
                   <View key={m} style={[styles.musclePill, { backgroundColor: theme.primary + '18' }]}>
@@ -905,7 +923,7 @@ function ExerciseDetailModal({
 
             {/* Steps */}
             <View style={styles.exSection}>
-              <Text style={styles.exSectionLabel}>How To Do It</Text>
+              <Text style={styles.exSectionLabel}>How to do it</Text>
               {instructions.steps.map((step, i) => (
                 <View key={i} style={styles.stepRow}>
                   <View style={[styles.stepNum, { backgroundColor: theme.primary }]}>
@@ -918,7 +936,7 @@ function ExerciseDetailModal({
 
             {/* Common mistakes */}
             <View style={styles.exSection}>
-              <Text style={styles.exSectionLabel}>Common Mistakes</Text>
+              <Text style={styles.exSectionLabel}>Common mistakes</Text>
               {instructions.commonMistakes.map((m, i) => (
                 <View key={i} style={styles.mistakeRow}>
                   <Ionicons name="close-circle-outline" size={16} color={C.error} />
@@ -1028,7 +1046,7 @@ function NutritionTab({ gymId, memberId, theme }: TabProps) {
         <View style={[styles.iconCircle, { backgroundColor: theme.primary + '18' }]}>
           <Ionicons name="nutrition-outline" size={32} color={theme.primary} />
         </View>
-        <Text style={styles.heroTitle}>Meal Plan</Text>
+        <Text style={styles.heroTitle}>Meal plan</Text>
         <Text style={styles.heroSub}>
           Tell the coach what you need and get a meal plan tailored to your goal and macros.
         </Text>
@@ -1042,7 +1060,7 @@ function NutritionTab({ gymId, memberId, theme }: TabProps) {
           ) : (
             <>
               <Ionicons name="flash-outline" size={16} color={theme.onPrimary} />
-              <Text style={styles.generateBtnText}>{suggestion ? 'New Meal Plan' : 'Create Meal Plan'}</Text>
+              <Text style={styles.generateBtnText}>{suggestion ? 'New meal plan' : 'Create meal plan'}</Text>
             </>
           )}
         </Pressable>
@@ -1199,7 +1217,7 @@ function MealPlanModal({
 
               <Pressable style={[styles.generateBtn, styles.mealGenerateBtn, { backgroundColor: theme.primary }]} onPress={submit}>
                 <Ionicons name="flash-outline" size={16} color={theme.onPrimary} />
-                <Text style={styles.generateBtnText}>Generate Plan</Text>
+                <Text style={styles.generateBtnText}>Generate plan</Text>
               </Pressable>
 
               <Pressable style={styles.retakeBtn} onPress={() => setMode(null)}>
@@ -1362,14 +1380,14 @@ function DiaryTab({ gymId, memberId, theme }: TabProps) {
   return (
     <View style={styles.tabContent}>
       <View style={styles.diaryHeader}>
-        <Text style={styles.diaryTitle}>Today's Food Log</Text>
+        <Text style={styles.diaryTitle}>Today's food log</Text>
         <Pressable
           style={[styles.logBtn, { backgroundColor: theme.primary }]}
           onPress={() => setShowModal(true)}
           disabled={!memberId}
         >
           <Ionicons name="add" size={18} color={theme.onPrimary} />
-          <Text style={styles.logBtnText}>Log Meal</Text>
+          <Text style={styles.logBtnText}>Log meal</Text>
         </Pressable>
       </View>
 
@@ -1381,7 +1399,7 @@ function DiaryTab({ gymId, memberId, theme }: TabProps) {
         <View style={styles.emptyState}>
           <Ionicons name="fast-food-outline" size={48} color={C.textMuted} />
           <Text style={styles.emptyText}>No meals logged yet</Text>
-          <Text style={styles.emptySub}>Tap "Log Meal" to track what you eat</Text>
+          <Text style={styles.emptySub}>Tap "Log meal" to track what you eat</Text>
         </View>
       ) : (
         <ScrollView contentContainerStyle={{ padding: SPACING.md }}>
@@ -1453,7 +1471,7 @@ function LogMealModal({
           // Once denied, iOS won't ask again, so point the member to Settings.
           Alert.alert('Camera access needed', 'Allow camera access in Settings to photograph your meal.', [
             { text: 'Not now', style: 'cancel' },
-            { text: 'Open Settings', onPress: () => Linking.openSettings() },
+            { text: 'Open settings', onPress: () => Linking.openSettings() },
           ]);
           return;
         }
@@ -1537,7 +1555,7 @@ function LogMealModal({
       >
         {/* Header */}
         <View style={styles.modalHeader}>
-          <Text style={styles.modalTitle}>Log a Meal</Text>
+          <Text style={styles.modalTitle}>Log a meal</Text>
           <Pressable onPress={handleClose} disabled={isLoading}>
             <Ionicons name="close" size={24} color={C.text} />
           </Pressable>
@@ -1566,7 +1584,7 @@ function LogMealModal({
                 activeOpacity={0.8}
               >
                 <Ionicons name="camera" size={18} color={theme.onPrimary} />
-                <Text style={styles.photoBtnText}>Take Photo</Text>
+                <Text style={styles.photoBtnText}>Take photo</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -1603,7 +1621,7 @@ function LogMealModal({
               <View style={[styles.analysisCard, { borderColor: theme.primary + '40' }]}>
                 <View style={styles.analysisHeader}>
                   <Ionicons name="sparkles" size={14} color={theme.primary} />
-                  <Text style={[styles.analysisTitle, { color: theme.primary }]}>AI Analysis</Text>
+                  <Text style={[styles.analysisTitle, { color: theme.primary }]}>AI analysis</Text>
                 </View>
                 <Text style={styles.analysisDesc}>{analysis.description}</Text>
                 <View style={styles.macroRow}>
@@ -1638,13 +1656,13 @@ function LogMealModal({
                 {saving ? (
                   <ActivityIndicator color={theme.onPrimary} size="small" />
                 ) : (
-                  <Text style={styles.saveBtnText}>Save to Diary</Text>
+                  <Text style={styles.saveBtnText}>Save to diary</Text>
                 )}
               </Pressable>
 
               <Pressable style={styles.retakeBtn} onPress={reset}>
                 <Ionicons name="camera-outline" size={15} color={C.textMuted} />
-                <Text style={styles.retakeBtnText}>Retake Photo</Text>
+                <Text style={styles.retakeBtnText}>Retake photo</Text>
               </Pressable>
             </>
           )}
@@ -1676,7 +1694,7 @@ function SuggestionCard({
     <View style={styles.suggestionCard}>
       <View style={styles.suggestionCardHeader}>
         <Ionicons name={icon} size={16} color={theme.primary} />
-        <Text style={[styles.suggestionCardLabel, { color: theme.primary }]}>AI Response</Text>
+        <Text style={[styles.suggestionCardLabel, { color: theme.primary }]}>AI response</Text>
         {dateLabel && <Text style={styles.suggestionCardDate}>Generated {dateLabel}</Text>}
       </View>
       <Text style={styles.suggestionText}>{text}</Text>
@@ -1750,9 +1768,23 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     paddingBottom: SPACING.md,
   },
   headerTitle: {
+    flex: 1,
     fontSize: 20,
     ...FONT.bold,
     color: onAccent,
+  },
+  chatLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+  },
+  chatLinkText: {
+    fontSize: 14,
+    ...FONT.semibold,
   },
   tabs: {
     flexDirection: 'row',
@@ -1845,8 +1877,6 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
   suggestionCardLabel: {
     fontSize: 12,
     ...FONT.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
   },
   suggestionCardDate: {
     marginLeft: 'auto',
@@ -1996,8 +2026,6 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
   analysisTitle: {
     fontSize: 12,
     ...FONT.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
     marginBottom: SPACING.sm,
   },
   macroRow: {
@@ -2250,12 +2278,6 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     gap: SPACING.lg,
     paddingBottom: 40,
   },
-  exModalGif: {
-    width: '100%',
-    height: 200,
-    borderRadius: 12,
-    backgroundColor: C.surface,
-  },
   exSection: {
     gap: SPACING.sm,
   },
@@ -2263,8 +2285,6 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     fontSize: 11,
     ...FONT.semibold,
     color: C.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
   },
   muscleRow: {
     flexDirection: 'row',
@@ -2334,8 +2354,6 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     fontSize: 11,
     ...FONT.semibold,
     color: C.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
     marginBottom: 2,
   },
   modText: {
@@ -2443,8 +2461,6 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     fontSize: 13,
     ...FONT.semibold,
     color: C.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
     paddingHorizontal: 2,
   },
   exerciseRow: {

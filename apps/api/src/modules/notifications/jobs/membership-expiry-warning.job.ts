@@ -1,9 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import { Cron } from '@nestjs/schedule';
 import Expo, { type ExpoPushMessage } from 'expo-server-sdk';
 import { NotificationsRepository } from '../infrastructure/persistence/notifications.repository';
+import { CronLockService } from '../../../cron/shared/cron-lock.service';
+import { CRON_LOCK_TTL, CRON_SCHEDULE } from '../../../config/cron.config';
 
 const NOTIFICATION_TYPE = 'MEMBERSHIP_EXPIRY_WARNING';
+const LOCK_KEY = 'lock:cron:membership-expiry-warning';
 const DAYS_BEFORE_EXPIRY = 5;
 
 @Injectable()
@@ -11,10 +14,20 @@ export class MembershipExpiryWarningJob {
   private readonly logger = new Logger(MembershipExpiryWarningJob.name);
   private readonly expo = new Expo();
 
-  constructor(private readonly notificationsRepository: NotificationsRepository) {}
+  constructor(
+    private readonly notificationsRepository: NotificationsRepository,
+    private readonly lock: CronLockService,
+  ) {}
 
-  @Cron(CronExpression.EVERY_DAY_AT_9AM)
+  @Cron(CRON_SCHEDULE.MEMBERSHIP_EXPIRY_WARNING)
   async run(): Promise<void> {
+    // Every API instance fires this cron; only the one that takes the lock sends.
+    await this.lock.withLock(LOCK_KEY, CRON_LOCK_TTL.MEMBERSHIP_EXPIRY_WARNING, () => this.send(), {
+      holdUntilExpiry: true,
+    });
+  }
+
+  private async send(): Promise<void> {
     this.logger.log('Running membership expiry warning job…');
 
     const targets = await this.notificationsRepository.findMembersExpiringSoonWithTokens(

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { registerMember } from '@/lib/actions/members';
+import { useToast } from '@/components/ui/toast-provider';
 import type { MembershipPlan } from '@/types/api';
 
 interface Props {
@@ -12,6 +13,7 @@ interface Props {
 
 export function RegisterMemberForm({ gymId, plans }: Props) {
   const router = useRouter();
+  const toast = useToast();
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedPlanId, setSelectedPlanId] = useState('');
@@ -26,20 +28,30 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
     try {
       const fd = new FormData(e.currentTarget);
       const result = await registerMember(gymId, {}, fd);
-      if (result?.error) setError(result.error);
+      if (result.memberId) {
+        // Stay pending while navigating, so it can't submit twice.
+        if (result.emailSent) toast.success(`Member registered. Invite email sent to ${String(fd.get('email') ?? '').trim()}.`);
+        else toast.warning('Member registered, but the invite email could not be sent.');
+        router.push(`/dashboard/members/${result.memberId}`);
+        return;
+      }
+      const message = result.error ?? 'Registration failed. Please try again.';
+      setError(message);
+      toast.error(message);
     } catch {
-      // redirect() throws — that means success, let Next.js handle navigation
-    } finally {
-      setIsPending(false);
+      const message = 'Registration failed. Check your connection and try again.';
+      setError(message);
+      toast.error(message);
     }
+    setIsPending(false);
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       {/* Full name */}
       <div>
-        <label htmlFor="fullName" className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
-          Full Name <span className="text-destructive">*</span>
+        <label htmlFor="fullName" className="block text-xs font-medium text-muted-foreground mb-1.5">
+          Full name <span className="text-destructive">*</span>
         </label>
         <input
           id="fullName"
@@ -55,7 +67,7 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
 
       {/* Email */}
       <div>
-        <label htmlFor="email" className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
+        <label htmlFor="email" className="block text-xs font-medium text-muted-foreground mb-1.5">
           Email <span className="text-destructive">*</span>
         </label>
         <input
@@ -72,7 +84,7 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
 
       {/* Phone */}
       <div>
-        <label htmlFor="phone" className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
+        <label htmlFor="phone" className="block text-xs font-medium text-muted-foreground mb-1.5">
           Phone <span className="text-muted-foreground font-normal normal-case">(optional)</span>
         </label>
         <input
@@ -88,8 +100,8 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
 
       {/* Plan */}
       <div>
-        <label htmlFor="planId" className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
-          Membership Plan
+        <label htmlFor="planId" className="block text-xs font-medium text-muted-foreground mb-1.5">
+          Membership plan
         </label>
         {activePlans.length === 0 ? (
           <p className="text-sm text-muted-foreground">No active plans. You must set an expiry date manually.</p>
@@ -115,8 +127,8 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
       {/* Expiry date — shown only when no plan selected */}
       {!hasPlanSelected && (
         <div>
-          <label htmlFor="expiryDate" className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
-            Expiry Date <span className="text-destructive">*</span>
+          <label htmlFor="expiryDate" className="block text-xs font-medium text-muted-foreground mb-1.5">
+            Expiry date <span className="text-destructive">*</span>
           </label>
           <input
             id="expiryDate"
@@ -149,7 +161,7 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
           disabled={isPending}
           className="flex-1 bg-primary text-primary-foreground font-semibold py-2.5 rounded-md hover:bg-primary-hover transition disabled:bg-disabled disabled:text-disabled-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         >
-          {isPending ? 'Registering…' : 'Register Member'}
+          {isPending ? 'Registering…' : 'Register member'}
         </button>
       </div>
     </form>

@@ -1,4 +1,4 @@
-import type { BadgeCategory, BadgeRarity, BadgeTier } from '../constants/enums';
+import type { AiCoachRole, BadgeCategory, BadgeRarity, BadgeTier, JoinRequestStatus, NutritionDayStatus, OverloadKind, OverloadResult } from '../constants/enums';
 // Auth
 export interface ResolveCodeResponse {
   type: 'GYM' | 'ORG';
@@ -148,11 +148,57 @@ export interface ChatMessage {
   replyTo: ChatMessage | null;
 }
 
-export interface Conversation {
+/** GET /gyms/:gymId/chat/rules */
+export interface CommunityRules {
+  version: number;
+  rules: string[];
+  accepted: boolean;
+  /** Whether the API refuses posts until accepted. The app asks either way. */
+  required: boolean;
+}
+
+/** GET /gyms/:gymId/chat/blocks */
+export interface BlockedUser {
+  userId: string;
+  fullName: string;
+  blockedAt: string;
+}
+
+/** A member's request to join a channel that needs approval. */
+export interface JoinRequestView {
   id: string;
-  type: 'COMMUNITY' | 'DIRECT' | 'GROUP';
-  name: string | null;
+  status: JoinRequestStatus;
+  createdAt: string;
+  decidedAt: string | null;
+}
+
+/** A community channel as staff manage it. General is the default one (isDefault). */
+export interface ChannelSummary {
+  id: string;
+  name: string;
+  description: string | null;
   isDefault: boolean;
+  requiresApproval: boolean;
+  archived: boolean;
+  createdAt: string;
+}
+
+/** GET /gyms/:gymId/channels — a channel and where the caller stands in it. */
+export interface ChannelView extends ChannelSummary {
+  memberCount: number;
+  /** Always true for General, and for moderators in every channel. */
+  joined: boolean;
+  /** The caller's latest pending or declined request while not joined; null otherwise. */
+  joinRequest: JoinRequestView | null;
+  /** Messages by others since lastReadAt; 0 when not joined. */
+  unreadCount: number;
+  lastReadAt: string | null;
+}
+
+/** POST /gyms/:gymId/channels/:channelId/join */
+export interface JoinChannelResult {
+  joined: boolean;
+  joinRequest: JoinRequestView | null;
 }
 
 // Member profile (onboarding data)
@@ -365,6 +411,15 @@ export interface WorkoutWeekPlan {
   weekPlan: WorkoutDay[];
 }
 
+/** GET …/ai/exercise-media. The clip URL is null and the photo list empty when the exercise has none. */
+export interface ExerciseMedia {
+  /** Muscle-map clip key, e.g. "side_delts". */
+  muscleGroup: string | null;
+  muscleClipUrl: string | null;
+  /** Start and finish position photos. */
+  imageUrls: string[];
+}
+
 export interface ExerciseInstructions {
   targetMuscles: string[];
   steps: string[];
@@ -517,6 +572,38 @@ export interface WorkoutSession {
   createdAt: string;
 }
 
+/** How an exercise compared with the member's previous session of it, as the API stored it. */
+export interface ExerciseProgress {
+  exerciseId: string;
+  /** First position of the exercise in the session; an exercise done twice is compared as one. */
+  exercisePosition: number;
+  result: OverloadResult;
+  /** Null for BASELINE. */
+  kind: OverloadKind | null;
+  /** In the kind's unit: kg, reps or seconds. */
+  previousValue: number | null;
+  currentValue: number | null;
+}
+
+/** POST /gyms/:gymId/workout-sessions response: the session plus one progress entry per exercise. */
+export interface LoggedWorkoutSession extends WorkoutSession {
+  progress: ExerciseProgress[];
+}
+
+/** GET /gyms/:gymId/workout-sessions/:sessionId — one session with its exercises in the order they were done. */
+export interface WorkoutSessionDetail extends WorkoutSession {
+  routineId: string | null;
+  /** The saved workout it was started from; null when there wasn't one or it has been deleted. */
+  routineName: string | null;
+  exercises: {
+    /** Null when the exercise has since left the library. */
+    exercise: LibraryExercise | null;
+    sets: LoggedSet[];
+    /** Null for sessions saved before progress tracking. */
+    progress: ExerciseProgress | null;
+  }[];
+}
+
 /** GET /workout-sessions/summary — totals across all of the member's sessions. */
 export interface WorkoutSummary {
   totalSessions: number;
@@ -527,6 +614,89 @@ export interface WorkoutSummary {
 export interface WorkoutSessionsPage {
   data: WorkoutSession[];
   meta: { total: number; page: number; limit: number; totalPages: number };
+}
+
+/** GET /exercise-library. Photos are [start, finish]; the clip and photos are empty when the exercise has none. */
+export interface LibraryExercise {
+  id: string;
+  /** Title Case from the dataset, e.g. "Barbell Bench Press - Medium Grip". Shown as-is. */
+  name: string;
+  category: string;
+  level: string;
+  /** Lowercase from the dataset, e.g. "barbell", "body only". */
+  equipment: string | null;
+  /** Lowercase LibraryMuscle values. */
+  primaryMuscles: string[];
+  isCommon: boolean;
+  muscleGroup: string | null;
+  muscleClipUrl: string | null;
+  imageUrls: string[];
+}
+
+export interface LibraryExercisePage {
+  data: LibraryExercise[];
+  meta: { total: number; page: number; limit: number };
+}
+
+export interface WorkoutRoutineExercise {
+  /** Null when the exercise has since been removed from the library. */
+  exercise: LibraryExercise | null;
+  restSeconds: number;
+  targetSets: number | null;
+}
+
+/** GET /gyms/:gymId/workout-routines. Members see these as "My workouts". */
+export interface WorkoutRoutine {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  exercises: WorkoutRoutineExercise[];
+}
+
+/** Body of POST and PUT /gyms/:gymId/workout-routines. PUT replaces the whole routine. */
+export interface SaveWorkoutRoutineInput {
+  name: string;
+  exercises: { exerciseId: string; restSeconds?: number; targetSets?: number }[];
+}
+
+/** One logged set. Exactly one of reps and durationSeconds is set; weight is optional. */
+export interface LoggedSet {
+  setNumber: number;
+  reps: number | null;
+  durationSeconds: number | null;
+  weightKg: number | null;
+}
+
+/** GET /gyms/:gymId/workout-sessions/last-sets — the member's sets the last time they did each exercise. */
+export interface LastSets {
+  exerciseId: string;
+  performedAt: string;
+  sets: LoggedSet[];
+}
+
+/** POST /exercise-library/resolve — the library exercise for each name, or null when none matches. */
+export interface ResolvedExerciseName {
+  name: string;
+  exercise: LibraryExercise | null;
+}
+
+/** POST /gyms/:gymId/workout-sessions body. */
+export interface LogWorkoutSessionInput {
+  workoutType: string;
+  startedAt: string;
+  endedAt: string;
+  durationMinutes: number;
+  caloriesBurned?: number;
+  avgHeartRate?: number;
+  notes?: string;
+  routineId?: string;
+  /** Picked when the workout starts; a retry with the same id returns the session already saved. */
+  clientSessionId?: string;
+  exercises?: {
+    exerciseId: string;
+    sets: { reps?: number; durationSeconds?: number; weightKg?: number }[];
+  }[];
 }
 
 // Badges
@@ -556,7 +726,16 @@ export interface MemberBadge {
   seenAt: string | null;
   cycleId: string | null;
   isEquipped: boolean;
-  badgeCatalog: { id: string; key: string; name: string; description: string | null; icon: string; color: string } | null;
+  /** `tier` is set for tiered catalog badges (e.g. the nutrition and overload ones). */
+  badgeCatalog: {
+    id: string;
+    key: string;
+    name: string;
+    description: string | null;
+    icon: string;
+    color: string;
+    tier: BadgeTier | null;
+  } | null;
   customBadge: { id: string; name: string; icon: string; color: string; description: string | null } | null;
   milestoneBadge: {
     id: string;
@@ -593,6 +772,8 @@ export interface EquippedBadgeRow {
 
 export interface CollectionBadge {
   key: string;
+  /** The catalog badge's rule (a BadgeCriteriaType, possibly one the app doesn't list); null for milestone and custom badges. */
+  criteriaType: string | null;
   category: BadgeCategory;
   name: string;
   description: string | null;
@@ -699,4 +880,93 @@ export interface AiUsageView {
   assistant: { pool: AiPoolStatus; today: { used: number; limit: number } } | null;
   members: AiPoolStatus | null;
   canAskRevenue: boolean;
+}
+
+// Progress calendar. Dates are YYYY-MM-DD and months YYYY-MM, in the gym's timezone; days with nothing are absent.
+export interface NutritionCalendarDay {
+  date: string;
+  entries: number;
+  /** Meals with a calorie estimate; `kcal` only counts these. */
+  estimatedEntries: number;
+  kcal: number;
+  proteinG: number;
+  /** The plan's targets that day; null when there was no plan. */
+  targetKcal: number | null;
+  targetProteinG: number | null;
+  calorieHit: boolean;
+  proteinHit: boolean;
+  status: NutritionDayStatus;
+}
+
+export interface NutritionCalendar {
+  month: string;
+  /** Today in the gym's timezone. */
+  today: string;
+  days: NutritionCalendarDay[];
+}
+
+export interface WorkoutCalendarDay {
+  date: string;
+  sessions: number;
+  minutes: number;
+  /** Exercises that beat last time that day. */
+  improvedExercises: number;
+  /** The day's sessions, oldest first. `localTime` is HH:MM in the gym's timezone, for display. */
+  sessionList: { id: string; workoutType: string; startedAt: string; localTime: string; durationMinutes: number }[];
+}
+
+export interface WorkoutCalendar {
+  month: string;
+  /** Today in the gym's timezone. */
+  today: string;
+  days: WorkoutCalendarDay[];
+  /** Mondays (YYYY-MM-DD) of deload weeks that overlap the month. */
+  deloadWeeks: string[];
+}
+
+/** GET /gyms/:gymId/deload-weeks (also what marking and unmarking return). Weeks are Mondays, gym timezone. */
+export interface DeloadWeeks {
+  currentWeek: string;
+  previousWeek: string;
+  /** The member's deload weeks around now (recent ones and any ahead). */
+  weeks: string[];
+  canMarkCurrent: boolean;
+  canMarkPrevious: boolean;
+  /** When the window blocks this week: the first Monday that can be marked. Null otherwise. */
+  nextAvailableWeek: string | null;
+  /** One deload week in any this many weeks. */
+  windowWeeks: number;
+}
+
+// AI coach chat (GET/POST /gyms/:gymId/members/:memberId/ai/coach/…)
+export interface CoachConversation {
+  id: string;
+  title: string;
+  createdAt: string;
+  lastMessageAt: string;
+}
+
+export interface CoachMessage {
+  id: string;
+  role: AiCoachRole;
+  content: string;
+  createdAt: string;
+}
+
+export interface CoachPage<T> {
+  items: T[];
+  /** Pass as `before` for the next (older) page; null when there is none. */
+  nextCursor: string | null;
+}
+
+/** GET …/ai/coach/conversations/:id — items are oldest first. */
+export interface CoachConversationPage extends CoachPage<CoachMessage> {
+  conversation: CoachConversation;
+}
+
+/** POST …/ai/coach/messages */
+export interface SendCoachMessageResult {
+  conversation: CoachConversation;
+  /** The member's message and the coach's reply. */
+  messages: CoachMessage[];
 }

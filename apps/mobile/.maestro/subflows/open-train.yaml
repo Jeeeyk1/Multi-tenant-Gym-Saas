@@ -1,0 +1,16 @@
+# Opens the Train tab and scrolls the My workouts section into view.
+appId: com.gymSaas.mobile
+---
+- runFlow: dismiss-badge-popup.yaml
+# A tab tap can be swallowed while a system prompt or transition is closing, so try again.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Train"
+      - extendedWaitUntil:
+          visible: "Start workout"
+          timeout: 8000
+- scrollUntilVisible:
+    element: "My workouts"
+    direction: DOWN
+    centerElement: true

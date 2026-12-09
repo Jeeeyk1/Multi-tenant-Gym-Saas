@@ -142,8 +142,8 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
         <div className="reveal flex flex-wrap gap-5">
           {included.length > 0 && (
             <div className="flex flex-[2_1_460px] flex-col gap-4 rounded-[20px] border border-line px-6 py-7 sm:px-8">
-              <h3 className="text-xs font-semibold tracking-[0.1em] text-ink-secondary">
-                INCLUDED IN EVERY PLAN
+              <h3 className="text-xs font-semibold text-ink-secondary">
+                Included in every plan
               </h3>
               <ul className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-x-6 gap-y-3 text-[15px] text-ink">
                 {included.map((feature) => (

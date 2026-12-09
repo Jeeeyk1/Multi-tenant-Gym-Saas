@@ -16,7 +16,7 @@ export default async function PlansPage() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <p className="text-[13px] text-muted-foreground">FitOps</p>
-          <h1 className="text-xl font-semibold text-foreground">Subscription Plans</h1>
+          <h1 className="text-xl font-semibold text-foreground">Subscription plans</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             Manage FitOps pricing tiers shown on the landing page
           </p>

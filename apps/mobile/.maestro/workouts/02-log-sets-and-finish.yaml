@@ -1,0 +1,62 @@
+# Start the saved routine, log a set, use the rest timer, add a set, finish and save.
+# Needs the "QA Push day" routine from 01.
+appId: com.gymSaas.mobile
+name: 02-log-sets-and-finish
+tags: [workouts]
+---
+- runFlow: ../subflows/sign-in.yaml
+- runFlow: ../subflows/open-train.yaml
+# The card's own Start button is folded into the card for screen readers, so start from the editor.
+- tapOn:
+    text: "QA Push day.*"
+    index: 0
+- extendedWaitUntil:
+    visible: "Edit workout"
+    timeout: 15000
+- tapOn: "Start"
+- runFlow: ../subflows/dismiss-system-prompts.yaml
+- extendedWaitUntil:
+    visible: "Finish workout"
+    timeout: 15000
+- assertVisible: "Workout time.*"
+- tapOn: "Set 1 weight in kilograms"
+- inputText: "40"
+- tapOn: "Set 1 reps"
+- inputText: "8"
+- tapOn:
+    text: "QA Push day"
+    index: 0
+- tapOn: "Set 1 done"
+# Rest timer starts after a completed set.
+- extendedWaitUntil:
+    visible: "Rest, .* left"
+    timeout: 5000
+- tapOn: "15 seconds more"
+- takeScreenshot: workouts-02-rest-timer
+- tapOn: "Skip rest"
+- assertNotVisible: "Rest, .* left"
+# Routine exercises start with 3 sets, so a new one is set 4.
+- assertNotVisible: "Set 4.*"
+- tapOn:
+    text: "Add a set to Barbell Bench Press - Medium Grip"
+    index: 0
+- assertVisible:
+    text: "Set 4.*"
+    index: 0
+- tapOn: "Finish workout"
+# Unticked sets prompt before finishing.
+- extendedWaitUntil:
+    visible: "Finish workout?"
+    timeout: 5000
+- tapOn: "Finish"
+- extendedWaitUntil:
+    visible: "Done"
+    timeout: 20000
+- takeScreenshot: workouts-02-summary
+- tapOn: "Done"
+# Done always lands on Train, even when the workout was started from the routine editor.
+- extendedWaitUntil:
+    visible: "Start workout"
+    timeout: 10000
+- assertNotVisible: "Edit workout"
+- runFlow: ../subflows/open-train.yaml

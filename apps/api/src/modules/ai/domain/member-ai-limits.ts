@@ -11,4 +11,6 @@ export const MONTHLY_MEMBER_AI_LIMITS: Record<AiFeature, number> = {
   [AiFeature.MEAL_SUGGESTION]: 30,
   [AiFeature.MEAL_PHOTO]: 20,
   [AiFeature.MEAL_TEXT]: 60,
+  // One per message the member sends to the AI coach chat.
+  [AiFeature.COACH_CHAT]: 100,
 };

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { clientApi } from '@/lib/client-api';
+import { enumLabel } from '@/lib/utils';
 
 export interface BillingPlanCaps {
   id: string;
@@ -62,7 +63,7 @@ function PlanRow({ plan }: { plan: BillingPlanCaps }) {
     <tr className="border-t border-border">
       <td className="py-3 pr-4">
         <p className="text-sm font-medium text-foreground">{plan.name}</p>
-        <p className="text-xs text-muted-foreground">{plan.tier}</p>
+        <p className="text-xs text-muted-foreground">{enumLabel(plan.tier)}</p>
       </td>
       <td className="py-3 pr-4">
         <label className="flex items-center gap-1 text-sm text-muted-foreground">

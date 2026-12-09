@@ -7,7 +7,7 @@ import { Notice, PrimaryButton, TextButton } from '../onboarding/controls';
 import { formatApiError } from '../../lib/format-error';
 import type { CollectionBadge } from '../../types';
 import { BadgeMedal } from './BadgeMedal';
-import { CATEGORY_LABEL, RARITY_LABEL, TIER_LABEL } from './badge-labels';
+import { CATEGORY_LABEL, RARITY_LABEL, TIER_LABEL, badgeRuleHint, progressLabel } from './badge-labels';
 import { Sheet } from '../ui';
 
 function formatDate(iso: string): string {
@@ -32,9 +32,9 @@ export function BadgeDetailSheet({ badge, onClose }: { badge: CollectionBadge | 
         <>
           <View style={{ alignItems: 'center', gap: 8 }}>
             <BadgeMedal category={badge.category} tier={badge.tier} color={badge.color} icon={badge.icon} size={96} locked={!earned} rarity={earned?.expired ? null : badge.rarity} />
-            <Text variant="caption" style={{ color: C.textMuted, letterSpacing: 0.8 }}>
-              {CATEGORY_LABEL[badge.category].toUpperCase()}
-              {badge.tier ? ` · ${TIER_LABEL[badge.tier].toUpperCase()}` : ''}
+            <Text variant="caption" style={{ color: C.textMuted }}>
+              {CATEGORY_LABEL[badge.category]}
+              {badge.tier ? ` · ${TIER_LABEL[badge.tier]}` : ''}
             </Text>
             <Text variant="h2" style={{ color: C.text, textAlign: 'center' }}>
               {badge.name}
@@ -42,6 +42,11 @@ export function BadgeDetailSheet({ badge, onClose }: { badge: CollectionBadge | 
             {badge.description ? (
               <Text variant="body" style={{ color: C.textSecondary, textAlign: 'center' }}>
                 {badge.description}
+              </Text>
+            ) : null}
+            {badgeRuleHint(badge) ? (
+              <Text variant="caption" style={{ color: C.textMuted, textAlign: 'center' }}>
+                {badgeRuleHint(badge)}
               </Text>
             ) : null}
           </View>
@@ -53,7 +58,7 @@ export function BadgeDetailSheet({ badge, onClose }: { badge: CollectionBadge | 
                   Your progress
                 </Text>
                 <Text variant="label" style={{ color: C.text, fontFamily: 'Inter_600SemiBold' }}>
-                  {badge.progress.current} / {badge.progress.target} {badge.progress.unit}
+                  {progressLabel(badge.progress)}
                 </Text>
               </View>
               <View style={{ height: 8, borderRadius: 4, backgroundColor: C.border, overflow: 'hidden' }}>

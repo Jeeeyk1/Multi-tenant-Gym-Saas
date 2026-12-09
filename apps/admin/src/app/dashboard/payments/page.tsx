@@ -22,7 +22,7 @@ export default async function PaymentsPage() {
     <div className="p-8">
       <div className="mb-8">
         <p className="text-[13px] text-muted-foreground">FitOps</p>
-        <h1 className="text-2xl font-bold text-foreground mb-1">Pending Payments</h1>
+        <h1 className="text-2xl font-bold text-foreground mb-1">Pending payments</h1>
         <p className="text-sm text-muted-foreground">
           {payments.length} awaiting verification
         </p>

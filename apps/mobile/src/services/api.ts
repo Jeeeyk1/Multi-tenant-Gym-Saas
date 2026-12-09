@@ -1,6 +1,8 @@
 import * as SecureStore from 'expo-secure-store';
+import { ClientErrorCode } from '../constants/enums';
+import { API_URL } from '../constants/env';
 
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:9001';
+const BASE_URL = API_URL;
 
 /** Extra fields attached to a thrown Error from a failed API call. */
 export interface ApiErrorFields {
@@ -9,6 +11,62 @@ export interface ApiErrorFields {
   /** Correlation id from the API response body — surface it in error UI so a user
    * can quote it, and it can be grepped server-side (see docs/03-engineering/logging-and-observability.md). */
   requestId?: string;
+}
+
+/** Long enough for a slow mobile connection; past it the call fails like being offline, so screens show retry. */
+const DEFAULT_TIMEOUT_MS = 20_000;
+/** For calls that legitimately take longer: AI generation and photo uploads. */
+export const SLOW_REQUEST_TIMEOUT_MS = 60_000;
+
+export interface RequestOptions {
+  /** Send the access token, and refresh it once on a 401. Default true. */
+  authenticated?: boolean;
+  timeoutMs?: number;
+}
+
+interface InternalRequestOptions extends RequestOptions {
+  /** The one retry after a refresh; a 401 now is thrown as is instead of refreshing again. */
+  isRetry?: boolean;
+}
+
+function timeoutError(): Error & ApiErrorFields {
+  const err = new Error('The request timed out. Check your connection and try again.') as Error & ApiErrorFields;
+  err.code = ClientErrorCode.REQUEST_TIMEOUT;
+  return err;
+}
+
+/**
+ * Runs `call` (the fetch and reading its body) with a deadline. A timeout throws REQUEST_TIMEOUT without a status
+ * code, so callers treat it like a dropped connection: "couldn't reach the server", retryable (see isRetryableError).
+ * Racing the deadline makes it hold even if a body read doesn't honour the abort.
+ */
+async function withTimeout<T>(timeoutMs: number, call: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(timeoutError());
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([call(controller.signal), deadline]);
+  } catch (err) {
+    if (controller.signal.aborted) throw timeoutError();
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The API's error body as a thrown Error, with its code, status and request id. */
+async function apiError(response: Response, fallback: string): Promise<Error & ApiErrorFields> {
+  const body = await response.json().catch(() => ({}));
+  const err = new Error(body.message ?? fallback) as Error & ApiErrorFields;
+  err.code = body.code;
+  err.statusCode = response.status;
+  err.requestId = body.requestId;
+  return err;
 }
 
 const KEYS = {
@@ -48,8 +106,12 @@ export function setSubscriptionInactiveHandler(handler: () => void) {
   subscriptionInactiveHandler = handler;
 }
 
+const UNAUTHORIZED = 401;
+const FORBIDDEN = 403;
+
 // Inline refresh to avoid circular dependency with auth.service.ts.
-// Returns true if new tokens were stored, false otherwise.
+// Returns true if new tokens were stored, false if the server rejected the refresh token (time to sign out).
+// Throws when the server couldn't be reached or failed, so a slow connection never signs the member out.
 let isRefreshing = false;
 let refreshPromise: Promise<boolean> | null = null;
 
@@ -61,19 +123,20 @@ async function silentRefresh(): Promise<boolean> {
   refreshPromise = (async () => {
     const refreshToken = await getRefreshToken();
     if (!refreshToken) return false;
-    try {
+    const tokens = await withTimeout(DEFAULT_TIMEOUT_MS, async (signal) => {
       const res = await fetch(`${BASE_URL}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken }),
+        signal,
       });
-      if (!res.ok) return false;
-      const data = await res.json() as { accessToken: string; refreshToken: string };
-      await storeTokens(data.accessToken, data.refreshToken);
-      return true;
-    } catch {
-      return false;
-    }
+      if (res.status === UNAUTHORIZED || res.status === FORBIDDEN) return null;
+      if (!res.ok) throw await apiError(res, 'Request failed');
+      return await res.json() as { accessToken: string; refreshToken: string };
+    });
+    if (!tokens) return false;
+    await storeTokens(tokens.accessToken, tokens.refreshToken);
+    return true;
   })();
 
   try {
@@ -84,15 +147,11 @@ async function silentRefresh(): Promise<boolean> {
   }
 }
 
-async function request<T>(
-  endpoint: string,
-  options: RequestInit = {},
-  authenticated = true,
-  isRetry = false,
-): Promise<T> {
+async function request<T>(endpoint: string, init: RequestInit = {}, options: InternalRequestOptions = {}): Promise<T> {
+  const { authenticated = true, isRetry = false, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    ...(options.headers as Record<string, string>),
+    ...(init.headers as Record<string, string>),
   };
 
   if (authenticated) {
@@ -100,75 +159,71 @@ async function request<T>(
     if (token) headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${BASE_URL}${endpoint}`, { ...options, headers });
+  // The body is read inside the deadline too; a 401 is handled after it, so the refresh gets its own.
+  const result = await withTimeout(timeoutMs, async (signal): Promise<{ unauthorized: true } | { data: T }> => {
+    const response = await fetch(`${BASE_URL}${endpoint}`, { ...init, headers, signal });
 
-  if (response.status === 401 && authenticated && !isRetry) {
-    const refreshed = await silentRefresh();
-    if (refreshed) {
-      return request<T>(endpoint, options, authenticated, true);
+    if (response.status === UNAUTHORIZED && authenticated && !isRetry) return { unauthorized: true };
+
+    if (response.status === 402) {
+      subscriptionInactiveHandler?.();
     }
-    // Refresh failed — signal AuthContext to sign the user out.
-    await clearTokens();
-    unauthorizedHandler?.();
-    const err = new Error('Session expired. Please log in again.') as Error & { statusCode?: number };
-    err.statusCode = 401;
-    throw err;
+
+    if (!response.ok) throw await apiError(response, 'Request failed');
+
+    if (response.status === 204) return { data: undefined as T };
+
+    return { data: (await response.json()) as T };
+  });
+
+  if ('data' in result) return result.data;
+
+  // A refresh that couldn't reach the server throws here, keeping the tokens: the caller sees "couldn't reach".
+  const refreshed = await silentRefresh();
+  if (refreshed) {
+    return request<T>(endpoint, init, { ...options, isRetry: true });
   }
+  // The refresh token was rejected — signal AuthContext to sign the user out.
+  await clearTokens();
+  unauthorizedHandler?.();
+  const err = new Error('Session expired. Please log in again.') as Error & { statusCode?: number };
+  err.statusCode = UNAUTHORIZED;
+  throw err;
+}
 
-  if (response.status === 402) {
-    subscriptionInactiveHandler?.();
-  }
-
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    const err = new Error(body.message ?? 'Request failed') as Error & ApiErrorFields;
-    err.code = body.code;
-    err.statusCode = response.status;
-    err.requestId = body.requestId;
-    throw err;
-  }
-
-  if (response.status === 204) return undefined as T;
-
-  return response.json() as Promise<T>;
+function jsonBody(body: unknown): string | undefined {
+  return body != null ? JSON.stringify(body) : undefined;
 }
 
 export const api = {
-  get: <T>(endpoint: string, authenticated = true) =>
-    request<T>(endpoint, { method: 'GET' }, authenticated),
+  get: <T>(endpoint: string, options?: RequestOptions) =>
+    request<T>(endpoint, { method: 'GET' }, options),
 
-  post: <T>(endpoint: string, body?: unknown, authenticated = true) =>
-    request<T>(endpoint, { method: 'POST', body: body != null ? JSON.stringify(body) : undefined }, authenticated),
+  post: <T>(endpoint: string, body?: unknown, options?: RequestOptions) =>
+    request<T>(endpoint, { method: 'POST', body: jsonBody(body) }, options),
 
-  put: <T>(endpoint: string, body?: unknown) =>
-    request<T>(endpoint, { method: 'PUT', body: body != null ? JSON.stringify(body) : undefined }),
+  put: <T>(endpoint: string, body?: unknown, options?: RequestOptions) =>
+    request<T>(endpoint, { method: 'PUT', body: jsonBody(body) }, options),
 
-  patch: <T>(endpoint: string, body?: unknown) =>
-    request<T>(endpoint, { method: 'PATCH', body: body != null ? JSON.stringify(body) : undefined }),
+  patch: <T>(endpoint: string, body?: unknown, options?: RequestOptions) =>
+    request<T>(endpoint, { method: 'PATCH', body: jsonBody(body) }, options),
 
-  delete: <T>(endpoint: string) =>
-    request<T>(endpoint, { method: 'DELETE' }),
+  delete: <T>(endpoint: string, options?: RequestOptions) =>
+    request<T>(endpoint, { method: 'DELETE' }, options),
 
-  async upload<T>(endpoint: string, formData: FormData): Promise<T> {
+  async upload<T>(
+    endpoint: string,
+    formData: FormData,
+    { timeoutMs = SLOW_REQUEST_TIMEOUT_MS }: RequestOptions = {},
+  ): Promise<T> {
     const token = await getAccessToken();
     const headers: Record<string, string> = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
-    const response = await fetch(`${BASE_URL}${endpoint}`, {
-      method: 'POST',
-      headers,
-      body: formData,
+    return withTimeout(timeoutMs, async (signal) => {
+      const response = await fetch(`${BASE_URL}${endpoint}`, { method: 'POST', headers, body: formData, signal });
+      if (!response.ok) throw await apiError(response, 'Upload failed');
+      return (await response.json()) as T;
     });
-
-    if (!response.ok) {
-      const body = await response.json().catch(() => ({}));
-      const err = new Error(body.message ?? 'Upload failed') as Error & ApiErrorFields;
-      err.code = body.code;
-      err.statusCode = response.status;
-      err.requestId = body.requestId;
-      throw err;
-    }
-
-    return response.json() as Promise<T>;
   },
 };

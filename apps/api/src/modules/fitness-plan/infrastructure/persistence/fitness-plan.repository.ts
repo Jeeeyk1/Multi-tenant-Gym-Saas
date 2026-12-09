@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
-import { localDayBounds } from '../../../../common/prisma/local-day-bounds';
+import { localDayBounds, localMonthBoundsSql } from '../../../../common/prisma/local-day-bounds';
 
 export interface FitnessPlanMember {
   memberId: string;
@@ -180,4 +180,72 @@ export class FitnessPlanRepository {
       fatG: Math.round(Number(result._sum.fatG ?? 0)),
     };
   }
+
+  /**
+   * Calories and protein eaten per local day (YYYY-MM-DD in `timeZone`) of `month`; days without meals are absent.
+   * `estimatedEntries` counts meals with a calorie estimate (a meal logged without one adds nothing to kcal).
+   */
+  sumFoodLogsByDay(memberId: string, month: string, timeZone: string): Promise<FoodDayRow[]> {
+    const { start, end } = localMonthBoundsSql(month, timeZone);
+    return this.sumFoodLogsBetween(memberId, start, end, timeZone);
+  }
+
+  /** As sumFoodLogsByDay, from the start of `month` up to now. */
+  sumFoodLogsByDaySince(memberId: string, month: string, timeZone: string): Promise<FoodDayRow[]> {
+    return this.sumFoodLogsBetween(memberId, localMonthBoundsSql(month, timeZone).start, Prisma.sql`NOW()`, timeZone);
+  }
+
+  /**
+   * The plans that can apply to `month`, oldest first: the one active when the month starts, plus any saved during
+   * it. The targets on a day are the latest of these saved by then.
+   */
+  listPlanTargetsForMonth(memberId: string, month: string, timeZone: string): Promise<PlanTargetRow[]> {
+    const { start, end } = localMonthBoundsSql(month, timeZone);
+    return this.listPlanTargetsBetween(memberId, start, end);
+  }
+
+  /** As listPlanTargetsForMonth, from the start of `month` up to now. */
+  listPlanTargetsSince(memberId: string, month: string, timeZone: string): Promise<PlanTargetRow[]> {
+    return this.listPlanTargetsBetween(memberId, localMonthBoundsSql(month, timeZone).start, Prisma.sql`NOW()`);
+  }
+
+  private sumFoodLogsBetween(memberId: string, start: Prisma.Sql, end: Prisma.Sql, timeZone: string): Promise<FoodDayRow[]> {
+    return this.prisma.$queryRaw`
+      SELECT to_char(logged_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS "date",
+             COUNT(*)::int                                            AS "entries",
+             COUNT(calories)::int                                     AS "estimatedEntries",
+             COALESCE(SUM(calories), 0)::int                          AS "kcal",
+             ROUND(COALESCE(SUM(protein_g), 0))::int                  AS "proteinG"
+      FROM member_food_logs
+      WHERE member_id = ${memberId}::uuid AND logged_at >= ${start} AND logged_at < ${end}
+      GROUP BY 1
+      ORDER BY 1`;
+  }
+
+  private listPlanTargetsBetween(memberId: string, start: Prisma.Sql, end: Prisma.Sql): Promise<PlanTargetRow[]> {
+    return this.prisma.$queryRaw`
+      SELECT created_at AS "createdAt", target_kcal AS "targetKcal", protein_g AS "proteinG"
+      FROM member_fitness_plans
+      WHERE member_id = ${memberId}::uuid
+        AND created_at < ${end}
+        AND created_at >= COALESCE(
+          (SELECT MAX(created_at) FROM member_fitness_plans WHERE member_id = ${memberId}::uuid AND created_at < ${start}),
+          '-infinity'::timestamptz
+        )
+      ORDER BY created_at`;
+  }
+}
+
+export interface FoodDayRow {
+  date: string;
+  entries: number;
+  estimatedEntries: number;
+  kcal: number;
+  proteinG: number;
+}
+
+export interface PlanTargetRow {
+  createdAt: Date;
+  targetKcal: number;
+  proteinG: number;
 }

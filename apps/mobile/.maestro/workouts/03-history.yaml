@@ -1,0 +1,33 @@
+# Open workout history and the session 02 saved, then remove the QA routine.
+appId: com.gymSaas.mobile
+name: 03-history
+tags: [workouts]
+---
+- runFlow: ../subflows/sign-in.yaml
+- runFlow: ../subflows/open-train.yaml
+# Centre it: near the bottom it can sit behind the floating tab bar, and the tap lands on a tab.
+- scrollUntilVisible:
+    element: "View all"
+    direction: DOWN
+    centerElement: true
+- tapOn: "View all"
+- extendedWaitUntil:
+    visible: "Workout history"
+    timeout: 15000
+- assertNotVisible: "No sessions yet"
+- assertVisible: "Sessions"
+# Session rows read "<type>, <time>, N minute(s)".
+- tapOn:
+    text: ".*, [0-9]+ minutes?"
+    index: 0
+- extendedWaitUntil:
+    visible: ".*Bench Press.*"
+    timeout: 15000
+- assertNotVisible: "Workout not found"
+- takeScreenshot: workouts-03-session-detail
+# Maestro's back is Android-only; relaunching (state kept) returns to the tabs.
+- launchApp:
+    arguments:
+      RCT_jsLocation: localhost:9005
+- runFlow: ../subflows/delete-qa-routines.yaml
+- assertNotVisible: "QA Push day.*"

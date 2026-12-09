@@ -1,14 +1,23 @@
 import { InviteStaffUseCase } from './invite-staff.use-case';
-import { ConflictError, ForbiddenError } from '../../../../common/errors';
+import { ConflictError, ForbiddenError, NotFoundError } from '../../../../common/errors';
 import type { StaffRepository } from '../../infrastructure/persistence/staff.repository';
+import type { EmailService } from '../../../../common/email/email.service';
 import type { OrgAuthUser, GymAuthUser } from '../../../../common/types/auth.types';
 import { StaffRole } from '../../../../common/enums';
 
 const mockRepo = {
   findUserByEmail: jest.fn(),
+  findGymForInvite: jest.fn(),
   findStaffByUserId: jest.fn(),
   inviteStaff: jest.fn(),
 } as unknown as StaffRepository;
+
+const mockEmail = {
+  sendStaffInvite: jest.fn(),
+  sendStaffAdded: jest.fn(),
+} as unknown as EmailService;
+
+const gym = { name: 'Iron Gym', code: 'IRON' };
 
 const orgCaller: OrgAuthUser = {
   sub: 'user-org',
@@ -40,7 +49,10 @@ describe('InviteStaffUseCase', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new InviteStaffUseCase(mockRepo);
+    (mockRepo.findGymForInvite as jest.Mock).mockResolvedValue(gym);
+    (mockEmail.sendStaffInvite as jest.Mock).mockResolvedValue(true);
+    (mockEmail.sendStaffAdded as jest.Mock).mockResolvedValue(true);
+    useCase = new InviteStaffUseCase(mockRepo, mockEmail);
   });
 
   it('invites a brand-new user (no existing account)', async () => {
@@ -53,10 +65,70 @@ describe('InviteStaffUseCase', () => {
 
     const result = await useCase.execute('gym-1', validInput, orgCaller);
 
-    expect(result.inviteToken).toBe('tok-abc');
+    expect(result).toEqual({ staffId: 'staff-1', userId: 'user-new', activationRequired: true, emailSent: true });
+    expect(result).not.toHaveProperty('inviteToken');
     expect(mockRepo.inviteStaff).toHaveBeenCalledWith(
-      expect.objectContaining({ gymId: 'gym-1', email: validInput.email, existingUserId: undefined }),
+      expect.objectContaining({ gymId: 'gym-1', email: validInput.email, existingUserId: undefined, issueInviteToken: true }),
     );
+    expect(mockEmail.sendStaffInvite).toHaveBeenCalledWith({
+      to: validInput.email,
+      fullName: validInput.fullName,
+      gymName: 'Iron Gym',
+      gymCode: 'IRON',
+      token: 'tok-abc',
+    });
+    expect(mockEmail.sendStaffAdded).not.toHaveBeenCalled();
+  });
+
+  it('only tells an existing user who already has a password that they were added (no activation link)', async () => {
+    (mockRepo.findUserByEmail as jest.Mock).mockResolvedValue({
+      id: 'user-existing', email: validInput.email, fullName: 'Existing Name', isActive: true, hasPassword: true,
+    });
+    (mockRepo.findStaffByUserId as jest.Mock).mockResolvedValue(null);
+    (mockRepo.inviteStaff as jest.Mock).mockResolvedValue({ staffId: 'staff-4', userId: 'user-existing', inviteToken: null });
+
+    const result = await useCase.execute('gym-1', validInput, orgCaller);
+
+    expect(mockRepo.inviteStaff).toHaveBeenCalledWith(expect.objectContaining({ issueInviteToken: false }));
+    expect(mockEmail.sendStaffInvite).not.toHaveBeenCalled();
+    expect(mockEmail.sendStaffAdded).toHaveBeenCalledWith({
+      to: validInput.email,
+      fullName: 'Existing Name',
+      gymName: 'Iron Gym',
+      gymCode: 'IRON',
+    });
+    expect(result).toEqual({ staffId: 'staff-4', userId: 'user-existing', activationRequired: false, emailSent: true });
+  });
+
+  it('sends an activation link to an existing user who never set a password', async () => {
+    (mockRepo.findUserByEmail as jest.Mock).mockResolvedValue({
+      id: 'user-pending', email: validInput.email, fullName: 'Pending', isActive: true, hasPassword: false,
+    });
+    (mockRepo.findStaffByUserId as jest.Mock).mockResolvedValue(null);
+    (mockRepo.inviteStaff as jest.Mock).mockResolvedValue({ staffId: 'staff-5', userId: 'user-pending', inviteToken: 'tok-p' });
+
+    const result = await useCase.execute('gym-1', validInput, orgCaller);
+
+    expect(mockRepo.inviteStaff).toHaveBeenCalledWith(expect.objectContaining({ issueInviteToken: true }));
+    expect(mockEmail.sendStaffInvite).toHaveBeenCalledWith(expect.objectContaining({ token: 'tok-p' }));
+    expect(result.activationRequired).toBe(true);
+  });
+
+  it('reports a failed email without failing the invite', async () => {
+    (mockRepo.findUserByEmail as jest.Mock).mockResolvedValue(null);
+    (mockRepo.inviteStaff as jest.Mock).mockResolvedValue({ staffId: 'staff-6', userId: 'u6', inviteToken: 't6' });
+    (mockEmail.sendStaffInvite as jest.Mock).mockResolvedValue(false);
+
+    const result = await useCase.execute('gym-1', validInput, orgCaller);
+
+    expect(result.emailSent).toBe(false);
+  });
+
+  it('throws NotFoundError when the gym does not exist', async () => {
+    (mockRepo.findGymForInvite as jest.Mock).mockResolvedValue(null);
+
+    await expect(useCase.execute('gym-1', validInput, orgCaller)).rejects.toThrow(NotFoundError);
+    expect(mockRepo.inviteStaff).not.toHaveBeenCalled();
   });
 
   it('links an existing user account instead of creating a new one', async () => {

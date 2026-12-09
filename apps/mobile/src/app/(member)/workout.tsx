@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, ScrollView, Pressable, StyleSheet, Modal, ActivityIndicator } from 'react-native';
+import { View, ScrollView, Pressable, StyleSheet, Modal, ActivityIndicator, Alert } from 'react-native';
 import { Text } from '../../components/Text';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -84,7 +84,13 @@ export default function WorkoutScreen() {
   }, [stage, activeSession]);
 
   async function handleStart(workoutType: WorkoutType) {
-    await startSession(workoutType);
+    if (!(await startSession(workoutType))) {
+      Alert.alert('Workout in progress', 'Finish your current workout before starting a timed one.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Open it', onPress: () => router.replace('/(member)/active-workout') },
+      ]);
+      return;
+    }
     setStage('active');
   }
 
@@ -129,7 +135,7 @@ export default function WorkoutScreen() {
           <Pressable onPress={() => router.back()} hitSlop={12} style={styles.backBtn}>
             <Ionicons name="chevron-back" size={24} color={C.text} />
           </Pressable>
-          <Text style={styles.headerTitle}>Start Workout</Text>
+          <Text style={styles.headerTitle}>Start workout</Text>
           <View style={styles.headerSpacer} />
         </View>
 
@@ -187,7 +193,7 @@ export default function WorkoutScreen() {
         <View style={styles.activeWrapper}>
           <View style={[styles.header, { paddingTop: insets.top + SPACING.sm }]}>
             <View style={styles.headerSpacer} />
-            <Text style={styles.headerTitle}>In Progress</Text>
+            <Text style={styles.headerTitle}>In progress</Text>
             <View style={styles.headerSpacer} />
           </View>
 
@@ -223,7 +229,7 @@ export default function WorkoutScreen() {
             onPress={handleStop}
           >
             <Ionicons name="stop-circle" size={22} color={onAccent(C.error)} />
-            <Text style={styles.stopBtnText}>End Workout</Text>
+            <Text style={styles.stopBtnText}>End workout</Text>
           </Pressable>
         </View>
       </View>
@@ -256,7 +262,7 @@ export default function WorkoutScreen() {
             >
               <Ionicons name="checkmark" size={40} color={theme.onPrimary} />
             </LinearGradient>
-            <Text style={styles.doneTitle}>Workout Complete!</Text>
+            <Text style={styles.doneTitle}>Workout complete!</Text>
             <Text style={styles.doneSub}>{statusText}</Text>
             {(isReadingHealth || isSaving) && (
               <ActivityIndicator color={theme.primary} size="small" style={{ marginTop: 6 }} />
@@ -317,7 +323,7 @@ export default function WorkoutScreen() {
             {(isReadingHealth || summary.avgHeartRate != null) && (
               <View style={[styles.summaryRow, styles.summaryRowBorder, styles.summaryRowLast]}>
                 <View style={styles.summaryLabelRow}>
-                  <Text style={styles.summaryLabel}>Avg Heart Rate</Text>
+                  <Text style={styles.summaryLabel}>Avg heart rate</Text>
                   <Text style={styles.hkBadge}>  Health</Text>
                 </View>
                 {isReadingHealth && summary.avgHeartRate == null ? (
@@ -341,21 +347,21 @@ export default function WorkoutScreen() {
             ]}
             onPress={() => { setSummary(null); setStage('select'); }}
           >
-            <Text style={styles.primaryBtnText}>Start Another</Text>
+            <Text style={styles.primaryBtnText}>Start another</Text>
           </Pressable>
 
           <Pressable
             style={({ pressed }) => [styles.ghostBtn, { opacity: pressed ? 0.7 : 1 }]}
             onPress={() => router.push('/(member)/workout-history')}
           >
-            <Text style={styles.ghostBtnText}>View History</Text>
+            <Text style={styles.ghostBtnText}>View history</Text>
           </Pressable>
 
           <Pressable
             style={({ pressed }) => [styles.ghostBtn, { opacity: pressed ? 0.7 : 1 }]}
             onPress={() => router.back()}
           >
-            <Text style={[styles.ghostBtnText, { color: C.textMuted }]}>Back to Dashboard</Text>
+            <Text style={[styles.ghostBtnText, { color: C.textMuted }]}>Back to dashboard</Text>
           </Pressable>
         </ScrollView>
       </View>

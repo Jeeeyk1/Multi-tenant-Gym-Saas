@@ -4,10 +4,8 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
-import type { AuthenticatedUser } from '../types/auth.types';
+import { AccessTokenService } from '../auth/access-token.service';
 
 /**
  * Validates the Bearer JWT on every protected route.
@@ -15,8 +13,8 @@ import type { AuthenticatedUser } from '../types/auth.types';
  * On success: attaches the decoded payload to request.user as AuthenticatedUser.
  * On failure: throws UnauthorizedException (401).
  *
- * Handles both org-level and gym-level tokens — the token type is determined
- * by the 'type' field in the payload ('org' | 'gym').
+ * Accepts user tokens only (gym and org, aud "app"). System admin tokens are signed with a
+ * different secret and audience and are refused here; admin routes use SystemAdminGuard.
  *
  * @example
  * @Get()
@@ -25,10 +23,7 @@ import type { AuthenticatedUser } from '../types/auth.types';
  */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
-  constructor(
-    private readonly jwtService: JwtService,
-    private readonly configService: ConfigService,
-  ) {}
+  constructor(private readonly tokens: AccessTokenService) {}
 
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest<Request>();
@@ -39,11 +34,7 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     try {
-      const secret = this.configService.getOrThrow<string>('jwt.accessSecret');
-      const payload = this.jwtService.verify<AuthenticatedUser>(token, {
-        secret,
-      });
-      request.user = payload;
+      request.user = this.tokens.verifyUser(token);
       return true;
     } catch {
       throw new UnauthorizedException('Invalid or expired token');

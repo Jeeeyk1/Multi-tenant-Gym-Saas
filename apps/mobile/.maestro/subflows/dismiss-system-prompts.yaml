@@ -1,0 +1,22 @@
+# Starting a workout on a fresh install asks for Health access (then confirms with an OK sheet)
+# and notifications. Decline: the simulator can't test HealthKit or lock-screen alerts.
+appId: com.gymSaas.mobile
+---
+# The prompts can appear a moment after the workout screen; let it settle before checking.
+- extendedWaitUntil:
+    visible: "Don.t Allow|Finish workout|Add your first exercise"
+    timeout: 15000
+- waitForAnimationToEnd
+- repeat:
+    times: 4
+    commands:
+      - runFlow:
+          when:
+            visible: "Don.t Allow"
+          commands:
+            - tapOn: "Don.t Allow"
+      - runFlow:
+          when:
+            visible: "You can turn on health data categories later.*"
+          commands:
+            - tapOn: "OK"

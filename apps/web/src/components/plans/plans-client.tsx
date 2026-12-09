@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { togglePlanActive } from '@/lib/actions/plans';
+import { useToast } from '@/components/ui/toast-provider';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { PlanModal } from './plan-modal';
 import type { MembershipPlan } from '@/types/api';
 
@@ -11,7 +13,7 @@ const TYPE_LABELS: Record<string, string> = {
   ANNUAL: 'Annual',
   STUDENT: 'Student',
   WALK_IN: 'Walk-in',
-  DAY_PASS: 'Day Pass',
+  DAY_PASS: 'Day pass',
   CUSTOM: 'Custom',
 };
 
@@ -21,14 +23,29 @@ interface Props {
 }
 
 export function PlansClient({ gymId, plans }: Props) {
+  const toast = useToast();
+  const confirm = useConfirm();
   const [createOpen, setCreateOpen] = useState(false);
   const [editPlan, setEditPlan] = useState<MembershipPlan | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
   async function handleToggle(plan: MembershipPlan) {
+    if (plan.isActive) {
+      const ok = await confirm({
+        title: `Deactivate ${plan.name}?`,
+        message: "It won't be offered for new members or renewals.",
+        confirmLabel: 'Deactivate',
+        variant: 'destructive',
+      });
+      if (!ok) return;
+    }
     setTogglingId(plan.id);
     try {
-      await togglePlanActive(gymId, plan.id, !plan.isActive);
+      const result = await togglePlanActive(gymId, plan.id, !plan.isActive);
+      if (result.error) toast.error(result.error);
+      else toast.success(`${plan.name} ${plan.isActive ? 'deactivated' : 'activated'}.`);
+    } catch {
+      toast.error('Could not update plan. Check your connection and try again.');
     } finally {
       setTogglingId(null);
     }
@@ -49,7 +66,7 @@ export function PlansClient({ gymId, plans }: Props) {
           className="inline-flex items-center gap-2 bg-primary text-primary-foreground text-sm py-2 font-semibold px-4 rounded-md hover:bg-primary-hover transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         >
           <span className="text-base leading-none">+</span>
-          New Plan
+          New plan
         </button>
       </div>
 
@@ -63,7 +80,7 @@ export function PlansClient({ gymId, plans }: Props) {
           {/* Active plans */}
           {active.length > 0 && (
             <section>
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Active</p>
+              <p className="text-xs font-semibold text-muted-foreground mb-3">Active</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {active.map((p) => (
                   <PlanCard
@@ -81,7 +98,7 @@ export function PlansClient({ gymId, plans }: Props) {
           {/* Inactive plans */}
           {inactive.length > 0 && (
             <section>
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Inactive</p>
+              <p className="text-xs font-semibold text-muted-foreground mb-3">Inactive</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {inactive.map((p) => (
                   <PlanCard

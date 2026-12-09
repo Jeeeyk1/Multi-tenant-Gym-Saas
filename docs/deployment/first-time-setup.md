@@ -1,4 +1,10 @@
-# First-Time Server Setup — Hetzner CPX31
+# First-Time Server Setup — Hetzner CPX31 (manual, without Docker)
+
+> **Superseded for test and production.** Environments are now deployed with Docker:
+> `docker-compose.prod.yml`, images from `.github/workflows/deploy.yml`, and the runbook in
+> `docs/deployment/test-environment.md` (Cloudflare Tunnel, no open ports, env files in `/etc/gym-saas/`).
+> This guide is kept as the **alternative** for a manual install on a box without Docker. Its environment table is
+> not the full list; `deploy/api.env.example` and `.env.example` are.
 
 This guide covers a **from-zero, single-box deployment** of the full stack: Postgres, Redis,
 the NestJS API (PM2 cluster), and the Next.js web dashboard on one CPX31 (4 vCPU / 8 GB).
@@ -141,14 +147,16 @@ nano .env       # or your preferred editor
 | `NODE_ENV` | `production` |
 | `PORT` | `9001` (API port; Nginx proxies to this) |
 | `API_PREFIX` | `api/v1` |
+| `TRUST_CF_CONNECTING_IP` | `true` behind Cloudflare Tunnel, so rate limits see the visitor's IP rather than the tunnel's. Leave `false` on any host that also accepts traffic directly |
 | `DATABASE_URL` | `postgresql://gymsaas:PASSWORD@localhost:5432/gymsaas?connection_limit=10&pool_timeout=15&connect_timeout=10` |
 | `REDIS_URL` | `redis://:REDIS_PASSWORD@localhost:6379` |
-| `JWT_SECRET` | Generate: `openssl rand -base64 48` |
+| `JWT_SECRET` | Gym and organization tokens. Generate: `openssl rand -base64 48` (at least 32 characters) |
 | `JWT_ACCESS_EXPIRES_IN` | `15m` |
-| `JWT_REFRESH_SECRET` | Generate: `openssl rand -base64 48` |
 | `JWT_REFRESH_EXPIRES_IN` | `7d` |
-| `SUPERADMIN_TOKEN` | Generate: `openssl rand -base64 32` |
-| `INVITE_EXPIRY_HOURS` | `72` |
+| `JWT_ADMIN_SECRET` | Admin console tokens. Generate: `openssl rand -base64 48`; must differ from `JWT_SECRET` |
+| `JWT_ADMIN_EXPIRES_IN` | `1h` (default) |
+| `MFA_ENCRYPTION_KEY` | Encrypts admin authenticator secrets. Generate: `openssl rand -base64 32` (exactly 32 bytes). Back it up with the database backups: if it is lost, every admin has to set up their authenticator again |
+| `MFA_ISSUER` | Optional. The name the authenticator app shows (default `VerSolutions`) |
 | `WEB_URL` | `https://your-domain.com` |
 | `LANDING_URL` | `https://your-landing-domain.com` |
 | `EMAIL_FROM` | `noreply@your-domain.com` |
@@ -165,9 +173,12 @@ nano .env       # or your preferred editor
 **Generate all secrets in one pass:**
 ```bash
 echo "JWT_SECRET=$(openssl rand -base64 48)"
-echo "JWT_REFRESH_SECRET=$(openssl rand -base64 48)"
-echo "SUPERADMIN_TOKEN=$(openssl rand -base64 32)"
+echo "JWT_ADMIN_SECRET=$(openssl rand -base64 48)"
+echo "MFA_ENCRYPTION_KEY=$(openssl rand -base64 32)"
 ```
+
+Changing `JWT_SECRET`, `JWT_ADMIN_SECRET` or `JWT_ISSUER` signs everyone out: tokens signed with the old values no
+longer verify, and people sign in again.
 
 ### Web app environment (.env in apps/web or as build-time vars)
 
@@ -196,6 +207,9 @@ pnpm db:seed
 # Seed the first superadmin (prompts for email/password)
 pnpm seed:admin
 ```
+
+The admin's first sign-in at the admin console asks them to set up an authenticator app (scan a QR code, enter
+a code) and shows 10 backup codes once. Every later sign-in asks for a code after the password.
 
 Verify the DB is clean:
 ```bash
@@ -389,6 +403,18 @@ pnpm --filter @gym-saas/web build
 pm2 reload gym-api
 pm2 restart gym-web
 ```
+
+### Admin lost their authenticator and backup codes
+
+After confirming the request really comes from that admin (call them, don't trust the email alone):
+
+```bash
+cd /home/deploy/gym-saas
+pnpm db:reset-admin-mfa admin@example.com
+```
+
+Their password still works; their next sign-in asks them to set up an authenticator again. The old backup codes
+stop working.
 
 ### View logs
 

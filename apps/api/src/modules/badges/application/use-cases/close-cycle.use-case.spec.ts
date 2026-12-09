@@ -16,7 +16,7 @@ describe('CloseCycleUseCase', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
-    repo.getLeaderboardExercises.mockResolvedValue([{ exercise: { id: 'squat', name: 'Back Squat' } }] as never);
+    repo.getLeaderboardExercises.mockResolvedValue([{ exercise: { id: 'squat', name: 'Back squat' } }] as never);
     repo.findBadgeCatalogByKey.mockImplementation(((key: string) => Promise.resolve({ id: `cat-${key}` })) as never);
   });
 

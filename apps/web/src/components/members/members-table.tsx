@@ -1,15 +1,17 @@
+'use client';
+
 import Link from 'next/link';
-import { MemberStatus } from '@gym-saas/contracts';
-import { StatusPill, type StatusTone } from '@gym-saas/ui';
+import { useRouter } from 'next/navigation';
+import { personOutline } from 'ionicons/icons';
+import { RowActionsMenu, StatusPill } from '@gym-saas/ui';
+import { cn, enumLabel } from '@/lib/utils';
+import { MEMBER_STATUS_TONE } from '@/lib/member-status';
 import type { MemberListItem } from '@/types/api';
 
-const STATUS: Record<string, { label: string; tone: StatusTone }> = {
-  [MemberStatus.ACTIVE]: { label: 'Active', tone: 'success' },
-  [MemberStatus.EXPIRED]: { label: 'Expired', tone: 'danger' },
-  [MemberStatus.SUSPENDED]: { label: 'Suspended', tone: 'warning' },
-};
+// Header and rows share one template so the columns line up.
+const COLUMNS = 'md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem_7rem_6.5rem_2rem]';
 
-/** Expiry is a calendar date (YYYY-MM-DD); format it without shifting to the viewer's timezone. */
+/** Expiry is a calendar date (YYYY-MM-DD); format it without shifting into the viewer's timezone. */
 function formatDate(isoDate: string): string {
   return new Date(`${isoDate.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-US', {
     month: 'short',
@@ -19,47 +21,54 @@ function formatDate(isoDate: string): string {
   });
 }
 
-/** One page of members, already searched and filtered by the API. */
-export function MembersTable({ members }: { members: MemberListItem[] }) {
+interface Props {
+  /** One page of members, already searched and filtered by the API. */
+  members: MemberListItem[];
+}
+
+export function MembersTable({ members }: Props) {
+  const router = useRouter();
+
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[760px] text-sm">
-        <thead>
-          <tr className="border-b border-border bg-background text-left text-eyebrow uppercase text-muted">
-            <th className="px-5 py-3 font-semibold">Member</th>
-            <th className="px-5 py-3 font-semibold">Email</th>
-            <th className="px-5 py-3 font-semibold">Plan</th>
-            <th className="px-5 py-3 font-semibold">Status</th>
-            <th className="px-5 py-3 font-semibold">Expires</th>
-            <th className="px-5 py-3">
-              <span className="sr-only">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {members.map((m) => (
-            <tr key={m.id} className="border-b border-border transition-colors last:border-0 hover:bg-hover">
-              <td className="px-5 py-3">
-                <p className="font-medium text-foreground">{m.user.fullName}</p>
-                <p className="font-mono text-xs text-muted">{m.membershipNumber}</p>
-              </td>
-              <td className="max-w-[16rem] truncate px-5 py-3 text-muted" title={m.user.email}>
-                {m.user.email}
-              </td>
-              <td className="px-5 py-3 text-muted">{m.membershipPlan?.name ?? '—'}</td>
-              <td className="px-5 py-3">
-                <StatusPill tone={STATUS[m.status]?.tone ?? 'neutral'}>{STATUS[m.status]?.label ?? m.status}</StatusPill>
-              </td>
-              <td className="tabular whitespace-nowrap px-5 py-3 text-muted">{formatDate(m.expiryDate)}</td>
-              <td className="px-5 py-3 text-right">
-                <Link href={`/dashboard/members/${m.id}`} className="text-sm font-semibold text-primary hover:underline">
-                  Open
-                </Link>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      {/* Table header */}
+      <div className={cn('hidden md:grid gap-4 px-5 py-3 border-b border-border', COLUMNS)}>
+        {['Member', 'Email', 'Plan', 'Expiry', 'Status', ''].map((h) => (
+          <p key={h} className="text-xs font-semibold text-muted-foreground">
+            {h}
+          </p>
+        ))}
+      </div>
+
+      <ul className="divide-y divide-border">
+        {members.map((m) => (
+          <li key={m.id} className={cn('grid grid-cols-1 gap-2 md:gap-4 items-center px-5 py-3 hover:bg-hover transition-colors', COLUMNS)}>
+            <div className="order-first md:order-none">
+              <Link href={`/dashboard/members/${m.id}`} className="text-sm font-medium text-foreground hover:text-primary transition">
+                {m.user.fullName}
+              </Link>
+              <p className="text-xs text-muted-foreground font-mono">{m.membershipNumber}</p>
+            </div>
+            <p className="text-sm text-muted-foreground truncate" title={m.user.email}>
+              {m.user.email}
+            </p>
+            <p className="text-sm text-muted-foreground truncate">{m.membershipPlan?.name ?? '—'}</p>
+            <p className="tabular text-sm text-muted-foreground whitespace-nowrap">{formatDate(m.expiryDate)}</p>
+            {/* Under the name when the row stacks. */}
+            <div className="-order-1 md:order-none">
+              <StatusPill tone={MEMBER_STATUS_TONE[m.status] ?? 'neutral'}>{enumLabel(m.status)}</StatusPill>
+            </div>
+            <div className="flex md:justify-end">
+              <RowActionsMenu
+                label={`Actions for ${m.user.fullName}`}
+                actions={[
+                  { id: 'view', label: 'View member', icon: personOutline, onSelect: () => router.push(`/dashboard/members/${m.id}`) },
+                ]}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

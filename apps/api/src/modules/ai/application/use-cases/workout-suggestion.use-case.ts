@@ -149,13 +149,13 @@ Schema:
       "totalDurationMin": ${durationTarget},
       "sections": [
         {
-          "title": "Warm-Up",
+          "title": "Warm-up",
           "exercises": [
             { "name": "<name>", "sets": <number or null>, "reps": "<e.g. 12 or 30 sec>", "restSec": <seconds or null>, "tip": "<one short form cue>" }
           ]
         },
-        { "title": "Main Workout", "exercises": [ ... ] },
-        { "title": "Cool-Down", "exercises": [ ... ] }
+        { "title": "Main workout", "exercises": [ ... ] },
+        { "title": "Cool-down", "exercises": [ ... ] }
       ]
     }
   ]
@@ -164,9 +164,9 @@ Schema:
 Rules:
 - Include exactly ${daysPerWeek} training days spread across the week (e.g. Mon/Wed/Fri for 3 days)
 - Distribute muscle groups so no two consecutive days train the same muscles${focus === WorkoutFocus.AUTO ? '' : ' (within the requested focus)'}
-- Warm-Up: 2-3 exercises (5-8 min)
-- Main Workout: 4-6 exercises per day
-- Cool-Down: 2-3 stretches (5 min)
+- Warm-up: 2-3 exercises (5-8 min)
+- Main workout: 4-6 exercises per day
+- Cool-down: 2-3 stretches (5 min)
 - Adapt to ${experience.replace(/_/g, ' ')} experience level${injuries ? `; avoid strain on: ${injuries}` : ''}
 - Keep tips concise (max 8 words each)${style ? `\n- Incorporate ${style.replace(/_/g, ' ')} style` : ''}${hasExercises ? '\n- Exercise names must match the list above exactly — do not invent new names' : ''}`;
 }

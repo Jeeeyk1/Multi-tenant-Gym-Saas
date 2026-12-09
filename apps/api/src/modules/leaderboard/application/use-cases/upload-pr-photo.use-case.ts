@@ -1,13 +1,19 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { STORAGE_PORT, StoragePort } from '../../../../common/adapters/storage/storage.port';
+import { assertAnyPermission, assertGymAccess } from '../../../../common/auth/authorization';
+import { Permission } from '../../../../common/enums';
+import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 
+/** Stores a PR proof photo. Only people who may submit a PR (for themselves or for a member) can upload one. */
 @Injectable()
 export class UploadPrPhotoUseCase {
   constructor(
     @Inject(STORAGE_PORT) private readonly storage: StoragePort,
   ) {}
 
-  async execute(gymId: string, buffer: Buffer): Promise<{ url: string }> {
+  async execute(gymId: string, buffer: Buffer, caller: AuthenticatedUser): Promise<{ url: string }> {
+    assertGymAccess(caller, gymId);
+    assertAnyPermission(caller, Permission.LEADERBOARD_SUBMIT, Permission.LEADERBOARD_REVIEW);
     const result = await this.storage.uploadImage(buffer, {
       folder: `gyms/${gymId}/leaderboard`,
     });

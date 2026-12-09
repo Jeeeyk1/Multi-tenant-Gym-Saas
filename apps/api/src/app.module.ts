@@ -7,6 +7,7 @@ import * as Joi from 'joi';
 import { appConfig } from './config/app.config';
 import { databaseConfig } from './config/database.config';
 import { jwtConfig } from './config/jwt.config';
+import { decodeMfaKey, mfaConfig } from './config/mfa.config';
 import { redisConfig } from './config/redis.config';
 import { PrismaModule } from './common/prisma/prisma.module';
 import { RedisModule } from './common/redis/redis.module';
@@ -31,12 +32,15 @@ import { AdminModule } from './modules/admin/admin.module';
 import { PublicModule } from './modules/public/public.module';
 import { EmailModule } from './common/email/email.module';
 import { WorkoutsModule } from './modules/workouts/workouts.module';
+import { ExerciseLibraryModule } from './modules/exercise-library/exercise-library.module';
 import { BadgesModule } from './modules/badges/badges.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { AiInsightsModule } from './modules/ai-insights/ai-insights.module';
 import { BillingModule } from './modules/billing/billing.module';
 import { SubscriptionStatusGuard } from './modules/billing/application/subscription-status.guard';
 import { GymAccessGuard } from './common/guards/gym-access.guard';
+import { AuthTokensModule } from './common/auth/auth-tokens.module';
+import { TokenAudience } from './common/enums';
 
 @Module({
   imports: [
@@ -45,19 +49,34 @@ import { GymAccessGuard } from './common/guards/gym-access.guard';
       // CWD when the API starts is apps/api/, so ../../.env is the workspace root .env.
       // All config lives there — apps/api/.env is only for local overrides.
       envFilePath: ['../../.env', '.env'],
-      load: [appConfig, databaseConfig, redisConfig, jwtConfig],
+      // Under Jest (NODE_ENV=test) only the environment counts, so the integration tests never
+      // pick up a developer's real keys or database from .env.
+      ignoreEnvFile: process.env.NODE_ENV === 'test',
+      load: [appConfig, databaseConfig, redisConfig, jwtConfig, mfaConfig],
       validationSchema: Joi.object({
         NODE_ENV: Joi.string()
           .valid('development', 'production', 'test')
           .default('development'),
         PORT: Joi.number().default(9001),
         CORS_ORIGINS: Joi.string().optional(),
+        TRUST_CF_CONNECTING_IP: Joi.boolean().default(false),
         DATABASE_URL: Joi.string().required(),
         REDIS_URL: Joi.string().required(),
-        JWT_SECRET: Joi.string().required(),
-        JWT_REFRESH_SECRET: Joi.string().required(),
+        // Gym and organization tokens. At least 32 characters (openssl rand -base64 48).
+        JWT_SECRET: Joi.string().min(32).required(),
         JWT_ACCESS_EXPIRES_IN: Joi.string().default('15m'),
         JWT_REFRESH_EXPIRES_IN: Joi.string().default('7d'),
+        // System admin tokens: their own secret, never the same value as JWT_SECRET.
+        JWT_ADMIN_SECRET: Joi.string().min(32).invalid(Joi.ref('JWT_SECRET')).required()
+          .messages({ 'any.invalid': 'JWT_ADMIN_SECRET must differ from JWT_SECRET' }),
+        JWT_ADMIN_EXPIRES_IN: Joi.string().default('1h'),
+        JWT_ISSUER: Joi.string().default('gym-saas-api'),
+        // Encrypts admin authenticator secrets: 32 bytes, base64 (openssl rand -base64 32).
+        MFA_ENCRYPTION_KEY: Joi.string().required().custom((value: string) => {
+          decodeMfaKey(value);
+          return value;
+        }),
+        MFA_ISSUER: Joi.string().max(64).default('VerSolutions'),
         // Text AI provider (Groq by default)
         AI_PROVIDER: Joi.string().valid('groq', 'anthropic').default('groq'),
         AI_API_KEY: Joi.string().optional(),
@@ -76,18 +95,38 @@ import { GymAccessGuard } from './common/guards/gym-access.guard';
         // Members must accept the community rules before posting. Off until apps that show the rules ship.
         COMMUNITY_RULES_ENFORCED: Joi.boolean().default(false),
         WEB_URL: Joi.string().uri().default('http://localhost:9002'),
+        // Public folder of the muscle-map clips, e.g. https://<bucket>.r2.dev/v1. Unset → no clip URLs.
+        MUSCLE_CLIPS_BASE_URL: Joi.string().uri().optional(),
+        // Public folder of the exercise photos, e.g. https://<bucket>.r2.dev/exercises/v1. Unset → no photo URLs.
+        EXERCISE_IMAGES_BASE_URL: Joi.string().uri().optional(),
+        // Error reporting (read at startup by instrument.ts). Unset DSN → Sentry off.
+        SENTRY_DSN: Joi.string().uri().allow('').optional(),
+        SENTRY_ENVIRONMENT: Joi.string().allow('').optional(),
+        SENTRY_RELEASE: Joi.string().allow('').optional(),
+        SENTRY_TRACES_SAMPLE_RATE: Joi.number().min(0).max(1).default(0),
       }),
     }),
     JwtModule.registerAsync({
       global: true,
       inject: [ConfigService],
+      // Defaults for user (app) tokens. Sign and verify through AccessTokenService, which sets the
+      // secret, audience and issuer per token kind; these only keep a stray direct call safe.
       useFactory: (config: ConfigService) => ({
         secret: config.getOrThrow<string>('jwt.accessSecret'),
         signOptions: {
           expiresIn: config.getOrThrow<string>('jwt.accessExpiresIn'),
+          algorithm: 'HS256',
+          audience: TokenAudience.APP,
+          issuer: config.getOrThrow<string>('jwt.issuer'),
+        },
+        verifyOptions: {
+          algorithms: ['HS256'],
+          audience: TokenAudience.APP,
+          issuer: config.getOrThrow<string>('jwt.issuer'),
         },
       }),
     }),
+    AuthTokensModule,
     ScheduleModule.forRoot(),
     PrismaModule,
     RedisModule,
@@ -112,6 +151,7 @@ import { GymAccessGuard } from './common/guards/gym-access.guard';
     PublicModule,
     EmailModule,
     WorkoutsModule,
+    ExerciseLibraryModule,
     BadgesModule,
     ReportsModule,
     AiInsightsModule,

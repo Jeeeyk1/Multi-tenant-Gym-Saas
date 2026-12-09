@@ -1,11 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
+import { AccessTokenService } from '../../../../common/auth/access-token.service';
 import * as bcrypt from 'bcrypt';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
 import { IdentityRepository } from '../../infrastructure/persistence/identity.repository';
+import { LoginLockoutService } from '../services/login-lockout.service';
+import { LoginType, MemberStatus } from '../../../../common/enums';
 import type { GymAuthUser } from '../../../../common/types/auth.types';
-import { gymClaims } from '../../domain/gym-claims';
+import { gymClaims, memberHasAccess } from '../../domain/gym-claims';
+import { MembershipSuspendedError } from '../../domain/errors/membership-suspended.error';
 
 export interface GymLoginResult {
   accessToken: string;
@@ -17,8 +20,9 @@ export interface GymLoginResult {
 export class GymLoginUseCase {
   constructor(
     private readonly repo: IdentityRepository,
-    private readonly jwt: JwtService,
+    private readonly tokens: AccessTokenService,
     private readonly config: ConfigService,
+    private readonly lockout: LoginLockoutService,
   ) {}
 
   async execute(
@@ -26,6 +30,10 @@ export class GymLoginUseCase {
     email: string,
     password: string,
   ): Promise<GymLoginResult> {
+    return this.lockout.run(LoginType.GYM, email, () => this.attempt(gymCode, email, password));
+  }
+
+  private async attempt(gymCode: string, email: string, password: string): Promise<GymLoginResult> {
     const gym = await this.repo.findGymByCode(gymCode);
     if (!gym) throw new InvalidCredentialsError();
 
@@ -37,18 +45,23 @@ export class GymLoginUseCase {
     const passwordValid = await bcrypt.compare(password, user.passwordHash);
     if (!passwordValid) throw new InvalidCredentialsError();
 
-    // Staff, a member, or both (e.g. a trainer who also trains here).
+    // Staff, a member, or both (e.g. a trainer who also trains here). Active staff sign in as staff
+    // even when their own membership is suspended; they just don't get the member role.
     const [staff, member, overrides] = await Promise.all([
       this.repo.findGymStaffWithPermissions(user.id, gym.id),
       this.repo.findGymMember(user.id, gym.id),
       this.repo.findGymRoleOverrides(gym.id),
     ]);
-    const claims = gymClaims(staff, Boolean(member), overrides);
-    if (!claims) throw new InvalidCredentialsError();
+    const claims = gymClaims(staff, memberHasAccess(member), overrides);
+    if (!claims) {
+      // The password was right, so saying why is safe and lets the app show a clear message.
+      if (member?.status === MemberStatus.SUSPENDED) throw new MembershipSuspendedError();
+      throw new InvalidCredentialsError();
+    }
 
     const payload: GymAuthUser = { sub: user.id, type: 'gym', gymId: gym.id, gymCode: gym.code, ...claims };
 
-    const accessToken = this.jwt.sign(payload);
+    const accessToken = this.tokens.signUser(payload);
 
     const { raw, hash } = this.repo.generateRefreshTokenPair();
     const refreshExpiresIn = this.config.getOrThrow<string>('jwt.refreshExpiresIn');

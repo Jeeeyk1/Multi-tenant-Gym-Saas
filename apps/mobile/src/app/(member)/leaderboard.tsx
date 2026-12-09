@@ -18,6 +18,7 @@ import { BadgeStack } from '../../components/badges/BadgeStack';
 import { EquippedBadgesSheet } from '../../components/badges/EquippedBadgesSheet';
 import type { EquippedBadge, Exercise, LeaderboardEntry, PrSubmission } from '../../types';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
+import { enumLabel } from '../../lib/enum-label';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -76,7 +77,7 @@ function SubmitPrModal({
         errorBanner: { backgroundColor: C.errorBg, borderRadius: RADIUS.xl, padding: SPACING.md, marginBottom: SPACING.sm },
         errorBannerText: { color: C.error, fontSize: 13 },
 
-        fieldLabel: { color: C.textSecondary, fontSize: 12, ...FONT.semibold, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: SPACING.xs },
+        fieldLabel: { color: C.textSecondary, fontSize: 12, ...FONT.semibold, marginBottom: SPACING.xs },
         input: {
           backgroundColor: C.surface,
           borderRadius: RADIUS.control,
@@ -145,7 +146,7 @@ function SubmitPrModal({
     if (status !== 'granted') {
       Alert.alert('Photo access needed', 'Allow photo access in Settings to attach proof of your lift.', [
         { text: 'Not now', style: 'cancel' },
-        { text: 'Open Settings', onPress: () => Linking.openSettings() },
+        { text: 'Open settings', onPress: () => Linking.openSettings() },
       ]);
       return;
     }
@@ -165,7 +166,7 @@ function SubmitPrModal({
     if (status !== 'granted') {
       Alert.alert('Camera access needed', 'Allow camera access in Settings to record proof of your lift.', [
         { text: 'Not now', style: 'cancel' },
-        { text: 'Open Settings', onPress: () => Linking.openSettings() },
+        { text: 'Open settings', onPress: () => Linking.openSettings() },
       ]);
       return;
     }
@@ -420,7 +421,7 @@ export default function LeaderboardScreen() {
         },
         cardTitleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.xs },
         cardTitle: { fontSize: 16, ...FONT.semibold, color: C.text },
-        cardSubTitle: { fontSize: 11, color: C.textMuted, textTransform: 'uppercase', letterSpacing: 0.6 },
+        cardSubTitle: { fontSize: 11, color: C.textMuted },
 
         rankRow: {
           flexDirection: 'row',
@@ -455,7 +456,7 @@ export default function LeaderboardScreen() {
         prDate: { fontSize: 11, color: C.textMuted, marginTop: 2 },
         prCardRight: { alignItems: 'flex-end', gap: 4 },
         prORM: { fontSize: 18, ...FONT.bold },
-        prORMLabel: { fontSize: 10, color: C.textMuted, textTransform: 'uppercase' },
+        prORMLabel: { fontSize: 10, color: C.textMuted },
         statusPill: { paddingHorizontal: SPACING.sm, paddingVertical: 2, borderRadius: RADIUS.pill },
         statusPillText: { fontSize: 10, ...FONT.semibold },
 
@@ -567,7 +568,7 @@ export default function LeaderboardScreen() {
                 <View style={styles.card}>
                   <View style={styles.cardTitleRow}>
                     <Text style={styles.cardTitle}>{current.exercise.name}</Text>
-                    <Text style={styles.cardSubTitle}>{current.exercise.category}</Text>
+                    <Text style={styles.cardSubTitle}>{enumLabel(current.exercise.category)}</Text>
                   </View>
                   {current.entries.length === 0 ? (
                     <Text style={styles.emptyText}>No approved PRs yet. Be the first!</Text>

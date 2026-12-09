@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Button, Dialog } from '@gym-saas/ui';
 import { suspendMember, reactivateMember, renewMember, removeMember } from '@/lib/actions/members';
 import { useToast } from '@/components/ui/toast-provider';
 import { useConfirm } from '@/components/ui/confirm-dialog';
@@ -13,6 +15,7 @@ interface Props {
 
 export function MemberActions({ member, plans }: Props) {
   const toast = useToast();
+  const router = useRouter();
   const confirm = useConfirm();
 
   const [actionPending, setActionPending] = useState<string | null>(null);
@@ -37,6 +40,8 @@ export function MemberActions({ member, plans }: Props) {
       const result = await suspendMember(member.gymId, member.id);
       if (result.error) toast.error(result.error);
       else toast.success('Member suspended.');
+    } catch {
+      toast.error('Could not suspend member. Check your connection and try again.');
     } finally {
       setActionPending(null);
     }
@@ -48,6 +53,8 @@ export function MemberActions({ member, plans }: Props) {
       const result = await reactivateMember(member.gymId, member.id);
       if (result.error) toast.error(result.error);
       else toast.success('Member reactivated.');
+    } catch {
+      toast.error('Could not reactivate member. Check your connection and try again.');
     } finally {
       setActionPending(null);
     }
@@ -57,10 +64,17 @@ export function MemberActions({ member, plans }: Props) {
     setActionPending('remove');
     try {
       const result = await removeMember(member.gymId, member.id);
-      if (result?.error) toast.error(result.error);
-    } finally {
-      setActionPending(null);
+      if (!result.error) {
+        // Stay pending while navigating.
+        toast.success('Member removed.');
+        router.push('/dashboard/members');
+        return;
+      }
+      toast.error(result.error);
+    } catch {
+      toast.error('Could not remove member. Check your connection and try again.');
     }
+    setActionPending(null);
   }
 
   async function handleRenewSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -72,6 +86,7 @@ export function MemberActions({ member, plans }: Props) {
       const result = await renewMember(member.gymId, member.id, {}, fd);
       if (result.error) {
         setRenewError(result.error);
+        toast.error(result.error);
       } else {
         setRenewSuccess(true);
         toast.success('Membership renewed successfully.');
@@ -80,6 +95,10 @@ export function MemberActions({ member, plans }: Props) {
           setRenewSuccess(false);
         }, 1000);
       }
+    } catch {
+      const message = 'Could not renew membership. Check your connection and try again.';
+      setRenewError(message);
+      toast.error(message);
     } finally {
       setRenewPending(false);
     }
@@ -93,15 +112,12 @@ export function MemberActions({ member, plans }: Props) {
   return (
     <>
       <div className="flex flex-wrap gap-3">
-        {/* Renew — always available */}
         <button
           onClick={() => { setRenewOpen(true); setRenewError(null); setRenewSuccess(false); }}
           className="px-4 py-2 text-sm font-semibold bg-primary text-primary-foreground rounded-md hover:bg-primary-hover transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         >
-          Renew Membership
+          Renew membership
         </button>
-
-        {/* Suspend — only when ACTIVE */}
         {member.status === 'ACTIVE' && (
           <button
             onClick={handleSuspend}
@@ -111,8 +127,6 @@ export function MemberActions({ member, plans }: Props) {
             {actionPending === 'suspend' ? 'Suspending…' : 'Suspend'}
           </button>
         )}
-
-        {/* Reactivate — when SUSPENDED or EXPIRED */}
         {(member.status === 'SUSPENDED' || member.status === 'EXPIRED') && (
           <button
             onClick={handleReactivate}
@@ -122,66 +136,51 @@ export function MemberActions({ member, plans }: Props) {
             {actionPending === 'reactivate' ? 'Reactivating…' : 'Reactivate'}
           </button>
         )}
-
-        {/* Remove — always available, destructive */}
         <button
           onClick={() => setRemoveOpen(true)}
           disabled={!!actionPending}
           className="px-4 py-2 text-sm font-semibold bg-destructive text-destructive-foreground rounded-md hover:opacity-90 transition disabled:opacity-50 ml-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         >
-          Remove Member
+          Remove member
         </button>
       </div>
-
-      {/* Remove confirmation dialog */}
       {removeOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-scrim/60 backdrop-blur-sm" onClick={() => setRemoveOpen(false)} />
-          <div className="relative w-full max-w-sm bg-surface border border-border rounded-xl shadow-1 p-6">
-            <h3 className="text-base font-semibold text-foreground mb-2">Remove member?</h3>
-            <p className="text-sm text-muted-foreground mb-1">
+        <Dialog
+          open
+          onClose={() => setRemoveOpen(false)}
+          title="Remove member?"
+          size="sm"
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setRemoveOpen(false)}>
+                Cancel
+              </Button>
+              <Button variant="danger" onClick={() => { setRemoveOpen(false); handleRemove(); }}>
+                Yes, remove
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-1 text-sm text-muted-foreground">
+            <p>
               This will permanently delete <strong className="text-foreground">{member.user.fullName}</strong>&apos;s membership, check-in history, and all associated data.
             </p>
-            <p className="text-sm text-muted-foreground mb-6">
+            <p>
               If this is their only gym, their account will also be deleted and the email address <strong className="text-foreground">{member.user.email}</strong> can be reused.
             </p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setRemoveOpen(false)}
-                className="bg-surface flex-1 px-4 py-2.5 text-sm rounded-md border border-border text-foreground hover:text-foreground transition font-semibold hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => { setRemoveOpen(false); handleRemove(); }}
-                disabled={actionPending === 'remove'}
-                className="flex-1 bg-destructive text-destructive-foreground font-semibold py-2.5 rounded-md hover:opacity-90 transition disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-              >
-                {actionPending === 'remove' ? 'Removing…' : 'Yes, remove'}
-              </button>
-            </div>
           </div>
-        </div>
+        </Dialog>
       )}
-
-      {/* Renew dialog */}
       {renewOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-scrim/60 backdrop-blur-sm" onClick={() => setRenewOpen(false)} />
-          <div className="relative w-full max-w-sm bg-surface border border-border rounded-xl shadow-1 p-6">
-            <div className="flex items-center justify-between mb-5">
-              <h3 className="text-base font-semibold text-foreground">Renew Membership</h3>
-              <button onClick={() => setRenewOpen(false)} className="text-muted-foreground hover:text-foreground transition text-lg px-1">✕</button>
-            </div>
+        <Dialog open onClose={() => setRenewOpen(false)} title="Renew membership" size="sm" dismissible={!renewPending}>
 
             {renewSuccess ? (
               <p className="text-center text-success font-medium py-4">✓ Renewed successfully</p>
             ) : (
               <form onSubmit={handleRenewSubmit} className="space-y-4">
-                {/* Plan (optional) */}
                 {activePlans.length > 0 && (
                   <div>
-                    <label htmlFor="r-planId" className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
+                    <label htmlFor="r-planId" className="block text-xs font-medium text-muted-foreground mb-1.5">
                       Plan <span className="text-muted-foreground font-normal normal-case">(optional)</span>
                     </label>
                     <select
@@ -199,11 +198,9 @@ export function MemberActions({ member, plans }: Props) {
                     </select>
                   </div>
                 )}
-
-                {/* Amount paid */}
                 <div>
-                  <label htmlFor="r-amount" className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
-                    Amount Paid (₱) <span className="text-destructive">*</span>
+                  <label htmlFor="r-amount" className="block text-xs font-medium text-muted-foreground mb-1.5">
+                    Amount paid (₱) <span className="text-destructive">*</span>
                   </label>
                   <input
                     id="r-amount"
@@ -216,11 +213,9 @@ export function MemberActions({ member, plans }: Props) {
                     className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
                   />
                 </div>
-
-                {/* Payment method */}
                 <div>
-                  <label htmlFor="r-method" className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
-                    Payment Method <span className="text-muted-foreground font-normal normal-case">(optional)</span>
+                  <label htmlFor="r-method" className="block text-xs font-medium text-muted-foreground mb-1.5">
+                    Payment method <span className="text-muted-foreground font-normal normal-case">(optional)</span>
                   </label>
                   <input
                     id="r-method"
@@ -230,10 +225,8 @@ export function MemberActions({ member, plans }: Props) {
                     className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
                   />
                 </div>
-
-                {/* Notes */}
                 <div>
-                  <label htmlFor="r-notes" className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5">
+                  <label htmlFor="r-notes" className="block text-xs font-medium text-muted-foreground mb-1.5">
                     Notes <span className="text-muted-foreground font-normal normal-case">(optional)</span>
                   </label>
                   <textarea
@@ -249,26 +242,17 @@ export function MemberActions({ member, plans }: Props) {
                   <p className="text-sm text-destructive">{renewError}</p>
                 )}
 
-                <div className="flex gap-3 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setRenewOpen(false)}
-                    className="bg-surface flex-1 px-4 py-2.5 text-sm rounded-md border border-border text-foreground hover:text-foreground transition font-semibold hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                  >
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button variant="secondary" onClick={() => setRenewOpen(false)} disabled={renewPending}>
                     Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={renewPending}
-                    className="flex-1 bg-primary text-primary-foreground font-semibold py-2.5 rounded-md hover:bg-primary-hover transition disabled:bg-disabled disabled:text-disabled-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                  >
-                    {renewPending ? 'Processing…' : 'Confirm Renewal'}
-                  </button>
+                  </Button>
+                  <Button type="submit" status={renewPending ? 'loading' : 'idle'}>
+                    Confirm renewal
+                  </Button>
                 </div>
               </form>
             )}
-          </div>
-        </div>
+        </Dialog>
       )}
     </>
   );

@@ -128,6 +128,15 @@ export default function LoginScreen() {
           </View>
 
           <TouchableOpacity
+            style={styles.forgot}
+            onPress={() => router.push({ pathname: '/(auth)/forgot-password', params: { email: email.trim() } })}
+            accessibilityRole="link"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Text style={[styles.forgotText, { color: theme.primary }]}>Forgot password?</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
             style={[styles.buttonWrap, isLoading && styles.buttonDisabled]}
             onPress={handleLogin}
             disabled={isLoading}
@@ -142,7 +151,7 @@ export default function LoginScreen() {
               {isLoading ? (
                 <ActivityIndicator color={theme.onPrimary} size="small" />
               ) : (
-                <Text style={[styles.buttonText, { color: theme.onPrimary }]}>Sign In</Text>
+                <Text style={[styles.buttonText, { color: theme.onPrimary }]}>Sign in</Text>
               )}
             </LinearGradient>
           </TouchableOpacity>
@@ -248,6 +257,13 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   showHideText: {
+    fontSize: 13,
+    ...FONT.medium,
+  },
+  forgot: {
+    alignSelf: 'flex-end',
+  },
+  forgotText: {
     fontSize: 13,
     ...FONT.medium,
   },

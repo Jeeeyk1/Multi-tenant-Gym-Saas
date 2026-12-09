@@ -12,7 +12,7 @@ import type { GymRenewal } from '../../types';
 const METHOD_LABEL: Record<string, string> = {
   CASH: 'Cash',
   GCASH: 'GCash',
-  BANK_TRANSFER: 'Bank Transfer',
+  BANK_TRANSFER: 'Bank transfer',
   CREDIT_CARD: 'Card',
 };
 

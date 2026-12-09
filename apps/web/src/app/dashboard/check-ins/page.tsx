@@ -6,7 +6,7 @@ import { EmptyState, PageHeader, Pagination, StatusPill } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { CheckOutButton } from '@/components/dashboard/check-out-button';
+import { CheckInRowActions } from '@/components/dashboard/check-in-row-actions';
 import { RetryButton } from '@/components/dashboard/retry-button';
 import { ListToolbar } from '@/components/tables/list-toolbar';
 import type { StaffCheckIn, CheckInsPage } from '@/types/api';
@@ -18,9 +18,9 @@ const PAGE_SIZE = 25;
 const LONG_STAY_MINUTES = 120;
 
 const METHOD_LABELS: Record<string, string> = {
-  MANUAL_STAFF: 'Front desk',
+  MANUAL_STAFF: 'Staff',
   QR_STAFF_SCAN: 'QR scan',
-  QR_SELF_SCAN: 'Self scan',
+  QR_SELF_SCAN: 'QR self-scan',
   APP_SELF_CHECKIN: 'App',
 };
 
@@ -32,6 +32,12 @@ const RANGE_FILTERS = [
   { value: '', label: 'All time' },
 ];
 const RANGE_VALUES = RANGE_FILTERS.map((r) => r.value).filter(Boolean);
+
+// Header and rows share one template so the columns line up.
+const ACTIVE_COLUMNS =
+  'grid-cols-[2.25rem_minmax(0,1fr)_2rem] sm:grid-cols-[2.25rem_minmax(0,1fr)_6.5rem_5.5rem_4.5rem_2rem]';
+const HISTORY_COLUMNS =
+  'grid-cols-[2.25rem_minmax(0,1fr)_auto] sm:grid-cols-[2.25rem_minmax(0,1fr)_6.5rem_8.5rem_4.5rem_8.5rem]';
 
 function getInitials(name: string): string {
   const parts = name.trim().split(' ');
@@ -96,15 +102,12 @@ export default async function CheckInsPage({ searchParams }: Props) {
 
   return (
     <div className="space-y-8 p-4 sm:p-8">
-      <PageHeader
-        title="Check-ins"
-        description={active ? `${active.length} in the gym now` : undefined}
-      />
+      <PageHeader title="Check-ins" description={active ? `${active.length} in the gym now` : undefined} />
 
       {/* In the gym now */}
       <section aria-labelledby="active-heading">
-        <h2 id="active-heading" className="mb-3 text-eyebrow uppercase text-muted">
-          In the gym now
+        <h2 id="active-heading" className="mb-3 text-xs font-semibold text-muted-foreground">
+          In the gym now{active ? ` (${active.length})` : ''}
         </h2>
         <div className="overflow-hidden rounded-xl border border-border bg-surface">
           {active === null ? (
@@ -118,50 +121,61 @@ export default async function CheckInsPage({ searchParams }: Props) {
           ) : active.length === 0 ? (
             <EmptyState icon={enterOutline} title="No one is checked in right now" message="Use Check in member at the top to add someone." />
           ) : (
-            <ul className="divide-y divide-border">
-              {active.map((c) => {
-                const mins = minutesBetween(c.checkedInAt);
-                const longStay = mins > LONG_STAY_MINUTES;
-                return (
-                  <li key={c.id} className="flex items-center gap-4 px-5 py-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10">
-                      <span className="text-xs font-bold text-primary">{getInitials(c.member.user.fullName)}</span>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <Link href={`/dashboard/members/${c.member.id}`} className="block truncate text-sm font-medium text-foreground hover:text-primary">
-                        {c.member.user.fullName}
-                      </Link>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
-                        <span className="font-mono">{c.member.membershipNumber}</span>
-                        <span>{METHOD_LABELS[c.method] ?? c.method}</span>
-                        {c.isOutOfHours && <StatusPill tone="warning">Out of hours</StatusPill>}
-                        {longStay && <StatusPill tone="warning">Over 2 hours, missed check-out?</StatusPill>}
+            <>
+              <div className={cn('hidden gap-4 border-b border-border px-5 py-3 sm:grid', ACTIVE_COLUMNS)}>
+                <div />
+                {['Member', 'Method', 'Checked in', 'Duration', ''].map((h) => (
+                  <p key={h} className="text-xs font-semibold text-muted-foreground">
+                    {h}
+                  </p>
+                ))}
+              </div>
+              <ul className="divide-y divide-border">
+                {active.map((c) => {
+                  const mins = minutesBetween(c.checkedInAt);
+                  const longStay = mins > LONG_STAY_MINUTES;
+                  return (
+                    <li key={c.id} className={cn('grid items-center gap-4 px-5 py-3 transition-colors hover:bg-hover', ACTIVE_COLUMNS)}>
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-background">
+                        <span className="text-xs font-semibold text-primary">{getInitials(c.member.user.fullName)}</span>
                       </div>
-                    </div>
-                    <div className="hidden shrink-0 text-right sm:block">
-                      <p className={cn('tabular text-sm font-semibold', longStay ? 'text-warning' : 'text-foreground')}>{formatMinutes(mins)}</p>
-                      <p className="text-xs text-muted">since {formatTime(c.checkedInAt)}</p>
-                    </div>
-                    <CheckOutButton gymId={user.gymId} checkinId={c.id} />
-                  </li>
-                );
-              })}
-            </ul>
+                      <div className="min-w-0">
+                        <Link href={`/dashboard/members/${c.member.id}`} className="block truncate text-sm font-medium text-foreground transition hover:text-primary">
+                          {c.member.user.fullName}
+                        </Link>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                          <span>{c.member.membershipNumber}</span>
+                          {c.isOutOfHours && <StatusPill tone="warning">Out of hours</StatusPill>}
+                          {longStay && <StatusPill tone="warning">Over 2 hours, missed check-out?</StatusPill>}
+                        </div>
+                      </div>
+                      <div className="hidden sm:block">
+                        <span className="whitespace-nowrap rounded-pill border border-border px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+                          {METHOD_LABELS[c.method] ?? c.method}
+                        </span>
+                      </div>
+                      <p className="hidden whitespace-nowrap text-sm text-muted-foreground sm:block">{formatTime(c.checkedInAt)}</p>
+                      <p className={cn('tabular hidden whitespace-nowrap text-sm font-medium sm:block', longStay ? 'text-warning' : 'text-foreground')}>
+                        {formatMinutes(mins)}
+                      </p>
+                      <div className="flex justify-end">
+                        <CheckInRowActions gymId={user.gymId} checkinId={c.id} memberId={c.member.id} memberName={c.member.user.fullName} />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           )}
         </div>
       </section>
 
       {/* History */}
       <section aria-labelledby="history-heading" className="space-y-4">
-        <h2 id="history-heading" className="text-eyebrow uppercase text-muted">
+        <h2 id="history-heading" className="text-xs font-semibold text-muted-foreground">
           History
         </h2>
-        <ListToolbar
-          searchLabel="Search by member name or number"
-          statuses={RANGE_FILTERS}
-          filterParam="days"
-          filterLabel="Date range"
-        />
+        <ListToolbar searchLabel="Search by member name or number" statuses={RANGE_FILTERS} filterParam="days" filterLabel="Date range" />
 
         <div className="overflow-hidden rounded-xl border border-border bg-surface">
           {history === null ? (
@@ -179,44 +193,61 @@ export default async function CheckInsPage({ searchParams }: Props) {
               message={filtered ? 'Try another name or a longer date range.' : 'Visits appear here once members check in.'}
             />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-sm">
-                <thead>
-                  <tr className="border-b border-border bg-background text-left text-eyebrow uppercase text-muted">
-                    <th className="px-5 py-3 font-semibold">Member</th>
-                    <th className="px-5 py-3 font-semibold">Method</th>
-                    <th className="px-5 py-3 font-semibold">Checked in</th>
-                    <th className="px-5 py-3 font-semibold">Duration</th>
-                    <th className="px-5 py-3 font-semibold">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {history.data.map((c) => (
-                    <tr key={c.id} className="border-b border-border transition-colors last:border-0 hover:bg-hover">
-                      <td className="px-5 py-3">
-                        <Link href={`/dashboard/members/${c.member.id}`} className="font-medium text-foreground hover:text-primary">
-                          {c.member.user.fullName}
-                        </Link>
-                        <p className="font-mono text-xs text-muted">
-                          {c.member.membershipNumber}
-                          {c.isOutOfHours && <span className="ml-2 font-sans text-warning">· out of hours</span>}
-                        </p>
-                      </td>
-                      <td className="px-5 py-3 text-muted">{METHOD_LABELS[c.method] ?? c.method}</td>
-                      <td className="tabular whitespace-nowrap px-5 py-3 text-muted">{formatDateTime(c.checkedInAt)}</td>
-                      <td className="tabular px-5 py-3 text-muted">{formatMinutes(minutesBetween(c.checkedInAt, c.checkedOutAt))}</td>
-                      <td className="px-5 py-3">
-                        {c.checkedOutAt ? (
-                          <StatusPill tone="neutral">{c.isAutoCheckout ? 'Auto check-out' : 'Checked out'}</StatusPill>
-                        ) : (
-                          <StatusPill tone="success">In the gym</StatusPill>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <>
+              <div className={cn('hidden gap-4 border-b border-border px-5 py-3 sm:grid', HISTORY_COLUMNS)}>
+                <div />
+                {['Member', 'Method', 'Date', 'Duration', 'Status'].map((h) => (
+                  <p key={h} className="text-xs font-semibold text-muted-foreground">
+                    {h}
+                  </p>
+                ))}
+              </div>
+              <ul className="divide-y divide-border">
+                {history.data.map((c) => (
+                  <li key={c.id} className={cn('grid items-center gap-4 px-5 py-3 transition-colors hover:bg-hover', HISTORY_COLUMNS)}>
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-background">
+                      <span className="text-xs font-semibold text-primary">{getInitials(c.member.user.fullName)}</span>
+                    </div>
+                    <div className="min-w-0">
+                      <Link href={`/dashboard/members/${c.member.id}`} className="block truncate text-sm font-medium text-foreground transition hover:text-primary">
+                        {c.member.user.fullName}
+                      </Link>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <span>{c.member.membershipNumber}</span>
+                        {c.isOutOfHours && <StatusPill tone="warning">Out of hours</StatusPill>}
+                      </div>
+                    </div>
+                    <div className="hidden sm:block">
+                      <span className="whitespace-nowrap rounded-pill border border-border px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+                        {METHOD_LABELS[c.method] ?? c.method}
+                      </span>
+                    </div>
+                    <p className="tabular hidden whitespace-nowrap text-sm text-muted-foreground sm:block">{formatDateTime(c.checkedInAt)}</p>
+                    <p className="tabular hidden whitespace-nowrap text-sm text-muted-foreground sm:block">
+                      {/* An auto check-out's time is when the job ran, so the length is unknown. */}
+                      {c.isAutoCheckout ? (
+                        <>
+                          <span aria-hidden="true">—</span>
+                          <span className="sr-only">Unknown</span>
+                        </>
+                      ) : (
+                        formatMinutes(minutesBetween(c.checkedInAt, c.checkedOutAt))
+                      )}
+                    </p>
+                    <div>
+                      {/* Auto usually means a missed check-out. */}
+                      {!c.checkedOutAt ? (
+                        <StatusPill tone="info">Checked in</StatusPill>
+                      ) : c.isAutoCheckout ? (
+                        <StatusPill tone="warning">Auto checkout</StatusPill>
+                      ) : (
+                        <StatusPill tone="neutral">Checked out</StatusPill>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </div>
 

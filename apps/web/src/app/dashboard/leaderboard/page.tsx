@@ -6,6 +6,7 @@ import { getOr } from '@/lib/api';
 import { BadgeStack } from '@/components/badges/badge-stack';
 import { equippedByUser } from '@/components/badges/equipped';
 import type { EquippedBadgeRow, LeaderboardExerciseResult } from '@/types/api';
+import { enumLabel } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Leaderboard' };
 
@@ -23,7 +24,7 @@ function CategoryBadge({ category }: { category: string }) {
   };
   return (
     <span className={`text-xs font-semibold px-2 py-0.5 rounded-pill ${colors[category] ?? 'bg-hover text-muted-foreground'}`}>
-      {category}
+      {enumLabel(category)}
     </span>
   );
 }
@@ -55,12 +56,12 @@ export default async function LeaderboardPage() {
           {pendingCount > 0 && (
             <Link
               href="/dashboard/leaderboard/pending"
-              className="flex items-center gap-2 px-4 py-2 text-sm bg-warning-bg border border-warning/30 text-warning font-semibold rounded-md hover:bg-warning/20 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+              className="flex items-center gap-2 px-4 py-2 text-sm bg-warning-bg border border-warning/30 text-warning font-semibold rounded-md hover:bg-warning-solid/20 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
             >
               <span className="w-5 h-5 rounded-full bg-warning text-warning-bg text-xs font-bold flex items-center justify-center">
                 {pendingCount}
               </span>
-              Pending Approvals
+              Pending approvals
             </Link>
           )}
           <Link
@@ -109,11 +110,11 @@ export default async function LeaderboardPage() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-background/40">
-                      <th className="text-left px-5 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider w-12">Rank</th>
-                      <th className="text-left px-5 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Athlete</th>
-                      <th className="text-right px-5 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Est. 1RM</th>
-                      <th className="text-right px-5 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Lifted</th>
-                      <th className="text-right px-5 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Date</th>
+                      <th className="text-left px-5 py-2.5 text-xs font-semibold text-muted-foreground w-12">Rank</th>
+                      <th className="text-left px-5 py-2.5 text-xs font-semibold text-muted-foreground">Athlete</th>
+                      <th className="text-right px-5 py-2.5 text-xs font-semibold text-muted-foreground">Est. 1RM</th>
+                      <th className="text-right px-5 py-2.5 text-xs font-semibold text-muted-foreground">Lifted</th>
+                      <th className="text-right px-5 py-2.5 text-xs font-semibold text-muted-foreground">Date</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">

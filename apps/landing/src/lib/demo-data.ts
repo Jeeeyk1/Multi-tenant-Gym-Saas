@@ -48,9 +48,9 @@ export const DEMO_WORKOUT = {
   name: 'Leg day',
   summary: '45 min · strength focus',
   exercises: [
-    { name: 'Back Squat', sets: '4 sets · 6 reps' },
-    { name: 'Romanian Deadlift', sets: '3 sets · 10 reps' },
-    { name: 'Leg Press', sets: '3 sets · 12 reps' },
+    { name: 'Back squat', sets: '4 sets · 6 reps' },
+    { name: 'Romanian deadlift', sets: '3 sets · 10 reps' },
+    { name: 'Leg press', sets: '3 sets · 12 reps' },
   ],
 };
 

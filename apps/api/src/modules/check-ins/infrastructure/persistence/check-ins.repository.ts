@@ -1,5 +1,5 @@
-import type { Prisma } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
 
 export interface CheckinHistoryFilters {
@@ -89,6 +89,10 @@ export class CheckInsRepository {
     });
   }
 
+  /**
+   * Null when the member already has an active check-in: ux_check_ins_member_active refused it,
+   * which happens when two check-ins for one member race past the use case's check.
+   */
   async createCheckin(data: {
     memberId: string;
     gymId: string;
@@ -96,19 +100,24 @@ export class CheckInsRepository {
     processedBy: string | null;
     isOutOfHours: boolean;
   }) {
-    return this.prisma.checkIn.create({
-      data,
-      select: {
-        id: true,
-        memberId: true,
-        gymId: true,
-        method: true,
-        processedBy: true,
-        checkedInAt: true,
-        isOutOfHours: true,
-        isAutoCheckout: true,
-      },
-    });
+    try {
+      return await this.prisma.checkIn.create({
+        data,
+        select: {
+          id: true,
+          memberId: true,
+          gymId: true,
+          method: true,
+          processedBy: true,
+          checkedInAt: true,
+          isOutOfHours: true,
+          isAutoCheckout: true,
+        },
+      });
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') return null;
+      throw err;
+    }
   }
 
   async closeCheckin(checkinId: string, isAutoCheckout: boolean) {

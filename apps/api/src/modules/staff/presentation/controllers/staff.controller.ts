@@ -16,6 +16,7 @@ import { DeactivateStaffUseCase } from '../../application/use-cases/deactivate-s
 import { AssignRoleUseCase } from '../../application/use-cases/assign-role.use-case';
 import { RemoveRoleUseCase } from '../../application/use-cases/remove-role.use-case';
 import { ListStaffUseCase } from '../../application/use-cases/list-staff.use-case';
+import { ResendStaffInviteUseCase } from '../../application/use-cases/resend-staff-invite.use-case';
 import { InviteStaffDto } from '../dto/invite-staff.dto';
 import { AssignRoleDto } from '../dto/assign-role.dto';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
@@ -29,6 +30,7 @@ export class StaffController {
     private readonly assignRoleUseCase: AssignRoleUseCase,
     private readonly removeRoleUseCase: RemoveRoleUseCase,
     private readonly listStaffUseCase: ListStaffUseCase,
+    private readonly resendStaffInviteUseCase: ResendStaffInviteUseCase,
   ) {}
 
   /**
@@ -48,6 +50,20 @@ export class StaffController {
       { email: dto.email!, fullName: dto.fullName!, phone: dto.phone, role: dto.role },
       user,
     );
+  }
+
+  /**
+   * POST /gyms/:gymId/staff/:staffId/resend-invite
+   * Email a fresh activation link to staff who haven't activated yet. Requires staff.manage.
+   */
+  @Post(':staffId/resend-invite')
+  @HttpCode(HttpStatus.OK)
+  resendInvite(
+    @Param('gymId') gymId: string,
+    @Param('staffId') staffId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.resendStaffInviteUseCase.execute(gymId, staffId, user);
   }
 
   /**

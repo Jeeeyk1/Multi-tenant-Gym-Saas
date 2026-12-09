@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import { Button, Dialog } from '@gym-saas/ui';
 import { BadgeCategory, BadgeTier } from '@gym-saas/contracts';
 import { createCustomBadge, saveLadder } from '@/lib/actions/badges';
 import { useToast } from '@/components/ui/toast-provider';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { BadgeMedal } from './badge-medal';
 import { CATEGORY_HINT, CATEGORY_LABEL, CATEGORY_ORDER, LADDER_TIERS, TIER_LABEL } from './badge-labels';
 import type { BadgeLadder, ExerciseMilestoneBadge, GymCustomBadge, LadderWeights } from '@/types/api';
@@ -67,11 +69,16 @@ function CustomBadgesSection({
       });
       if (result.error) {
         setError(result.error);
+        toast.error(result.error);
       } else {
         toast.success('Custom badge created.');
         setOpen(false);
         setForm(emptyForm);
       }
+    } catch {
+      const message = 'Could not create badge. Check your connection and try again.';
+      setError(message);
+      toast.error(message);
     } finally {
       setPending(false);
     }
@@ -81,7 +88,7 @@ function CustomBadgesSection({
     <div>
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 className="text-lg font-semibold text-foreground">Custom Badges</h2>
+          <h2 className="text-lg font-semibold text-foreground">Custom badges</h2>
           <p className="text-sm text-muted-foreground mt-0.5">
             One-off badges you can award manually to members
           </p>
@@ -91,12 +98,10 @@ function CustomBadgesSection({
             onClick={() => setOpen(true)}
             className="px-4 py-2 text-sm bg-primary text-primary-foreground font-semibold rounded-md hover:bg-primary-hover transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
           >
-            + New Badge
+            + New badge
           </button>
         )}
       </div>
-
-      {/* List */}
       <div className="bg-surface border border-border rounded-xl overflow-hidden">
         {badges === null ? (
           <p className="text-sm text-muted-foreground py-8 text-center">Could not load custom badges. Refresh to try again.</p>
@@ -119,15 +124,8 @@ function CustomBadgesSection({
           </ul>
         )}
       </div>
-
-      {/* Create dialog */}
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/60">
-          <div className="bg-surface border border-border rounded-xl w-full max-w-md mx-4 p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-foreground">New Custom Badge</h3>
-              <button onClick={() => setOpen(false)} className="text-muted-foreground hover:text-foreground text-lg">×</button>
-            </div>
+        <Dialog open onClose={() => setOpen(false)} title="New custom badge" dismissible={!pending}>
             <form onSubmit={handleSubmit} className="space-y-4">
               <Field label="Name *">
                 <input
@@ -193,15 +191,16 @@ function CustomBadgesSection({
                 </Field>
               </div>
               {error && <p className="text-xs text-destructive">{error}</p>}
-              <div className="flex gap-2 pt-1">
-                <button type="button" onClick={() => setOpen(false)} className={cancelBtn}>Cancel</button>
-                <button type="submit" disabled={pending} className={submitBtn}>
-                  {pending ? 'Creating…' : 'Create Badge'}
-                </button>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button variant="secondary" onClick={() => setOpen(false)} disabled={pending}>
+                  Cancel
+                </Button>
+                <Button type="submit" status={pending ? 'loading' : 'idle'}>
+                  Create badge
+                </Button>
               </div>
             </form>
-          </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );
@@ -211,7 +210,7 @@ function LaddersSection({ gymId, ladders }: { gymId: string; ladders: BadgeLadde
   return (
     <div>
       <div className="mb-4">
-        <h2 className="text-lg font-semibold text-foreground">Lift Ladders</h2>
+        <h2 className="text-lg font-semibold text-foreground">Lift ladders</h2>
         <p className="text-sm text-muted-foreground mt-0.5">
           Bronze, silver and gold Strength badges for each leaderboard lift, awarded when an approved PR
           reaches the weight. Members who already lifted it get the badge when you save.
@@ -258,6 +257,7 @@ function LadderRow({ gymId, ladder }: { gymId: string; ladder: BadgeLadder }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
+  const confirm = useConfirm();
 
   const parsed = {
     BRONZE: Number(values.BRONZE),
@@ -269,12 +269,27 @@ function LadderRow({ gymId, ladder }: { gymId: string; ladder: BadgeLadder }) {
   const dirty = !ladder.enabled || LADDER_TIERS.some((t) => parsed[t] !== saved[t]);
 
   async function save(enabled: boolean) {
+    if (!enabled) {
+      const ok = await confirm({
+        title: `Switch off the ${ladder.exercise.name} ladder?`,
+        message: "Members can't earn these badges until it's back on.",
+        confirmLabel: 'Switch off',
+        variant: 'destructive',
+      });
+      if (!ok) return;
+    }
     setError(null);
     setPending(true);
     try {
       const result = await saveLadder(gymId, ladder.exercise.id, enabled ? { enabled, weights: parsed } : { enabled });
-      if (result.error) setError(result.error);
-      else toast.success(enabled ? `${ladder.exercise.name} ladder saved.` : `${ladder.exercise.name} ladder switched off.`);
+      if (result.error) {
+        setError(result.error);
+        toast.error(result.error);
+      } else toast.success(enabled ? `${ladder.exercise.name} ladder saved.` : `${ladder.exercise.name} ladder switched off.`);
+    } catch {
+      const message = 'Could not save ladder. Check your connection and try again.';
+      setError(message);
+      toast.error(message);
     } finally {
       setPending(false);
     }
@@ -303,7 +318,7 @@ function LadderRow({ gymId, ladder }: { gymId: string; ladder: BadgeLadder }) {
           <label key={t} className="flex items-center gap-2">
             <BadgeMedal category={BadgeCategory.STRENGTH} tier={t} color={LADDER_COLOR} icon={LADDER_ICON} size={32} />
             <span className="space-y-1">
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="block text-[10px] font-semibold text-muted-foreground">
                 {TIER_LABEL[t]} (kg)
               </span>
               <input
@@ -342,7 +357,7 @@ function OlderMilestonesSection({ badges }: { badges: ExerciseMilestoneBadge[] }
   return (
     <div>
       <div className="mb-4">
-        <h2 className="text-lg font-semibold text-foreground">Older Milestone Badges</h2>
+        <h2 className="text-lg font-semibold text-foreground">Older milestone badges</h2>
         <p className="text-sm text-muted-foreground mt-0.5">
           Single-weight milestones from before lift ladders. They still award; new ones use ladders.
         </p>
@@ -369,7 +384,7 @@ function OlderMilestonesSection({ badges }: { badges: ExerciseMilestoneBadge[] }
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{label}</label>
+      <label className="text-xs font-semibold text-muted-foreground">{label}</label>
       {children}
     </div>
   );
@@ -377,7 +392,3 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 const inputCls =
   'w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring';
-const cancelBtn =
-  'flex-1 py-2 rounded-md bg-surface border border-border text-sm font-semibold text-foreground hover:bg-hover transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring';
-const submitBtn =
-  'flex-1 py-2 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary-hover disabled:bg-disabled disabled:text-disabled-foreground transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring';

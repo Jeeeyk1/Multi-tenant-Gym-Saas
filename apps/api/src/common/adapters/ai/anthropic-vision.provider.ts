@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { AiResponse } from './ai-provider.port';
 import type { VisionProviderPort } from './vision-provider.port';
+import { downloadImage } from './image-download';
 
 type SupportedMediaType = 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp';
 const SUPPORTED: SupportedMediaType[] = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
@@ -29,12 +30,9 @@ export class AnthropicVisionProvider implements VisionProviderPort {
   }
 
   async analyseImage(imageUrl: string, prompt: string, maxTokens: number): Promise<AiResponse> {
-    const imageResponse = await fetch(imageUrl, { headers: { 'User-Agent': 'Mozilla/5.0' } });
-    if (!imageResponse.ok) {
-      throw new Error(`Failed to download image (${imageResponse.status})`);
-    }
-    const base64 = Buffer.from(await imageResponse.arrayBuffer()).toString('base64');
-    const mediaType = normalizeMediaType(imageResponse.headers.get('content-type'));
+    const { data, contentType } = await downloadImage(imageUrl);
+    const base64 = data.toString('base64');
+    const mediaType = normalizeMediaType(contentType);
 
     const response = await this.client.messages.create({
       model: this.model,

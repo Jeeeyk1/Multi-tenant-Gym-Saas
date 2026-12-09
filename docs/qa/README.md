@@ -1,0 +1,22 @@
+# QA records
+
+What we test in the member app, how, and the result of each run.
+
+- **`<area>.md`** is the test catalogue for an area. Each check has an id, how it's tested (a Maestro flow,
+  exploratory testing by a QA agent, or by hand on a phone), and its latest result with the date and build.
+- **`runs/YYYY-MM-DD-<area>.md`** is the log of one test session: the build, the environment, every check that
+  ran and whether it passed, failed or couldn't be tested, plus the bugs found.
+
+Every test session writes a run log and updates the catalogue, including re-tests after fixes. Bugs are recorded
+on the team's private bug board as `BUG-NNNN`, and these files refer to them by id only. Never put credentials or
+the bug board link in these files, because the repository is public.
+
+Result values: **pass**, **fail** (with the bug id), **blocked** (another bug stopped it), and **not tested** (with
+the reason, for example a simulator limit).
+
+How the tests run: [`docs/03-engineering/e2e-testing.md`](../03-engineering/e2e-testing.md).
+
+| Area | Catalogue | QA agent |
+|------|-----------|----------|
+| Workouts | [workouts.md](./workouts.md) | `qa-workouts` |
+| Overload, deload weeks and badges | [overload-badges.md](./overload-badges.md) | `qa-overload-badges` |

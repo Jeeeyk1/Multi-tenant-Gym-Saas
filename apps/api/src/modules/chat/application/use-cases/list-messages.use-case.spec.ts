@@ -18,7 +18,7 @@ describe('ListMessagesUseCase', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    repo.findConversation.mockResolvedValue({ id: 'conv-1', type: 'COMMUNITY' } as never);
+    repo.findConversation.mockResolvedValue({ id: 'conv-1', type: 'COMMUNITY', isDefault: true, archivedAt: null } as never);
     repo.upsertMembership.mockResolvedValue({ id: 'm' } as never);
   });
 

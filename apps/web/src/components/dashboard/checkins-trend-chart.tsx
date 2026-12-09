@@ -40,7 +40,7 @@ export function CheckinsTrendChart({
   return (
     <div className="bg-surface border border-border rounded-xl p-5">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+        <h2 className="text-sm font-semibold text-muted-foreground">
           Check-ins Trend
         </h2>
         <div className="flex items-center gap-1 bg-segment-track border border-transparent rounded-lg p-1">

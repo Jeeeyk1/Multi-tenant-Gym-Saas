@@ -6,12 +6,14 @@ import { useRouter } from 'expo-router';
 import { Text } from '../../components/Text';
 import { useTheme } from '../../context/ThemeContext';
 import { useBadgeCollection } from '../../hooks/badges';
-import { BadgeMedal } from '../../components/badges/BadgeMedal';
+import { BadgeMedal, rareMedalRoom } from '../../components/badges/BadgeMedal';
 import { BadgeDetailSheet } from '../../components/badges/BadgeDetailSheet';
-import { CATEGORY_HINT, CATEGORY_LABEL } from '../../components/badges/badge-labels';
+import { CATEGORY_HINT, CATEGORY_LABEL, progressLabel } from '../../components/badges/badge-labels';
 import { Notice, TextButton } from '../../components/onboarding/controls';
 import { formatApiError } from '../../lib/format-error';
 import type { CollectionBadge } from '../../types';
+
+const SLOT_MEDAL_SIZE = 46;
 
 function BadgeCell({ badge, onPress }: { badge: CollectionBadge; onPress: () => void }) {
   const { theme } = useTheme();
@@ -23,18 +25,17 @@ function BadgeCell({ badge, onPress }: { badge: CollectionBadge; onPress: () => 
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${badge.name}, ${earned ? (earned.isEquipped ? 'equipped' : 'earned') : 'locked'}${
-        !earned && badge.progress ? `, ${badge.progress.current} of ${badge.progress.target} ${badge.progress.unit}` : ''
+        !earned && badge.progress ? `, ${progressLabel(badge.progress)}` : ''
       }`}
       style={({ pressed }) => [styles.cell, pressed && { opacity: 0.8 }]}
     >
-      <View>
-        <BadgeMedal category={badge.category} tier={badge.tier} color={badge.color} icon={badge.icon} size={58} locked={!earned} rarity={earned?.expired ? null : badge.rarity} />
+      <BadgeMedal category={badge.category} tier={badge.tier} color={badge.color} icon={badge.icon} size={58} locked={!earned} rarity={earned?.expired ? null : badge.rarity} alignWithRare>
         {earned?.isEquipped && (
           <View style={[styles.equippedDot, { backgroundColor: theme.primary, borderColor: C.background }]}>
             <Ionicons name="checkmark" size={11} color={theme.onPrimary} />
           </View>
         )}
-      </View>
+      </BadgeMedal>
       <Text variant="caption" style={{ color: earned ? C.text : C.textSecondary, textAlign: 'center' }} numberOfLines={2}>
         {badge.name}
       </Text>
@@ -105,19 +106,19 @@ export default function BadgesScreen() {
                   !equipped && { borderStyle: 'dashed' },
                 ]}
               >
-                <Text variant="caption" style={{ color: C.textMuted, letterSpacing: 0.6 }}>
-                  {CATEGORY_LABEL[category].toUpperCase()}
+                <Text variant="caption" style={{ color: C.textMuted }}>
+                  {CATEGORY_LABEL[category]}
                 </Text>
                 {equipped ? (
                   <>
-                    <BadgeMedal category={category} tier={equipped.tier} color={equipped.color} icon={equipped.icon} size={46} rarity={equipped.rarity} />
+                    <BadgeMedal category={category} tier={equipped.tier} color={equipped.color} icon={equipped.icon} size={SLOT_MEDAL_SIZE} rarity={equipped.rarity} alignWithRare />
                     <Text variant="caption" style={{ color: C.text, textAlign: 'center' }} numberOfLines={2}>
                       {equipped.name}
                     </Text>
                   </>
                 ) : (
                   <>
-                    <View style={[styles.emptyMedal, { borderColor: C.border }]}>
+                    <View style={[styles.emptyMedal, rareMedalRoom(SLOT_MEDAL_SIZE), { borderColor: C.border }]}>
                       <Ionicons name="add" size={20} color={C.textMuted} />
                     </View>
                     <Text variant="caption" style={{ color: C.textMuted, textAlign: 'center' }}>
@@ -162,7 +163,7 @@ const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 40, gap: 14 },
   slots: { flexDirection: 'row', gap: 8 },
   slot: { flex: 1, borderWidth: 1.5, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 6, alignItems: 'center', gap: 6 },
-  emptyMedal: { width: 46, height: 46, borderRadius: 23, borderWidth: 2, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
+  emptyMedal: { width: SLOT_MEDAL_SIZE, height: SLOT_MEDAL_SIZE, borderRadius: SLOT_MEDAL_SIZE / 2, borderWidth: 2, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
   section: { gap: 12, marginTop: 6 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 16 },
   cell: { width: '33.33%', alignItems: 'center', gap: 6, paddingHorizontal: 4 },

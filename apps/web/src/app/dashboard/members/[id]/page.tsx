@@ -3,7 +3,9 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
-import { cn } from '@/lib/utils';
+import { StatusPill } from '@gym-saas/ui';
+import { cn, enumLabel } from '@/lib/utils';
+import { MEMBER_STATUS_TONE } from '@/lib/member-status';
 import { MemberActions } from '@/components/members/member-actions';
 import { AwardBadgeDialog } from '@/components/members/award-badge-dialog';
 import { BadgeMedal } from '@/components/badges/badge-medal';
@@ -12,12 +14,6 @@ import { CATEGORY_LABEL, RARITY_LABEL, TIER_LABEL } from '@/components/badges/ba
 import type { BadgeCollection, CollectionBadge, EquippedBadge, MemberDetail, RenewalRecord, MembershipPlan, GymCustomBadge } from '@/types/api';
 
 export const metadata: Metadata = { title: 'Member' };
-
-const STATUS_STYLES: Record<string, string> = {
-  ACTIVE: 'text-success border-success/40 bg-success-bg',
-  EXPIRED: 'text-destructive-text border-destructive/40 bg-destructive-bg',
-  SUSPENDED: 'text-warning border-warning/40 bg-warning-bg',
-};
 
 function getInitials(name: string): string {
   const parts = name.trim().split(' ');
@@ -28,7 +24,7 @@ function getInitials(name: string): string {
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-start justify-between py-3 border-b border-border last:border-0">
-      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{label}</p>
+      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
       <p className="text-sm text-foreground text-right">{value}</p>
     </div>
   );
@@ -43,7 +39,7 @@ function EarnedBadgeRow({ badge }: { badge: CollectionBadge }) {
         <p className="text-sm font-medium text-foreground">
           {badge.name}
           {earned.isEquipped && !earned.expired && (
-            <span className="ml-2 text-[10px] font-semibold uppercase tracking-wider text-primary">Equipped</span>
+            <span className="ml-2 text-[10px] font-semibold text-primary">Equipped</span>
           )}
         </p>
         <p className="text-xs text-muted-foreground">
@@ -88,7 +84,6 @@ export default async function MemberDetailPage({ params }: Props) {
 
   if (!member) notFound();
 
-  const statusStyle = STATUS_STYLES[member.status] ?? 'text-muted-foreground border-border';
   const equipped: EquippedBadge[] = (collection?.categories ?? []).flatMap(({ equipped: b }) =>
     b?.earned
       ? [{
@@ -125,9 +120,9 @@ export default async function MemberDetailPage({ params }: Props) {
           </div>
           <p className="text-sm text-muted-foreground font-mono mt-0.5">{member.membershipNumber}</p>
         </div>
-        <span className={cn('ml-auto text-xs font-semibold px-3 py-1 rounded-pill border', statusStyle)}>
-          {member.status}
-        </span>
+        <StatusPill tone={MEMBER_STATUS_TONE[member.status] ?? 'neutral'} className="ml-auto">
+          {enumLabel(member.status)}
+        </StatusPill>
       </div>
 
       {/* Info card */}
@@ -151,14 +146,14 @@ export default async function MemberDetailPage({ params }: Props) {
 
       {/* Actions */}
       <div className="bg-surface border border-border rounded-xl p-5 space-y-2">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Actions</p>
+        <p className="text-xs font-semibold text-muted-foreground mb-3">Actions</p>
         <MemberActions member={member} plans={plans} />
       </div>
 
       {/* Badges */}
       <div>
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+          <h2 className="text-sm font-semibold text-muted-foreground">
             Badges
           </h2>
           {canAward && (
@@ -183,7 +178,7 @@ export default async function MemberDetailPage({ params }: Props) {
               if (earned.length === 0) return null;
               return (
                 <div key={category} className="bg-surface border border-border rounded-xl overflow-hidden">
-                  <p className="px-5 pt-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  <p className="px-5 pt-3 text-xs font-semibold text-muted-foreground">
                     {CATEGORY_LABEL[category]}
                   </p>
                   <ul className="divide-y divide-border">
@@ -198,8 +193,8 @@ export default async function MemberDetailPage({ params }: Props) {
 
       {/* Renewal history */}
       <div>
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-          Renewal History
+        <h2 className="text-sm font-semibold text-muted-foreground mb-3">
+          Renewal history
         </h2>
         <div className="bg-surface border border-border rounded-xl overflow-hidden">
           {renewals.length === 0 ? (

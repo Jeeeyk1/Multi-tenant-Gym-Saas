@@ -8,7 +8,8 @@ const TONES: Record<StatusTone, string> = {
   warning: 'bg-warning-bg text-warning',
   danger: 'bg-destructive-bg text-destructive-text',
   info: 'bg-nav-active text-nav-active-foreground',
-  neutral: 'bg-hover text-muted',
+  // The ring keeps it visible on bg-hover rows.
+  neutral: 'bg-hover text-muted ring-1 ring-inset ring-border',
 };
 
 /** Small status label with a dot, e.g. Active / Expired / Trial. Colour is never the only signal: always pass text. */

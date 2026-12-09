@@ -106,6 +106,15 @@ describe('CheckInUseCase', () => {
     ).rejects.toMatchObject({ code: 'ALREADY_CHECKED_IN' });
   });
 
+  it('throws ConflictError when the database refuses a second active check-in (a race)', async () => {
+    mockRepo.findActiveCheckin.mockResolvedValue(null);
+    mockRepo.createCheckin.mockResolvedValue(null);
+
+    await expect(
+      useCase.execute('gym-1', { method: 'MANUAL_STAFF', memberId: 'member-1' }, staffCaller),
+    ).rejects.toMatchObject({ statusCode: 409, code: 'ALREADY_CHECKED_IN' });
+  });
+
   it('throws ForbiddenError when member status is not ACTIVE', async () => {
     mockRepo.findMemberForCheckin.mockResolvedValue({ ...activeMember, status: 'SUSPENDED' } as any);
     await expect(

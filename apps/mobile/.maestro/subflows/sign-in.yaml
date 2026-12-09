@@ -1,0 +1,40 @@
+# Signs in as a member from a fresh app state. Expects EMAIL, PASSWORD and GYM_CODE.
+appId: com.gymSaas.mobile
+---
+# Tokens live in the iOS Keychain (expo-secure-store), which clearState alone leaves behind.
+# Debug builds keep Metro's address in app storage, which clearState wipes, so pass it back in.
+# Port 9005 matches the mobile app's `start` script.
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    arguments:
+      RCT_jsLocation: localhost:9005
+- extendedWaitUntil:
+    visible: "Join your gym"
+    timeout: 30000
+- tapOn: "e.g. DEVGYM"
+- inputText: ${GYM_CODE}
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 15000
+- tapOn: "your@email.com"
+- inputText: ${EMAIL}
+- tapOn: "••••••••"
+- inputText: ${PASSWORD}
+# hideKeyboard is unreliable on iOS; tapping plain text dismisses it.
+- tapOn: "Welcome back"
+- tapOn: "Sign in"
+# iOS offers to save the password after signing in; it hides the app from Maestro until dismissed.
+- extendedWaitUntil:
+    visible: "Not Now|Home"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Not Now"
+    commands:
+      - tapOn: "Not Now"
+- runFlow: dismiss-badge-popup.yaml
+- extendedWaitUntil:
+    visible: "Train"
+    timeout: 15000

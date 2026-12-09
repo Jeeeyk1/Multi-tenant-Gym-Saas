@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Resend } from 'resend';
 import { normalizeHex, onAccent } from './accent';
+import { INVITE_EXPIRY_DAYS } from '../auth/invite-expiry';
 
 @Injectable()
 export class EmailService {
@@ -26,7 +27,7 @@ export class EmailService {
     token: string;
   }) {
     const link = `${this.webUrl}/activate?token=${opts.token}`;
-    await this.send({
+    return this.send({
       to: opts.to,
       subject: `You're invited to manage ${opts.gymName} on FitOps`,
       html: template({
@@ -40,12 +41,100 @@ export class EmailService {
           </p>
           <p style="margin:0 0 24px">
             Click the button below to activate your account and set your password.
-            This link expires in <strong>7 days</strong>.
+            This link expires in <strong>${INVITE_EXPIRY_DAYS} days</strong>.
           </p>
         `,
-        ctaLabel: 'Activate My Account',
+        ctaLabel: 'Activate my account',
         ctaUrl: link,
         footer: `Your gym code is <strong>${escapeHtml(opts.gymCode)}</strong> — you'll need this to sign in.`,
+      }),
+    });
+  }
+
+  /** Invite for an organisation owner created without a gym. They sign in to the organisation portal. */
+  async sendOrgOwnerInvite(opts: { to: string; fullName: string; organizationName: string; token: string }) {
+    const link = `${this.webUrl}/activate?token=${opts.token}`;
+    return this.send({
+      to: opts.to,
+      subject: `You're invited to manage ${opts.organizationName} on FitOps`,
+      html: template({
+        title: `Welcome to FitOps!`,
+        preheader: `Activate your account to manage ${escapeHtml(opts.organizationName)}.`,
+        body: `
+          <p style="margin:0 0 16px">Hi <strong>${escapeHtml(opts.fullName)}</strong>,</p>
+          <p style="margin:0 0 16px">
+            Your organisation <strong>${escapeHtml(opts.organizationName)}</strong> has been set up on FitOps.
+          </p>
+          <p style="margin:0 0 24px">
+            Click the button below to activate your account and set your password.
+            This link expires in <strong>${INVITE_EXPIRY_DAYS} days</strong>.
+          </p>
+        `,
+        ctaLabel: 'Activate my account',
+        ctaUrl: link,
+        footer: 'For security, this link can only be used once.',
+      }),
+    });
+  }
+
+  /** Invite for a new staff member, or an existing user who has never set a password. */
+  async sendStaffInvite(opts: {
+    to: string;
+    fullName: string;
+    gymName: string;
+    gymCode: string;
+    token: string;
+  }) {
+    const link = `${this.webUrl}/activate?token=${opts.token}`;
+    return this.send({
+      to: opts.to,
+      subject: `You've been invited to join the ${opts.gymName} team`,
+      html: template({
+        title: `Join the ${escapeHtml(opts.gymName)} team`,
+        preheader: `Activate your staff account to get started.`,
+        body: `
+          <p style="margin:0 0 16px">Hi <strong>${escapeHtml(opts.fullName)}</strong>,</p>
+          <p style="margin:0 0 16px">
+            You've been added to the team at <strong>${escapeHtml(opts.gymName)}</strong> on FitOps.
+            Activate your account and set your password to get started.
+          </p>
+          <p style="margin:0 0 24px">
+            This link expires in <strong>${INVITE_EXPIRY_DAYS} days</strong>.
+          </p>
+        `,
+        ctaLabel: 'Activate my account',
+        ctaUrl: link,
+        footer: `Your gym code is <strong>${escapeHtml(opts.gymCode)}</strong> — you'll need this to sign in.`,
+      }),
+    });
+  }
+
+  /** Sent to someone who already has a FitOps password when they're added to a gym's team. No token. */
+  async sendStaffAdded(opts: {
+    to: string;
+    fullName: string;
+    gymName: string;
+    gymCode: string;
+  }) {
+    return this.send({
+      to: opts.to,
+      subject: `You've been added to the ${opts.gymName} team`,
+      html: template({
+        title: `You're on the ${escapeHtml(opts.gymName)} team`,
+        preheader: `Sign in with your existing FitOps password.`,
+        body: `
+          <p style="margin:0 0 16px">Hi <strong>${escapeHtml(opts.fullName)}</strong>,</p>
+          <p style="margin:0 0 16px">
+            You've been added to the team at <strong>${escapeHtml(opts.gymName)}</strong> on FitOps.
+            Sign in with the email and password you already use for FitOps.
+          </p>
+          <p style="margin:0 0 24px;color:#6b7280;font-size:14px">
+            If you weren't expecting this, contact the gym.
+          </p>
+        `,
+        ctaLabel: 'Sign in',
+        ctaUrl: `${this.webUrl}/${encodeURIComponent(opts.gymCode)}/login`,
+        footer: `Your gym code is <strong>${escapeHtml(opts.gymCode)}</strong>.`,
       }),
     });
   }
@@ -68,7 +157,7 @@ export class EmailService {
             If you didn't request this, you can safely ignore this email — your password won't change.
           </p>
         `,
-        ctaLabel: 'Reset Password',
+        ctaLabel: 'Reset password',
         ctaUrl: link,
         footer: 'For security, this link can only be used once.',
       }),
@@ -100,10 +189,10 @@ export class EmailService {
             Activate your account to access your membership, track check-ins, and more.
           </p>
           <p style="margin:0 0 24px">
-            This link expires in <strong>7 days</strong>.
+            This link expires in <strong>${INVITE_EXPIRY_DAYS} days</strong>.
           </p>
         `,
-        ctaLabel: 'Activate My Membership',
+        ctaLabel: 'Activate my membership',
         ctaUrl: link,
         footer: `Your gym code is <strong>${escapeHtml(opts.gymCode)}</strong>.`,
       }),
@@ -136,7 +225,7 @@ export class EmailService {
             <span style="display:inline-block;background:#f4f4f5;border-radius:10px;padding:10px 24px;font-size:22px;font-weight:700;letter-spacing:3px;color:#111827;">${escapeHtml(opts.gymCode)}</span>
           </p>
         `,
-        ctaLabel: 'Download the App',
+        ctaLabel: 'Download the app',
         ctaUrl: this.landingUrl,
         footer: `Use code <strong>${escapeHtml(opts.gymCode)}</strong> when signing in on the mobile app.`,
       }),
@@ -185,7 +274,7 @@ export class EmailService {
             interruption.
           </p>
         `,
-        ctaLabel: 'Go to Billing',
+        ctaLabel: 'Go to billing',
         ctaUrl: `${this.webUrl}/dashboard/billing`,
         footer: `Already paid? Submit your reference number from the Billing page and we'll verify it shortly.`,
       }),
@@ -210,7 +299,7 @@ export class EmailService {
             Submit your payment reference on the Billing page to reactivate immediately.
           </p>
         `,
-        ctaLabel: 'Go to Billing',
+        ctaLabel: 'Go to billing',
         ctaUrl: `${this.webUrl}/dashboard/billing`,
       }),
     });

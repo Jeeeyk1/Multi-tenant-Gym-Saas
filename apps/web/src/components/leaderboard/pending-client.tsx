@@ -2,8 +2,11 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
+import { StatusPill } from '@gym-saas/ui';
 import { approveSubmission, rejectSubmission } from '@/lib/actions/leaderboard';
+import { useToast } from '@/components/ui/toast-provider';
 import type { PrSubmission } from '@/types/api';
+import { enumLabel } from '@/lib/utils';
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', {
@@ -21,6 +24,7 @@ function SubmissionCard({
   onResolved: (id: string) => void;
 }) {
   const [rejecting, setRejecting] = useState(false);
+  const toast = useToast();
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,18 +32,18 @@ function SubmissionCard({
   async function handleApprove() {
     setBusy(true);
     setError(null);
-    const res = await approveSubmission(gymId, submission.id);
-    if (res.error) { setError(res.error); setBusy(false); }
-    else onResolved(submission.id);
+    const res = await approveSubmission(gymId, submission.id).catch(() => ({ error: 'Could not approve. Check your connection and try again.' }));
+    if (res.error) { setError(res.error); toast.error(res.error); setBusy(false); }
+    else { toast.success('Submission approved.'); onResolved(submission.id); }
   }
 
   async function handleReject() {
     if (!reason.trim()) { setError('Please provide a rejection reason.'); return; }
     setBusy(true);
     setError(null);
-    const res = await rejectSubmission(gymId, submission.id, reason.trim());
-    if (res.error) { setError(res.error); setBusy(false); }
-    else onResolved(submission.id);
+    const res = await rejectSubmission(gymId, submission.id, reason.trim()).catch(() => ({ error: 'Could not reject. Check your connection and try again.' }));
+    if (res.error) { setError(res.error); toast.error(res.error); setBusy(false); }
+    else { toast.success('Submission rejected.'); onResolved(submission.id); }
   }
 
   return (
@@ -67,9 +71,7 @@ function SubmissionCard({
                 {submission.member.membershipNumber}
               </p>
             </div>
-            <span className="text-xs bg-warning-bg text-warning border border-warning/20 px-2 py-0.5 rounded-pill font-semibold">
-              PENDING
-            </span>
+            <StatusPill tone="warning">Pending</StatusPill>
           </div>
 
           <div className="grid grid-cols-2 gap-x-8 gap-y-1.5 text-sm">
@@ -79,7 +81,7 @@ function SubmissionCard({
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Category</span>
-              <span className="text-foreground">{submission.exercise.category}</span>
+              <span className="text-foreground">{enumLabel(submission.exercise.category)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Weight</span>
@@ -124,7 +126,7 @@ function SubmissionCard({
                   disabled={busy}
                   className="px-4 py-1.5 bg-destructive text-destructive-foreground text-sm font-semibold rounded-md hover:opacity-90 transition disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                 >
-                  {busy ? 'Rejecting…' : 'Confirm Reject'}
+                  {busy ? 'Rejecting…' : 'Confirm reject'}
                 </button>
                 <button
                   onClick={() => { setRejecting(false); setError(null); }}

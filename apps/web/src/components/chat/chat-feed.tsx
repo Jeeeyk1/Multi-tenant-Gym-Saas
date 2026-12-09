@@ -3,6 +3,8 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { deleteMessage } from '@/lib/actions/chat';
+import { useConfirm } from '@/components/ui/confirm-dialog';
+import { useToast } from '@/components/ui/toast-provider';
 import { BadgeStack } from '@/components/badges/badge-stack';
 import type { ChatMessage, EquippedBadge } from '@/types/api';
 
@@ -37,15 +39,23 @@ interface Props {
   initialMessages: ChatMessage[];
   currentUserId: string;
   equippedBadges: Record<string, EquippedBadge[]>;
+  /** Archived channels keep their history for staff, but nobody can post. */
+  archived?: boolean;
 }
 
-export function ChatFeed({ token, gymId, conversationId, initialMessages, currentUserId, equippedBadges }: Props) {
+export function ChatFeed({ token, gymId, conversationId, initialMessages, currentUserId, equippedBadges, archived = false }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([...initialMessages].reverse());
+  const messagesRef = useRef(messages);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
   const [connected, setConnected] = useState(false);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const toast = useToast();
+  const confirm = useConfirm();
   const socketRef = useRef<Socket | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -61,15 +71,22 @@ export function ChatFeed({ token, gymId, conversationId, initialMessages, curren
 
     socketRef.current = socket;
 
+    // Staff are reading the open channel, so keep its unread count at zero.
+    const markRead = () => {
+      if (!archived) socket.emit('conversation.read', { conversationId });
+    };
+
     socket.on('connect', () => {
       setConnected(true);
       socket.emit('join', { conversationId });
+      markRead();
     });
 
     socket.on('disconnect', () => setConnected(false));
 
     socket.on('message.new', (msg: ChatMessage) => {
       setMessages((prev) => [...prev, msg]);
+      markRead();
     });
 
     socket.on('message.deleted', ({ messageId }: { messageId: string }) => {
@@ -83,7 +100,7 @@ export function ChatFeed({ token, gymId, conversationId, initialMessages, curren
     return () => {
       socket.disconnect();
     };
-  }, [token, conversationId]);
+  }, [token, conversationId, archived]);
 
   const handleSend = useCallback(
     async (e: React.FormEvent) => {
@@ -111,14 +128,41 @@ export function ChatFeed({ token, gymId, conversationId, initialMessages, curren
   );
 
   async function handleDelete(msgId: string) {
-    if (!confirm('Delete this message?')) return;
+    const ok = await confirm({
+      title: 'Delete this message?',
+      message: 'Everyone in the chat will see that it was deleted.',
+      confirmLabel: 'Delete',
+      variant: 'destructive',
+    });
+    if (!ok || messagesRef.current.find((m) => m.id === msgId)?.isDeleted) return;
     setDeletingId(msgId);
     try {
-      if (socketRef.current?.connected) {
-        socketRef.current.emit('message.delete', { conversationId, messageId: msgId });
+      const socket = socketRef.current;
+      if (socket?.connected) {
+        // The result comes back in the ack.
+        await new Promise<void>((resolve) => {
+          socket
+            .timeout(10_000)
+            .emit('message.delete', { conversationId, messageId: msgId }, (err: Error | null, ack?: { error?: string; message?: string }) => {
+              // No reply: it may still have been deleted.
+              if (err) toast.warning('No response from the server. Refresh to check whether the message was deleted.');
+              else if (ack?.error) toast.error(ack.message ?? 'Failed to delete message.');
+              else toast.success('Message deleted.');
+              resolve();
+            });
+        });
       } else {
-        await deleteMessage(gymId, conversationId, msgId);
+        const result = await deleteMessage(gymId, conversationId, msgId);
+        if (result.error) {
+          toast.error(result.error);
+        } else {
+          // Only the socket event updates the list.
+          setMessages((prev) => prev.map((m) => (m.id === msgId ? { ...m, isDeleted: true, content: '' } : m)));
+          toast.success('Message deleted.');
+        }
       }
+    } catch {
+      toast.error('Could not delete message. Check your connection and try again.');
     } finally {
       setDeletingId(null);
     }
@@ -236,27 +280,32 @@ export function ChatFeed({ token, gymId, conversationId, initialMessages, curren
         <div ref={bottomRef} />
       </div>
 
-      {/* Send box */}
-      <div className="border-t border-border p-4 shrink-0">
-        {sendError && <p className="text-xs text-destructive mb-2">{sendError}</p>}
-        <form onSubmit={handleSend} className="flex gap-3">
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder={connected ? 'Write a message…' : 'Connecting…'}
-            disabled={sending || !connected}
-            className="flex-1 bg-surface py-2.5 text-sm border border-border rounded-md px-4 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition disabled:opacity-60"
-          />
-          <button
-            type="submit"
-            disabled={sending || !input.trim() || !connected}
-            className="bg-primary text-primary-foreground text-sm py-2.5 font-semibold px-4 rounded-md hover:bg-primary-hover transition disabled:bg-disabled disabled:text-disabled-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-          >
-            {sending ? '…' : 'Send'}
-          </button>
-        </form>
-      </div>
+      {archived ? (
+        <p className="border-t border-border p-4 shrink-0 text-sm text-center text-muted-foreground">
+          This channel is archived. Restore it to let people post again.
+        </p>
+      ) : (
+        <div className="border-t border-border p-4 shrink-0">
+          {sendError && <p className="text-xs text-destructive mb-2">{sendError}</p>}
+          <form onSubmit={handleSend} className="flex gap-3">
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder={connected ? 'Write a message…' : 'Connecting…'}
+              disabled={sending || !connected}
+              className="flex-1 bg-surface py-2.5 text-sm border border-border rounded-md px-4 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition disabled:opacity-60"
+            />
+            <button
+              type="submit"
+              disabled={sending || !input.trim() || !connected}
+              className="bg-primary text-primary-foreground text-sm py-2.5 font-semibold px-4 rounded-md hover:bg-primary-hover transition disabled:bg-disabled disabled:text-disabled-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            >
+              {sending ? '…' : 'Send'}
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

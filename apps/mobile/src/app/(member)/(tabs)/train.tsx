@@ -1,19 +1,29 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { View, ScrollView, Pressable, StyleSheet, RefreshControl } from 'react-native';
 import { Text } from '../../../components/Text';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useTheme } from '../../../context/ThemeContext';
 import { AppLoader } from '../../../components/AppLoader';
-import { PressableScale } from '../../../components/ui';
+import { Button, PressableScale, Skeleton } from '../../../components/ui';
+import { RoutineCard } from '../../../components/workout/RoutineCard';
+import { DeloadWeekCard } from '../../../components/workout/DeloadWeekCard';
+import { StartWorkoutSheet } from '../../../components/workout/StartWorkoutSheet';
+import { useStartWorkout } from '../../../components/workout/useStartWorkout';
+import { useActiveWorkoutSummary } from '../../../context/ActiveWorkoutContext';
 import { useWorkout } from '../../../context/WorkoutContext';
-import { useWorkoutSessions, useWorkoutSummary } from '../../../hooks/workouts';
+import { useDeloadWeeks, useWorkoutRoutines, useWorkoutSessions, useWorkoutSummary } from '../../../hooks/workouts';
 import { countDayStreak } from '../../../lib/day-streak';
 import { SPACING, RADIUS, FONT } from '../../../constants/theme';
 import { workoutTypeMeta, DEFAULT_WORKOUT_ICON, DEFAULT_WORKOUT_COLOR } from '../../../constants/workout-types';
+import { formatSessionDay, formatSessionTime, spokenMinutes } from '../../../lib/session-dates';
+import { usePullToRefresh } from '../../../lib/use-pull-to-refresh';
 import type { WorkoutSession } from '../../../types';
+
+/** How many saved workouts Train shows before "See all". */
+const TRAIN_ROUTINES = 3;
 
 function startOfWeek(): Date {
   const d = new Date();
@@ -23,21 +33,6 @@ function startOfWeek(): Date {
 }
 
 
-function formatTime(iso: string) {
-  return new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-}
-
-function relativeDay(iso: string) {
-  const d = new Date(iso);
-  d.setHours(0, 0, 0, 0);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const diff = today.getTime() - d.getTime();
-  if (diff === 0) return 'Today';
-  if (diff === 86_400_000) return 'Yesterday';
-  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-}
-
 export default function TrainScreen() {
   const router = useRouter();
   // Tab screens hide the header, so keep content clear of the notch / status bar.
@@ -45,20 +40,23 @@ export default function TrainScreen() {
   const { theme } = useTheme();
   const C = theme.colors;
   const { activeSession } = useWorkout();
+  const activeWorkout = useActiveWorkoutSummary();
+  const { startRoutine, isReady } = useStartWorkout();
+  const [startOpen, setStartOpen] = useState(false);
 
   const sessionsQ = useWorkoutSessions(20);
   const summaryQ = useWorkoutSummary();
+  const routinesQ = useWorkoutRoutines();
   const summary = summaryQ.data;
+  const routines = routinesQ.data ?? [];
   const sessions: WorkoutSession[] = sessionsQ.data?.pages[0]?.data ?? [];
   const isLoading = sessionsQ.isLoading;
-  const refreshing = sessionsQ.isRefetching;
-
-  // Depend on the stable `refetch` — not the whole query object, whose identity changes every
-  // render. Depending on `sessionsQ` made the callback new each render, so useFocusEffect re-ran
-  // it on every render while focused, and each refetch re-rendered → an unbounded request loop.
-  const { refetch: refetchSessions } = sessionsQ;
-  const { refetch: refetchSummary } = summaryQ;
-  useFocusEffect(useCallback(() => { refetchSessions(); refetchSummary(); }, [refetchSessions, refetchSummary]));
+  // No refetch on focus: logging a session invalidates these, and they refetch when stale anyway.
+  // Same query as DeloadWeekCard's, so a pull refreshes the card too.
+  const deloadQ = useDeloadWeeks();
+  const { refreshing, onRefresh } = usePullToRefresh(() =>
+    Promise.all([sessionsQ.refetch(), summaryQ.refetch(), routinesQ.refetch(), deloadQ.refetch()]),
+  );
 
   const weekStart = startOfWeek();
   const weekSessions = sessions.filter((s) => new Date(s.startedAt) >= weekStart);
@@ -118,8 +116,6 @@ export default function TrainScreen() {
       fontSize: 12,
       color: theme.onPrimary,
       ...FONT.semibold,
-      textTransform: 'uppercase',
-      letterSpacing: 0.6,
       marginBottom: 4,
     },
     startTitle: { fontSize: 22, color: theme.onPrimary, ...FONT.bold },
@@ -141,10 +137,32 @@ export default function TrainScreen() {
       fontSize: 12,
       color: C.textMuted,
       ...FONT.semibold,
-      textTransform: 'uppercase',
-      letterSpacing: 0.8,
     },
     sectionLink: { fontSize: 13, ...FONT.semibold },
+    routineList: { gap: SPACING.sm, marginBottom: SPACING.lg },
+    routineEmpty: {
+      backgroundColor: C.surface,
+      borderRadius: RADIUS.xl,
+      borderWidth: 1,
+      borderColor: C.border,
+      padding: SPACING.lg,
+      alignItems: 'center',
+      gap: SPACING.xs,
+      marginBottom: SPACING.lg,
+    },
+    routineEmptyButton: { marginTop: SPACING.sm },
+    routineError: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: C.surface,
+      borderRadius: RADIUS.xl,
+      borderWidth: 1,
+      borderColor: C.border,
+      paddingLeft: SPACING.md,
+      paddingVertical: SPACING.xs,
+      marginBottom: SPACING.lg,
+    },
     sessionList: {
       backgroundColor: C.surface,
       borderRadius: RADIUS.xl,
@@ -216,25 +234,30 @@ export default function TrainScreen() {
       style={s.container}
       contentContainerStyle={[s.content, { paddingTop: insets.top + SPACING.sm }]}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={() => { sessionsQ.refetch(); summaryQ.refetch(); }} tintColor={theme.primary} />
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />
       }
       showsVerticalScrollIndicator={false}
     >
       <Text style={s.pageTitle}>Train</Text>
 
-      {activeSession && (
-        <Pressable
-          style={({ pressed }) => [s.resumeCard, pressed && { opacity: 0.85 }]}
-          onPress={() => router.push('/(member)/workout')}
+      {activeSession || activeWorkout.isActive ? (
+        <PressableScale
+          style={s.resumeCard}
+          onPress={() => (activeSession ? router.push('/(member)/workout') : router.navigate('/(member)/active-workout'))}
+          accessibilityRole="button"
         >
           <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.success }} />
           <View style={{ flex: 1 }}>
-            <Text style={s.resumeTitle}>Workout in progress</Text>
-            <Text style={s.resumeSub}>{activeSession.workoutType} · tap to resume</Text>
+            <Text style={s.resumeTitle}>{activeWorkout.isUnsaved ? 'Workout not saved yet' : 'Workout in progress'}</Text>
+            <Text style={s.resumeSub}>
+              {activeSession
+                ? `${activeSession.workoutType} · tap to resume`
+                : `${activeWorkout.title} · ${activeWorkout.isUnsaved ? 'tap to retry' : 'tap to resume'}`}
+            </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
-        </Pressable>
-      )}
+        </PressableScale>
+      ) : null}
 
       <View style={s.statsRow}>
         <View style={s.statCard}>
@@ -251,9 +274,12 @@ export default function TrainScreen() {
         </View>
       </View>
 
-      {!activeSession && (
+      {!activeSession && !activeWorkout.isActive && (
         <Pressable
-          onPress={() => router.push('/(member)/workout')}
+          onPress={() => setStartOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Start workout"
+          accessibilityHint="Choose a saved workout, today's plan, an empty workout or timer only"
           style={({ pressed }) => [s.startCardWrap, pressed && { opacity: 0.9 }]}
         >
           <LinearGradient
@@ -265,7 +291,7 @@ export default function TrainScreen() {
             <View style={s.startCardContent}>
               <View>
                 <Text style={s.startEyebrow}>Ready to train?</Text>
-                <Text style={s.startTitle}>Start Workout</Text>
+                <Text style={s.startTitle}>Start workout</Text>
               </View>
               <View style={s.startIconBubble}>
                 <Ionicons name="barbell" size={28} color={theme.onPrimary} />
@@ -289,8 +315,71 @@ export default function TrainScreen() {
         <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
       </PressableScale>
 
+      <PressableScale
+        onPress={() => router.push('/(member)/calendar?tab=workouts')}
+        style={s.linkCard}
+        accessibilityRole="button"
+        accessibilityLabel="Progress calendar"
+      >
+        <Ionicons name="calendar-outline" size={22} color={theme.primary} />
+        <View style={{ flex: 1 }}>
+          <Text style={s.resumeTitle}>Progress calendar</Text>
+          <Text style={s.resumeSub}>Your training days and nutrition at a glance</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
+      </PressableScale>
+
       <View style={s.sectionHeader}>
-        <Text style={s.sectionTitle}>Recent Sessions</Text>
+        <Text style={s.sectionTitle} accessibilityRole="header">My workouts</Text>
+        {routines.length > 0 && (
+          <PressableScale onPress={() => router.push('/(member)/routines')} hitSlop={12} accessibilityRole="button">
+            <Text style={[s.sectionLink, { color: theme.primary }]}>See all</Text>
+          </PressableScale>
+        )}
+      </View>
+
+      {routinesQ.isLoading ? (
+        <View style={s.routineList}>
+          <Skeleton height={70} radius={RADIUS.xl} />
+          <Skeleton height={70} radius={RADIUS.xl} />
+        </View>
+      ) : routinesQ.isError ? (
+        <View style={s.routineError}>
+          <Text style={s.resumeSub}>Couldn&apos;t load your workouts</Text>
+          <Button label="Try again" variant="ghost" size="compact" onPress={() => routinesQ.refetch()} />
+        </View>
+      ) : routines.length === 0 ? (
+        <View style={s.routineEmpty}>
+          <Ionicons name="albums-outline" size={32} color={theme.primary} style={s.emptyIcon} />
+          <Text style={s.emptyTitle}>Build your first workout</Text>
+          <Text style={s.emptySub}>Save your go-to exercises, like Push day, and reuse them any day.</Text>
+          <Button
+            label="Create a workout"
+            icon="add"
+            variant="secondary"
+            size="compact"
+            onPress={() => router.push('/(member)/routines/new')}
+            style={s.routineEmptyButton}
+          />
+        </View>
+      ) : (
+        <View style={s.routineList}>
+          {routines.slice(0, TRAIN_ROUTINES).map((routine) => (
+            <RoutineCard
+              key={routine.id}
+              routine={routine}
+              onPress={() => router.push(`/(member)/routines/${routine.id}`)}
+              onStart={() => startRoutine(routine)}
+              startDisabled={!isReady}
+            />
+          ))}
+        </View>
+      )}
+
+      <DeloadWeekCard />
+
+      <View style={s.sectionHeader}>
+        <Text style={s.sectionTitle}>Recent sessions</Text>
         {sessions.length > 0 && (
           <Pressable onPress={() => router.push('/(member)/workout-history')}>
             <Text style={[s.sectionLink, { color: theme.primary }]}>View all</Text>
@@ -310,9 +399,13 @@ export default function TrainScreen() {
             const meta = workoutTypeMeta(session.workoutType);
             const iconColor = meta?.color ?? DEFAULT_WORKOUT_COLOR;
             return (
-              <View
+              <PressableScale
                 key={session.id}
+                onPress={() => router.push(`/(member)/workout-history/${session.id}`)}
                 style={[s.sessionRow, idx > 0 && s.sessionRowBorder]}
+                accessibilityRole="button"
+                accessibilityLabel={`${session.workoutType}, ${formatSessionDay(session.startedAt)}, ${spokenMinutes(session.durationMinutes)}`}
+                accessibilityHint="Opens the session"
               >
                 <View style={[s.sessionIconBubble, { backgroundColor: iconColor + '22' }]}>
                   <Ionicons name={meta?.icon ?? DEFAULT_WORKOUT_ICON} size={18} color={iconColor} />
@@ -320,13 +413,13 @@ export default function TrainScreen() {
                 <View style={s.sessionMeta}>
                   <Text style={s.sessionType}>{session.workoutType}</Text>
                   <Text style={s.sessionTime}>
-                    {relativeDay(session.startedAt)} · {formatTime(session.startedAt)}
+                    {formatSessionDay(session.startedAt)} · {formatSessionTime(session.startedAt)}
                   </Text>
                 </View>
                 <Text style={[s.sessionDuration, { color: theme.primary }]}>
                   {session.durationMinutes} min
                 </Text>
-              </View>
+              </PressableScale>
             );
           })}
         </View>
@@ -335,7 +428,7 @@ export default function TrainScreen() {
       {summary && summary.totalSessions > 0 && (
         <>
           <View style={[s.sectionHeader, { marginTop: SPACING.xl }]}>
-            <Text style={s.sectionTitle}>All Time</Text>
+            <Text style={s.sectionTitle}>All time</Text>
           </View>
           <View style={s.allTimeCard}>
             <View style={s.allTimeRow}>
@@ -353,6 +446,7 @@ export default function TrainScreen() {
           </View>
         </>
       )}
+      <StartWorkoutSheet visible={startOpen} onClose={() => setStartOpen(false)} />
     </ScrollView>
   );
 }

@@ -28,7 +28,7 @@ export function ForgotPasswordForm({ backCode }: { backCode?: string }) {
   return (
     <form action={action} className="space-y-4">
       <div>
-        <label htmlFor="email" className="block text-xs font-medium text-muted-foreground mb-1.5 uppercase tracking-wide">
+        <label htmlFor="email" className="block text-xs font-medium text-muted-foreground mb-1.5">
           Email address
         </label>
         <input
@@ -53,7 +53,7 @@ export function ForgotPasswordForm({ backCode }: { backCode?: string }) {
         disabled={pending}
         className="w-full bg-primary text-primary-foreground font-semibold py-2.5 rounded-md hover:bg-primary-hover transition disabled:bg-disabled disabled:text-disabled-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
       >
-        {pending ? 'Sending…' : 'Send Reset Link'}
+        {pending ? 'Sending…' : 'Send reset link'}
       </button>
 
       <Link

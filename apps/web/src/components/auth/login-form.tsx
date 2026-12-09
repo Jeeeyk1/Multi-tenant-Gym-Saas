@@ -30,7 +30,7 @@ export function LoginForm({ code, type }: Props) {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label htmlFor="email" className="block text-xs font-medium text-muted-foreground mb-1.5 uppercase tracking-wide">
+        <label htmlFor="email" className="block text-xs font-medium text-muted-foreground mb-1.5">
           Email
         </label>
         <input
@@ -46,7 +46,7 @@ export function LoginForm({ code, type }: Props) {
       </div>
 
       <div>
-        <label htmlFor="password" className="block text-xs font-medium text-muted-foreground mb-1.5 uppercase tracking-wide">
+        <label htmlFor="password" className="block text-xs font-medium text-muted-foreground mb-1.5">
           Password
         </label>
         <div className="relative">
@@ -81,7 +81,7 @@ export function LoginForm({ code, type }: Props) {
         disabled={isPending}
         className="w-full bg-primary text-primary-foreground font-semibold py-2.5 rounded-md hover:bg-primary-hover transition disabled:cursor-not-allowed mt-2 disabled:bg-disabled disabled:text-disabled-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
       >
-        {isPending ? 'Signing in…' : 'Sign In'}
+        {isPending ? 'Signing in…' : 'Sign in'}
       </button>
 
       <div className="flex items-center justify-between pt-1">

@@ -4,16 +4,19 @@ import type { AuthenticatedUser } from '../types/auth.types';
 
 // Authorization checks shared by every use case. Org tokens (gym owners signed in through
 // the organization) are scoped by GymAccessGuard and hold every permission in their gyms.
+// Any other token type fails closed: nothing passes implicitly because it isn't a gym token.
 
-/** A gym token may only act on its own gym. */
+/** A gym token may only act on its own gym; an org token was scoped by GymAccessGuard. */
 export function assertGymAccess(caller: AuthenticatedUser, gymId: string): void {
-  if (caller.type === 'gym' && caller.gymId !== gymId) {
+  const allowed = caller.type === 'org' || (caller.type === 'gym' && caller.gymId === gymId);
+  if (!allowed) {
     throw new ForbiddenError('Access denied to this gym', 'GYM_ACCESS_DENIED');
   }
 }
 
 export function hasPermission(caller: AuthenticatedUser, permission: Permission): boolean {
-  return caller.type !== 'gym' || caller.permissions.includes(permission);
+  if (caller.type === 'org') return true;
+  return caller.type === 'gym' && caller.permissions.includes(permission);
 }
 
 export function assertPermission(caller: AuthenticatedUser, permission: Permission): void {

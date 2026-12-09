@@ -1,8 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { cn } from '@/lib/utils';
+import { archiveOutline, createOutline } from 'ionicons/icons';
+import { RowActionsMenu, StatusPill, type RowAction, type StatusTone } from '@gym-saas/ui';
+import { cn, enumLabel } from '@/lib/utils';
 import { archiveAnnouncement } from '@/lib/actions/announcements';
+import { useToast } from '@/components/ui/toast-provider';
 import { AnnouncementModal } from './announcement-modal';
 import type { StaffAnnouncement } from '@/types/api';
 
@@ -16,15 +19,19 @@ const TABS: { label: string; value: StatusFilter }[] = [
   { label: 'Archived', value: 'ARCHIVED' },
 ];
 
-const STATUS_STYLES: Record<string, string> = {
-  PUBLISHED: 'text-success border-success/40 bg-success-bg',
-  SCHEDULED: 'text-primary border-primary/40 bg-primary/10',
-  DRAFT: 'text-muted-foreground border-border bg-background',
-  EXPIRED: 'text-destructive-text border-destructive/40 bg-destructive-bg',
-  ARCHIVED: 'text-muted-foreground border-border/40 bg-background',
+const STATUS_TONE: Record<StaffAnnouncement['status'], StatusTone> = {
+  PUBLISHED: 'success',
+  SCHEDULED: 'info',
+  DRAFT: 'neutral',
+  EXPIRED: 'neutral',
+  ARCHIVED: 'neutral',
 };
 
 const ARCHIVABLE = new Set(['PUBLISHED', 'SCHEDULED', 'DRAFT']);
+const ENDED = new Set(['ARCHIVED', 'EXPIRED']);
+
+// Header and rows share one template so the columns line up.
+const COLUMNS = 'md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.2fr)_6.5rem_2rem]';
 
 function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—';
@@ -43,18 +50,41 @@ export function AnnouncementsClient({ gymId, announcements }: Props) {
   const [tab, setTab] = useState<StatusFilter>('ALL');
   const [createOpen, setCreateOpen] = useState(false);
   const [editAnnouncement, setEditAnnouncement] = useState<StaffAnnouncement | null>(null);
-  const [archivingId, setArchivingId] = useState<string | null>(null);
+  const toast = useToast();
 
   const filtered = tab === 'ALL' ? announcements : announcements.filter((a) => a.status === tab);
 
   async function handleArchive(a: StaffAnnouncement) {
-    if (!confirm(`Archive "${a.title}"? This cannot be undone.`)) return;
-    setArchivingId(a.id);
     try {
-      await archiveAnnouncement(gymId, a.id);
-    } finally {
-      setArchivingId(null);
+      const result = await archiveAnnouncement(gymId, a.id);
+      if (result.error) toast.error(result.error);
+      else toast.success('Announcement archived.');
+    } catch {
+      toast.error('Could not archive. Check your connection and try again.');
     }
+  }
+
+  function actionsFor(a: StaffAnnouncement): RowAction[] {
+    const actions: RowAction[] = [];
+    if (!ENDED.has(a.status)) {
+      actions.push({ id: 'edit', label: 'Edit', icon: createOutline, onSelect: () => setEditAnnouncement(a) });
+    }
+    if (ARCHIVABLE.has(a.status)) {
+      actions.push({
+        id: 'archive',
+        label: 'Archive',
+        icon: archiveOutline,
+        destructive: true,
+        confirm: {
+          title: `Archive "${a.title}"?`,
+          message: 'This cannot be undone.',
+          confirmLabel: 'Archive',
+          variant: 'destructive',
+        },
+        onSelect: () => handleArchive(a),
+      });
+    }
+    return actions;
   }
 
   return (
@@ -91,7 +121,7 @@ export function AnnouncementsClient({ gymId, announcements }: Props) {
           className="inline-flex items-center gap-2 bg-primary text-primary-foreground text-sm py-2 font-semibold px-4 rounded-md hover:bg-primary-hover transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         >
           <span className="text-base leading-none">+</span>
-          New Announcement
+          New announcement
         </button>
       </div>
 
@@ -103,73 +133,43 @@ export function AnnouncementsClient({ gymId, announcements }: Props) {
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
-          {filtered.map((a) => (
-            <div
-              key={a.id}
-              className={cn(
-                'bg-surface border border-border rounded-xl p-5',
-                a.status === 'ARCHIVED' || a.status === 'EXPIRED' ? 'opacity-60' : '',
-              )}
-            >
-              {/* Card header */}
-              <div className="flex items-start gap-3 mb-3">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {a.isPinned && (
-                      <span className="text-xs text-primary font-medium">📌 Pinned</span>
-                    )}
-                    <h3 className="text-sm font-semibold text-foreground">{a.title}</h3>
-                  </div>
-                  <div className="flex items-center gap-3 mt-1">
-                    <span className={cn('text-xs font-semibold px-2 py-0.5 rounded-pill border', STATUS_STYLES[a.status] ?? 'text-muted-foreground border-border')}>
-                      {a.status}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      by {a.createdByUser.fullName}
-                    </span>
-                  </div>
+        <div className="bg-surface border border-border rounded-xl overflow-hidden">
+          <div className={cn('hidden md:grid gap-4 px-5 py-3 border-b border-border', COLUMNS)}>
+            {['Announcement', 'Author', 'Schedule', 'Status', ''].map((h) => (
+              <p key={h} className="text-xs font-semibold text-muted-foreground">
+                {h}
+              </p>
+            ))}
+          </div>
+          <ul className="divide-y divide-border">
+            {filtered.map((a) => (
+              <li
+                key={a.id}
+                className={cn('grid grid-cols-1 gap-2 md:gap-4 items-center px-5 py-3 hover:bg-hover transition-colors', COLUMNS)}
+              >
+                <div className="min-w-0 order-first md:order-none">
+                  <p className="text-sm font-medium text-foreground truncate">
+                    {a.isPinned && <span className="mr-1.5" role="img" aria-label="Pinned">📌</span>}
+                    {a.title}
+                  </p>
+                  <p className="text-xs text-muted-foreground truncate">{a.content}</p>
                 </div>
-
-                {/* Actions */}
-                <div className="flex gap-2 shrink-0">
-                  {a.status !== 'ARCHIVED' && a.status !== 'EXPIRED' && (
-                    <button
-                      onClick={() => setEditAnnouncement(a)}
-                      className="bg-surface text-xs font-semibold px-3 py-1.5 rounded-md border border-border text-foreground hover:text-foreground hover:border-foreground/30 transition hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                    >
-                      Edit
-                    </button>
-                  )}
-                  {ARCHIVABLE.has(a.status) && (
-                    <button
-                      onClick={() => handleArchive(a)}
-                      disabled={archivingId === a.id}
-                      className="text-xs font-medium px-3 py-1.5 rounded-md border border-warning/40 text-warning hover:bg-warning/10 transition disabled:opacity-40"
-                    >
-                      {archivingId === a.id ? '…' : 'Archive'}
-                    </button>
-                  )}
+                <p className="text-sm text-muted-foreground truncate">{a.createdByUser.fullName}</p>
+                <div className="text-xs text-muted-foreground space-y-0.5">
+                  {a.publishAt && <p>Publishes {formatDate(a.publishAt)}</p>}
+                  {a.expiresAt && <p>Expires {formatDate(a.expiresAt)}</p>}
+                  {!a.publishAt && !a.expiresAt && <p>Created {formatDate(a.createdAt)}</p>}
                 </div>
-              </div>
-
-              {/* Content preview */}
-              <p className="text-sm text-muted-foreground line-clamp-2 mb-3">{a.content}</p>
-
-              {/* Dates */}
-              <div className="flex gap-4 text-xs text-muted-foreground">
-                {a.publishAt && (
-                  <span>Publishes: {formatDate(a.publishAt)}</span>
-                )}
-                {a.expiresAt && (
-                  <span>Expires: {formatDate(a.expiresAt)}</span>
-                )}
-                {!a.publishAt && !a.expiresAt && (
-                  <span>Created: {formatDate(a.createdAt)}</span>
-                )}
-              </div>
-            </div>
-          ))}
+                {/* Under the title when the row stacks. */}
+                <div className="-order-1 md:order-none">
+                  <StatusPill tone={STATUS_TONE[a.status] ?? 'neutral'}>{enumLabel(a.status)}</StatusPill>
+                </div>
+                <div className="flex md:justify-end">
+                  <RowActionsMenu label={`Actions for ${a.title}`} actions={actionsFor(a)} />
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

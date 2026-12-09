@@ -37,7 +37,7 @@ export default function AnnouncementsScreen() {
         centered: { flex: 1, backgroundColor: C.background, alignItems: 'center', justifyContent: 'center' },
         content: { padding: SPACING.lg, paddingBottom: SPACING.xxl },
         pageTitle: { fontSize: 24, ...FONT.bold, color: C.text, marginBottom: SPACING.lg },
-        sectionLabel: { fontSize: 12, ...FONT.semibold, color: C.textMuted, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: SPACING.sm, marginTop: SPACING.sm },
+        sectionLabel: { fontSize: 12, ...FONT.semibold, color: C.textMuted, marginBottom: SPACING.sm, marginTop: SPACING.sm },
         sectionLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: SPACING.sm, marginTop: SPACING.sm },
         chatBanner: {
           flexDirection: 'row',
@@ -103,7 +103,7 @@ export default function AnnouncementsScreen() {
         >
           <Ionicons name="chatbubbles" size={20} color={theme.primary} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.chatBannerTitle}>Community Chat</Text>
+            <Text style={styles.chatBannerTitle}>Community chat</Text>
             <Text style={styles.chatBannerSub}>Talk with your gym community</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={C.textMuted} />

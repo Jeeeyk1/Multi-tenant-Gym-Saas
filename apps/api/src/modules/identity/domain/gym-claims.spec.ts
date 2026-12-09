@@ -1,4 +1,4 @@
-import { gymClaims } from './gym-claims';
+import { gymClaims, memberHasAccess } from './gym-claims';
 
 const staff = (role: string, keys: string[]) => ({
   roles: [{ role: { name: role, rolePermissions: keys.map((key) => ({ permission: { key } })) } }],
@@ -34,5 +34,15 @@ describe('gymClaims', () => {
       roles: [...staff('STAFF', ['leaderboard.manage']).roles, ...staff('OWNER', ['leaderboard.manage']).roles],
     };
     expect(gymClaims(staffAndOwner, false, off)?.permissions).toEqual(['leaderboard.manage']);
+  });
+});
+
+describe('memberHasAccess', () => {
+  it('gives access to active and expired memberships only', () => {
+    expect(memberHasAccess({ status: 'ACTIVE' })).toBe(true);
+    expect(memberHasAccess({ status: 'EXPIRED' })).toBe(true);
+    expect(memberHasAccess({ status: 'SUSPENDED' })).toBe(false);
+    expect(memberHasAccess({ status: 'DELETED' })).toBe(false);
+    expect(memberHasAccess(null)).toBe(false);
   });
 });

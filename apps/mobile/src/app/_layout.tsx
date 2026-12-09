@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Stack } from 'expo-router';
+import { Stack, useRootNavigationState } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View, Pressable } from 'react-native';
 import { Text } from '../components/Text';
@@ -22,12 +22,19 @@ import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
 import { WorkoutProvider } from '../context/WorkoutContext';
+import { ActiveWorkoutProvider } from '../context/ActiveWorkoutContext';
 import { AppSplash } from '../components/AppSplash';
 import { AppLoader } from '../components/AppLoader';
 import { ToastProvider } from '../components/ui';
 import { BRAND, COLORS } from '../constants/theme';
 import { queryClient, subscribeAppStateToFocusManager } from '../lib/query-client';
-import { subscribeToNotificationTaps } from '../services/push.service';
+import { handleLaunchNotificationResponse, subscribeToNotificationTaps } from '../services/push.service';
+import { ENV_PROBLEMS } from '../constants/env';
+import { ConfigErrorScreen } from '../components/ConfigErrorScreen';
+import { startErrorReporting } from '../lib/error-reporting';
+
+// Before the first render, so crashes during startup are reported too (no-op without a DSN).
+startErrorReporting();
 
 function RootNavigator() {
   const { isLoading, subscriptionLocked, signOut } = useAuth();
@@ -68,6 +75,12 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
+  // A release build without its API or landing URL stops here instead of calling localhost.
+  if (ENV_PROBLEMS.length > 0) return <ConfigErrorScreen problems={ENV_PROBLEMS} />;
+  return <App />;
+}
+
+function App() {
   const [fontsLoaded] = useFonts({
     Manrope_500Medium,
     Manrope_700Bold,
@@ -82,6 +95,11 @@ export default function RootLayout() {
 
   useEffect(() => subscribeAppStateToFocusManager(), []);
   useEffect(() => subscribeToNotificationTaps(), []);
+  // A tap that launched the app is handled once the root navigator exists, so its navigation isn't lost.
+  const navigatorKey = useRootNavigationState()?.key;
+  useEffect(() => {
+    if (navigatorKey) handleLaunchNotificationResponse();
+  }, [navigatorKey]);
 
   if (!fontsLoaded) {
     return (
@@ -109,12 +127,14 @@ export default function RootLayout() {
           <ThemeProvider>
             <AuthProvider>
               <WorkoutProvider>
-                <ToastProvider>
-                  <BottomSheetModalProvider>
-                    <StatusBar style="light" />
-                    <RootNavigator />
-                  </BottomSheetModalProvider>
-                </ToastProvider>
+                <ActiveWorkoutProvider>
+                  <ToastProvider>
+                    <BottomSheetModalProvider>
+                      <StatusBar style="light" />
+                      <RootNavigator />
+                    </BottomSheetModalProvider>
+                  </ToastProvider>
+                </ActiveWorkoutProvider>
               </WorkoutProvider>
             </AuthProvider>
           </ThemeProvider>

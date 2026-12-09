@@ -1,15 +1,23 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useEffect } from 'react';
 import { submitPayment } from '@/lib/actions/billing';
+import { useToast } from '@/components/ui/toast-provider';
 
 export function PaymentForm({ gymId, invoiceId }: { gymId: string; invoiceId: string }) {
   const [state, action, pending] = useActionState(submitPayment.bind(null, gymId, invoiceId), {});
+  const toast = useToast();
+
+  // Runs once per submit result.
+  useEffect(() => {
+    if (state.error) toast.error(state.error);
+    else if (state.success) toast.success('Payment submitted.');
+  }, [state, toast]);
 
   return (
     <form action={action} className="space-y-4">
       <div>
-        <label htmlFor="reference" className="block text-xs font-medium text-muted-foreground mb-1.5 uppercase tracking-wide">
+        <label htmlFor="reference" className="block text-xs font-medium text-muted-foreground mb-1.5">
           Payment reference
         </label>
         <input
@@ -25,7 +33,7 @@ export function PaymentForm({ gymId, invoiceId }: { gymId: string; invoiceId: st
       </div>
 
       <div>
-        <label htmlFor="method" className="block text-xs font-medium text-muted-foreground mb-1.5 uppercase tracking-wide">
+        <label htmlFor="method" className="block text-xs font-medium text-muted-foreground mb-1.5">
           Payment method (optional)
         </label>
         <input

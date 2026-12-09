@@ -87,7 +87,7 @@ export async function SubscriptionPanel({ gymId }: { gymId: string }) {
           ) : (
             <>
               <div className="bg-background border border-border rounded-lg p-4 space-y-1">
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
+                <p className="text-xs font-medium text-muted-foreground mb-2">
                   Payment instructions
                 </p>
                 {paymentInstructions.gcash && (
@@ -115,7 +115,7 @@ export async function SubscriptionPanel({ gymId }: { gymId: string }) {
       <div className="bg-surface border border-border rounded-xl p-6 space-y-3">
         <FitOpsLockup size={20} />
         <p className="text-sm text-muted-foreground">
-          FitOps Help:{' '}
+          FitOps help:{' '}
           <a href={`mailto:${SUPPORT_EMAIL}`} className="text-primary hover:underline">{SUPPORT_EMAIL}</a>
         </p>
         <p className="text-xs text-muted-foreground">

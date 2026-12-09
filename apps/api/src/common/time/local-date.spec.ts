@@ -1,4 +1,4 @@
-import { addCalendarDays, localDate, startOfLocalDayUtc } from './local-date';
+import { addDays, localDate, startOfLocalDayUtc } from './local-date';
 
 describe('localDate', () => {
   it('returns the date in the given timezone, not UTC', () => {
@@ -23,10 +23,10 @@ describe('startOfLocalDayUtc', () => {
   });
 });
 
-describe('addCalendarDays', () => {
+describe('addDays', () => {
   it('moves across month ends in both directions', () => {
-    expect(addCalendarDays('2026-11-30', 1)).toBe('2026-12-01');
-    expect(addCalendarDays('2026-12-01', -6)).toBe('2026-11-25');
+    expect(addDays('2026-11-30', 1)).toBe('2026-12-01');
+    expect(addDays('2026-12-01', -6)).toBe('2026-11-25');
   });
 });
 

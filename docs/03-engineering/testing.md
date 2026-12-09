@@ -30,9 +30,16 @@ Do NOT use for:
 - Prisma queries in isolation (not meaningful without a real DB)
 - DTO validation (covered by e2e)
 
-### Integration / e2e tests
+### Integration tests
 
-Out of scope for MVP phases. Add these after Phase 10 when the API is stable.
+Scope: the real Nest app (`AppModule`) on a real Postgres and Redis, called over HTTP with supertest.
+See [Integration tests](#integration-tests-1) below.
+
+Use for:
+- Tenant isolation (the cross-tenant sweep) and role checks across the whole route table
+- Auth flows end to end (sign-in, refresh rotation, invites, password reset, admin MFA)
+- Guards that need the real database or Redis (subscription lock, rate limits, lockout)
+- Database guards (unique indexes) and how their errors reach the client
 
 ---
 
@@ -129,13 +136,21 @@ const module = await Test.createTestingModule({
 }).compile();
 ```
 
-### Mock JwtService
+### Access tokens
+
+Code signs and verifies tokens through `AccessTokenService` (`common/auth/access-token.service.ts`), never
+`JwtService` directly. In a use case spec, mock the method it calls:
 
 ```typescript
-const mockJwtService = {
-  sign: jest.fn().mockReturnValue('signed-token'),
-  verify: jest.fn(),
-} as unknown as JwtService;
+const mockTokens = {
+  signUser: jest.fn().mockReturnValue('signed-token'),
+} as unknown as AccessTokenService;
+```
+
+Guard specs build a real one, so the audience and secret checks are exercised:
+
+```typescript
+const tokens = new AccessTokenService(new JwtService({}), config); // config maps jwt.* keys
 ```
 
 ### Mock ConfigService
@@ -146,7 +161,6 @@ const mockConfigService = {
     const map: Record<string, string> = {
       'jwt.accessSecret': 'test-secret',
       'jwt.accessExpiresIn': '15m',
-      'jwt.refreshSecret': 'test-refresh-secret',
       'jwt.refreshExpiresIn': '7d',
     };
     return map[key];
@@ -290,3 +304,62 @@ pnpm test:cov
 ```
 
 These commands run from within `apps/api/`. The root `turbo.json` will add a `test` pipeline.
+
+## Integration tests
+
+```bash
+pnpm --filter @gym-saas/api test:int      # from the repo root
+```
+
+Files live in `apps/api/test/integration/` (`*.int-spec.ts`), with their own Jest config
+(`apps/api/test/jest-int.config.js`). `pnpm test` never runs them.
+
+**What a run does**
+
+1. `setup/global-setup.ts` drops and creates the integration database, applies every migration with
+   `db/scripts/apply-migrations.ts`, applies the production seeds with `db/scripts/apply-seeds.ts`
+   (roles, permissions, plans, exercises; no dev fixtures), and empties the suite's Redis db.
+2. Each spec file boots the app with `support/test-app.ts`: the same HTTP setup as production
+   (`configureApp` in `src/configure-app.ts`), with email, storage, AI providers and push replaced by
+   fakes (`support/fakes.ts`) and outbound HTTP refused. Scheduled jobs are stopped.
+3. Each file builds its own data with `support/world.ts`: two gyms (A and B) in separate organizations,
+   each with an owner, staff, a trainer, two members, a plan, General plus a channel, a message, a join
+   request, a check-in, an announcement, a leaderboard exercise with a pending PR, a badge, a food log,
+   a routine, a workout, an ACTIVE subscription and an open invoice. Names carry a random tag, so files
+   never share records.
+
+**Where it runs**
+
+| | Database | Redis |
+|---|---|---|
+| Local | `gym_saas_inttest` on the server in the root `.env` `DATABASE_URL` | db 15 on the root `.env` `REDIS_URL` |
+| CI (job "Integration tests") | `TEST_DATABASE_URL` (Postgres 16 service) | `TEST_REDIS_URL` (Redis 7 service) |
+
+The database name must end with `_inttest` and Redis must be db 15; setup refuses anything else, so a
+run can never drop or flush another database. Under Jest (`NODE_ENV=test`) the app ignores `.env`
+files: `setup/set-env.ts` sets throwaway secrets and blanks every provider key.
+
+**Writing tests**
+
+- Sign in with `gymLogin` / `orgLogin` from `support/http.ts`. Every request gets its own client
+  address (`X-Forwarded-For`), so the per-address sign-in limit only applies where a test pins one
+  (`api(app, { ip })`).
+- Read emailed tokens from the fake: `t.email.lastToken('sendMemberInvite', email)`.
+- Use `uniqueEmail()` for anyone a test creates, so the per-account lockout never carries over.
+- Chat socket tests boot with `createTestApp({ listen: true })` (a real port) and connect with
+  `socket.io-client` (`chat-socket.int-spec.ts`).
+
+**The cross-tenant sweep** (`cross-tenant.int-spec.ts`) reads every `/gyms/:gymId/...` route from the
+running app, so a new route is swept without changes. It checks that gym A's owner, member and
+organization owner get 401/403/404 on gym B's URL; that gym A's URL with gym B's record ids (in the
+path or the body) answers 403/404; and that gym B's records are unchanged afterwards. When you add a
+route:
+- with a new path parameter, give it a fixture id in `support/routes.ts`;
+- with a validated body, add a sample body in `support/sample-bodies.ts` (otherwise the sweep only
+  reaches the validation pipe and reports a 400);
+- that answers 2xx for an id it doesn't find in the caller's gym (an empty list, a no-op), list it in
+  `SCOPED_LOOKUPS` with the reason.
+
+## Mobile end-to-end tests
+
+See [e2e-testing.md](./e2e-testing.md) for the Maestro flows and the QA agents that run them.

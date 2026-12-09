@@ -66,6 +66,10 @@ CronLockService.withLock(key, ttlSeconds, async () => {
 
 If the lock cannot be acquired, the job logs a skip message and returns immediately. No error is thrown.
 
+By default the lock is released when the job finishes. Jobs that are **not idempotent** (push notifications) pass
+`{ holdUntilExpiry: true }` and keep it for the whole TTL, so an instance whose timer fires a moment after another
+instance finished can't send the same pushes again. Their TTL must be shorter than the interval between runs.
+
 Lock key naming convention:
 ```
 lock:cron:<job-name>
@@ -166,6 +170,36 @@ e.g. lock:cron:auto-checkout
 
 ---
 
+### 5. AiCoachRetentionJob
+
+**Purpose:** Delete members' AI coach chats 90 days after their last message (`docs/05-ai/coach-chat.md`).
+
+**Schedule:** Daily at `03:30 UTC` (`CRON_SCHEDULE.AI_COACH_RETENTION`)
+
+**Lock TTL:** 5 minutes (`lock:cron:ai-coach-retention`)
+
+**Logic:**
+1. Acquire lock
+2. Select up to 100 `ai_coach_conversations` with `last_message_at < now() - 90 days`, oldest first
+3. Delete those ids, checking the cutoff again so a chat that just got a message stays. Messages cascade.
+4. Repeat until a batch comes back short, then log the count and duration
+5. Release lock
+
+**Idempotency:** Safe. A second run finds nothing older than the cutoff.
+
+### 6. Push notification jobs (`modules/notifications/jobs/`)
+
+| Job | Schedule | Lock key | Lock TTL |
+|---|---|---|---|
+| `AttendanceReminderJob` — members with no check-in for 3 days | Daily at 08:00 UTC | `lock:cron:attendance-reminder` | 30 min, held until expiry |
+| `MembershipExpiryWarningJob` — memberships expiring in 5 days | Daily at 09:00 UTC | `lock:cron:membership-expiry-warning` | 30 min, held until expiry |
+
+They send Expo pushes, which can't be undone, so they hold the lock for the full TTL (see "Distributed lock
+design"). `notification_logs` records each member notified per day, and the queries skip members already
+notified today.
+
+---
+
 ## Adding a new cron job
 
 Follow this checklist:
@@ -190,6 +224,10 @@ Follow this checklist:
 | AutoSuspendJob | Daily at 02:00 UTC | `0 2 * * *` |
 | AutoCheckoutJob | Every 15 minutes | `*/15 * * * *` |
 | AnnouncementPublisherJob | Every 5 minutes | `*/5 * * * *` |
+| AttendanceReminderJob | Daily at 08:00 UTC | `0 8 * * *` |
+| MembershipExpiryWarningJob | Daily at 09:00 UTC | `0 9 * * *` |
+
+All schedules live in `config/cron.config.ts` (`CRON_SCHEDULE`, `CRON_LOCK_TTL`). Containers run in UTC.
 
 ---
 

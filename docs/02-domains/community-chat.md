@@ -4,7 +4,8 @@
 
 The Community Chat domain enables real-time messaging within a gym's community.
 
-Each gym has one default community conversation. All active members and staff are conversation members.
+Each gym has **General**, its default community conversation, where every member is. Staff add more channels that
+members browse and join; some need staff approval before a member can join (see Channels).
 
 ---
 
@@ -30,12 +31,16 @@ Container for all messages.
 Key fields:
 - `id`
 - `gym_id`
-- `type` — `COMMUNITY` (MVP) | `DIRECT` | `GROUP` (future)
-- `name`
-- `is_default` — true for the auto-created community conversation
-- `is_announcement_only` — if true, only staff can post
+- `type` — `COMMUNITY` (channels) | `DIRECT` | `GROUP` (future); `ConversationType` enum
+- `name` — channel name, unique per gym ignoring case (`ux_conversations_channel_name`)
+- `description` — optional, up to 200 characters
+- `is_default` — true for General, the auto-created community conversation
+- `requires_approval` — joining creates a request staff approve or decline
+- `archived_at` — set when staff archive a channel
+- `created_by`, `updated_at`
+- `is_announcement_only` — if true, only staff can post (not enforced yet)
 
-MVP uses `type = COMMUNITY` only.
+Channels are `type = COMMUNITY`; direct and group chat aren't built.
 
 ---
 
@@ -50,7 +55,9 @@ Key fields:
 - `last_read_at` — used to compute unread count efficiently for large channels
 - `is_muted`
 
-Members are auto-enrolled in the community conversation at registration time.
+Members are enrolled in General when they're registered (one at a time or by bulk invite), and anyone else is
+enrolled the first time they use it. Other channels get a row when someone joins, is approved, or (for moderators)
+opens the channel. Leaving deletes the row, so `last_read_at` starts again on rejoining.
 
 ---
 
@@ -101,11 +108,45 @@ Per-message read receipts. Used for "seen by" indicators in small group and dire
 
 | Rule | Detail |
 |------|--------|
-| Conversation membership required | Users must be in `conversation_members` to read or send |
+| Conversation membership required | Users must be in `conversation_members` to read or send. General enrols everyone; other channels need joining or an approved request |
+| Moderators read every channel | Staff with `chat.manage` are enrolled in any channel they open (`application/conversation-access.ts`) |
+| Archived channels | Hidden from members (404). Moderators can read and delete; nobody posts or reacts (`409 CHANNEL_ARCHIVED`) |
 | Active membership to send | Members with `EXPIRED` or `SUSPENDED` gym membership cannot send messages |
 | Staff bypass | Staff (no `gym_members` record) can always send |
 | Soft delete only | Messages are never hard-deleted — content is wiped, `is_deleted = true` |
 | Delete permission | Sender can delete own message; staff with `chat.manage` can delete any |
+
+---
+
+## Channels
+
+Every gym has **General** (`is_default`). Staff with `chat.channels.manage` (Owner and Staff) add more channels.
+
+- **General.** Everyone is in it. It can be renamed, but it can't need approval, be archived or be left (a DB check
+  constraint backs the first two). New gyms create it as "General"; migration 0069 renamed existing ones.
+- **Joining.** Members see every active channel in `GET /gyms/:gymId/channels` and join an open one straight away. A
+  channel that needs approval creates a pending request (`conversation_join_requests`, one pending per person per
+  channel). Staff approve (the person joins) or decline it (they can ask again). The person's open app gets a
+  `channel.request` event either way. An approval also sends an Expo push to the person's devices: "You're in! You
+  can now chat in <channel>." (`ChannelJoinNotifier`). Tapping it opens the channel in the app (`data.screen =
+  "channel"`, `conversationId`, `name`). Declines aren't pushed. Neither are the requests that are let in when staff
+  switch approval off. There are no notification preferences yet. Members can cancel a pending request and leave
+  any channel except General.
+- **Moderation.** Staff with `chat.manage` (Owner, Staff, Trainer) read and post in every channel without joining,
+  so moderation (delete, the reports queue) works everywhere. Trainers moderate but don't manage channels, the same
+  split as `leaderboard.review` and `leaderboard.manage`.
+- **Editing.** Name 2–40 characters (trimmed, inner spaces collapsed), unique per gym ignoring case; description up
+  to 200 characters. Switching approval off lets everyone waiting in. Up to 50 active channels per gym.
+- **Archiving.** Hides the channel from members (list, history, posting) and keeps its messages for moderators, who
+  can still read it and remove reported messages. Pending requests for it leave the queue. Staff can restore it.
+  Hidden rather than read-only for members, so the apps have no read-only mode to handle and an archived channel
+  doesn't stay in everyone's list.
+- **Socket.** `join` runs the same check as REST, so it can't get anyone into a channel they haven't joined. Leaving
+  takes the person's sockets out of the room; archiving empties it.
+- **Account deletion** removes the person's join requests with their other chat rows.
+
+Web: `/dashboard/chat` switches channels and manages them; `/dashboard/chat/requests` is the join-request queue.
+Mobile: the Chat tab lists the member's channels with Browse channels; staff mobile chat switches channels.
 
 ---
 
@@ -123,11 +164,14 @@ sent → [displayed]
 ## Real-time event flow
 
 ```
-1. Client connects to WebSocket /chat namespace with JWT
+1. Client connects to WebSocket /chat namespace with the JWT in the handshake auth payload
+   (io('/chat', { auth: { token } })); a token anywhere else is not read
 2. Server validates token on handshake — invalid tokens are rejected immediately
 3. Client emits 'join' for each conversation it needs live events from
 4. Server validates conversation membership before allowing join
-5. Client sends messages via 'message.send'
+5. Client sends messages via 'message.send'. Every event payload is validated with the REST DTOs
+   (same limits, e.g. 4000 characters; unknown fields refused): a bad payload is acked
+   { error: 'VALIDATION_FAILED' }. A gym whose subscription is locked gets { error: 'SUBSCRIPTION_INACTIVE' }
 6. Server persists message, then broadcasts 'message.new' to all room members
 7. All room members (including sender) receive 'message.new'
 8. Delete and reaction events follow the same broadcast pattern
@@ -180,18 +224,21 @@ Apps with user-generated content must let people report content and block users,
   - Removing soft-deletes the message and closes the reports in one transaction, then sends `message.deleted` to
     open chats.
   - Everyone with `chat.manage` sees who reported each message.
+  - Web: `/dashboard/chat/reports` (linked from the chat page's Reports button, which shows the open count) lists
+    the queue with Dismiss and Remove message in each row's menu. Remove asks for confirmation.
 
 ---
 
 ## Unread count
 
-The unread count for community channels is computed client-side:
+`GET /gyms/:gymId/channels` returns `unreadCount` per channel the caller is in, computed in one query:
 
 ```
-unreadCount = messages where sentAt > conversation_members.last_read_at
+unreadCount = messages where sentAt > conversation_members.last_read_at,
+              sent by someone else, not deleted, not from someone the caller blocked
 ```
 
-The client updates `last_read_at` by emitting `conversation.read` when the user opens the conversation.
+The client updates `last_read_at` by emitting `conversation.read` (or `POST …/read`) when the user opens a channel.
 
 ---
 
@@ -222,9 +269,10 @@ Add a `user:{userId}` room in the gateway for server-initiated events that don't
 
 | Domain | Relationship |
 |--------|-------------|
-| Members | Auto-enrolled in community conversation on registration |
+| Members | Enrolled in General on registration; join requests removed on account deletion |
 | Identity | JWT validated on WebSocket handshake |
-| Gym | Each gym has one default community conversation |
+| Gym | Each gym has General, created with the gym |
+| Staff & RBAC | `chat.manage` moderates every channel; `chat.channels.manage` manages channels (Owner, Staff) |
 | Announcements | Separate domain — not delivered through chat |
 
 ---
@@ -244,13 +292,22 @@ Add a `user:{userId}` room in the gateway for server-initiated events that don't
 | `CANNOT_BLOCK_SELF` | 422 | Blocking yourself |
 | `USER_NOT_FOUND` | 404 | Blocking someone who isn't in this gym |
 | `REPORT_NOT_FOUND` | 404 | Resolving a message with no open reports |
+| `CHANNEL_NOT_FOUND` | 404 | No such channel in this gym (or archived, when joining) |
+| `CHANNEL_NAME_INVALID` / `CHANNEL_DESCRIPTION_INVALID` | 422 | Name not 2–40 characters / description over 200 |
+| `CHANNEL_NAME_TAKEN` | 409 | Another channel in this gym has the name, ignoring case |
+| `CHANNEL_LIMIT_REACHED` | 409 | The gym already has 50 active channels |
+| `CHANNEL_ARCHIVED` | 409 | Posting, reacting, editing or deciding a request in an archived channel |
+| `DEFAULT_CHANNEL_ALWAYS_OPEN` | 422 | Making General need approval |
+| `CANNOT_ARCHIVE_DEFAULT_CHANNEL` / `CANNOT_LEAVE_DEFAULT_CHANNEL` | 422 | Archiving or leaving General |
+| `JOIN_REQUEST_NOT_FOUND` | 404 | Cancelling with no pending request, or deciding another gym's request |
+| `JOIN_REQUEST_ALREADY_DECIDED` | 409 | Approving or declining a request that isn't pending |
 
 ---
 
 ## MVP scope
 
 Included:
-- Community channel (one per gym)
+- Community channels: General plus staff-created channels, open or with approval
 - TEXT messages
 - Emoji reactions (toggle)
 - Soft delete
@@ -263,5 +320,5 @@ Not in MVP:
 - Group chat
 - Message editing
 - Per-message read receipts (schema exists, not used)
-- Push notifications
+- Push notifications for messages (only an approved join request is pushed)
 - Moderation beyond the reports queue (e.g. muting or banning a person from chat)

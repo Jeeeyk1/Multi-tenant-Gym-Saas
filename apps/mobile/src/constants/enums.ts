@@ -96,6 +96,7 @@ export enum Permission {
   CHECKINS_MANAGE      = 'checkins.manage',
   ANNOUNCEMENTS_MANAGE = 'announcements.manage',
   CHAT_MANAGE          = 'chat.manage',
+  CHAT_CHANNELS_MANAGE = 'chat.channels.manage',
   PLANS_VIEW           = 'plans.view',
   LEADERBOARD_REVIEW   = 'leaderboard.review',
   LEADERBOARD_MANAGE   = 'leaderboard.manage',
@@ -121,4 +122,156 @@ export enum CheckInErrorCode {
   MEMBERSHIP_EXPIRED = 'MEMBERSHIP_EXPIRED',
   MEMBER_NOT_ACTIVE  = 'MEMBER_NOT_ACTIVE',
   MEMBER_NOT_FOUND   = 'MEMBER_NOT_FOUND',
+}
+
+// Values of `primaryMuscle` on GET /exercise-library (apps/api/src/common/enums/library-muscle.enum.ts)
+export enum LibraryMuscle {
+  ABDOMINALS  = 'abdominals',
+  ABDUCTORS   = 'abductors',
+  ADDUCTORS   = 'adductors',
+  BICEPS      = 'biceps',
+  CALVES      = 'calves',
+  CHEST       = 'chest',
+  FOREARMS    = 'forearms',
+  GLUTES      = 'glutes',
+  HAMSTRINGS  = 'hamstrings',
+  LATS        = 'lats',
+  LOWER_BACK  = 'lower back',
+  MIDDLE_BACK = 'middle back',
+  NECK        = 'neck',
+  QUADRICEPS  = 'quadriceps',
+  SHOULDERS   = 'shoulders',
+  TRAPS       = 'traps',
+  TRICEPS     = 'triceps',
+}
+
+// Error codes the workout-routines endpoints return (apps/api/src/modules/workouts/application/use-cases)
+export enum RoutineErrorCode {
+  UNKNOWN_EXERCISE      = 'UNKNOWN_EXERCISE',
+  ROUTINE_NAME_REQUIRED = 'ROUTINE_NAME_REQUIRED',
+  ROUTINE_LIMIT_REACHED = 'ROUTINE_LIMIT_REACHED',
+  ROUTINE_NOT_FOUND     = 'ROUTINE_NOT_FOUND',
+}
+
+// Error codes the workout-sessions endpoints return (apps/api/src/modules/workouts/application/use-cases)
+export enum SessionErrorCode {
+  SESSION_NOT_FOUND     = 'SESSION_NOT_FOUND',
+  /** 409: a retry raced another save of the same workout that isn't visible yet. Retry shortly. */
+  SESSION_SAVE_CONFLICT = 'SESSION_SAVE_CONFLICT',
+}
+
+// Error codes the app raises itself (src/services/api.ts), not the API
+export enum ClientErrorCode {
+  /** The server didn't answer in time. Retryable, like being offline, but told apart from a failed connection. */
+  REQUEST_TIMEOUT = 'REQUEST_TIMEOUT',
+}
+
+// Progressive overload (apps/api/src/common/enums/progressive-overload.enum.ts)
+export enum OverloadResult {
+  /** First time (or switched between reps and time): nothing like-for-like to compare. */
+  BASELINE     = 'BASELINE',
+  IMPROVED     = 'IMPROVED',
+  NOT_IMPROVED = 'NOT_IMPROVED',
+}
+
+export enum OverloadKind {
+  /** Heaviest weight went up with at least as many reps (kg). */
+  WEIGHT   = 'WEIGHT',
+  /** Total weight × reps went up (kg). */
+  VOLUME   = 'VOLUME',
+  /** Bodyweight exercise: total reps went up. */
+  REPS     = 'REPS',
+  /** Timed exercise: total seconds went up. */
+  DURATION = 'DURATION',
+}
+
+// Error codes the food-log endpoints return (apps/api/src/modules/ai/application/use-cases)
+export enum FoodLogErrorCode {
+  FOOD_LOG_DATE_OUT_OF_RANGE = 'FOOD_LOG_DATE_OUT_OF_RANGE',
+  FOOD_LOG_TOO_OLD           = 'FOOD_LOG_TOO_OLD',
+  FOOD_LOG_NOT_FOUND         = 'FOOD_LOG_NOT_FOUND',
+}
+
+// Status of a logged day on the progress calendar (apps/api/src/common/enums/nutrition-day-status.enum.ts)
+export enum NutritionDayStatus {
+  /** Calories within the tolerance and protein at or above its minimum. */
+  ON_TARGET  = 'ON_TARGET',
+  /** One of the two hit. */
+  ALMOST     = 'ALMOST',
+  OFF_TARGET = 'OFF_TARGET',
+  /** No plan was active that day, so there was nothing to compare with. */
+  NO_TARGET  = 'NO_TARGET',
+  /** Meals were logged but none has a calorie estimate, so the day can't be judged. */
+  INCOMPLETE = 'INCOMPLETE',
+}
+
+// Error codes the deload-weeks endpoints return (apps/api/src/modules/workouts/application/use-cases/deload-weeks.use-case.ts)
+export enum DeloadErrorCode {
+  /** One deload week in any 4. */
+  DELOAD_LIMIT_REACHED    = 'DELOAD_LIMIT_REACHED',
+  /** Unmarking, but the week isn't a deload week. */
+  DELOAD_WEEK_NOT_FOUND   = 'DELOAD_WEEK_NOT_FOUND',
+  /** Marking a week other than this or last week, or unmarking one other than this week (the screen was stale). */
+  DELOAD_WEEK_NOT_ALLOWED = 'DELOAD_WEEK_NOT_ALLOWED',
+}
+
+// Badge rules the app explains (apps/api/src/common/enums/badge-criteria-type.enum.ts). A subset: other values
+// can arrive and are shown without a rule line.
+export enum BadgeCriteriaType {
+  NUTRITION_MONTHS = 'NUTRITION_MONTHS',
+  OVERLOAD_WEEKS   = 'OVERLOAD_WEEKS',
+}
+
+// Why a chat message is reported (apps/api/src/common/enums/report-reason.enum.ts)
+export enum ReportReason {
+  SPAM       = 'SPAM',
+  HARASSMENT = 'HARASSMENT',
+  HATE       = 'HATE',
+  SEXUAL     = 'SEXUAL',
+  VIOLENCE   = 'VIOLENCE',
+  OTHER      = 'OTHER',
+}
+
+// Error codes the chat safety endpoints and message.send return (apps/api/src/modules/chat)
+export enum ChatSafetyErrorCode {
+  COMMUNITY_RULES_NOT_ACCEPTED = 'COMMUNITY_RULES_NOT_ACCEPTED',
+  RULES_OUTDATED               = 'RULES_OUTDATED',
+  MESSAGE_NOT_FOUND            = 'MESSAGE_NOT_FOUND',
+  CANNOT_REPORT_OWN            = 'CANNOT_REPORT_OWN',
+}
+
+// A request to join a channel that needs staff approval (apps/api/src/common/enums)
+export enum JoinRequestStatus {
+  PENDING  = 'PENDING',
+  APPROVED = 'APPROVED',
+  DECLINED = 'DECLINED',
+}
+
+// Error codes the channel endpoints and socket acks return (apps/api/src/modules/chat)
+export enum ChannelErrorCode {
+  CHANNEL_NOT_FOUND       = 'CHANNEL_NOT_FOUND',
+  CHANNEL_ARCHIVED        = 'CHANNEL_ARCHIVED',
+  NOT_CONVERSATION_MEMBER = 'NOT_CONVERSATION_MEMBER',
+  JOIN_REQUEST_NOT_FOUND  = 'JOIN_REQUEST_NOT_FOUND',
+  CONVERSATION_NOT_FOUND  = 'CONVERSATION_NOT_FOUND',
+}
+
+// AI coach chat (apps/api/src/modules/ai, ai_coach_messages.role)
+export enum AiCoachRole {
+  USER      = 'USER',
+  ASSISTANT = 'ASSISTANT',
+}
+
+// ai_usage_log feature keys the app reads from GET …/ai/usage
+export enum AiFeatureKey {
+  COACH_CHAT = 'coach_chat',
+}
+
+// Error codes the AI coach endpoints return
+export enum AiCoachErrorCode {
+  COACH_CONVERSATION_NOT_FOUND = 'COACH_CONVERSATION_NOT_FOUND',
+  MEMBER_AI_LIMIT_REACHED      = 'MEMBER_AI_LIMIT_REACHED',
+  GYM_AI_ALLOWANCE_EXCEEDED    = 'GYM_AI_ALLOWANCE_EXCEEDED',
+  RATE_LIMITED                 = 'RATE_LIMITED',
+  AI_COACH_UNAVAILABLE         = 'AI_COACH_UNAVAILABLE',
 }

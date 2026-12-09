@@ -1,5 +1,5 @@
 import { api } from './api';
-import type { DailyNutrition, FitnessPlan, FitnessPlanOptions, WeighInResult, WeightLog } from '../types';
+import type { DailyNutrition, FitnessPlan, FitnessPlanOptions, NutritionCalendar, WeighInResult, WeightLog } from '../types';
 
 const base = (gymId: string, memberId: string) => `/gyms/${gymId}/members/${memberId}/fitness-plan`;
 
@@ -20,6 +20,10 @@ export const fitnessPlanService = {
 
   getWeightLogs: (gymId: string, memberId: string) =>
     api.get<WeightLog[]>(`/gyms/${gymId}/members/${memberId}/weight-logs`),
+
+  /** Each logged day of a month (YYYY-MM, gym timezone) against that day's targets. */
+  getNutritionCalendar: (gymId: string, memberId: string, month: string) =>
+    api.get<NutritionCalendar>(`${base(gymId, memberId)}/nutrition-calendar?month=${month}`),
 
   /** `date` is YYYY-MM-DD in the gym's timezone; defaults to today there. */
   getDailyNutrition: (gymId: string, memberId: string, date?: string) =>

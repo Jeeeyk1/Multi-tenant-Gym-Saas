@@ -13,6 +13,9 @@ export const CRON_SCHEDULE = {
   SUBSCRIPTION_SUSPEND: '0 6 * * *',     // Daily at 06:00 UTC — PAST_DUE → SUSPENDED past grace
   TRIAL_CONVERSION: '0 7 * * *',         // Daily at 07:00 UTC — lapsed TRIALING → invoice + PENDING_PAYMENT
   MEMBER_INVITE_SEND: '* * * * *',       // Every minute — drain the bulk-invite email outbox in batches
+  AI_COACH_RETENTION: '30 3 * * *',      // Daily at 03:30 UTC — delete AI coach chats 90 days after their last message
+  ATTENDANCE_REMINDER: '0 8 * * *',      // Daily at 08:00 UTC — push to members inactive for 3 days
+  MEMBERSHIP_EXPIRY_WARNING: '0 9 * * *', // Daily at 09:00 UTC — push 5 days before a membership expires
 } as const;
 
 export const CRON_LOCK_TTL = {
@@ -26,6 +29,11 @@ export const CRON_LOCK_TTL = {
   SUBSCRIPTION_SUSPEND: 300,    // 5 minutes
   TRIAL_CONVERSION: 300,        // 5 minutes
   MEMBER_INVITE_SEND: 55,       // just under the 1-minute cadence
+  AI_COACH_RETENTION: 300,      // 5 minutes
+  // Push jobs keep the lock for the whole TTL (holdUntilExpiry), so an instance whose timer
+  // fires a moment after another finished can't send the same pushes again.
+  ATTENDANCE_REMINDER: 1800,       // 30 minutes
+  MEMBERSHIP_EXPIRY_WARNING: 1800, // 30 minutes
 } as const;
 
 export const BATCH_SIZE = 100;

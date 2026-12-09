@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { aiService } from '../services/ai.service';
 import { useMyMember } from './members';
 import { fitnessPlanKeys } from './fitness-plan';
+import { useRefreshEarnedBadges } from './badges';
 import type { FoodLog, MealAnalysis, MealPlan, MealStyle } from '../types';
 
 export const nutritionKeys = {
@@ -105,23 +106,74 @@ export function useMealIdea() {
 
 const oneDecimal = (n: number | undefined) => (n === undefined ? undefined : Math.round(n * 10) / 10);
 
+export interface MealInput {
+  description: string;
+  calories?: number;
+  proteinG?: number;
+  carbsG?: number;
+  fatG?: number;
+}
+
+// The API takes whole calories and macros with at most one decimal; AI estimates and typed values can have more,
+// so round here once for every caller.
+function roundedNumbers(data: Partial<MealInput>) {
+  return {
+    calories: data.calories === undefined ? undefined : Math.round(data.calories),
+    proteinG: oneDecimal(data.proteinG),
+    carbsG: oneDecimal(data.carbsG),
+    fatG: oneDecimal(data.fatG),
+  };
+}
+
+/**
+ * After a meal is added, edited or deleted: every day's log and the recent meals, every day's totals (the
+ * nutrition screen, Home's today card, and the meal idea's "kcal left" read these), and the progress calendar.
+ */
+function useRefreshMeals() {
+  const queryClient = useQueryClient();
+  return () => {
+    queryClient.invalidateQueries({ queryKey: [...nutritionKeys.all, 'food-logs'] });
+    queryClient.invalidateQueries({ queryKey: [...fitnessPlanKeys.all, 'daily'] });
+    // Every cached month of the progress calendar: an edited or deleted meal's day isn't known here as a gym date.
+    queryClient.invalidateQueries({ queryKey: fitnessPlanKeys.allCalendars() });
+  };
+}
+
+/** Logs a meal now, or on an earlier day (`date`, YYYY-MM-DD in the gym's timezone, within the edit window). */
 export function useLogFood() {
   const { gymId, memberId } = useIds();
-  const queryClient = useQueryClient();
-  return useMutation({
-    // The API takes whole calories and macros with at most one decimal; AI estimates
-    // and typed values can have more, so round here once for every caller.
-    mutationFn: (data: { description: string; calories?: number; proteinG?: number; carbsG?: number; fatG?: number }) =>
-      aiService.logFood(gymId!, memberId!, {
-        description: data.description,
-        calories: data.calories === undefined ? undefined : Math.round(data.calories),
-        proteinG: oneDecimal(data.proteinG),
-        carbsG: oneDecimal(data.carbsG),
-        fatG: oneDecimal(data.fatG),
-      }),
+  const refresh = useRefreshMeals();
+  // Adding or editing a meal can award a nutrition badge before the API responds; deleting never takes one away.
+  const refreshBadges = useRefreshEarnedBadges();
+  return useMutation<FoodLog, Error, MealInput & { date?: string }>({
+    mutationFn: ({ date, ...data }) =>
+      aiService.logFood(gymId!, memberId!, { description: data.description, ...roundedNumbers(data), date }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [...nutritionKeys.all, 'food-logs'] });
-      queryClient.invalidateQueries({ queryKey: [...fitnessPlanKeys.all, 'daily'] });
+      refresh();
+      refreshBadges();
     },
+  });
+}
+
+export function useUpdateFoodLog() {
+  const { gymId, memberId } = useIds();
+  const refresh = useRefreshMeals();
+  const refreshBadges = useRefreshEarnedBadges();
+  return useMutation<FoodLog, Error, { logId: string; data: Partial<MealInput> }>({
+    mutationFn: ({ logId, data }) =>
+      aiService.updateFoodLog(gymId!, memberId!, logId, { description: data.description, ...roundedNumbers(data) }),
+    onSuccess: refreshBadges,
+    // A 404 means it's gone; refresh either way so the list matches.
+    onSettled: refresh,
+  });
+}
+
+export function useDeleteFoodLog() {
+  const { gymId, memberId } = useIds();
+  const refresh = useRefreshMeals();
+  return useMutation<void, Error, string>({
+    mutationFn: (logId) => aiService.deleteFoodLog(gymId!, memberId!, logId),
+    // A 404 means it was already gone; refresh either way so the list matches.
+    onSettled: refresh,
   });
 }

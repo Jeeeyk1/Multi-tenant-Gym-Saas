@@ -4,9 +4,10 @@ import { ChatSafetyRepository } from '../../infrastructure/persistence/chat-safe
 import { COMMUNITY_RULES_VERSION } from '../../domain/community-rules';
 import { CommunityRulesPolicy } from '../community-rules.policy';
 import { NotFoundError } from '../../../../common/errors/not-found.error';
+import { assertNotArchived, openConversation } from '../conversation-access';
 import { ForbiddenError } from '../../../../common/errors/forbidden.error';
 import type { GymAuthUser } from '../../../../common/types/auth.types';
-import { MEMBER_ROLE } from '../../../../common/enums';
+import { ConversationType, MEMBER_ROLE } from '../../../../common/enums';
 
 /** A member token with no staff role. */
 const isMemberOnly = (caller: GymAuthUser) => caller.roles.length > 0 && caller.roles.every((role) => role === MEMBER_ROLE);
@@ -29,19 +30,9 @@ export class SendMessageUseCase {
       throw new ForbiddenError('Gym access denied', 'GYM_ACCESS_DENIED');
     }
 
-    const conversation = await this.repo.findConversation(conversationId, gymId);
-    if (!conversation) {
-      throw new NotFoundError('Conversation not found', 'CONVERSATION_NOT_FOUND');
-    }
-
-    const membership =
-      conversation.type === 'COMMUNITY'
-        ? await this.repo.upsertMembership(conversationId, caller.sub)
-        : await this.repo.findMembership(conversationId, caller.sub);
-
-    if (!membership) {
-      throw new ForbiddenError('Not a conversation member', 'NOT_CONVERSATION_MEMBER');
-    }
+    // General is open to everyone in the gym; other channels need membership (moderators get in automatically).
+    const { conversation } = await openConversation(this.repo, gymId, conversationId, caller);
+    assertNotArchived(conversation);
 
     // If the caller has a gym_members record, their membership must be ACTIVE to chat.
     // Staff have no gym_members record so this check is skipped for them. A token that says
@@ -52,7 +43,7 @@ export class SendMessageUseCase {
     }
 
     // Members accept the community rules before their first post (App Store guideline 1.2).
-    if (conversation.type === 'COMMUNITY' && isMemberOnly(caller) && this.rulesPolicy.isEnforced()) {
+    if (conversation.type === ConversationType.COMMUNITY && isMemberOnly(caller) && this.rulesPolicy.isEnforced()) {
       const accepted = await this.safety.rulesVersion(caller.sub);
       if (accepted !== COMMUNITY_RULES_VERSION) {
         throw new ForbiddenError('Please accept the community rules first', 'COMMUNITY_RULES_NOT_ACCEPTED');

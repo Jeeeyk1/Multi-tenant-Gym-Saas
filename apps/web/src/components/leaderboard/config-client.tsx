@@ -1,7 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import { Switch } from '@gym-saas/ui';
 import { updateLeaderboardConfig } from '@/lib/actions/leaderboard';
+import { useToast } from '@/components/ui/toast-provider';
 import type { Exercise, LeaderboardConfigItem } from '@/types/api';
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -53,6 +55,7 @@ export function LeaderboardConfigClient({
   );
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const toast = useToast();
   const [error, setError] = useState<string | null>(null);
 
   function toggle(exerciseId: string) {
@@ -77,10 +80,15 @@ export function LeaderboardConfigClient({
         displayOrder: idx,
       }));
 
-    const res = await updateLeaderboardConfig(gymId, payload);
+    const res = await updateLeaderboardConfig(gymId, payload).catch(() => ({ error: 'Could not save leaderboard. Check your connection and try again.' }));
     setSaving(false);
-    if (res.error) setError(res.error);
-    else setSaved(true);
+    if (res.error) {
+      setError(res.error);
+      toast.error(res.error);
+    } else {
+      toast.success('Leaderboard saved.');
+      setSaved(true);
+    }
   }
 
   const byCategory = exercises.reduce<Record<string, ExerciseState[]>>((acc, ex) => {
@@ -104,7 +112,7 @@ export function LeaderboardConfigClient({
             disabled={saving}
             className="px-5 py-2 text-sm bg-primary text-primary-foreground font-semibold rounded-md hover:bg-primary-hover transition disabled:bg-disabled disabled:text-disabled-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
           >
-            {saving ? 'Saving…' : 'Save Changes'}
+            {saving ? 'Saving…' : 'Save changes'}
           </button>
         </div>
       </div>
@@ -112,7 +120,7 @@ export function LeaderboardConfigClient({
       {Object.entries(byCategory).map(([category, items]) => (
         <div key={category} className="bg-surface border border-border rounded-xl overflow-hidden">
           <div className="px-5 py-3 border-b border-border bg-background/40">
-            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            <h3 className="text-xs font-semibold text-muted-foreground">
               {CATEGORY_LABELS[category] ?? category}
             </h3>
           </div>
@@ -130,19 +138,12 @@ export function LeaderboardConfigClient({
                     </span>
                   )}
                 </div>
-                <button
-                  onClick={() => toggle(ex.exerciseId)}
-                  className={`relative w-10 h-5 rounded-full transition-colors ${
-                    ex.isActive ? 'bg-primary' : 'bg-border'
-                  }`}
-                  aria-label={ex.isActive ? 'Disable' : 'Enable'}
-                >
-                  <span
-                    className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${
-                      ex.isActive ? 'translate-x-5' : 'translate-x-0.5'
-                    }`}
-                  />
-                </button>
+                <Switch
+                  checked={ex.isActive}
+                  onChange={() => toggle(ex.exerciseId)}
+                  label={`Show ${ex.name} on the leaderboard`}
+                  disabled={saving}
+                />
               </div>
             ))}
           </div>

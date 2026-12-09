@@ -203,7 +203,7 @@ export default function StaffInsightsScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} activeOpacity={0.7}>
           <Ionicons name="arrow-back" size={22} color={COLORS.text} />
         </TouchableOpacity>
-        <Text style={styles.screenTitle}>AI Assistant</Text>
+        <Text style={styles.screenTitle}>AI assistant</Text>
       </View>
 
       {isEmpty ? (

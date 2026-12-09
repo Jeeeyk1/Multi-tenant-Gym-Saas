@@ -93,7 +93,7 @@ export function BadgeStack({ badges, size = 18 }: { badges: EquippedBadge[]; siz
             <div key={b.memberBadgeId} className="flex items-start gap-3">
               <BadgeMedal category={b.category} tier={b.tier} color={b.color} icon={b.icon} size={36} rarity={b.rarity} />
               <div className="min-w-0 flex-1">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <p className="text-[10px] font-semibold text-muted-foreground">
                   {CATEGORY_LABEL[b.category]}
                   {b.tier && ` · ${TIER_LABEL[b.tier]}`}
                   {b.rarity && ` · ${RARITY_LABEL[b.rarity]}`}

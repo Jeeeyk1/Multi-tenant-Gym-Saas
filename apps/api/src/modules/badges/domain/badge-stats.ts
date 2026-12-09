@@ -18,6 +18,10 @@ export interface BadgeStats {
   activeMonths: number;
   /** 1 = first member to join the gym. */
   joinPosition: number;
+  /** Consecutive consistent nutrition months (domain/streaks.ts); 0 when not needed or none. */
+  nutritionMonths: number;
+  /** Consecutive weeks of progressive overload (domain/streaks.ts); 0 when not needed or none. */
+  overloadWeeks: number;
 }
 
 export interface Progress {
@@ -132,6 +136,8 @@ export function catalogProgress(criteria: string, target: number | null, stats: 
     [BadgeCriteriaType.NIGHT_OWL]: stats.nightOwlCount,
     [BadgeCriteriaType.WEEKLY_CONSISTENT]: stats.weeklyConsistent,
     [BadgeCriteriaType.MEMBERSHIP_MONTHS]: stats.activeMonths,
+    [BadgeCriteriaType.NUTRITION_MONTHS]: stats.nutritionMonths,
+    [BadgeCriteriaType.OVERLOAD_WEEKS]: stats.overloadWeeks,
   };
   if (criteria === BadgeCriteriaType.FOUNDING_MEMBER) {
     // Earned by joining early; there is nothing to make progress on.

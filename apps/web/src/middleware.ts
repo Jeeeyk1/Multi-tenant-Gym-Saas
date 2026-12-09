@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { SESSION_COOKIE_OPTS } from './lib/session-cookie';
 
 function decodeJwtPayload(token: string): Record<string, unknown> {
   try {
@@ -11,12 +12,6 @@ function decodeJwtPayload(token: string): Record<string, unknown> {
   }
 }
 
-const COOKIE_OPTS = {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
-  sameSite: 'lax' as const,
-  path: '/',
-};
 
 function redirectToLogin(request: NextRequest): NextResponse {
   const res = NextResponse.redirect(new URL('/', request.url));
@@ -82,8 +77,8 @@ export async function middleware(request: NextRequest) {
               }),
             },
           });
-          response.cookies.set('access_token', newTokens.accessToken, COOKIE_OPTS);
-          response.cookies.set('refresh_token', newTokens.refreshToken, COOKIE_OPTS);
+          response.cookies.set('access_token', newTokens.accessToken, SESSION_COOKIE_OPTS);
+          response.cookies.set('refresh_token', newTokens.refreshToken, SESSION_COOKIE_OPTS);
           return response;
         }
       }

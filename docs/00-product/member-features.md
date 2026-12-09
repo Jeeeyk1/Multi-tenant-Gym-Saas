@@ -6,6 +6,9 @@ These features are designed to drive **engagement**, **retention**, and **person
 
 Read `docs/00-product/end-to-end-flows.md` for the core membership flows (check-in, announcements, chat).
 
+Read `docs/00-product/member-app-feature-notes.md` for the newer feature decisions (nutrition tracking, workout
+logging, badges). Where the two overlap, that document wins.
+
 ---
 
 ## Feature 1 — Member Onboarding Flow (animated questionnaire)

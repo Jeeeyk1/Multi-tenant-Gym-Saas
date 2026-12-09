@@ -23,6 +23,11 @@ https://<domain>/api             ← production
 |------|-----------|----------|
 | Gym JWT | `POST /auth/gym/login` | All gym-scoped operations (staff and members) |
 | Org JWT | `POST /auth/org/login` | Org-level operations (owner dashboard) |
+| Admin JWT | `POST /auth/admin/mfa/verify` or `/enable` | `/admin/*` routes only (admin console) |
+
+Gym and org tokens carry `aud: "app"`; admin tokens are signed with a separate secret and carry `aud: "admin"`.
+Every token also carries `iss`. An admin token is refused on gym and org routes (401), and a gym or org token
+is refused on `/admin/*` (401).
 
 ### Sending the token
 
@@ -144,6 +149,8 @@ Response `200`:
 
 Errors:
 - `401 INVALID_CREDENTIALS` — wrong email or password
+- `403 MEMBERSHIP_SUSPENDED` — right password, but the person's only access to this gym is a suspended membership
+  (staff whose own membership is suspended still sign in, as staff)
 
 ---
 
@@ -181,8 +188,12 @@ Response `200`:
 }
 ```
 
+Each refresh token works once. The response carries a new one; store it and drop the old one. Refresh re-checks
+access, so a deactivated staff member or a suspended or removed member gets `401`.
+
 Errors:
-- `401 INVALID_REFRESH_TOKEN`
+- `401 TOKEN_INVALID` — unknown, expired, already used or revoked. Sending a token that was already rotated, more
+  than 30 seconds after it was rotated, also signs that user out on every device.
 
 ---
 
@@ -214,10 +225,68 @@ Request:
 }
 ```
 
-Response `200`:
+Response `200`: where a web user signs in next. Gym staff and gym owners get their gym code; organisation owners
+with no gym get their organisation slug; member invites get `null` (members use the app).
 ```json
-{ "ok": true }
+{ "signIn": { "type": "gym", "code": "IRONGYM" } }
 ```
+
+---
+
+#### Admin sign-in (password, then authenticator code)
+
+System admins sign in in two steps. The password step returns a short-lived `mfaToken` (5 minutes, accepted only
+by the three MFA routes below), never an admin token. Every admin must use an authenticator app (TOTP, 6 digits,
+30 seconds). All four routes are public, rate limited per IP, and count failures toward the per-account lockout:
+a correct password alone doesn't clear the count, a completed sign-in does.
+
+##### POST /auth/admin/login
+
+Request: `{ "email": "admin@example.com", "password": "…" }`
+
+Response `200`, enrolled admin: `{ "mfaRequired": true, "mfaToken": "<jwt>" }`
+Response `200`, first sign-in: `{ "mfaSetupRequired": true, "mfaToken": "<jwt>" }`
+
+Errors: `401 INVALID_CREDENTIALS`, `429` while locked.
+
+##### POST /auth/admin/mfa/setup
+
+Request: `{ "mfaToken": "<jwt>" }`
+
+Response `200`: a new secret, stored encrypted as pending until `enable` succeeds. Calling it again replaces it.
+```json
+{
+  "secret": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+  "otpauthUrl": "otpauth://totp/VerSolutions:admin%40example.com?issuer=VerSolutions&secret=…&algorithm=SHA1&digits=6&period=30",
+  "qrCodeDataUrl": "data:image/png;base64,…"
+}
+```
+
+Errors: `401 MFA_TOKEN_INVALID` (expired: sign in again), `409 MFA_ALREADY_ENABLED`.
+
+##### POST /auth/admin/mfa/enable
+
+Request: `{ "mfaToken": "<jwt>", "code": "123456" }`
+
+Response `200`: the admin token, and 10 single-use backup codes shown only this once (stored as hashes).
+```json
+{ "accessToken": "<admin jwt>", "backupCodes": ["k7mq-2xzr-p9tf", "…"] }
+```
+
+Errors: `401 MFA_CODE_INVALID`, `401 MFA_TOKEN_INVALID`, `409 MFA_SETUP_REQUIRED` (call setup first),
+`409 MFA_ALREADY_ENABLED`, `429` while locked.
+
+##### POST /auth/admin/mfa/verify
+
+Request: `{ "mfaToken": "<jwt>", "code": "123456" }` or `{ "mfaToken": "<jwt>", "backupCode": "k7mq-2xzr-p9tf" }`
+
+Response `200`: `{ "accessToken": "<admin jwt>" }` (1 hour, no refresh token).
+
+A code is accepted once: the same code, or an older one, is refused after it was used. The previous and next
+30-second codes are accepted for clock drift. A backup code works once.
+
+Errors: `401 MFA_CODE_INVALID`, `401 MFA_TOKEN_INVALID`, `409 MFA_SETUP_REQUIRED`, `422 MFA_CODE_REQUIRED`
+(send exactly one of `code` and `backupCode`), `429` while locked.
 
 ---
 
@@ -369,12 +438,33 @@ an owner (`403 OWNER_ROLE_PROTECTED`).
 Response `201`:
 ```json
 {
-  "id": "<gymStaffId>",
+  "staffId": "<gymStaffId>",
   "userId": "<userId>",
-  "gymId": "<gymId>",
-  "isActive": true
+  "activationRequired": true,
+  "emailSent": true
 }
 ```
+
+The person is emailed. A new user, or an existing user who has never set a password, gets an activation link
+(`WEB_URL/activate?token=…`, 7 days). Someone who already has a password gets a "you were added to <gym>" email with
+a sign-in link and no token (`activationRequired: false`). `emailSent: false` means the email provider refused the
+message; the staff record is still created. The activation token is never in the response.
+
+---
+
+#### POST /gyms/:gymId/staff/:staffId/resend-invite
+Email a fresh activation link to a staff member who hasn't activated yet. Earlier links stop working.
+
+**Requires `staff.manage` permission.** Only an owner can resend to an owner.
+
+Response `200`:
+```json
+{ "email": "new@gym.com", "emailSent": true }
+```
+
+Errors: `404` not in this gym · `409 ALREADY_ACTIVATED` · `409 STAFF_INACTIVE`.
+
+`GET /gyms/:gymId/staff` rows include `activationPending: true` until the person sets a password.
 
 ---
 
@@ -555,15 +645,15 @@ Request:
 Response `201`:
 ```json
 {
-  "id": "<memberId>",
+  "memberId": "<memberId>",
+  "userId": "<userId>",
   "membershipNumber": "MBR-00042",
-  "status": "ACTIVE",
-  "expiryDate": "2026-05-20",
-  "qrCodeToken": "<token>"
+  "emailSent": true
 }
 ```
 
-An invitation email is automatically sent to the member.
+An invitation email with the activation link is sent to the member. The token is never in the response.
+`emailSent: false` means the email provider refused the message.
 
 ---
 
@@ -766,7 +856,8 @@ Response `200`:
     { "feature": "exercise_instructions", "used": 0, "limit": 60, "remaining": 60 },
     { "feature": "meal_suggestion", "used": 0, "limit": 30, "remaining": 30 },
     { "feature": "analyse_meal_photo", "used": 0, "limit": 20, "remaining": 20 },
-    { "feature": "analyse_meal_text", "used": 0, "limit": 60, "remaining": 60 }
+    { "feature": "analyse_meal_text", "used": 0, "limit": 60, "remaining": 60 },
+    { "feature": "coach_chat", "used": 4, "limit": 100, "remaining": 96 }
   ]
 }
 ```
@@ -774,11 +865,78 @@ Every member AI route returns `429 MEMBER_AI_LIMIT_REACHED` once that feature's 
 A single-meal `ai/meal-suggestion` without explicit targets aims at what is left of today's plan,
 bounded between 200 kcal and 40% of the day.
 
+#### AI coach chat — `/gyms/:gymId/members/:memberId/ai/coach/…`
+The member chats with the AI coach about training, nutrition, recovery and their own progress
+(`docs/05-ai/coach-chat.md`). **The member themself only** (`MemberSelfGuard`): staff, trainers and org tokens get
+`403 MEMBER_ACCESS_DENIED`, the same rule as the fitness plan. A chat is always looked up with the member and gym, so
+another member's chat id returns `404 COACH_CONVERSATION_NOT_FOUND`. Chats are deleted 90 days after their last
+message, and with the account.
+
+Objects: a conversation is `{ id, title, createdAt, lastMessageAt }`; a message is
+`{ id, role: "USER" | "ASSISTANT", content, createdAt }`. Lists page with `?limit=` (1–50, default 20) and
+`?before=<nextCursor>`; each page returns `nextCursor` (null on the last page). A tampered cursor is
+`422 INVALID_CURSOR`.
+
+##### POST …/ai/coach/messages
+Send a message. Body: `{ "message": "1–1000 chars, trimmed", "conversationId"?: "<uuid>" }`. Without
+`conversationId` a new chat starts, titled with the first message (one line, at most 60 characters). The coach
+reads the last 10 messages of the chat and the member's own context, loaded on the server.
+
+Response `200`:
+```json
+{
+  "conversation": { "id": "…", "title": "What should I eat after training?", "createdAt": "…", "lastMessageAt": "…" },
+  "messages": [
+    { "id": "…", "role": "USER", "content": "What should I eat after training?", "createdAt": "…" },
+    { "id": "…", "role": "ASSISTANT", "content": "Aim for protein and carbs within a couple of hours…", "createdAt": "…" }
+  ]
+}
+```
+Nothing is saved when the call fails, so the app can send the same text again. Errors:
+- `404 COACH_CONVERSATION_NOT_FOUND` — not this member's chat, or deleted (also while the coach was answering).
+- `429 RATE_LIMITED` — more than 10 messages in a minute.
+- `429 MEMBER_AI_LIMIT_REACHED` — this month's 100 messages are used; the message gives the reset date.
+- `429 GYM_AI_ALLOWANCE_EXCEEDED` — the gym's monthly members' AI pool (by plan) is used up.
+- `502 AI_COACH_UNAVAILABLE` — the provider failed or took longer than 30 s (not counted). `502 AI_BAD_RESPONSE` —
+  an empty reply (counted).
+
+##### GET …/ai/coach/conversations
+The member's chats, most recent message first: `{ items: Conversation[], nextCursor }`.
+
+##### GET …/ai/coach/conversations/:conversationId
+`{ conversation, items: Message[], nextCursor }`. `items` is one page, oldest first; `nextCursor` loads older
+messages.
+
+##### PATCH …/ai/coach/conversations/:conversationId · DELETE …/ai/coach/conversations/:conversationId
+Rename with `{ "title": "1–60 chars" }` (inner spaces collapsed; returns the conversation), or delete the chat and
+its messages (`204`).
+
 #### GET /gyms/:gymId/members/:memberId/food-logs?limit=20&date=YYYY-MM-DD
 Most recent food logs. `limit` is 1–100 (default 20). `date` limits the list to that day in the
 gym's timezone.
 
+#### POST /gyms/:gymId/members/:memberId/food-logs
+Log a meal: `{ description, calories?, proteinG?, carbsG?, fatG?, date? }`. Without `date` (or with today's) it is
+logged now. `date` (YYYY-MM-DD, gym timezone) adds it to an earlier day, placed at midday; it must be today or one of
+the 30 days before (`422 FOOD_LOG_DATE_OUT_OF_RANGE`, also for future dates).
+
+#### PATCH /gyms/:gymId/members/:memberId/food-logs/:logId · DELETE …/food-logs/:logId
+Edit (any of `description`, `calories`, `proteinG`, `carbsG`, `fatG`) or delete (`204`) a meal. Only meals eaten today
+or in the 30 days before can change (`422 FOOD_LOG_TOO_OLD`); the day a meal belongs to can't be changed.
+`404 FOOD_LOG_NOT_FOUND` for another member's meal or one already deleted. Same access rules as the other member
+routes. `description` is trimmed and can't be blank; omit it to leave it unchanged. Meals are listed by `loggedAt`,
+then by entry order (meals added to the same earlier day share midday).
+
 ---
+
+#### GET /gyms/:gymId/members/:memberId/fitness-plan/nutrition-calendar?month=YYYY-MM
+Member only. Each day of a month (gym timezone) the member logged meals, against the targets of the plan active that
+day: `{ month, today, days: [{ date, entries, estimatedEntries, kcal, proteinG, targetKcal, targetProteinG, calorieHit,
+proteinHit, status }] }`. A day hits calories within ±10% of the target and protein at 90% or more
+(`fitness-plan/domain/nutrition-targets.ts`, meant for the C12 nutrition badges too). `status` is `ON_TARGET` (both),
+`ALMOST` (one), `OFF_TARGET`, `NO_TARGET` (no plan that day) or `INCOMPLETE` (meals logged, none with a calorie
+estimate) — `NutritionDayStatus`. `kcal` only counts meals with an estimate. Days without meals are left out.
+`month` must be YYYY-MM (years 1000–9999).
 
 ### Check-ins
 
@@ -879,6 +1037,103 @@ Response `200`:
 { "totalSessions": 54, "totalMinutes": 2810, "mostTrainedType": "Strength" }
 ```
 `mostTrainedType` is `null` when there are no sessions.
+
+#### POST /gyms/:gymId/workout-sessions
+Saves a finished workout. Members only. Timer-only sessions (cardio, yoga) send just the first fields; a logged
+workout also sends its exercises in the order they were done. The session and its sets are saved together.
+```json
+{
+  "workoutType": "Strength",
+  "startedAt": "2026-11-30T09:00:00Z",
+  "endedAt": "2026-11-30T10:05:00Z",
+  "durationMinutes": 65,
+  "routineId": "…",
+  "clientSessionId": "…",
+  "exercises": [
+    { "exerciseId": "…", "sets": [{ "reps": 12, "weightKg": 10 }, { "reps": 10, "weightKg": 12.5 }] },
+    { "exerciseId": "…", "sets": [{ "durationSeconds": 60 }] }
+  ]
+}
+```
+Each set has `reps` (1–1000) **or** `durationSeconds` (1–36000), and optional `weightKg` (0–1000, 2 decimals). Up to
+30 exercises and 20 sets each; exercises with an empty `sets` list are dropped.
+`clientSessionId` (optional UUID) makes the save safe to retry: the app picks it when the workout starts, and a
+second save with the same id returns the session already saved (no duplicate, badges not re-counted). `exerciseId` is an `exercise_library` id;
+`routineId` (optional) must be one of the caller's routines.
+Errors: `422 INVALID_SET`, `422 UNKNOWN_EXERCISE`, `404 ROUTINE_NOT_FOUND`, `403 INVALID_DURATION`.
+Response `201`: the session (`id`, `workoutType`, times, `durationMinutes`, `routineId`, …) plus `progress`: one
+entry per exercise, `{ exerciseId, result, kind, previousValue, currentValue }`, comparing it with the member's
+previous session of that exercise (progressive overload):
+- `result`: `BASELINE` (first time), `IMPROVED` or `NOT_IMPROVED` (`OverloadResult`).
+- `kind`: `WEIGHT` (heaviest weight up with at least as many reps, kg), `VOLUME` (weight × reps, kg), `REPS`
+  (bodyweight, total reps) or `DURATION` (timed, total seconds) (`OverloadKind`); null for `BASELINE`.
+Switching an exercise between reps and time starts a new `BASELINE`. "Previous session" means the latest one
+started before this session, so a workout saved late is compared with the one before it.
+The rule is `workouts/domain/progressive-overload.ts`; its cases are in `progressive-overload.cases.json`.
+`409 SESSION_SAVE_CONFLICT`: a retry raced another save and that save isn't visible yet; retry shortly.
+
+#### GET /gyms/:gymId/workout-sessions/:sessionId
+One of the caller's sessions with `routineName` (null when not started from a routine, or the routine was deleted)
+and `exercises: [{ exercise, sets: [{ setNumber, reps, durationSeconds, weightKg }], progress }]`. `progress` is the
+saved overload result (see POST above), or null for sessions saved before progress tracking.
+`exercise` is a library exercise (see below). `404 SESSION_NOT_FOUND` for anyone else's session.
+
+#### GET /gyms/:gymId/workout-sessions/calendar?month=YYYY-MM
+The caller's training days in a month (gym timezone), for the progress calendar:
+`{ month, today, days: [{ date, sessions, minutes, improvedExercises, sessionList: [{ id, workoutType, startedAt,
+localTime, durationMinutes }] }], deloadWeeks }`. `today` is the gym's date; `localTime` is HH:MM in the gym's timezone;
+`deloadWeeks` are the Mondays of deload weeks overlapping the month. Days without a session are left out. `improvedExercises` counts exercises that beat last
+time (progressive overload). `sessionList` is the day's sessions, oldest first, so the app can list a day without
+knowing the gym's timezone.
+
+#### GET /gyms/:gymId/deload-weeks · POST /gyms/:gymId/deload-weeks · DELETE /gyms/:gymId/deload-weeks/:weekStart
+Deload weeks: planned lighter weeks (Monday–Sunday, gym timezone) that pause the progressive-overload streak.
+Members only, always the caller's own. `GET` → `{ currentWeek, previousWeek, weeks, canMarkCurrent, canMarkPrevious,
+nextAvailableWeek, windowWeeks }` (Mondays as YYYY-MM-DD; `nextAvailableWeek` is the first Monday that can be marked
+when the window blocks this week, else null). `POST { "weekStart": "YYYY-MM-DD" }` marks that week, which must be this
+week or last week (`422 DELOAD_WEEK_NOT_ALLOWED`); at most one in any `windowWeeks` (4) weeks (`422
+DELOAD_LIMIT_REACHED`). `DELETE …/:weekStart` unmarks this week only (`422 DELOAD_WEEK_NOT_ALLOWED` for another week,
+`404 DELOAD_WEEK_NOT_FOUND`). Both return the `GET` shape, after re-checking badges.
+
+#### GET /gyms/:gymId/workout-sessions/last-sets?exerciseIds=a,b
+What the caller did last time for each exercise (up to 30 ids), to pre-fill reps and weight:
+`[{ exerciseId, performedAt, sets: [...] }]`. Exercises never done are left out.
+
+---
+
+### Workout routines
+
+A member's saved workouts (e.g. "Push Day"), reusable on any day. Members only, always the caller's own; at most 50.
+Called routines so they aren't confused with the AI weekly plan.
+
+#### GET /gyms/:gymId/workout-routines
+`[{ id, name, createdAt, updatedAt, exercises: [{ exercise, restSeconds, targetSets }] }]`, most recently changed first.
+
+#### POST /gyms/:gymId/workout-routines · PUT /gyms/:gymId/workout-routines/:routineId
+```json
+{ "name": "Push Day", "exercises": [{ "exerciseId": "…", "restSeconds": 90, "targetSets": 3 }] }
+```
+1–30 exercises; `restSeconds` 0–600 (default 90), `targetSets` 1–20 (optional). PUT replaces the name and the whole
+list. Errors: `422 UNKNOWN_EXERCISE`, `422 ROUTINE_NAME_REQUIRED`, `422 ROUTINE_LIMIT_REACHED`, `404 ROUTINE_NOT_FOUND`.
+
+#### DELETE /gyms/:gymId/workout-routines/:routineId
+`204`. Sessions started from it keep their sets and lose the link.
+
+---
+
+### Exercise library
+
+The global exercise list (free-exercise-db). Any signed-in user. A **library exercise** is
+`{ id, name, category, level, equipment, primaryMuscles, isCommon, muscleGroup, muscleClipUrl, imageUrls }`.
+
+#### GET /exercise-library?search=&primaryMuscle=&category=&page=1&limit=30
+For the exercise picker. Common exercises first, then by name. `search` matches part of the name;
+`primaryMuscle` is a `LibraryMuscle` value (`chest`, `middle back`, …); `category` a `LibraryExerciseCategory`
+(`STRENGTH`, `STRETCHING`, …). `limit` up to 100. Response: `{ data: [...], meta: { total, page, limit } }`.
+
+#### POST /exercise-library/resolve
+`{ "names": ["Side Lateral Raise", …] }` (1–50) → `[{ name, exercise }]`, matched case-insensitively. Used to start an
+AI plan day as a logged workout; `exercise` is null for names outside the library (older AI plans).
 
 ---
 
@@ -1033,9 +1288,66 @@ Errors:
 
 REST endpoints for loading message history. Real-time messaging uses WebSocket (see below).
 
-The `conversationId` for the default community chat can be retrieved from the gym detail or stored client-side after first load.
+Each channel is a conversation: use the channel `id` from `GET /gyms/:gymId/channels` as `conversationId`.
+`GET /gyms/:gymId/conversations/default` still returns General (the default channel).
 
-**Dev fixture conversation ID: `00000000-0000-0000-0000-000000000008`**
+**Who can read and post** (same check over REST and the socket `join`):
+- **General** (`isDefault: true`): everyone in the gym. They're enrolled the first time they use it.
+- **Other channels:** people who joined or were approved (`403 NOT_CONVERSATION_MEMBER` otherwise). Staff with
+  `chat.manage` read and post in every channel; they're enrolled when they open one.
+- **Archived channels:** `404 CONVERSATION_NOT_FOUND` for members. Moderators can read the history and delete
+  messages, but nobody can post or react (`409 CHANNEL_ARCHIVED`).
+
+**Dev fixture conversation ID (General): `00000000-0000-0000-0000-000000000008`**
+
+---
+
+### Chat channels
+
+See `docs/02-domains/community-chat.md` → Channels. All need a gym token (`403 GYM_ACCESS_DENIED` for org tokens on
+the routes about the caller's own place in chat: list, join, cancel, leave). Managing needs `chat.channels.manage`
+(Owner and Staff). A channel of another gym returns `404 CHANNEL_NOT_FOUND`.
+
+`ChannelSummary`: `{ "id", "name", "description": null, "isDefault": false, "requiresApproval": true, "archived": false, "createdAt" }`
+
+`ChannelView` = `ChannelSummary` plus:
+```json
+{
+  "memberCount": 12,
+  "joined": false,
+  "joinRequest": { "id": "…", "status": "PENDING", "createdAt": "…", "decidedAt": null },
+  "unreadCount": 0,
+  "lastReadAt": null
+}
+```
+- `joined` is always true for General and for moderators (`chat.manage`).
+- `joinRequest` is the caller's latest `PENDING` or `DECLINED` request when they haven't joined, otherwise `null`.
+- `unreadCount`: messages from others since `lastReadAt`, leaving out deleted messages and people the caller
+  blocked. `0` for channels the caller isn't in.
+
+| Route | Body / response |
+|---|---|
+| `GET /gyms/:gymId/channels` | `ChannelView[]`: General first, then by name. Archived channels are left out |
+| `GET /gyms/:gymId/channels/archived` | `chat.channels.manage`. `ChannelView[]` of archived channels |
+| `POST /gyms/:gymId/channels` | `chat.channels.manage`. `{ "name": "Run club", "description"?: "…", "requiresApproval"?: false }` → `201 ChannelSummary` |
+| `PATCH /gyms/:gymId/channels/:channelId` | `chat.channels.manage`. Any of `name`, `description` (`null` or `""` clears it), `requiresApproval` → `ChannelSummary`. Switching approval off lets everyone waiting in |
+| `POST /gyms/:gymId/channels/:channelId/archive` | `chat.channels.manage`. → `ChannelSummary` (`archived: true`). Archiving twice changes nothing |
+| `POST /gyms/:gymId/channels/:channelId/restore` | `chat.channels.manage`. → `ChannelSummary` (`archived: false`) |
+| `POST /gyms/:gymId/channels/:channelId/join` | Open channel → `{ "joined": true, "joinRequest": null }`. Needs approval → `{ "joined": false, "joinRequest": { "status": "PENDING", … } }`; asking again returns the same request. Moderators join straight away |
+| `DELETE /gyms/:gymId/channels/:channelId/join-request` | Withdraws the caller's pending request → `204`. `404 JOIN_REQUEST_NOT_FOUND` if there is none |
+| `POST /gyms/:gymId/channels/:channelId/leave` | `204`. `422 CANNOT_LEAVE_DEFAULT_CHANNEL` for General |
+| `GET /gyms/:gymId/channels/join-requests?page=1&limit=20&channelId=` | `chat.channels.manage`. Pending requests, oldest first (archived channels left out): `{ "data": [{ "id", "createdAt", "user": { "id", "fullName" }, "channel": { "id", "name" } }], "meta": { "total", "page", "limit", "totalPages" } }`. `limit` ≤ 50 |
+| `POST /gyms/:gymId/channels/join-requests/:requestId/approve` | `chat.channels.manage`. Adds the person → `{ "id", "status": "APPROVED" }`, sends them `channel.request` and a push ("You're in! You can now chat in <channel>.", data `{ type: "CHANNEL_JOIN_APPROVED", screen: "channel", conversationId, name }`) |
+| `POST /gyms/:gymId/channels/join-requests/:requestId/decline` | `chat.channels.manage`. → `{ "id", "status": "DECLINED" }`. They can ask again |
+
+Rules: names are 2–40 characters once trimmed (inner spaces collapsed) and unique per gym ignoring case, General
+included. Descriptions are up to 200 characters. A gym has up to 50 active channels. General can be renamed but
+can't need approval, be archived or be left.
+
+Errors: `422 CHANNEL_NAME_INVALID`, `422 CHANNEL_DESCRIPTION_INVALID`, `409 CHANNEL_NAME_TAKEN`,
+`409 CHANNEL_LIMIT_REACHED`, `409 CHANNEL_ARCHIVED` (editing an archived channel, or deciding a request for one),
+`422 DEFAULT_CHANNEL_ALWAYS_OPEN`, `422 CANNOT_ARCHIVE_DEFAULT_CHANNEL`, `422 CANNOT_LEAVE_DEFAULT_CHANNEL`,
+`404 JOIN_REQUEST_NOT_FOUND`, `409 JOIN_REQUEST_ALREADY_DECIDED`.
 
 ---
 
@@ -1096,6 +1408,7 @@ Errors:
 - `403 NOT_CONVERSATION_MEMBER`
 - `403 MEMBERSHIP_NOT_ACTIVE`
 - `404 CONVERSATION_NOT_FOUND`
+- `409 CHANNEL_ARCHIVED`
 
 ---
 
@@ -1143,7 +1456,7 @@ See `docs/02-domains/community-chat.md` → Safety. All need auth; staff routes 
 |---|---|
 | `GET /gyms/:gymId/chat/rules` | `{ "version": 1, "rules": ["…"], "accepted": false, "required": false }` (`required` follows `COMMUNITY_RULES_ENFORCED`) |
 | `POST /gyms/:gymId/chat/rules/accept` | `{ "version": 1 }` → the same shape with `accepted: true`. `422 RULES_OUTDATED` for an old version |
-| `POST /gyms/:gymId/chat/messages/:messageId/report` | `{ "reason": "SPAM" \| "HARASSMENT" \| "HATE" \| "SEXUAL" \| "VIOLENCE" \| "OTHER", "note"?: "…" }` → `{ "ok": true }` |
+| `POST /gyms/:gymId/chat/messages/:messageId/report` | `{ "reason": "SPAM" \| "HARASSMENT" \| "HATE" \| "SEXUAL" \| "VIOLENCE" \| "OTHER", "note"?: "…" }` → `{ "ok": true }`. Outside General, the caller must be in the channel (or have `chat.manage`) |
 | `GET /gyms/:gymId/chat/blocks` | `[{ "userId", "fullName", "blockedAt" }]` |
 | `POST /gyms/:gymId/chat/blocks` | `{ "userId": "…" }` → `{ "ok": true }` |
 | `DELETE /gyms/:gymId/chat/blocks/:userId` | `204` |
@@ -1220,6 +1533,9 @@ socket.emit('join', { conversationId: '<id>' }, (ack) => {
 ```
 
 Call `join` for each conversation the client needs to receive events from. On reconnect, re-join all rooms.
+`join` enrols nobody except in General (and moderators in any channel): a channel that needs approval returns
+`NOT_CONVERSATION_MEMBER` until the request is approved. Leaving a channel takes the person's sockets out of its
+room; archiving a channel empties its room.
 
 ---
 
@@ -1323,6 +1639,17 @@ socket.on('message.reaction', ({ messageId, conversationId, userId, action, emoj
 
 ---
 
+#### `channel.request`
+Sent to one person's own sockets (not a room) when staff approve or decline their join request.
+
+```js
+socket.on('channel.request', ({ conversationId, status }) => {
+  // status: 'APPROVED' | 'DECLINED' — refetch GET /gyms/:gymId/channels
+});
+```
+
+---
+
 ### Recommended client flow
 
 ```
@@ -1349,7 +1676,8 @@ socket.on('message.reaction', ({ messageId, conversationId, userId, action, emoj
 | `checkins.view` | View check-in history and active list |
 | `checkins.manage` | Create and close check-ins |
 | `announcements.manage` | Create, update, archive announcements |
-| `chat.manage` | Delete any message in community chat |
+| `chat.manage` | Moderate community chat: delete any message, the reports queue, read and post in every channel |
+| `chat.channels.manage` | Create, edit, archive and restore channels; approve or decline join requests (Owner, Staff) |
 | `gym.manage` | Update gym profile and schedules |
 
 Permissions are derived from roles at login and refresh, and embedded in the JWT. `OWNER` has every permission;
@@ -1438,6 +1766,30 @@ that pool off).
 Returns the plan with `assistantAiCapUsdMicros` and `memberAiCapUsdMicros`. `GET /admin/billing-plans` now includes
 both caps. `400` for a non-UUID id, `404 PLAN_NOT_FOUND` for an unknown plan. The change is logged old → new.
 
+### Exercise media
+
+#### GET /gyms/:gymId/members/:memberId/ai/exercise-media?name=…
+Muscle-map media for one exercise, looked up by name in the exercise library (case and surrounding spaces
+ignored). Members and staff.
+```json
+{
+  "muscleGroup": "middle_back",
+  "muscleClipUrl": "https://pub-….r2.dev/v1/middle_back.mp4",
+  "imageUrls": [
+    "https://pub-….r2.dev/exercises/v1/Bent_Over_Barbell_Row/0.jpg",
+    "https://pub-….r2.dev/exercises/v1/Bent_Over_Barbell_Row/1.jpg"
+  ]
+}
+```
+`muscleGroup` is one of the `MuscleGroup` enum values (`chest`, `side_delts`, `lats`, …). Common exercises get a
+detailed group (side lateral raise → `side_delts`); others get their broad muscle (`shoulders`). It's null when the
+exercise has no muscle-map clip (e.g. neck, cardio machines) or isn't in the library (e.g. a name from an AI plan made before the library
+moved to free-exercise-db). `muscleClipUrl` is the looping muscle-map clip (4 s MP4, safe to cache for a year);
+null when `muscleGroup` is null or `MUSCLE_CLIPS_BASE_URL` isn't set. `imageUrls` are the start and finish
+position photos (750×500 JPEG, cacheable for a year); empty when the exercise isn't in the library or
+`EXERCISE_IMAGES_BASE_URL` isn't set. `400` when `name` is missing.
+There is no GIF: the old dataset's GIFs are © Gym visual and not licensed to FitOps.
+
 ### Badges v2
 
 Badges belong to one of three categories: `CONSISTENCY`, `LOYALTY` or `STRENGTH`. A member can equip
@@ -1455,7 +1807,10 @@ Response `200`: `{ earnedCount, totalCount, categories: [{ category, equipped, b
 Each badge has:
 - `key` (`catalog:<id>`, `milestone:<id>` or `custom:<id>`);
 - `category`, `name`, `description`, `icon`, `color`;
-- `tier` (BRONZE / SILVER / GOLD for ladder rungs and cycle wins);
+- `tier` (BRONZE / SILVER / GOLD for ladder rungs, cycle wins and tiered catalog badges such as nutrition and
+  overload);
+- `criteriaType` (catalog badges: the `BadgeCriteriaType` rule, e.g. `NUTRITION_MONTHS`, `OVERLOAD_WEEKS`; null
+  otherwise);
 - `exercise` (for ladders and milestones);
 - `earned` (`{ memberBadgeId, awardedAt, expiresAt, expired, isEquipped, seenAt }`, or `null` when locked);
 - `timesEarned`;

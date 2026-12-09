@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
-import type { AiProviderPort, AiResponse } from './ai-provider.port';
+import type { AiConversationRequest, AiProviderPort, AiResponse } from './ai-provider.port';
 
 export class AnthropicProvider implements AiProviderPort {
   private readonly client: Anthropic;
@@ -16,7 +16,24 @@ export class AnthropicProvider implements AiProviderPort {
       max_tokens: maxTokens,
       messages: [{ role: 'user', content: prompt }],
     });
+    return this.toResponse(response);
+  }
 
+  async converse(request: AiConversationRequest): Promise<AiResponse> {
+    const response = await this.client.messages.create(
+      {
+        model: this.model,
+        max_tokens: request.maxTokens,
+        system: request.system,
+        messages: request.messages,
+      },
+      // No SDK retries: the caller shows a retry button, and a retried call would be billed twice.
+      request.timeoutMs ? { timeout: request.timeoutMs, maxRetries: 0 } : undefined,
+    );
+    return this.toResponse(response);
+  }
+
+  private toResponse(response: Anthropic.Message): AiResponse {
     const text = response.content
       .filter((b) => b.type === 'text')
       .map((b) => (b as { type: 'text'; text: string }).text)

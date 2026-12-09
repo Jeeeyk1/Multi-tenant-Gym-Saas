@@ -1,6 +1,9 @@
 /** Calendar date pattern used on the wire: YYYY-MM-DD. */
 export const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Calendar month pattern used on the wire: YYYY-MM, years 1000–9999 (Postgres rejects year 0). */
+export const ISO_MONTH_PATTERN = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/;
+
 /**
  * The calendar date (YYYY-MM-DD) that `instant` falls on in `timeZone`,
  * e.g. a gym's "today".
@@ -15,11 +18,16 @@ export function localDate(instant: Date, timeZone: string): string {
   }).format(instant);
 }
 
-/** YYYY-MM-DD plus `days` (negative to go back), on the calendar only. */
-export function addCalendarDays(isoDate: string, days: number): string {
-  const d = new Date(`${isoDate}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
+const DAY_MS = 86_400_000;
+
+/** `date` (YYYY-MM-DD) plus `days` calendar days. */
+export function addDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** The Monday of the week `date` (YYYY-MM-DD) falls in. Weeks run Monday to Sunday. */
+export function mondayOf(date: string): string {
+  return addDays(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
 }
 
 /** How far `timeZone` is ahead of UTC at `instant`, in milliseconds. */

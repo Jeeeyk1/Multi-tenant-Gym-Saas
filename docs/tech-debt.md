@@ -111,15 +111,12 @@ Each entry includes what it is, why it matters, and rough effort.
 
 ---
 
-## 8. Token hashing — `user_tokens` stores raw tokens
+## 8. Token hashing — `user_tokens` (done, migration 0066)
 
-**What:** `user_tokens.token` currently stores raw random tokens. If the database were ever breached, all active invite/reset tokens would be immediately usable.
-
-**Best practice:** Store a SHA-256 hash of the token in the DB; send only the raw token in URLs. On lookup, hash the incoming token and compare.
-
-**Impact:** Low immediate risk (tokens are short-lived), but worth fixing before any production launch.
-
-**Effort:** S (1 day) — schema unchanged, only persistence + lookup logic changes
+`user_tokens` stores only `token_hash`, the SHA-256 hex of the emailed token (`common/auth/token-hash.ts`,
+shared with refresh tokens). Lookups hash the token from the link. Rows that existed before 0066 were
+converted in Postgres, so links already sent keep working. The bulk-invite outbox clears its copy of the
+link once the email is sent.
 
 ---
 
@@ -217,3 +214,23 @@ TanStack Query is **not a replacement for axios or fetch**. It's a server-state 
 - Phase 4 (web client components): **2–3 days**
 - Phase 5 (guardrails + cleanup): **½ day**
 - **Realistic total: 8–12 dev-days**, ideally spread across 3–4 PR-sized increments rather than one big-bang merge.
+
+---
+
+## 11. Dependency updates that need a major upgrade or a mobile pass
+
+**What:** `pnpm audit --prod` still reports advisories that a patch or minor update can't clear:
+
+- `bcrypt@5` installs its binary through `@mapbox/node-pre-gyp`, which uses `tar@6`. Moving to `bcrypt@6`
+  (no installer download) removes it. Install time only, but it is the last critical outside mobile.
+- `sharp@0.34` (optional Next.js image dependency) is fixed in `0.35`, a breaking 0.x release; comes with a Next.js update.
+- `browserslist` (via `update-browserslist-db`), `socket.io-client`'s parser and `ws` on web are shared with the
+  mobile toolchain, so they wait for the mobile pass below.
+- **Mobile:** the Expo / React Native toolchain carries most of the remaining advisories (`cross-spawn`,
+  `shell-quote`, `tar@7`, `ws`, `undici`, `node-forge`, ...). Mobile dependencies were left as they are on purpose.
+  The root `pnpm.overrides` pins `compression@1.8.1` and `joi@17.13.3` for the Expo and React Native CLI
+  packages only, so the API's updates to those didn't change the mobile tree. Remove those pins in the mobile pass.
+
+**Why it matters:** The CI audit step can only block on critical advisories once these are gone.
+
+**Effort:** bcrypt ½ day (re-test login and password reset); mobile pass 1–2 days with device testing.

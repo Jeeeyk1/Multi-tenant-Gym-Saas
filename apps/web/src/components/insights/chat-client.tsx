@@ -12,6 +12,7 @@ import {
 import { ActionCard, isExpired, type ActionStatus } from './action-card';
 import { UsageMeter, isPaused, usageState } from './usage-meter';
 import { ToolResultView } from './tool-result-views';
+import { SuggestedQuestions } from './suggested-questions';
 import type { AiUsageView, InsightsPendingAction, InsightsStep } from '@/types/api';
 
 const HISTORY_TURNS = 6;
@@ -42,14 +43,6 @@ const STATUS_FOR_HISTORY: Record<ActionStatus, string> = {
   cancelled: 'cancelled by the user',
   failed: 'failed',
 };
-
-const SUGGESTIONS = [
-  'How many active members do we have?',
-  'How many check-ins happened today?',
-  'How many members joined this month?',
-  'Show me check-ins per day for the last 2 weeks.',
-];
-const REVENUE_SUGGESTION = 'How much revenue did we make this month?';
 
 export function InsightsChatClient({ gymId, initialUsage }: { gymId: string; initialUsage: AiUsageView | null }) {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -194,7 +187,10 @@ export function InsightsChatClient({ gymId, initialUsage }: { gymId: string; ini
       {/* Messages area */}
       <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6 space-y-4">
         {isEmpty && !isPending && !reveal ? (
-          <EmptyState onSuggest={(q) => send(q)} canAskRevenue={canAskRevenue} disabled={paused} />
+          <div className="flex flex-col items-center justify-center h-full gap-6 py-16">
+            <p className="text-2xl font-heading font-bold text-foreground">What would you like to know?</p>
+            <SuggestedQuestions canAskRevenue={canAskRevenue} disabled={paused} onAsk={send} />
+          </div>
         ) : (
           <>
             {messages.map((msg, i) => (
@@ -337,67 +333,6 @@ function TraceLine({ label, done }: { label: string; done: boolean }) {
       <span className={cn('text-xs', done ? 'text-muted-foreground' : 'text-foreground font-medium')}>
         {label}
       </span>
-    </div>
-  );
-}
-
-function EmptyState({
-  onSuggest,
-  canAskRevenue,
-  disabled,
-}: {
-  onSuggest: (q: string) => void;
-  canAskRevenue: boolean;
-  disabled: boolean;
-}) {
-  const suggestions = canAskRevenue ? [SUGGESTIONS[0], REVENUE_SUGGESTION, ...SUGGESTIONS.slice(1, 3)] : SUGGESTIONS;
-  return (
-    <div className="flex flex-col items-center justify-center h-full gap-8 py-16">
-      <div className="text-center space-y-2">
-        <p className="text-2xl font-heading font-bold text-foreground">Ask your gym anything</p>
-        <p className="text-sm text-muted-foreground">
-          Get instant answers about members, attendance{canAskRevenue ? ', revenue' : ''} and trends.
-        </p>
-      </div>
-
-      <div className="w-full max-w-xl grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">What I can do</p>
-          <ul className="space-y-1 text-foreground">
-            <li>Look up members and who checked in</li>
-            <li>Count members, check-ins and renewals</li>
-            <li>Show trends over days, weeks or months</li>
-            {canAskRevenue && <li>Report revenue from renewals</li>}
-            <li>Register, renew or suspend a member (nothing happens until you confirm)</li>
-          </ul>
-        </div>
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">What I can&apos;t do</p>
-          <ul className="space-y-1 text-muted-foreground">
-            {!canAskRevenue && <li>Revenue figures (owner only)</li>}
-            <li>Change settings, plans or staff</li>
-            <li>Read chats or members&apos; health data</li>
-            <li>Remember past conversations</li>
-          </ul>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-xl">
-        {suggestions.map((q) => (
-          <button
-            key={q}
-            onClick={() => onSuggest(q)}
-            disabled={disabled}
-            className={cn(
-              'text-left px-4 py-3 rounded-md border border-border bg-surface font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring',
-              'text-sm text-muted-foreground hover:text-foreground hover:border-primary/30',
-              'transition disabled:opacity-50 disabled:cursor-not-allowed',
-            )}
-          >
-            {q}
-          </button>
-        ))}
-      </div>
     </div>
   );
 }

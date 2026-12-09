@@ -1,8 +1,12 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { GlobalExceptionFilter } from './global-exception.filter';
 import { NotFoundError } from '../errors/not-found.error';
 import { ForbiddenError } from '../errors/forbidden.error';
 import type { ArgumentsHost } from '@nestjs/common';
+import { reportServerError } from '../observability/sentry';
+
+jest.mock('../observability/sentry', () => ({ reportServerError: jest.fn() }));
 
 function buildHost(url = '/test', method = 'GET') {
   const json = jest.fn();
@@ -26,6 +30,7 @@ describe('GlobalExceptionFilter', () => {
 
   beforeEach(() => {
     filter = new GlobalExceptionFilter();
+    jest.mocked(reportServerError).mockClear();
   });
 
   it('maps a DomainError (NotFoundError) to its status code and code field', () => {
@@ -58,6 +63,26 @@ describe('GlobalExceptionFilter', () => {
     );
   });
 
+  it('maps a unique constraint violation (P2002) to 409 DUPLICATE_RECORD', () => {
+    const { host, status, json } = buildHost();
+    const err = new Prisma.PrismaClientKnownRequestError('Unique constraint failed on the fields: (`member_id`)', {
+      code: 'P2002',
+      clientVersion: 'test',
+    });
+    filter.catch(err, host);
+
+    expect(status).toHaveBeenCalledWith(409);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({ statusCode: 409, code: 'DUPLICATE_RECORD', message: 'This record already exists' }),
+    );
+  });
+
+  it('maps other Prisma errors to 500', () => {
+    const { host, status } = buildHost();
+    filter.catch(new Prisma.PrismaClientKnownRequestError('Record not found', { code: 'P2025', clientVersion: 'test' }), host);
+    expect(status).toHaveBeenCalledWith(500);
+  });
+
   it('maps unknown errors to 500 with null code', () => {
     const { host, status, json } = buildHost();
     filter.catch(new Error('Something unexpected'), host);
@@ -74,5 +99,24 @@ describe('GlobalExceptionFilter', () => {
     expect(json).toHaveBeenCalledWith(
       expect.objectContaining({ path: '/api/test', timestamp: expect.any(String) }),
     );
+  });
+
+  it('reports 5xx errors to Sentry with the request context', () => {
+    const { host } = buildHost('/api/v1/members?page=2', 'POST');
+    const error = new Error('db down');
+    filter.catch(error, host);
+
+    expect(reportServerError).toHaveBeenCalledWith(
+      error,
+      expect.objectContaining({ method: 'POST', path: '/api/v1/members?page=2', statusCode: 500 }),
+    );
+  });
+
+  it('does not report 4xx errors to Sentry', () => {
+    const { host } = buildHost();
+    filter.catch(new NotFoundError('x'), host);
+    filter.catch(new HttpException('Bad', HttpStatus.BAD_REQUEST), host);
+
+    expect(reportServerError).not.toHaveBeenCalled();
   });
 });

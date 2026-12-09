@@ -2,10 +2,13 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   UploadedFile,
@@ -15,19 +18,23 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { MemberAccessGuard } from '../../../../common/guards/member-access.guard';
+import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
+import { ImageFilePipe, imageMimeFilter, PHOTO_FORMATS } from '../../../../common/uploads/image-file';
+import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { WorkoutSuggestionUseCase } from '../../application/use-cases/workout-suggestion.use-case';
 import { SwapWorkoutExerciseUseCase } from '../../application/use-cases/swap-workout-exercise.use-case';
 import { MealSuggestionUseCase } from '../../application/use-cases/meal-suggestion.use-case';
 import { AnalyseMealUseCase } from '../../application/use-cases/analyse-meal.use-case';
 import { LogFoodUseCase } from '../../application/use-cases/log-food.use-case';
 import { ListFoodLogsUseCase } from '../../application/use-cases/list-food-logs.use-case';
+import { EditFoodLogUseCase } from '../../application/use-cases/edit-food-log.use-case';
 import { UploadFoodPhotoUseCase } from '../../application/use-cases/upload-food-photo.use-case';
 import { GetLatestWorkoutPlanUseCase } from '../../application/use-cases/get-latest-workout-plan.use-case';
 import { GetLatestMealPlanUseCase } from '../../application/use-cases/get-latest-meal-plan.use-case';
 import { GetExerciseInstructionsUseCase } from '../../application/use-cases/get-exercise-instructions.use-case';
 import { GetExerciseMediaUseCase } from '../../application/use-cases/get-exercise-media.use-case';
 import { GetMemberAiUsageUseCase } from '../../application/use-cases/get-member-ai-usage.use-case';
-import { LogFoodDto } from '../dto/log-food.dto';
+import { LogFoodDto, UpdateFoodLogDto } from '../dto/log-food.dto';
 import { ExerciseInstructionsDto } from '../dto/exercise-instructions.dto';
 import { AnalyseMealDto } from '../dto/analyse-meal.dto';
 import { GenerateMealPlanDto } from '../dto/generate-meal-plan.dto';
@@ -42,6 +49,7 @@ export class AiController {
     private readonly workoutSuggestionUseCase: WorkoutSuggestionUseCase,
     private readonly swapWorkoutExerciseUseCase: SwapWorkoutExerciseUseCase,
     private readonly mealSuggestionUseCase: MealSuggestionUseCase,
+    private readonly editFoodLogUseCase: EditFoodLogUseCase,
     private readonly analyseMealUseCase: AnalyseMealUseCase,
     private readonly logFoodUseCase: LogFoodUseCase,
     private readonly listFoodLogsUseCase: ListFoodLogsUseCase,
@@ -127,19 +135,13 @@ export class AiController {
   @UseInterceptors(
     FileInterceptor('photo', {
       limits: { fileSize: 10 * 1024 * 1024 },
-      fileFilter: (_req, file, cb) => {
-        if (!file.mimetype.startsWith('image/')) {
-          return cb(new BadRequestException('Only image files are allowed'), false);
-        }
-        cb(null, true);
-      },
+      fileFilter: imageMimeFilter(PHOTO_FORMATS),
     }),
   )
   uploadFoodPhoto(
     @Param('memberId') memberId: string,
-    @UploadedFile() file: Express.Multer.File,
+    @UploadedFile(new ImageFilePipe(PHOTO_FORMATS)) file: Express.Multer.File,
   ) {
-    if (!file) throw new BadRequestException('Photo is required');
     return this.uploadFoodPhotoUseCase.execute(memberId, file.buffer);
   }
 
@@ -177,5 +179,29 @@ export class AiController {
     @Query() query: ListFoodLogsQueryDto,
   ) {
     return this.listFoodLogsUseCase.execute(memberId, gymId, query.limit ?? 20, query.date);
+  }
+
+  /** PATCH .../food-logs/:logId — edit a meal from today or the last 30 days */
+  @Patch('food-logs/:logId')
+  updateFoodLog(
+    @Param('gymId') gymId: string,
+    @Param('memberId') memberId: string,
+    @Param('logId', ParseUUIDPipe) logId: string,
+    @Body() dto: UpdateFoodLogDto,
+    @CurrentUser() caller: AuthenticatedUser,
+  ) {
+    return this.editFoodLogUseCase.update(memberId, gymId, logId, dto, caller.sub);
+  }
+
+  /** DELETE .../food-logs/:logId — delete a meal from today or the last 30 days */
+  @Delete('food-logs/:logId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deleteFoodLog(
+    @Param('gymId') gymId: string,
+    @Param('memberId') memberId: string,
+    @Param('logId', ParseUUIDPipe) logId: string,
+    @CurrentUser() caller: AuthenticatedUser,
+  ): Promise<void> {
+    await this.editFoodLogUseCase.remove(memberId, gymId, logId, caller.sub);
   }
 }

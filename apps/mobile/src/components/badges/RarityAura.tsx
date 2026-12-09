@@ -9,6 +9,10 @@ import { useReduceMotion } from '../onboarding/use-reduce-motion';
 // shared-animation LegendaryFlame beside the row instead.
 export const ANIMATE_MIN_SIZE = 40;
 const FLAME_ANGLES = [-62, -31, 0, 31, 62];
+const GLOW_SCALE = 1.35;
+const GLOW_PULSE_MAX = 1.06;
+// How far the glow reaches past each edge of the medal at its largest, as a share of the medal's size.
+export const AURA_OVERFLOW = (GLOW_SCALE * GLOW_PULSE_MAX - 1) / 2;
 
 /** The glow (and, for legendary, flames) drawn behind a rare medal. */
 export function RarityAura({ rarity, size }: { rarity: BadgeRarity; size: number }) {
@@ -47,14 +51,16 @@ export function RarityAura({ rarity, size }: { rarity: BadgeRarity; size: number
     };
   }, [animated, legendary, pulse, flicker]);
 
-  const glowSize = size * 1.35;
+  const glowSize = size * GLOW_SCALE;
   const glowStyle = {
     width: glowSize,
     height: glowSize,
     borderRadius: glowSize / 2,
     backgroundColor: glowColor,
     opacity: animated ? pulse.interpolate({ inputRange: [0, 1], outputRange: [0.18, 0.42] }) : 0.28,
-    transform: [{ scale: animated ? pulse.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1.06] }) : 1 }],
+    transform: [
+      { scale: animated ? pulse.interpolate({ inputRange: [0, 1], outputRange: [0.96, GLOW_PULSE_MAX] }) : 1 },
+    ],
   };
 
   const flameSize = size * 0.34;

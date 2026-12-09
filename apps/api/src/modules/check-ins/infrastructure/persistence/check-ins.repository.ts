@@ -2,6 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
 
+export interface CheckinHistoryFilters {
+  search?: string;
+  /** Only check-ins at or after this instant. */
+  since?: Date;
+  /** Also match membership number (callers with members.details). */
+  matchDetails?: boolean;
+}
+
 @Injectable()
 export class CheckInsRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -141,9 +149,26 @@ export class CheckInsRepository {
     });
   }
 
-  listCheckinHistory(gymId: string, skip: number, take: number) {
+  /** Shared where-clause for the staff check-in history and its count. */
+  private historyWhere(gymId: string, filters: CheckinHistoryFilters = {}): Prisma.CheckInWhereInput {
+    const { search, since, matchDetails } = filters;
+    return {
+      gymId,
+      ...(since && { checkedInAt: { gte: since } }),
+      ...(search && {
+        member: {
+          OR: [
+            { user: { fullName: { contains: search, mode: 'insensitive' } } },
+            ...(matchDetails ? [{ membershipNumber: { contains: search, mode: 'insensitive' as const } }] : []),
+          ],
+        },
+      }),
+    };
+  }
+
+  listCheckinHistory(gymId: string, skip: number, take: number, filters: CheckinHistoryFilters = {}) {
     return this.prisma.checkIn.findMany({
-      where: { gymId },
+      where: this.historyWhere(gymId, filters),
       skip,
       take,
       select: {
@@ -167,6 +192,10 @@ export class CheckInsRepository {
 
   countCheckins(gymId: string) {
     return this.prisma.checkIn.count({ where: { gymId } });
+  }
+
+  countCheckinHistory(gymId: string, filters: CheckinHistoryFilters = {}) {
+    return this.prisma.checkIn.count({ where: this.historyWhere(gymId, filters) });
   }
 
   listCheckinsByUserId(gymId: string, userId: string, limit: number) {

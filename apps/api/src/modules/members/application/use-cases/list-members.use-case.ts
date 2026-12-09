@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { MembersRepository } from '../../infrastructure/persistence/members.repository';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
-import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
-import { Permission } from '../../../../common/enums';
+import { assertGymAccess, assertPermission, hasPermission } from '../../../../common/auth/authorization';
+import { MemberStatus, Permission } from '../../../../common/enums';
 import { visibleMember } from '../../domain/member-visibility';
 
 const DEFAULT_LIMIT = 20;
@@ -14,7 +14,7 @@ export class ListMembersUseCase {
 
   async execute(
     gymId: string,
-    query: { page?: number; limit?: number },
+    query: { page?: number; limit?: number; search?: string; status?: MemberStatus },
     caller: AuthenticatedUser,
   ) {
     assertGymAccess(caller, gymId);
@@ -24,9 +24,16 @@ export class ListMembersUseCase {
     const limit = Math.min(MAX_LIMIT, Math.max(1, query.limit ?? DEFAULT_LIMIT));
     const skip = (page - 1) * limit;
 
+    // Trainers (no members.details) only see names, so they may only search by name: matching
+    // on email or membership number would reveal details they can't otherwise see.
+    const filters = {
+      search: query.search,
+      status: query.status,
+      matchDetails: hasPermission(caller, Permission.MEMBERS_DETAILS),
+    };
     const [data, total] = await Promise.all([
-      this.repo.listMembers(gymId, skip, limit),
-      this.repo.countMembers(gymId),
+      this.repo.listMembers(gymId, skip, limit, filters),
+      this.repo.countMembers(gymId, filters),
     ]);
 
     return {

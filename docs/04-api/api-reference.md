@@ -603,8 +603,9 @@ List members (paginated).
 Query params:
 - `page` (default 1)
 - `limit` (default 20, max 100)
-- `status` — `ACTIVE` | `EXPIRED` | `SUSPENDED`
-- `search` — name or email
+- `status` — `ACTIVE` | `EXPIRED` | `SUSPENDED` (deleted members are never listed)
+- `search` — case-insensitive. Matches the member's name. For callers with `members.details`, it also matches
+  email and membership number. Trainers see names only, so they can only search by name.
 
 Response `200`:
 ```json
@@ -1013,7 +1014,11 @@ Check-in history (paginated).
 
 **Requires `checkins.view` permission.**
 
-Query params: `page`, `limit`, `memberId`, `from` (ISO date), `to` (ISO date).
+Query params:
+- `page`, `limit` (default 20, max 100)
+- `search` — member name. Also matches the membership number for callers with `members.details`.
+- `days` — only check-ins from the last N days of the gym's local calendar, today included (`1` = today, max 366).
+  Omit for all time.
 
 Response `200`: paginated check-in history.
 

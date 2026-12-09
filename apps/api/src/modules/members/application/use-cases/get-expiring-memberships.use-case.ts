@@ -3,17 +3,11 @@ import { MembersRepository } from '../../infrastructure/persistence/members.repo
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
-import { localDate } from '../../../../common/time/local-date';
+import { addDays, localDate } from '../../../../common/time/local-date';
 
 const DEFAULT_DAYS = 7;
 /** How many of the soonest expiries to list on the dashboard card. */
 const SOONEST_LIMIT = 5;
-
-function addDays(isoDate: string, days: number): string {
-  const d = new Date(`${isoDate}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
 
 /**
  * Active memberships ending in the next `days` days (gym's local calendar, today included),

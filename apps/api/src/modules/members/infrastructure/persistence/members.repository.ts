@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
@@ -57,6 +58,13 @@ export interface ProfileUpdateData {
   /** null withdraws consent; undefined leaves it unchanged. */
   healthDataConsentAt?: Date | null;
   onboardingDone?: boolean;
+}
+
+export interface MemberListFilters {
+  search?: string;
+  status?: MemberStatus;
+  /** Also match membership number and email (callers with members.details). */
+  matchDetails?: boolean;
 }
 
 @Injectable()
@@ -187,9 +195,30 @@ export class MembersRepository {
     });
   }
 
-  listMembers(gymId: string, skip: number, take: number) {
+  /** Shared where-clause for the staff member list and its count. */
+  private memberListWhere(gymId: string, filters: MemberListFilters = {}): Prisma.GymMemberWhereInput {
+    const { search, status, matchDetails } = filters;
+    const or: Prisma.GymMemberWhereInput[] = search
+      ? [
+          { user: { fullName: { contains: search, mode: 'insensitive' } } },
+          ...(matchDetails
+            ? [
+                { membershipNumber: { contains: search, mode: 'insensitive' as const } },
+                { user: { email: { contains: search, mode: 'insensitive' as const } } },
+              ]
+            : []),
+        ]
+      : [];
+    return {
+      gymId,
+      status: status ?? { not: MemberStatus.DELETED },
+      ...(or.length && { OR: or }),
+    };
+  }
+
+  listMembers(gymId: string, skip: number, take: number, filters: MemberListFilters = {}) {
     return this.prisma.gymMember.findMany({
-      where: { gymId, status: { not: MemberStatus.DELETED } },
+      where: this.memberListWhere(gymId, filters),
       skip,
       take,
       select: {
@@ -209,8 +238,8 @@ export class MembersRepository {
     });
   }
 
-  countMembers(gymId: string) {
-    return this.prisma.gymMember.count({ where: { gymId, status: { not: MemberStatus.DELETED } } });
+  countMembers(gymId: string, filters: MemberListFilters = {}) {
+    return this.prisma.gymMember.count({ where: this.memberListWhere(gymId, filters) });
   }
 
   async findMemberForDeletion(gymId: string, userId: string): Promise<MemberForDeletion | null> {

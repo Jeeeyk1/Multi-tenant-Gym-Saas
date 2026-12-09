@@ -1,14 +1,21 @@
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { cloudOfflineOutline, enterOutline, timeOutline } from 'ionicons/icons';
+import { EmptyState, PageHeader, Pagination, StatusPill } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
-import { StatusPill } from '@gym-saas/ui';
 import { cn } from '@/lib/utils';
 import { CheckInRowActions } from '@/components/dashboard/check-in-row-actions';
+import { RetryButton } from '@/components/dashboard/retry-button';
+import { ListToolbar } from '@/components/tables/list-toolbar';
 import type { StaffCheckIn, CheckInsPage } from '@/types/api';
 
 export const metadata: Metadata = { title: 'Check-ins' };
+
+const PAGE_SIZE = 25;
+/** A check-in this long is probably a missed check-out, so it is flagged for staff. */
+const LONG_STAY_MINUTES = 120;
 
 const METHOD_LABELS: Record<string, string> = {
   MANUAL_STAFF: 'Staff',
@@ -16,6 +23,15 @@ const METHOD_LABELS: Record<string, string> = {
   QR_SELF_SCAN: 'QR self-scan',
   APP_SELF_CHECKIN: 'App',
 };
+
+// Values are the API's `days` window in the gym's local calendar; "" means all time.
+const RANGE_FILTERS = [
+  { value: '1', label: 'Today' },
+  { value: '7', label: '7 days' },
+  { value: '30', label: '30 days' },
+  { value: '', label: 'All time' },
+];
+const RANGE_VALUES = RANGE_FILTERS.map((r) => r.value).filter(Boolean);
 
 // Header and rows share one template so the columns line up.
 const ACTIVE_COLUMNS =
@@ -30,23 +46,19 @@ function getInitials(name: string): string {
 }
 
 function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 }
 
 function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-US', {
-    month: 'short', day: 'numeric',
-    hour: '2-digit', minute: '2-digit',
-  });
+  return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
-function elapsedMinutes(iso: string): number {
-  return Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
-}
-
-function formatDuration(inIso: string, outIso: string | null | undefined): string {
+function minutesBetween(inIso: string, outIso?: string | null): number {
   const end = outIso ? new Date(outIso).getTime() : Date.now();
-  const mins = Math.floor((end - new Date(inIso).getTime()) / 60_000);
+  return Math.floor((end - new Date(inIso).getTime()) / 60_000);
+}
+
+function formatMinutes(mins: number): string {
   if (mins < 60) return `${mins}m`;
   const h = Math.floor(mins / 60);
   const m = mins % 60;
@@ -54,63 +66,150 @@ function formatDuration(inIso: string, outIso: string | null | undefined): strin
 }
 
 interface Props {
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ page?: string; search?: string; days?: string }>;
 }
 
 export default async function CheckInsPage({ searchParams }: Props) {
-  const [user, { page: pageParam }] = await Promise.all([getSessionUser(), searchParams]);
+  const [user, params] = await Promise.all([getSessionUser(), searchParams]);
   if (!user) return null;
   if (!user.permissions.includes('checkins.manage')) redirect('/dashboard');
 
-  const page = Math.max(1, parseInt(pageParam ?? '1', 10) || 1);
+  const page = Math.max(1, parseInt(params.page ?? '1', 10) || 1);
+  const search = params.search?.trim() ?? '';
+  const days = RANGE_VALUES.includes(params.days ?? '') ? params.days! : '';
 
-  const [active, history] = await Promise.all([
-    api.get<StaffCheckIn[]>(`/gyms/${user.gymId}/checkins/active`).catch(() => [] as StaffCheckIn[]),
-    api.get<CheckInsPage>(`/gyms/${user.gymId}/checkins?page=${page}&limit=25`).catch(() => null),
+  const query = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
+  if (search) query.set('search', search);
+  if (days) query.set('days', days);
+
+  // allSettled: a failing call shows an error in its own section instead of an empty list.
+  const [activeRes, historyRes] = await Promise.allSettled([
+    api.get<StaffCheckIn[]>(`/gyms/${user.gymId}/checkins/active`),
+    api.get<CheckInsPage>(`/gyms/${user.gymId}/checkins?${query}`),
   ]);
+  const active = activeRes.status === 'fulfilled' ? activeRes.value : null;
+  const history = historyRes.status === 'fulfilled' ? historyRes.value : null;
 
-  const historyItems = history?.data ?? [];
-  const meta = history?.meta ?? { total: 0, page: 1, limit: 25, totalPages: 1 };
+  const filtered = Boolean(search || days);
+  const hrefFor = (p: number) => {
+    const q = new URLSearchParams();
+    if (search) q.set('search', search);
+    if (days) q.set('days', days);
+    if (p > 1) q.set('page', String(p));
+    const qs = q.toString();
+    return qs ? `/dashboard/check-ins?${qs}` : '/dashboard/check-ins';
+  };
 
   return (
-    <div className="p-8 space-y-8">
-      {/* Header */}
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-foreground">Check-ins</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            {active.length} active now · {meta.total} total recorded
-          </p>
-        </div>
-      </div>
+    <div className="space-y-8 p-4 sm:p-8">
+      <PageHeader title="Check-ins" description={active ? `${active.length} in the gym now` : undefined} />
 
-      {/* Active now */}
-      <section>
-        <h2 className="text-xs font-semibold text-muted-foreground mb-3">
-          Currently active ({active.length})
+      {/* In the gym now */}
+      <section aria-labelledby="active-heading">
+        <h2 id="active-heading" className="mb-3 text-xs font-semibold text-muted-foreground">
+          In the gym now{active ? ` (${active.length})` : ''}
         </h2>
-        {active.length === 0 ? (
-          <div className="bg-surface border border-border rounded-xl p-8 text-center">
-            <p className="text-sm text-muted-foreground">No one is checked in right now.</p>
-          </div>
-        ) : (
-          <div className="bg-surface border border-border rounded-xl overflow-hidden">
-            <div className={cn('hidden sm:grid gap-4 px-5 py-3 border-b border-border', ACTIVE_COLUMNS)}>
-              <div />
-              {['Member', 'Method', 'Checked in', 'Duration', ''].map((h) => (
-                <p key={h} className="text-xs font-semibold text-muted-foreground">{h}</p>
-              ))}
-            </div>
-            <ul className="divide-y divide-border">
-              {active.map((c) => {
-                const elapsed = elapsedMinutes(c.checkedInAt);
-                return (
-                  <li key={c.id} className={cn('grid items-center gap-4 px-5 py-3 hover:bg-hover transition-colors', ACTIVE_COLUMNS)}>
-                    <div className="w-9 h-9 rounded-full bg-background border border-border flex items-center justify-center shrink-0">
+        <div className="overflow-hidden rounded-xl border border-border bg-surface">
+          {active === null ? (
+            <EmptyState
+              icon={cloudOfflineOutline}
+              tone="error"
+              title="Couldn't load who's in the gym"
+              message="Check your connection and try again."
+              action={<RetryButton />}
+            />
+          ) : active.length === 0 ? (
+            <EmptyState icon={enterOutline} title="No one is checked in right now" message="Use Check in member at the top to add someone." />
+          ) : (
+            <>
+              <div className={cn('hidden gap-4 border-b border-border px-5 py-3 sm:grid', ACTIVE_COLUMNS)}>
+                <div />
+                {['Member', 'Method', 'Checked in', 'Duration', ''].map((h) => (
+                  <p key={h} className="text-xs font-semibold text-muted-foreground">
+                    {h}
+                  </p>
+                ))}
+              </div>
+              <ul className="divide-y divide-border">
+                {active.map((c) => {
+                  const mins = minutesBetween(c.checkedInAt);
+                  const longStay = mins > LONG_STAY_MINUTES;
+                  return (
+                    <li key={c.id} className={cn('grid items-center gap-4 px-5 py-3 transition-colors hover:bg-hover', ACTIVE_COLUMNS)}>
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-background">
+                        <span className="text-xs font-semibold text-primary">{getInitials(c.member.user.fullName)}</span>
+                      </div>
+                      <div className="min-w-0">
+                        <Link href={`/dashboard/members/${c.member.id}`} className="block truncate text-sm font-medium text-foreground transition hover:text-primary">
+                          {c.member.user.fullName}
+                        </Link>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                          <span>{c.member.membershipNumber}</span>
+                          {c.isOutOfHours && <StatusPill tone="warning">Out of hours</StatusPill>}
+                          {longStay && <StatusPill tone="warning">Over 2 hours, missed check-out?</StatusPill>}
+                        </div>
+                      </div>
+                      <div className="hidden sm:block">
+                        <span className="whitespace-nowrap rounded-pill border border-border px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+                          {METHOD_LABELS[c.method] ?? c.method}
+                        </span>
+                      </div>
+                      <p className="hidden whitespace-nowrap text-sm text-muted-foreground sm:block">{formatTime(c.checkedInAt)}</p>
+                      <p className={cn('tabular hidden whitespace-nowrap text-sm font-medium sm:block', longStay ? 'text-warning' : 'text-foreground')}>
+                        {formatMinutes(mins)}
+                      </p>
+                      <div className="flex justify-end">
+                        <CheckInRowActions gymId={user.gymId} checkinId={c.id} memberId={c.member.id} memberName={c.member.user.fullName} />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </div>
+      </section>
+
+      {/* History */}
+      <section aria-labelledby="history-heading" className="space-y-4">
+        <h2 id="history-heading" className="text-xs font-semibold text-muted-foreground">
+          History
+        </h2>
+        <ListToolbar searchLabel="Search by member name or number" statuses={RANGE_FILTERS} filterParam="days" filterLabel="Date range" />
+
+        <div className="overflow-hidden rounded-xl border border-border bg-surface">
+          {history === null ? (
+            <EmptyState
+              icon={cloudOfflineOutline}
+              tone="error"
+              title="Couldn't load check-in history"
+              message="Check your connection and try again."
+              action={<RetryButton />}
+            />
+          ) : history.data.length === 0 ? (
+            <EmptyState
+              icon={timeOutline}
+              title={filtered ? 'No check-ins match' : 'No check-ins yet'}
+              message={filtered ? 'Try another name or a longer date range.' : 'Visits appear here once members check in.'}
+            />
+          ) : (
+            <>
+              <div className={cn('hidden gap-4 border-b border-border px-5 py-3 sm:grid', HISTORY_COLUMNS)}>
+                <div />
+                {['Member', 'Method', 'Date', 'Duration', 'Status'].map((h) => (
+                  <p key={h} className="text-xs font-semibold text-muted-foreground">
+                    {h}
+                  </p>
+                ))}
+              </div>
+              <ul className="divide-y divide-border">
+                {history.data.map((c) => (
+                  <li key={c.id} className={cn('grid items-center gap-4 px-5 py-3 transition-colors hover:bg-hover', HISTORY_COLUMNS)}>
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-background">
                       <span className="text-xs font-semibold text-primary">{getInitials(c.member.user.fullName)}</span>
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <Link href={`/dashboard/members/${c.member.id}`} className="text-sm font-medium text-foreground hover:text-primary transition truncate block">
+                    <div className="min-w-0">
+                      <Link href={`/dashboard/members/${c.member.id}`} className="block truncate text-sm font-medium text-foreground transition hover:text-primary">
                         {c.member.user.fullName}
                       </Link>
                       <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -119,108 +218,50 @@ export default async function CheckInsPage({ searchParams }: Props) {
                       </div>
                     </div>
                     <div className="hidden sm:block">
-                      <span className="text-xs font-semibold px-2 py-0.5 rounded-pill border border-border text-muted-foreground whitespace-nowrap">
+                      <span className="whitespace-nowrap rounded-pill border border-border px-2 py-0.5 text-xs font-semibold text-muted-foreground">
                         {METHOD_LABELS[c.method] ?? c.method}
                       </span>
                     </div>
-                    <p className="text-sm text-muted-foreground hidden sm:block whitespace-nowrap">{formatTime(c.checkedInAt)}</p>
-                    <p className={cn('text-sm font-medium hidden sm:block whitespace-nowrap', elapsed > 120 ? 'text-warning' : 'text-foreground')}>
-                      {formatDuration(c.checkedInAt, null)}
+                    <p className="tabular hidden whitespace-nowrap text-sm text-muted-foreground sm:block">{formatDateTime(c.checkedInAt)}</p>
+                    <p className="tabular hidden whitespace-nowrap text-sm text-muted-foreground sm:block">
+                      {/* An auto check-out's time is when the job ran, so the length is unknown. */}
+                      {c.isAutoCheckout ? (
+                        <>
+                          <span aria-hidden="true">—</span>
+                          <span className="sr-only">Unknown</span>
+                        </>
+                      ) : (
+                        formatMinutes(minutesBetween(c.checkedInAt, c.checkedOutAt))
+                      )}
                     </p>
-                    <div className="flex justify-end">
-                      <CheckInRowActions
-                        gymId={user.gymId}
-                        checkinId={c.id}
-                        memberId={c.member.id}
-                        memberName={c.member.user.fullName}
-                      />
+                    <div>
+                      {/* Auto usually means a missed check-out. */}
+                      {!c.checkedOutAt ? (
+                        <StatusPill tone="info">Checked in</StatusPill>
+                      ) : c.isAutoCheckout ? (
+                        <StatusPill tone="warning">Auto checkout</StatusPill>
+                      ) : (
+                        <StatusPill tone="neutral">Checked out</StatusPill>
+                      )}
                     </div>
                   </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
-      </section>
-
-      {/* History */}
-      <section>
-        <h2 className="text-xs font-semibold text-muted-foreground mb-3">
-          History
-        </h2>
-        <div className="bg-surface border border-border rounded-xl overflow-hidden">
-          <div className={cn('hidden sm:grid gap-4 px-5 py-3 border-b border-border', HISTORY_COLUMNS)}>
-            <div />
-            {['Member', 'Method', 'Date', 'Duration', 'Status'].map((h) => (
-              <p key={h} className="text-xs font-semibold text-muted-foreground">{h}</p>
-            ))}
-          </div>
-
-          {historyItems.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-10 text-center">No check-in history yet.</p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {historyItems.map((c) => (
-                <li key={c.id} className={cn('grid items-center gap-4 px-5 py-3 hover:bg-hover transition-colors', HISTORY_COLUMNS)}>
-                  <div className="w-9 h-9 rounded-full bg-background border border-border flex items-center justify-center shrink-0">
-                    <span className="text-xs font-semibold text-primary">{getInitials(c.member.user.fullName)}</span>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <Link href={`/dashboard/members/${c.member.id}`} className="text-sm font-medium text-foreground hover:text-primary transition truncate block">
-                      {c.member.user.fullName}
-                    </Link>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                      <span>{c.member.membershipNumber}</span>
-                      {c.isOutOfHours && <StatusPill tone="warning">Out of hours</StatusPill>}
-                    </div>
-                  </div>
-                  <div className="hidden sm:block">
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-pill border border-border text-muted-foreground whitespace-nowrap">
-                      {METHOD_LABELS[c.method] ?? c.method}
-                    </span>
-                  </div>
-                  <p className="text-sm text-muted-foreground hidden sm:block whitespace-nowrap">
-                    {formatDateTime(c.checkedInAt)}
-                  </p>
-                  <p className="text-sm text-muted-foreground hidden sm:block whitespace-nowrap">
-                    {/* An auto check-out's time is when the job ran, so the length is unknown. */}
-                    {c.isAutoCheckout ? <><span aria-hidden="true">—</span><span className="sr-only">Unknown</span></> : formatDuration(c.checkedInAt, c.checkedOutAt)}
-                  </p>
-                  <div>
-                    {/* Auto usually means a missed check-out. */}
-                    {!c.checkedOutAt ? (
-                      <StatusPill tone="info">Checked in</StatusPill>
-                    ) : c.isAutoCheckout ? (
-                      <StatusPill tone="warning">Auto checkout</StatusPill>
-                    ) : (
-                      <StatusPill tone="neutral">Checked out</StatusPill>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
+                ))}
+              </ul>
+            </>
           )}
         </div>
 
-        {meta.totalPages > 1 && (
-          <div className="flex items-center justify-between mt-4">
-            <p className="text-sm text-muted-foreground">
-              Page {meta.page} of {meta.totalPages} · {meta.total} total
-            </p>
-            <div className="flex gap-2">
-              {page > 1 && (
-                <Link href={`/dashboard/check-ins?page=${page - 1}`} className="bg-surface text-sm px-3 py-1.5 rounded-md border border-border text-foreground hover:text-foreground hover:border-foreground/30 transition font-semibold hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring">
-                  ← Prev
-                </Link>
-              )}
-              {page < meta.totalPages && (
-                <Link href={`/dashboard/check-ins?page=${page + 1}`} className="bg-surface text-sm px-3 py-1.5 rounded-md border border-border text-foreground hover:text-foreground hover:border-foreground/30 transition font-semibold hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring">
-                  Next →
-                </Link>
-              )}
-            </div>
-          </div>
-        )}
+        {history && history.meta.total > 0 ? (
+          <Pagination
+            page={page}
+            pages={history.meta.totalPages}
+            total={history.meta.total}
+            pageSize={PAGE_SIZE}
+            hrefFor={hrefFor}
+            linkAs={Link}
+            noun="check-ins"
+          />
+        ) : null}
       </section>
     </div>
   );

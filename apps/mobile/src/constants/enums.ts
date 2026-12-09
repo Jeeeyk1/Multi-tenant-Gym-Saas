@@ -190,6 +190,7 @@ export enum FoodLogErrorCode {
   FOOD_LOG_DATE_OUT_OF_RANGE = 'FOOD_LOG_DATE_OUT_OF_RANGE',
   FOOD_LOG_TOO_OLD           = 'FOOD_LOG_TOO_OLD',
   FOOD_LOG_NOT_FOUND         = 'FOOD_LOG_NOT_FOUND',
+  FOOD_LOG_PHOTO_NOT_ALLOWED = 'FOOD_LOG_PHOTO_NOT_ALLOWED',
 }
 
 // Status of a logged day on the progress calendar (apps/api/src/common/enums/nutrition-day-status.enum.ts)

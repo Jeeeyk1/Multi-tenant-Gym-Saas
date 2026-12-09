@@ -69,11 +69,22 @@ export class DeleteMyAccountUseCase {
     // that can't be deleted. An open chat socket would otherwise keep receiving until it reconnects.
     await Promise.all([
       ...result.photoUrls.map((url) => this.deletePhoto(url, gymId, member.memberId)),
+      this.deleteMemberUploads(gymId, member.memberId),
       this.cache.del(leaderboardCacheKey(gymId)),
       // Staff here keep their login; their next refresh no longer includes the member role.
       member.isStaffHere ? Promise.resolve() : this.sessions.endGymSessions(caller.sub, gymId, SessionEndReason.ACCOUNT_DELETED),
     ]);
     return { loginDeleted: anonymiseLogin };
+  }
+
+  /** Everything under the member's own folder, including food photos never attached to a meal or whose meal was deleted. */
+  private async deleteMemberUploads(gymId: string, memberId: string): Promise<void> {
+    try {
+      const deleted = await this.storage.deleteImagesByPrefix(`members/${memberId}/`);
+      this.logger.log(`member uploads deleted gym=${gymId} member=${memberId} count=${deleted}`);
+    } catch (err) {
+      this.logger.error(`member uploads not deleted gym=${gymId} member=${memberId}`, err instanceof Error ? err.stack : String(err));
+    }
   }
 
   private async deletePhoto(url: string, gymId: string, memberId: string): Promise<void> {

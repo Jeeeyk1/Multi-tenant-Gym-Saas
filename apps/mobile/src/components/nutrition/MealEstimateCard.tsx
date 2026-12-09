@@ -15,6 +15,12 @@ export interface MealNumbers {
 }
 
 const PORTION_LABEL: Record<number, string> = { 0.5: '½×', 1: '1×', 1.5: '1½×', 2: '2×' };
+const PORTION_SPOKEN: Record<number, string> = {
+  0.5: 'Half portion',
+  1: '1 portion',
+  1.5: '1 and a half portions',
+  2: '2 portions',
+};
 
 const PORTIONS = [0.5, 1, 1.5, 2] as const;
 
@@ -116,7 +122,7 @@ export function MealEstimateCard({
               }}
               accessibilityRole="radio"
               accessibilityState={{ selected }}
-              accessibilityLabel={`${p} times`}
+              accessibilityLabel={PORTION_SPOKEN[p]}
               style={[
                 styles.portion,
                 { borderColor: selected ? theme.primary : C.border, backgroundColor: selected ? theme.primaryMuted : 'transparent' },

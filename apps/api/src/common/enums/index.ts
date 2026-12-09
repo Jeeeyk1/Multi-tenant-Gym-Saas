@@ -47,3 +47,4 @@ export { ConversationType } from './conversation-type.enum';
 export { JoinRequestStatus } from './join-request-status.enum';
 export { AiCoachRole } from './ai-coach-role.enum';
 export { ImageFormat } from './image-format.enum';
+export { FoodLogErrorCode } from './food-log-error-code.enum';

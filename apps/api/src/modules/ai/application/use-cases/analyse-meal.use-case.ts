@@ -1,13 +1,13 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { AI_PROVIDER_PORT, type AiProviderPort } from '../../../../common/adapters/ai/ai-provider.port';
 import { VISION_PROVIDER_PORT, type VisionProviderPort } from '../../../../common/adapters/ai/vision-provider.port';
 import { STORAGE_PORT, type StoragePort } from '../../../../common/adapters/storage/storage.port';
-import { foodPhotoFolder } from './upload-food-photo.use-case';
+import { ownFoodPhotoUrl } from '../food-photo';
 import { MemberAiLimitsService } from '../member-ai-limits.service';
 import { parseAiJson } from '../parse-ai-json';
 import { AiRepository } from '../../infrastructure/persistence/ai.repository';
 import { AiFeature } from '../../../../common/enums';
-import { AiResponseError, NotFoundError, ValidationError } from '../../../../common/errors';
+import { AiResponseError, NotFoundError } from '../../../../common/errors';
 
 const TEXT_MAX_TOKENS = 512;
 const VISION_MAX_TOKENS = 768;
@@ -32,12 +32,14 @@ const JSON_SHAPE = `{
 
 @Injectable()
 export class AnalyseMealUseCase {
+  private readonly logger = new Logger(AnalyseMealUseCase.name);
+
   constructor(
     @Inject(AI_PROVIDER_PORT) private readonly aiProvider: AiProviderPort,
     @Inject(VISION_PROVIDER_PORT) private readonly visionProvider: VisionProviderPort,
-    @Inject(STORAGE_PORT) private readonly storage: StoragePort,
     private readonly aiRepository: AiRepository,
     private readonly limits: MemberAiLimitsService,
+    @Inject(STORAGE_PORT) private readonly storage: StoragePort,
   ) {}
 
   async execute(
@@ -45,19 +47,15 @@ export class AnalyseMealUseCase {
     gymId: string,
     options: { description?: string; photoUrl?: string },
   ): Promise<MealAnalysis> {
-    // The server downloads this URL, so it must be a photo this member uploaded through
-    // POST .../ai/food-photo (our Cloudinary account, their folder). Checked before any AI allowance is used.
-    if (options.photoUrl && !this.storage.isOwnImageUrl(options.photoUrl, [foodPhotoFolder(memberId)])) {
-      throw new ValidationError('Upload the photo first, then analyse it.', 'INVALID_PHOTO_URL');
-    }
-
     const ctx = await this.aiRepository.findMemberContext(memberId, gymId);
     if (!ctx) throw new NotFoundError('Member not found', 'MEMBER_NOT_FOUND');
-    const feature = options.photoUrl ? AiFeature.MEAL_PHOTO : AiFeature.MEAL_TEXT;
+    // Only the member's own upload: the vision provider fetches this URL, on the gym's AI quota.
+    const photoUrl = options.photoUrl ? ownFoodPhotoUrl(this.storage, this.logger, options.photoUrl, { memberId, gymId }) : null;
+    const feature = photoUrl ? AiFeature.MEAL_PHOTO : AiFeature.MEAL_TEXT;
 
     let rawText: string;
 
-    if (options.photoUrl) {
+    if (photoUrl) {
       const prompt = `You are a nutrition expert. Analyse this food photo and estimate its nutritional content.${
         options.description ? `\n\nAdditional context from the user: "${options.description}"` : ''
       }
@@ -66,7 +64,7 @@ Return ONLY valid JSON (no markdown, no explanation) in this exact shape:
 ${JSON_SHAPE}`;
 
       const res = await this.limits.run(ctx, feature, () =>
-        this.visionProvider.analyseImage(options.photoUrl!, prompt, VISION_MAX_TOKENS),
+        this.visionProvider.analyseImage(photoUrl, prompt, VISION_MAX_TOKENS),
       );
       rawText = res.text;
     } else {

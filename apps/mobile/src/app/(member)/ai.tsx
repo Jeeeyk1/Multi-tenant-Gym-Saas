@@ -13,6 +13,8 @@ import { useMyMember, useMyProfile } from '../../hooks/members';
 import { AiGeneratingLoader } from '../../components/AiGeneratingLoader';
 import { aiService } from '../../services/ai.service';
 import { formatApiError } from '../../lib/format-error';
+import { foodLogErrorMessage, mealLimitError } from '../../lib/food-log-errors';
+import { useLogFood } from '../../hooks/nutrition';
 import { Button, useToast } from '../../components/ui';
 import { useStartWorkout } from '../../components/workout/useStartWorkout';
 import { parseWorkoutPlan, todaysPlanDay, useLatestWorkoutPlan, useSetLatestWorkoutPlan } from '../../hooks/ai-workout-plan';
@@ -1444,10 +1446,12 @@ function LogMealModal({
   const styles = useMemo(() => makeStyles(C, theme.onPrimary), [C, theme.onPrimary]);
   const [step, setStep] = useState<ModalStep>('photo');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const [analysis, setAnalysis] = useState<MealAnalysis | null>(null);
+  // With the uploaded photo's URL, so the logged meal keeps its photo.
+  const [analysis, setAnalysis] = useState<(MealAnalysis & { photoUrl: string }) | null>(null);
   const [note, setNote] = useState('');
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const logFood = useLogFood();
+  const saving = logFood.isPending;
 
   const reset = () => {
     setStep('photo');
@@ -1455,7 +1459,6 @@ function LogMealModal({
     setAnalysis(null);
     setNote('');
     setError(null);
-    setSaving(false);
   };
 
   const handleClose = () => { reset(); onClose(); };
@@ -1511,7 +1514,7 @@ function LogMealModal({
 
       setStep('analysing');
       const result = await aiService.analyseMeal(gymId, memberId, { photoUrl: url });
-      setAnalysis(result);
+      setAnalysis({ ...result, photoUrl: url });
       setStep('result');
     } catch (err: unknown) {
       const e = err as { message?: string };
@@ -1523,23 +1526,25 @@ function LogMealModal({
   // ── Save to diary ─────────────────────────────────────────────────────────
 
   const save = async () => {
-    if (!gymId || !memberId || !analysis) return;
-    setSaving(true);
+    if (!analysis) return;
+    const overLimit = mealLimitError(analysis);
+    if (overLimit) {
+      Alert.alert('Error', overLimit);
+      return;
+    }
     try {
-      const log = await aiService.logFood(gymId, memberId, {
+      const log = await logFood.mutateAsync({
         description: note.trim() || analysis.description,
-        // The API takes whole calories and macros with at most one decimal.
-        calories: Math.round(analysis.calories),
-        proteinG: Math.round(analysis.proteinG * 10) / 10,
-        carbsG: Math.round(analysis.carbsG * 10) / 10,
-        fatG: Math.round(analysis.fatG * 10) / 10,
+        calories: analysis.calories,
+        proteinG: analysis.proteinG,
+        carbsG: analysis.carbsG,
+        fatG: analysis.fatG,
+        photoUrl: analysis.photoUrl,
       });
       onLogged(log);
       reset();
     } catch (err) {
-      Alert.alert('Error', formatApiError(err, 'Could not save the meal log.'));
-    } finally {
-      setSaving(false);
+      Alert.alert('Error', foodLogErrorMessage(err, 'Could not save the meal log.'));
     }
   };
 

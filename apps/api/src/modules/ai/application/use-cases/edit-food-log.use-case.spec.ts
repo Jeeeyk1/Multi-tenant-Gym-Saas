@@ -1,19 +1,30 @@
 import { EditFoodLogUseCase } from './edit-food-log.use-case';
 import type { AiRepository } from '../../infrastructure/persistence/ai.repository';
+import { Logger } from '@nestjs/common';
 import type { BadgesService } from '../../../badges/badges.service';
+import type { StoragePort } from '../../../../common/adapters/storage/storage.port';
 
 const mockRepo = {
   findMemberGymTimezone: jest.fn(),
   findFoodLog: jest.fn(),
   updateFoodLog: jest.fn(),
   deleteFoodLog: jest.fn(),
+  isFoodPhotoInUse: jest.fn(),
 } as unknown as jest.Mocked<AiRepository>;
 const mockBadges = { checkAuto: jest.fn() } as unknown as jest.Mocked<BadgesService>;
+const mockStorage = {
+  uploadImage: jest.fn(),
+  deleteImage: jest.fn(),
+  deleteImageByUrl: jest.fn(),
+  deleteImagesByPrefix: jest.fn(),
+  ownImageUrl: jest.fn(),
+} as unknown as jest.Mocked<StoragePort>;
+const PHOTO = 'https://res.cloudinary.com/demo/image/upload/v1/members/member-1/food-logs/a.jpg';
 
 const NOW = new Date('2026-12-01T03:00:00Z');
 
 describe('EditFoodLogUseCase', () => {
-  const useCase = new EditFoodLogUseCase(mockRepo, mockBadges);
+  const useCase = new EditFoodLogUseCase(mockRepo, mockBadges, mockStorage);
 
   beforeEach(() => {
     jest.resetAllMocks();
@@ -21,9 +32,16 @@ describe('EditFoodLogUseCase', () => {
     mockRepo.findMemberGymTimezone.mockResolvedValue('Asia/Manila');
     mockRepo.updateFoodLog.mockResolvedValue({ id: 'log-1' } as never);
     mockRepo.deleteFoodLog.mockResolvedValue(true);
+    mockRepo.isFoodPhotoInUse.mockResolvedValue(false);
+    mockStorage.deleteImageByUrl.mockResolvedValue(true);
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
   });
 
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
 
   it('edits a meal from within the last 30 days', async () => {
     mockRepo.findFoodLog.mockResolvedValue({ id: 'log-1', loggedAt: new Date('2026-11-15T04:00:00Z') } as never);
@@ -40,6 +58,37 @@ describe('EditFoodLogUseCase', () => {
     await useCase.remove('member-1', 'gym-1', 'log-1', 'user-1');
 
     expect(mockRepo.deleteFoodLog).toHaveBeenCalledWith('log-1', 'member-1');
+    expect(mockStorage.deleteImageByUrl).not.toHaveBeenCalled();
+  });
+
+  it("deletes a meal's photo from the member's food photo folder once the meal is gone", async () => {
+    mockRepo.findFoodLog.mockResolvedValue({ id: 'log-1', loggedAt: NOW, photoUrl: PHOTO } as never);
+
+    await useCase.remove('member-1', 'gym-1', 'log-1', 'user-1');
+
+    expect(mockRepo.isFoodPhotoInUse).toHaveBeenCalledWith('member-1', PHOTO);
+    expect(mockStorage.deleteImageByUrl).toHaveBeenCalledWith(PHOTO, ['members/member-1/food-logs']);
+  });
+
+  it('keeps the photo while another meal still uses it', async () => {
+    mockRepo.findFoodLog.mockResolvedValue({ id: 'log-1', loggedAt: NOW, photoUrl: PHOTO } as never);
+    mockRepo.isFoodPhotoInUse.mockResolvedValue(true);
+
+    await useCase.remove('member-1', 'gym-1', 'log-1', 'user-1');
+
+    expect(mockStorage.deleteImageByUrl).not.toHaveBeenCalled();
+  });
+
+  it('still deletes the meal when the photo cannot be deleted, and logs it with ids', async () => {
+    mockRepo.findFoodLog.mockResolvedValue({ id: 'log-1', loggedAt: NOW, photoUrl: PHOTO } as never);
+    mockStorage.deleteImageByUrl.mockRejectedValue(new Error('cloudinary down'));
+
+    await expect(useCase.remove('member-1', 'gym-1', 'log-1', 'user-1')).resolves.toBeUndefined();
+
+    expect(Logger.prototype.error).toHaveBeenCalledWith(
+      'Meal photo not deleted: log=log-1 gym=gym-1 member=member-1',
+      expect.any(String),
+    );
   });
 
   it("won't change a meal older than 30 days", async () => {

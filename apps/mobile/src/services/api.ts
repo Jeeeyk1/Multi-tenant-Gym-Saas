@@ -150,7 +150,8 @@ async function silentRefresh(): Promise<boolean> {
 async function request<T>(endpoint: string, init: RequestInit = {}, options: InternalRequestOptions = {}): Promise<T> {
   const { authenticated = true, isRetry = false, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    // An upload's FormData sets its own multipart Content-Type, with the boundary.
+    ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     ...(init.headers as Record<string, string>),
   };
 
@@ -211,19 +212,7 @@ export const api = {
   delete: <T>(endpoint: string, options?: RequestOptions) =>
     request<T>(endpoint, { method: 'DELETE' }, options),
 
-  async upload<T>(
-    endpoint: string,
-    formData: FormData,
-    { timeoutMs = SLOW_REQUEST_TIMEOUT_MS }: RequestOptions = {},
-  ): Promise<T> {
-    const token = await getAccessToken();
-    const headers: Record<string, string> = {};
-    if (token) headers['Authorization'] = `Bearer ${token}`;
-
-    return withTimeout(timeoutMs, async (signal) => {
-      const response = await fetch(`${BASE_URL}${endpoint}`, { method: 'POST', headers, body: formData, signal });
-      if (!response.ok) throw await apiError(response, 'Upload failed');
-      return (await response.json()) as T;
-    });
-  },
+  // Through request() so an expired access token is refreshed and the upload retried once, like any other call.
+  upload: <T>(endpoint: string, formData: FormData, { timeoutMs = SLOW_REQUEST_TIMEOUT_MS }: RequestOptions = {}) =>
+    request<T>(endpoint, { method: 'POST', body: formData }, { timeoutMs }),
 };

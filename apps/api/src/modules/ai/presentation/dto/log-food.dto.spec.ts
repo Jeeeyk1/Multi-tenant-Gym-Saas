@@ -25,4 +25,18 @@ describe('food log DTOs', () => {
     expect(errors(LogFoodDto, { description: 'Feast', calories: 10001 })).toEqual(['calories']);
     expect(errors(UpdateFoodLogDto, { calories: 10001 })).toEqual(['calories']);
   });
+
+  it('caps macros at what the DECIMAL(6,2) columns hold, on create and edit', () => {
+    const tooMuch = { proteinG: 99999, carbsG: 10000, fatG: 9999.95 };
+    expect(errors(LogFoodDto, { description: 'Feast', ...tooMuch })).toEqual(['proteinG', 'carbsG', 'fatG']);
+    expect(errors(UpdateFoodLogDto, tooMuch)).toEqual(['proteinG', 'carbsG', 'fatG']);
+    expect(errors(LogFoodDto, { description: 'Feast', proteinG: 9999.9, carbsG: 0, fatG: 12.5 })).toEqual([]);
+  });
+
+  it('accepts only an https photoUrl', () => {
+    const photoUrl = 'https://res.cloudinary.com/demo/image/upload/v1/members/m1/food-logs/a.jpg';
+    expect(errors(LogFoodDto, { description: 'Eggs', photoUrl })).toEqual([]);
+    expect(errors(LogFoodDto, { description: 'Eggs', photoUrl: 'http://example.com/a.jpg' })).toEqual(['photoUrl']);
+    expect(errors(LogFoodDto, { description: 'Eggs', photoUrl: 'not a url' })).toEqual(['photoUrl']);
+  });
 });

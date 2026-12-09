@@ -106,6 +106,15 @@ export function SegmentedToggle<T extends string>({
   );
 }
 
+/**
+ * Keeps a decimal field a valid number: a comma counts as the decimal point (as parseWeight reads it), and only the
+ * first one is kept, so "1.2.3" can't be typed.
+ */
+function decimalText(text: string): string {
+  const [whole, ...fraction] = text.replace(/,/g, '.').replace(/[^0-9.]/g, '').split('.');
+  return fraction.length > 0 ? `${whole}.${fraction.join('')}` : whole;
+}
+
 /** Labelled numeric input with a unit suffix. */
 export function NumberField({
   label,
@@ -139,7 +148,7 @@ export function NumberField({
       >
         <TextInput
           value={value}
-          onChangeText={(text) => onChange(decimal ? text.replace(/[^0-9.]/g, '') : text.replace(/[^0-9]/g, ''))}
+          onChangeText={(text) => onChange(decimal ? decimalText(text) : text.replace(/[^0-9]/g, ''))}
           keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
           maxLength={6}
           style={[styles.input, { color: theme.colors.text }]}
@@ -224,7 +233,13 @@ export function Notice({ tone, children }: { tone: 'info' | 'warning' | 'error';
   }[tone];
   return (
     <View style={[styles.notice, { backgroundColor: palette.bg }]} accessibilityRole="alert">
-      <Ionicons name={palette.icon} size={18} color={palette.iconColor} />
+      <Ionicons
+        name={palette.icon}
+        size={18}
+        color={palette.iconColor}
+        accessibilityElementsHidden
+        importantForAccessibility="no"
+      />
       <Text variant="label" style={{ color: palette.fg, flex: 1 }}>
         {children}
       </Text>

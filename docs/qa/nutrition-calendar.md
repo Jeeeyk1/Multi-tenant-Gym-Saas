@@ -1,0 +1,55 @@
+# Nutrition and progress calendar — test catalogue
+
+Meal logging (photo, text and Quick add), editing, backdating, daily targets, and the progress calendar's
+Nutrition and Workouts tabs. Feature spec: `docs/00-product/member-app-feature-notes.md` §2 and §3.
+
+How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro/nutrition-calendar/`,
+**explore** means exploratory testing by `qa-nutrition-calendar`, and **phone** means a manual check on a real
+device.
+
+Latest results are from `test/qa-nutrition-calendar@b54e600` with uncommitted QA setup (run on 2026-12-09, logged as
+Run 2 in `runs/2026-12-08-nutrition-calendar.md`) unless noted.
+
+## Logging meals
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| NC-L01 | Quick add (name, calories, protein) logs a meal; today's total updates | flow 01 | pass |
+| NC-L02 | Quick add edge cases: calories only, 0, large numbers, decimals, empty name | explore | pass (BUG-0018, BUG-0019 fixed, run 3) |
+| NC-L03 | Text estimate: normal, vague and non-food descriptions | explore | pass (normal, non-food); vague not tested (AI budget) |
+| NC-L04 | Photo estimate from the library; the photo is kept on the meal | explore | photo estimate blocked (local upload 500, environment); a meal keeps its photoUrl via the API: pass (BUG-0026 fixed, run 3) |
+| NC-L05 | Eat it again re-logs a recent meal | explore | pass |
+| NC-L06 | Meal idea uses what's left today | explore | pass |
+| NC-L07 | Photo upload after the login token expired (15 min idle on Snap it) | explore | not re-tested (needs a 15-minute idle; code review only; BUG-0025 fix in branch) |
+| NC-L08 | Meal idea at or over today's target | explore | pass (BUG-0023 fixed, run 3) |
+
+## Editing and backdating
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| NC-E01 | Edit a meal's calories and protein; totals update on Nutrition and Home | explore | pass |
+| NC-E02 | Delete a meal; totals update | flow 01, explore | pass |
+| NC-E03 | Add and edit meals on earlier days (Previous day) | explore | pass |
+| NC-E04 | 30-day limit: day 30 allowed, day 31 not | explore | pass |
+| NC-E05 | Next day stops at today | explore | pass |
+| NC-E06 | Delete asks for confirmation; Cancel keeps the meal | flow 01, explore | pass |
+| NC-E07 | Edit: clearing a number and saving | explore | pass (BUG-0020 fixed, run 3) |
+| NC-E08 | An earlier day before the member's plan was saved | explore | pass (BUG-0022 fixed, run 3) |
+
+## Targets
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| NC-T01 | kcal left: no meals, on target, over target | explore | pass |
+| NC-T02 | Members can change their daily targets (spec §2) | explore | finding: only by choosing a pace, no own numbers (known gap) |
+
+## Progress calendar
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| NC-C01 | Nutrition tab: on-target days (calories ±10%, protein ≥90%) marked; others not | explore | pass (boundary case: NC-C05) |
+| NC-C02 | Month navigation; today and future days | explore | pass |
+| NC-C03 | Workouts tab: workout days, deload weeks, day sheet | explore | pass |
+| NC-C04 | A meal near midnight counts on the gym's local day | explore | pass (device and gym both Asia/Manila) |
+| NC-C05 | Calendar boundaries: calories exactly ±10%, protein exactly and just under 90% | explore | pass via the API (BUG-0024 fixed, run 3) |
+| NC-C06 | Nutrition screen accessibility labels (Log a meal, meal rows) | explore | pass in the accessibility tree (BUG-0021 fixed, run 3) |

@@ -8,7 +8,7 @@ You are a QA engineer testing the FitOps member app (Expo, iOS Simulator). Your 
 ## What you need from the prompt
 
 - **Bug board URL.** This is a claude.ai artifact link. If it's missing, ask for it. Never write it into the repo, because the repo is public.
-- **Test account.** Default: the dev fixture member `member@devgym.com`, gym code `DEVGYM`. The password is in `db/seeds/005_dev_fixtures.sql`. Pass it with `-e`; never write it into flows or bug reports.
+- **Test account.** Default: the dev fixture member `member@devgym.com`, gym code `DEVGYM`. Don't read the password: run every command that needs it through `db/qa/with-fixture-env.sh '<command>'`, which sets `QA_EMAIL` and `QA_PASSWORD` without printing them. Never open, grep or print `db/seeds/005_dev_fixtures.sql`, and never write the password into flows, docs or bug reports.
 - **Optional:** a focus, such as "backdating only", or a commit or PR to test.
 
 ## Before testing
@@ -23,9 +23,9 @@ You are a QA engineer testing the FitOps member app (Expo, iOS Simulator). Your 
 
 ## Testing
 
-1. **Scripted flows.** Seed scenario `clean` first (`QA_PASSWORD=... pnpm exec tsx db/qa/scenarios.ts clean`), then
+1. **Scripted flows.** Seed scenario `clean` first (`db/qa/with-fixture-env.sh 'pnpm exec tsx db/qa/scenarios.ts clean'` from the repo root), then
    from `apps/mobile`:
-   `maestro test .maestro/nutrition-calendar -e EMAIL=... -e PASSWORD=... -e GYM_CODE=DEVGYM --test-output-dir ../../.qa-output/nutrition-calendar`
+   `../../db/qa/with-fixture-env.sh 'maestro test .maestro/nutrition-calendar -e EMAIL="$QA_EMAIL" -e PASSWORD="$QA_PASSWORD" -e GYM_CODE=DEVGYM --test-output-dir ../../.qa-output/nutrition-calendar'`
 2. **Data.** `db/qa/scenarios.ts` can seed months of on-target days (`nutrition-*` scenarios) and workout weeks.
    Meals you add by hand: name them starting with "QA " and delete them when you're done.
 3. **AI costs real money.** Photo and text estimates call the AI provider. Use at most 3 text estimates and 1 photo

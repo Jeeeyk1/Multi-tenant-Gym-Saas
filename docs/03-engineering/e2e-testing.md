@@ -34,10 +34,13 @@ Prerequisites:
 
 ```bash
 cd apps/mobile
-maestro test .maestro/workouts \
-  -e EMAIL=member@devgym.com -e PASSWORD=<fixture password> -e GYM_CODE=DEVGYM \
-  --test-output-dir ../../.qa-output/workouts
+../../db/qa/with-fixture-env.sh 'maestro test .maestro/workouts \
+  -e EMAIL="$QA_EMAIL" -e PASSWORD="$QA_PASSWORD" -e GYM_CODE=DEVGYM \
+  --test-output-dir ../../.qa-output/workouts'
 ```
+
+`db/qa/with-fixture-env.sh` reads the fixture member's sign-in from the seed file and runs the quoted command with
+`QA_EMAIL` and `QA_PASSWORD` set, so the password never has to be typed or shown.
 
 Screenshots and logs go to `.qa-output/`, which is gitignored.
 

@@ -5,10 +5,10 @@ progressive overload can be tested in the app without weeks of real use. It only
 
 ```bash
 pnpm exec tsx db/qa/scenarios.ts --list
-QA_PASSWORD=<fixture password> pnpm exec tsx db/qa/scenarios.ts overload-silver-ready
+db/qa/with-fixture-env.sh 'pnpm exec tsx db/qa/scenarios.ts overload-silver-ready'
 ```
 
-The fixture password is in `db/seeds/005_dev_fixtures.sql`. Pass it as an environment variable and never write it
+`with-fixture-env.sh` sets `QA_PASSWORD` from the seed file without printing it; never write the password
 anywhere. The API must be running, because workout history is saved through it so the real overload rule scores
 each session.
 

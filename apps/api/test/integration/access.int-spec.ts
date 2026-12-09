@@ -40,6 +40,25 @@ describe('Roles and subscription lock', () => {
       expect(res.status).toBe(403);
     });
 
+    it("lets a member submit their own PR, which waits for review, but not someone else's", async () => {
+      const http = api(t.app);
+      const pr = {
+        exerciseId: world.a.leaderboardExerciseId,
+        weightKg: 80,
+        reps: 5,
+        photoUrl: `https://res.cloudinary.com/integration-tests/image/upload/gyms/${world.a.gymId}/leaderboard/me.jpg`,
+      };
+      const own = await http.post(`${gym()}/leaderboard/submissions`, pr, tokens.member);
+      expect(own.status).toBe(201);
+      expect(own.body).toMatchObject({ status: 'PENDING', submissionType: 'SELF' });
+      const saved = await t.prisma.memberPrSubmission.findUniqueOrThrow({ where: { id: own.body.id } });
+      expect(saved.memberId).toBe(world.a.member1.memberId);
+
+      const forOther = await http.post(`${gym()}/leaderboard/submissions`, { ...pr, memberId: world.a.member2.memberId }, tokens.member);
+      expect(forOther.status).toBe(403);
+      expect(await t.prisma.memberPrSubmission.count({ where: { memberId: world.a.member2.memberId } })).toBe(0);
+    });
+
     it('does not let a trainer create channels', async () => {
       const res = await api(t.app).post(`${gym()}/channels`, { name: 'Trainer channel' }, tokens.trainer);
       expect(res.status).toBe(403);

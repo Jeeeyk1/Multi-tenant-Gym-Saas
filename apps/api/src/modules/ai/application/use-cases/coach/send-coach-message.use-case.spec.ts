@@ -40,6 +40,8 @@ const context: CoachContext = {
   preferredStyle: null,
   daysPerWeek: 3,
   dietType: 'VEGAN',
+  allergies: [],
+  allergyNote: null,
   health: null,
   eatenToday: { kcal: 900, proteinG: 40, meals: 2 },
   workouts: { sessionsLast30Days: 4, recent: [] },

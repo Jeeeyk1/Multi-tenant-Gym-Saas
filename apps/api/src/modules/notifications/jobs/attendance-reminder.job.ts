@@ -3,7 +3,7 @@ import { Cron } from '@nestjs/schedule';
 import Expo, { type ExpoPushMessage } from 'expo-server-sdk';
 import { NotificationsRepository } from '../infrastructure/persistence/notifications.repository';
 import { CronLockService } from '../../../cron/shared/cron-lock.service';
-import { CRON_LOCK_TTL, CRON_SCHEDULE } from '../../../config/cron.config';
+import { CRON_LOCK_TTL, CRON_SCHEDULE, MEMBER_PUSH_TIME_ZONE } from '../../../config/cron.config';
 
 const NOTIFICATION_TYPE = 'ATTENDANCE_REMINDER';
 const LOCK_KEY = 'lock:cron:attendance-reminder';
@@ -19,7 +19,7 @@ export class AttendanceReminderJob {
     private readonly lock: CronLockService,
   ) {}
 
-  @Cron(CRON_SCHEDULE.ATTENDANCE_REMINDER)
+  @Cron(CRON_SCHEDULE.ATTENDANCE_REMINDER, { timeZone: MEMBER_PUSH_TIME_ZONE })
   async run(): Promise<void> {
     // Every API instance fires this cron; only the one that takes the lock sends.
     await this.lock.withLock(LOCK_KEY, CRON_LOCK_TTL.ATTENDANCE_REMINDER, () => this.send(), {
@@ -45,7 +45,7 @@ export class AttendanceReminderJob {
     for (const target of targets) {
       for (const token of target.tokens) {
         if (!Expo.isExpoPushToken(token)) {
-          this.logger.warn(`Invalid Expo push token for user ${target.userId}: ${token}`);
+          this.logger.warn(`Skipping an invalid Expo push token for user ${target.userId}`);
           continue;
         }
         messages.push({

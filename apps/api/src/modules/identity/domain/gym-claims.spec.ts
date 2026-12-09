@@ -19,7 +19,7 @@ describe('gymClaims', () => {
   });
 
   it('gives members only the member permissions', () => {
-    expect(gymClaims(null, true)).toEqual({ roles: ['MEMBER'], permissions: ['checkins.self', 'announcements.view'] });
+    expect(gymClaims(null, true)).toEqual({ roles: ['MEMBER'], permissions: ['checkins.self', 'announcements.view', 'leaderboard.submit.self'] });
   });
 
   it('returns null for someone who is neither staff nor a member', () => {

@@ -27,9 +27,8 @@ export default async function OrgPage() {
   const user = await getSessionUser();
   if (!user) return null;
 
-  const org = await api
-    .get<OrgDetail>(`/organizations/${user.orgRole || user.organizationId}`)
-    .catch(() => null);
+  // The org token carries the organization's id, not its slug; /organizations/me resolves it on the API.
+  const org = await api.get<OrgDetail>('/organizations/me').catch(() => null);
 
   return (
     <div className="space-y-8">

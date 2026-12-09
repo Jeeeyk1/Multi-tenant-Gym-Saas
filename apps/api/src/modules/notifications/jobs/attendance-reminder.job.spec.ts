@@ -85,3 +85,10 @@ describe('AttendanceReminderJob', () => {
     expect(repo.logNotification).not.toHaveBeenCalled();
   });
 });
+
+describe('AttendanceReminderJob schedule', () => {
+  it('runs at the gym-local morning hour in Asia/Manila, not UTC', () => {
+    const options = Reflect.getMetadata('SCHEDULE_CRON_OPTIONS', AttendanceReminderJob.prototype.run);
+    expect(options).toMatchObject({ cronTime: '0 8 * * *', timeZone: 'Asia/Manila' });
+  });
+});

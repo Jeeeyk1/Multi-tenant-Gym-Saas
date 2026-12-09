@@ -7,6 +7,7 @@ const mockRepo = {
   findMemberInGym: jest.fn(),
   findMemberByUserId: jest.fn(),
   findExerciseById: jest.fn(),
+  createSubmission: jest.fn(),
 } as unknown as jest.Mocked<LeaderboardRepository>;
 
 const mockCache = { del: jest.fn() } as unknown as CacheService;
@@ -34,5 +35,57 @@ describe('SubmitPrUseCase — staff submission', () => {
 
     expect(mockRepo.findMemberInGym).toHaveBeenCalledWith('member-other-gym', 'gym-1');
     expect(mockRepo.findExerciseById).not.toHaveBeenCalled();
+  });
+});
+
+describe('SubmitPrUseCase — member self-submission', () => {
+  beforeEach(() => jest.resetAllMocks());
+
+  const member: GymAuthUser = {
+    sub: 'user-member',
+    type: 'gym',
+    gymId: 'gym-1',
+    roles: ['MEMBER'],
+    permissions: ['checkins.self', 'announcements.view', 'leaderboard.submit.self'],
+  };
+
+  it('saves the PR for the member in the token as PENDING and leaves the board cache alone', async () => {
+    mockRepo.findMemberByUserId.mockResolvedValue({ id: 'member-1', status: 'ACTIVE' } as never);
+    mockRepo.findExerciseById.mockResolvedValue({ id: 'ex-1', isActive: true, gymId: null } as never);
+    mockRepo.createSubmission.mockImplementation(((data: object) => Promise.resolve({ id: 's-1', ...data })) as never);
+
+    const uc = new SubmitPrUseCase(mockRepo, mockCache);
+    const result = await uc.execute('gym-1', input, member);
+
+    expect(mockRepo.findMemberByUserId).toHaveBeenCalledWith('user-member', 'gym-1');
+    expect(mockRepo.createSubmission).toHaveBeenCalledWith(
+      expect.objectContaining({ memberId: 'member-1', status: 'PENDING', submissionType: 'SELF', submittedByUserId: 'user-member' }),
+    );
+    expect(result).toMatchObject({ status: 'PENDING' });
+    expect(mockCache.del).not.toHaveBeenCalled();
+  });
+
+  it("refuses a member who names someone else's memberId (that needs leaderboard.review)", async () => {
+    const uc = new SubmitPrUseCase(mockRepo, mockCache);
+    await expect(uc.execute('gym-1', { ...input, targetMemberId: 'member-2' }, member)).rejects.toMatchObject({
+      code: 'PERMISSION_DENIED',
+    });
+    expect(mockRepo.findMemberInGym).not.toHaveBeenCalled();
+    expect(mockRepo.createSubmission).not.toHaveBeenCalled();
+  });
+
+  it('refuses a token without any PR permission', async () => {
+    const uc = new SubmitPrUseCase(mockRepo, mockCache);
+    await expect(uc.execute('gym-1', input, { ...member, permissions: ['checkins.self'] })).rejects.toMatchObject({
+      code: 'PERMISSION_DENIED',
+    });
+    expect(mockRepo.createSubmission).not.toHaveBeenCalled();
+  });
+
+  it('refuses a member who is not active', async () => {
+    mockRepo.findMemberByUserId.mockResolvedValue({ id: 'member-1', status: 'EXPIRED' } as never);
+    const uc = new SubmitPrUseCase(mockRepo, mockCache);
+    await expect(uc.execute('gym-1', input, member)).rejects.toMatchObject({ code: 'MEMBER_NOT_ACTIVE' });
+    expect(mockRepo.createSubmission).not.toHaveBeenCalled();
   });
 });

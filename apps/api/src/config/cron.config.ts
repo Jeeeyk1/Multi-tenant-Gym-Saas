@@ -14,9 +14,16 @@ export const CRON_SCHEDULE = {
   TRIAL_CONVERSION: '0 7 * * *',         // Daily at 07:00 UTC — lapsed TRIALING → invoice + PENDING_PAYMENT
   MEMBER_INVITE_SEND: '* * * * *',       // Every minute — drain the bulk-invite email outbox in batches
   AI_COACH_RETENTION: '30 3 * * *',      // Daily at 03:30 UTC — delete AI coach chats 90 days after their last message
-  ATTENDANCE_REMINDER: '0 8 * * *',      // Daily at 08:00 UTC — push to members inactive for 3 days
-  MEMBERSHIP_EXPIRY_WARNING: '0 9 * * *', // Daily at 09:00 UTC — push 5 days before a membership expires
+  ATTENDANCE_REMINDER: '0 8 * * *',      // Daily at 08:00 MEMBER_PUSH_TIME_ZONE — push to members inactive for 3 days
+  MEMBERSHIP_EXPIRY_WARNING: '0 9 * * *', // Daily at 09:00 MEMBER_PUSH_TIME_ZONE — push 5 days before a membership expires
 } as const;
+
+/**
+ * Time zone of the member push jobs above (the other jobs run in UTC). Every gym is in the Philippines today, so
+ * one zone is enough; per-gym times (gyms.timezone) would need a job that runs hourly and picks the gyms whose
+ * local hour it is. 08:00 and 09:00 Manila are 00:00 and 01:00 UTC.
+ */
+export const MEMBER_PUSH_TIME_ZONE = 'Asia/Manila';
 
 export const CRON_LOCK_TTL = {
   MEMBERSHIP_EXPIRY: 300,      // 5 minutes

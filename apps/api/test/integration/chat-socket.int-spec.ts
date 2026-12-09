@@ -3,7 +3,7 @@ import { io, type Socket } from 'socket.io-client';
 import { SubscriptionStatus } from '../../src/common/enums';
 import { createTestApp, TestApp } from './support/test-app';
 import { buildWorld, World } from './support/world';
-import { gymLogin } from './support/http';
+import { api, gymLogin } from './support/http';
 
 describe('Chat socket', () => {
   let t: TestApp;
@@ -19,6 +19,7 @@ describe('Chat socket', () => {
     url = `http://127.0.0.1:${port}/chat`;
     tokens.memberA = (await gymLogin(t.app, world.a.gymCode, world.a.member1.email)).accessToken;
     tokens.memberB = (await gymLogin(t.app, world.b.gymCode, world.b.member1.email)).accessToken;
+    tokens.staffA = (await gymLogin(t.app, world.a.gymCode, world.a.staff.email)).accessToken;
   });
   afterEach(() => open.splice(0).forEach((s) => s.disconnect()));
   afterAll(() => t.close());
@@ -60,6 +61,23 @@ describe('Chat socket', () => {
 
     const ok = await send(socket, 'message.send', JSON.stringify({ conversationId, content: 'x'.repeat(4000) }));
     expect(ok).toMatchObject({ ok: true });
+  });
+
+  it('tells a waiting member they are in when staff switch approval off', async () => {
+    const http = api(t.app);
+    const gym = `/gyms/${world.a.gymId}/channels`;
+    const created = await http.post(gym, { name: 'Approval off test', requiresApproval: true }, tokens.staffA);
+    expect(created.status).toBe(201);
+    const channelId: string = created.body.id;
+    expect((await http.post(`${gym}/${channelId}/join`, {}, tokens.memberA)).status).toBeLessThan(300);
+
+    const socket = await connect({ auth: { token: tokens.memberA } });
+    const event = new Promise((resolve) => socket.once('channel.request', resolve));
+    expect((await http.patch(`${gym}/${channelId}`, { requiresApproval: false }, tokens.staffA)).status).toBe(200);
+
+    await expect(event).resolves.toEqual({ conversationId: channelId, status: 'APPROVED' });
+    const member = await t.prisma.conversationMember.findFirst({ where: { conversationId: channelId, userId: world.a.member1.userId } });
+    expect(member).not.toBeNull();
   });
 
   it("does not let a member into another gym's conversation", async () => {

@@ -1,21 +1,28 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { assertGymAccess, assertPermission } from '../../../../../common/auth/authorization';
 import { ConflictError, NotFoundError, ValidationError } from '../../../../../common/errors';
-import { Permission } from '../../../../../common/enums';
+import { JoinRequestStatus, Permission } from '../../../../../common/enums';
 import type { AuthenticatedUser } from '../../../../../common/types/auth.types';
 import { ChannelsRepository } from '../../../infrastructure/persistence/channels.repository';
 import { type ChannelSummary, toChannelSummary } from '../../channel-views';
 import { channelDescription, channelName } from './channel-input';
+import { ChatSessionsService } from '../../chat-sessions.service';
+import { ChannelJoinNotifier } from '../../channel-join-notifier';
 
 /**
  * Staff change a channel's name, description or approval setting. General can be renamed but is always open.
- * Switching approval off lets everyone who was waiting in.
+ * Switching approval off lets everyone who was waiting in; each of them gets the same socket event and push
+ * as an explicit approval.
  */
 @Injectable()
 export class UpdateChannelUseCase {
   private readonly logger = new Logger(UpdateChannelUseCase.name);
 
-  constructor(private readonly repo: ChannelsRepository) {}
+  constructor(
+    private readonly repo: ChannelsRepository,
+    private readonly sessions: ChatSessionsService,
+    private readonly notifier: ChannelJoinNotifier,
+  ) {}
 
   async execute(
     gymId: string,
@@ -50,10 +57,19 @@ export class UpdateChannelUseCase {
     if (Object.keys(changes).length === 0) return toChannelSummary(channel);
 
     const admitPendingBy = changes.requiresApproval === false ? caller.sub : undefined;
-    const updated = await this.repo.updateChannel(channelId, changes, admitPendingBy);
-    if (!updated) throw new ConflictError('A channel with this name already exists', 'CHANNEL_NAME_TAKEN');
+    const result = await this.repo.updateChannel(channelId, changes, admitPendingBy);
+    if (!result) throw new ConflictError('A channel with this name already exists', 'CHANNEL_NAME_TAKEN');
+    const { channel: updated, admittedUserIds } = result;
 
-    this.logger.log(`channel updated gym=${gymId} channel=${channelId} fields=${Object.keys(changes).join(',')} by=${caller.sub}`);
+    for (const userId of admittedUserIds) {
+      this.sessions.announceJoinDecision(gymId, userId, { conversationId: channelId, status: JoinRequestStatus.APPROVED });
+      // Not awaited: Expo can be slow, and the approvals are already saved. The notifier never throws.
+      void this.notifier.notifyApproved(gymId, userId, { id: channelId, name: updated.name });
+    }
+
+    this.logger.log(
+      `channel updated gym=${gymId} channel=${channelId} fields=${Object.keys(changes).join(',')} admitted=${admittedUserIds.length} by=${caller.sub}`,
+    );
     return toChannelSummary(updated);
   }
 }

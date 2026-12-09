@@ -8,6 +8,7 @@ import {
   Sex,
 } from '../../../common/enums';
 import { localDate } from '../../../common/time/local-date';
+import { hasHealthDataConsent } from '../../members/domain/health-data-consent';
 import {
   findInputProblem,
   type DailyTargets,
@@ -51,7 +52,7 @@ export async function loadPlanInput(
   if (!member) throw new NotFoundError('Member not found', 'MEMBER_NOT_FOUND');
 
   const profile = member.profile;
-  if (!profile?.healthDataConsentAt) {
+  if (!hasHealthDataConsent(profile)) {
     throw new ValidationError(
       'Consent to use health data is required before a plan can be calculated',
       'HEALTH_DATA_CONSENT_REQUIRED',

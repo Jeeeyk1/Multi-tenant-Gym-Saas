@@ -43,6 +43,9 @@ JWT issued:
 
 Access scope: full visibility across all gyms in the organization.
 
+The token has the organization's id, not its slug. The org portal reads its organization from
+`GET /organizations/me`, which looks it up by that id (`GET /organizations/:slug` also works for one's own org).
+
 ---
 
 ### Tier 2 — Gym login
@@ -77,7 +80,7 @@ JWT issued (member):
   "userId": "...",
   "gymId": "...",
   "roles": ["MEMBER"],
-  "permissions": ["checkins.self", "announcements.view"]
+  "permissions": ["checkins.self", "announcements.view", "leaderboard.submit.self"]
 }
 ```
 

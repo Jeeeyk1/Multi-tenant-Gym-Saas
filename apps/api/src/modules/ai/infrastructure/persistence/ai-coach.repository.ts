@@ -4,6 +4,7 @@ import { localDayBounds } from '../../../../common/prisma/local-day-bounds';
 import { localDate } from '../../../../common/time/local-date';
 import { AiCoachRole, OverloadResult } from '../../../../common/enums';
 import type { CoachContext } from '../../domain/coach-chat';
+import { hasHealthDataConsent } from '../../../members/domain/health-data-consent';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RECENT_WORKOUTS = 5;
@@ -159,6 +160,8 @@ export class AiCoachRepository {
             preferredStyle: true,
             dietType: true,
             injuries: true,
+            allergies: true,
+            allergyNote: true,
             unitSystem: true,
             healthCaution: true,
             healthDataConsentAt: true,
@@ -168,7 +171,7 @@ export class AiCoachRepository {
     });
     if (!member) return null;
     const profile = member.profile;
-    const consented = Boolean(profile?.healthDataConsentAt);
+    const consented = hasHealthDataConsent(profile);
     const today = localDate(now, timezone);
     const { start: dayStart, end: dayEnd } = await localDayBounds(this.prisma, today, timezone);
     const workoutsSince = new Date(now.getTime() - WORKOUT_WINDOW_DAYS * DAY_MS);
@@ -221,6 +224,8 @@ export class AiCoachRepository {
       preferredStyle: profile?.preferredStyle ?? null,
       daysPerWeek: profile?.daysPerWeek ?? null,
       dietType: profile?.dietType ?? 'NONE',
+      allergies: profile?.allergies ?? [],
+      allergyNote: profile?.allergyNote ?? null,
       health:
         consented && profile
           ? {

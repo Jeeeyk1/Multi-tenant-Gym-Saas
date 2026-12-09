@@ -23,7 +23,15 @@ export class WorkoutSuggestionUseCase {
     private readonly limits: MemberAiLimitsService,
   ) {}
 
-  async execute(memberId: string, gymId: string, request: WorkoutPlanRequest = {}): Promise<{ suggestion: string }> {
+  /**
+   * Without health data consent the plan still works from the goal, experience, style, days and the request;
+   * age, body measurements and injuries aren't sent (`healthDataUsed: false`).
+   */
+  async execute(
+    memberId: string,
+    gymId: string,
+    request: WorkoutPlanRequest = {},
+  ): Promise<{ suggestion: string; healthDataUsed: boolean }> {
     const ctx = await this.aiRepository.findMemberContext(memberId, gymId);
     if (!ctx) throw new NotFoundError('Member not found', 'MEMBER_NOT_FOUND');
 
@@ -44,7 +52,7 @@ export class WorkoutSuggestionUseCase {
 
     await this.aiRepository.saveWorkoutPlan(memberId, gymId, suggestion);
 
-    return { suggestion };
+    return { suggestion, healthDataUsed: ctx.healthDataConsent };
   }
 }
 
@@ -93,11 +101,17 @@ function buildWeeklyPlanPrompt(
   const emphasis = request.emphasis ?? WorkoutEmphasis.BALANCED;
   const injuries = ctx.injuries ?? null;
 
+  // Age, body measurements and injuries are null in the context without health data consent.
+  const bodyLines = ctx.healthDataConsent
+    ? [
+        `- Age: ${ctx.age ?? 'unknown'}`,
+        `- Weight: ${ctx.weightKg ? `${ctx.weightKg} kg` : 'unknown'}`,
+        ctx.targetWeightKg ? `- Target weight: ${ctx.targetWeightKg} kg` : null,
+        ctx.heightCm ? `- Height: ${ctx.heightCm} cm` : null,
+      ]
+    : ["- Age, body measurements and injuries: not shared by the member. Don't guess them; keep the plan safe for a healthy adult at this experience level."];
   const profileLines = [
-    `- Age: ${ctx.age ?? 'unknown'}`,
-    `- Weight: ${ctx.weightKg ? `${ctx.weightKg} kg` : 'unknown'}`,
-    ctx.targetWeightKg ? `- Target weight: ${ctx.targetWeightKg} kg` : null,
-    ctx.heightCm ? `- Height: ${ctx.heightCm} cm` : null,
+    ...bodyLines,
     `- Fitness goal: ${goal.replace(/_/g, ' ')}`,
     `- Activity level: ${level.replace(/_/g, ' ')}`,
     `- Experience level: ${experience.replace(/_/g, ' ')}`,

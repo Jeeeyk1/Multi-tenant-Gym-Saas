@@ -14,7 +14,7 @@ describe('UploadPrPhotoUseCase', () => {
     storage.uploadImage.mockResolvedValue({ url: 'https://img/x.jpg', publicId: 'x' });
   });
 
-  it.each([[Permission.LEADERBOARD_SUBMIT], [Permission.LEADERBOARD_REVIEW]])('stores the photo for a caller with %s', async (p) => {
+  it.each([[Permission.LEADERBOARD_SUBMIT_SELF], [Permission.LEADERBOARD_SUBMIT], [Permission.LEADERBOARD_REVIEW]])('stores the photo for a caller with %s', async (p) => {
     await expect(useCase.execute('gym-1', Buffer.from('x'), caller([p]))).resolves.toEqual({ url: 'https://img/x.jpg' });
     expect(storage.uploadImage).toHaveBeenCalledWith(expect.any(Buffer), { folder: 'gyms/gym-1/leaderboard' });
   });

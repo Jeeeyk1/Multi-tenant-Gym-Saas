@@ -124,6 +124,13 @@ are verified at the gym.*
   join requests there. Members browse, join or request to join, and leave channels in the app. Archived channels are
   hidden from members. See `docs/02-domains/community-chat.md` → Channels.
   An approved request is pushed to the member ("You're in!"), and tapping it opens the channel (2026-12-09).
+  Members let in by switching approval off get the same push and socket event (2026-12-09).
+- **Food allergies:** done (2026-12-09). Members mark common allergens and add a short note in Edit profile. Meal
+  plans and the coach never suggest those foods. See `docs/05-ai/coach-chat.md` → Allergies.
+- **Health data consent for meal and workout plans:** done (2026-12-09). Without consent they still work, without
+  age, body stats or injuries, and the app says health data is off.
+- **Members submit their own PRs:** fixed (2026-12-09). Member tokens didn't carry a leaderboard permission, so
+  Submit PR returned 403. They now have `leaderboard.submit.self`; the PR waits for staff review.
 - **Move to `free-exercise-db`:** done (2026-11-30). AI and custom plans share one exercise library
   (`exercise_library`). The old dataset's GIFs were removed: they are © Gym visual and not licensed to us.
 - **Exercise photos:** done (2026-11-30). The exercise sheet shows the start and finish photos under the muscle

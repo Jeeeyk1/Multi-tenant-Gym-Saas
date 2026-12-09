@@ -1,5 +1,20 @@
-import { IsBoolean, IsEnum, IsInt, IsNumber, IsOptional, IsString, Length, Max, Min } from 'class-validator';
 import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsEnum,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Length,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+import {
+  Allergen,
   FitnessGoal,
   ActivityLevel,
   ExperienceLevel,
@@ -9,6 +24,7 @@ import {
   UnitSystem,
 } from '../../../../common/enums';
 import { PROFILE_LIMITS } from '../../../fitness-plan/domain/fitness-plan.calculator';
+import { ALLERGY_NOTE_MAX_LENGTH } from '../../domain/allergies';
 
 /**
  * Body for PATCH .../members/me/profile and PATCH .../members/:memberId/profile.
@@ -82,6 +98,23 @@ export class UpsertMyProfileDto {
   @Length(0, 500)
   /** null clears the note. */
   injuries?: string | null;
+
+  /**
+   * Food allergies from the fixed list. Replaces the saved list; [] clears it. Members only: staff can't
+   * see or change them.
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(Object.keys(Allergen).length)
+  @ArrayUnique()
+  @IsEnum(Allergen, { each: true })
+  allergies?: Allergen[];
+
+  /** Anything the list doesn't cover, e.g. "kiwi". Trimmed; null or blank clears it. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(ALLERGY_NOTE_MAX_LENGTH)
+  allergyNote?: string | null;
 
   /** Pregnancy or a medical condition. The fitness plan becomes conservative. */
   @IsOptional()

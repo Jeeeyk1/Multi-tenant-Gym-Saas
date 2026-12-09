@@ -36,6 +36,17 @@ export class OrganizationController {
   }
 
   /**
+   * GET /organizations/me
+   * The org token's own organization (the org portal). Declared before :slug so "me" isn't read as a slug;
+   * an organization whose slug is "me" gets the same answer either way, since only one's own org is readable.
+   */
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  getMine(@CurrentUser() user: AuthenticatedUser) {
+    return this.getOrganization.executeForCaller(user);
+  }
+
+  /**
    * GET /organizations/:slug
    * Org tokens for their own organization. Anyone else gets 404.
    */

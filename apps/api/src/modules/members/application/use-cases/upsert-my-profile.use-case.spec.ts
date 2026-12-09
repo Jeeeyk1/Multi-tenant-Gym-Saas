@@ -3,7 +3,7 @@ import { UpsertMemberProfileUseCase } from './upsert-member-profile.use-case';
 import { GetMemberProfileUseCase } from './get-member-profile.use-case';
 import type { MembersRepository } from '../../infrastructure/persistence/members.repository';
 import type { GymAuthUser } from '../../../../common/types/auth.types';
-import { ActivityLevel, DietType, FitnessGoal, Sex } from '../../../../common/enums';
+import { ActivityLevel, Allergen, DietType, FitnessGoal, Sex } from '../../../../common/enums';
 
 const mockRepo = {
   findMemberByUserId: jest.fn(),
@@ -23,6 +23,8 @@ const profileRow = {
   age: 30,
   healthCaution: true,
   healthDataConsentAt: new Date('2026-11-01T00:00:00Z'),
+  allergies: ['PEANUTS'],
+  allergyNote: 'kiwi',
 };
 
 describe('UpsertMyProfileUseCase', () => {
@@ -72,6 +74,23 @@ describe('UpsertMyProfileUseCase', () => {
     );
   });
 
+  it('saves allergies and a cleaned note, and clears a blank note', async () => {
+    await useCase.execute('gym-1', { allergies: [Allergen.PEANUTS, Allergen.SHELLFISH], allergyNote: '  kiwi,\n mango ' }, caller());
+    expect(mockRepo.upsertMyProfile).toHaveBeenCalledWith(
+      'member-1',
+      expect.objectContaining({ allergies: ['PEANUTS', 'SHELLFISH'], allergyNote: 'kiwi, mango' }),
+    );
+    await useCase.execute('gym-1', { allergies: [], allergyNote: '   ' }, caller());
+    expect(mockRepo.upsertMyProfile.mock.calls[1][1]).toMatchObject({ allergies: [], allergyNote: null });
+  });
+
+  it('leaves allergies unchanged when they are not sent', async () => {
+    await useCase.execute('gym-1', { age: 31 }, caller());
+    const data = mockRepo.upsertMyProfile.mock.calls[0][1];
+    expect(data.allergies).toBeUndefined();
+    expect(data.allergyNote).toBeUndefined();
+  });
+
   it('records consent the first time it is given', async () => {
     mockRepo.findMyProfile.mockResolvedValue(null);
     await useCase.execute('gym-1', { healthDataConsent: true }, caller());
@@ -111,7 +130,7 @@ describe('staff access to member profiles', () => {
     const result = await new UpsertMemberProfileUseCase(mockRepo).execute(
       'gym-1',
       'member-1',
-      { age: 31, sex: Sex.MALE, healthCaution: false, healthDataConsent: true },
+      { age: 31, sex: Sex.MALE, healthCaution: false, healthDataConsent: true, allergies: [Allergen.EGGS], allergyNote: 'x' },
       caller(['members.edit']),
     );
     const data = mockRepo.upsertMyProfile.mock.calls[0][1];
@@ -119,6 +138,9 @@ describe('staff access to member profiles', () => {
     expect(data).not.toHaveProperty('healthCaution');
     expect(data).not.toHaveProperty('healthDataConsentAt');
     expect(data).not.toHaveProperty('sex');
+    expect(data).not.toHaveProperty('allergies');
+    expect(data).not.toHaveProperty('allergyNote');
+    expect(result).not.toHaveProperty('allergies');
     expect(result).not.toHaveProperty('healthCaution');
     expect(result).not.toHaveProperty('healthDataConsentAt');
   });

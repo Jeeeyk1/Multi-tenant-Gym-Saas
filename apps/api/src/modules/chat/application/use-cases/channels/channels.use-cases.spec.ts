@@ -194,12 +194,15 @@ describe('CreateChannelUseCase', () => {
 
 describe('UpdateChannelUseCase', () => {
   const update = (input: { name?: string; description?: string | null; requiresApproval?: boolean }, caller: GymAuthUser = staff) =>
-    new UpdateChannelUseCase(repo).execute('gym-1', 'ch-1', input, caller);
+    new UpdateChannelUseCase(repo, sessions, notifier).execute('gym-1', 'ch-1', input, caller);
 
   beforeEach(() => {
     repo.findChannel.mockResolvedValue(row({ requiresApproval: true, description: 'Old' }));
     repo.findChannelByName.mockResolvedValue(null);
-    repo.updateChannel.mockImplementation(async (_id, data) => row({ requiresApproval: true, description: 'Old', ...data }));
+    repo.updateChannel.mockImplementation(async (_id, data) => ({
+      channel: row({ requiresApproval: true, description: 'Old', ...data }),
+      admittedUserIds: [],
+    }));
   });
 
   it('renames, checking the name against the other channels', async () => {
@@ -219,9 +222,22 @@ describe('UpdateChannelUseCase', () => {
     expect(repo.updateChannel).toHaveBeenCalledWith('ch-1', { description: null }, undefined);
   });
 
-  it('lets everyone waiting in when approval is switched off', async () => {
+  it('lets everyone waiting in when approval is switched off, and tells each of them', async () => {
+    repo.updateChannel.mockResolvedValue({ channel: row({ requiresApproval: false }), admittedUserIds: ['u-a', 'u-b'] });
     await update({ requiresApproval: false });
     expect(repo.updateChannel).toHaveBeenCalledWith('ch-1', { requiresApproval: false }, 'u-staff');
+    for (const userId of ['u-a', 'u-b']) {
+      expect(sessions.announceJoinDecision).toHaveBeenCalledWith('gym-1', userId, { conversationId: 'ch-1', status: JoinRequestStatus.APPROVED });
+      expect(notifier.notifyApproved).toHaveBeenCalledWith('gym-1', userId, { id: 'ch-1', name: 'Run club' });
+    }
+    expect(notifier.notifyApproved).toHaveBeenCalledTimes(2);
+  });
+
+  it('tells nobody when there was no one waiting, or approval stays on', async () => {
+    await update({ requiresApproval: false });
+    await update({ name: 'Trail runners' });
+    expect(sessions.announceJoinDecision).not.toHaveBeenCalled();
+    expect(notifier.notifyApproved).not.toHaveBeenCalled();
   });
 
   it('changes nothing when nothing differs', async () => {

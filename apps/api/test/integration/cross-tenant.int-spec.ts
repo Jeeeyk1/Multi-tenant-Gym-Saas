@@ -96,6 +96,15 @@ describe('Cross-tenant sweep', () => {
       .flatMap((v) => (typeof v === 'object' ? Object.values(v as object) : [v]))
       .filter((v): v is string => typeof v === 'string' && v.length >= 8);
 
+  it("gives an org token its own organization on /organizations/me, and nobody else's", async () => {
+    const http = api(t.app);
+    const mine = await http.get('/organizations/me', tokens.orgOwnerA);
+    expect(mine.status).toBe(200);
+    expect(mine.body).toMatchObject({ slug: world.a.orgSlug });
+    expect((await http.get(`/organizations/${world.b.orgSlug}`, tokens.orgOwnerA)).status).toBe(404);
+    expect((await http.get('/organizations/me', tokens.ownerA)).status).toBe(404);
+  });
+
   it('finds the gym-scoped routes from the running app', () => {
     expect(routes.length).toBeGreaterThan(100);
     expect(routes.every((r) => r.path.startsWith(G))).toBe(true);

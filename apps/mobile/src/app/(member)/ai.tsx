@@ -11,6 +11,7 @@ import { AppLoader } from '../../components/AppLoader';
 import { useAuth } from '../../context/AuthContext';
 import { useMyMember, useMyProfile } from '../../hooks/members';
 import { AiGeneratingLoader } from '../../components/AiGeneratingLoader';
+import { HealthDataOffNote } from '../../components/ai/HealthDataOffNote';
 import { aiService } from '../../services/ai.service';
 import { formatApiError } from '../../lib/format-error';
 import { foodLogErrorMessage, mealLimitError } from '../../lib/food-log-errors';
@@ -201,6 +202,7 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
           </>
         )}
       </Pressable>
+      <HealthDataOffNote what="workout plans don't" style={styles.healthNote} testID="workout-health-data-note" />
 
       {initialising && (
         <View style={{ marginTop: SPACING.md, alignItems: 'center' }}>
@@ -1066,6 +1068,7 @@ function NutritionTab({ gymId, memberId, theme }: TabProps) {
             </>
           )}
         </Pressable>
+        <HealthDataOffNote what="meal plans don't" style={styles.healthNote} testID="meal-health-data-note" />
       </View>
 
       {loading && (
@@ -1860,6 +1863,10 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
   },
   generateBtnDisabled: {
     opacity: 0.6,
+  },
+  healthNote: {
+    textAlign: 'center',
+    marginTop: SPACING.sm,
   },
   generateBtnText: {
     fontSize: 14,

@@ -216,6 +216,9 @@ export interface MemberProfile {
   preferredStyle?: string | null;
   dietType?: string | null;
   injuries?: string | null;
+  /** Allergen values (constants/enums Allergen). Members only; staff don't see them. */
+  allergies?: string[];
+  allergyNote?: string | null;
   /** Calorie formula only. MALE | FEMALE | UNSPECIFIED */
   sex?: string | null;
   /** Display preference; values are always stored in kg / cm. METRIC | IMPERIAL */
@@ -430,6 +433,8 @@ export interface ExerciseInstructions {
 
 export interface WorkoutSuggestion {
   suggestion: string;
+  /** False when health data consent is off: the plan was built without age, body stats or injuries. */
+  healthDataUsed: boolean;
 }
 
 export type WorkoutFocus = 'AUTO' | 'FULL_BODY' | 'UPPER_BODY' | 'LOWER_BODY' | 'CORE';
@@ -444,6 +449,8 @@ export interface WorkoutPlanRequest {
 
 export interface MealSuggestion {
   suggestion: string;
+  /** False when health data consent is off: the plan was built without age or body stats. */
+  healthDataUsed: boolean;
 }
 
 export type MealPlanMode = 'FULL_DAY' | 'SINGLE_MEAL';

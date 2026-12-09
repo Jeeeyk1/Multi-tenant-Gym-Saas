@@ -549,6 +549,8 @@ model MemberProfile {
   preferredStyle  String?  @map("preferred_style")
   dietType        String   @default("NONE") @map("diet_type")
   injuries        String?
+  allergies       String[] @default([])
+  allergyNote     String?  @map("allergy_note") @db.VarChar(200)
   sex             String?
   unitSystem      String   @default("METRIC") @map("unit_system")
   healthCaution   Boolean  @default(false) @map("health_caution")

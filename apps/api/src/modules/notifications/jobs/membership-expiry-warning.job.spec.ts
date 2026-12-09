@@ -85,3 +85,10 @@ describe('MembershipExpiryWarningJob', () => {
     expect(repo.logNotification).not.toHaveBeenCalled();
   });
 });
+
+describe('MembershipExpiryWarningJob schedule', () => {
+  it('runs at the gym-local morning hour in Asia/Manila, not UTC', () => {
+    const options = Reflect.getMetadata('SCHEDULE_CRON_OPTIONS', MembershipExpiryWarningJob.prototype.run);
+    expect(options).toMatchObject({ cronTime: '0 9 * * *', timeZone: 'Asia/Manila' });
+  });
+});

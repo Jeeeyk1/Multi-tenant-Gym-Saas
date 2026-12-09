@@ -50,7 +50,7 @@ Authorization: Bearer <token>
 }
 ```
 Roles are `OWNER`, `STAFF` and `TRAINER`. A user who is also a member of the gym also gets `MEMBER` and the member
-permissions (`checkins.self`, `announcements.view`). See `docs/02-domains/staff-and-rbac.md`.
+permissions (`checkins.self`, `announcements.view`, `leaderboard.submit.self`). See `docs/02-domains/staff-and-rbac.md`.
 
 **Org JWT**:
 ```json
@@ -61,6 +61,9 @@ permissions (`checkins.self`, `announcements.view`). See `docs/02-domains/staff-
   "orgRole": "OWNER"
 }
 ```
+The org token has no slug. `GET /organizations/me` returns the token's own organization
+(`{ "id", "name", "slug", "status", "createdAt", "_count": { "gyms" } }`); any other token gets `404 ORG_NOT_FOUND`.
+`GET /organizations/:slug` returns the same for one's own slug and 404 for any other.
 
 ### Refresh flow
 
@@ -737,7 +740,9 @@ Errors: `403 INVALID_PASSWORD`, `404 MEMBER_NOT_FOUND` (not a member here, or al
 #### PATCH /gyms/:gymId/members/me/profile
 Save the caller's fitness profile. Every field is optional so onboarding can save one step at a time.
 `PATCH /gyms/:gymId/members/:memberId/profile` is the staff version (`members.edit`); it ignores
-`sex`, `unitSystem`, `healthCaution` and `healthDataConsent`, and staff responses omit the health fields.
+`sex`, `unitSystem`, `healthCaution`, `healthDataConsent`, `allergies` and `allergyNote`, and staff responses omit
+the health fields and the allergies. `GET /gyms/:gymId/members/me/profile` returns every field, including
+`allergies` (default `[]`) and `allergyNote` (default `null`).
 
 Request (all optional; weights in kg, height in cm — clients convert imperial input):
 ```json
@@ -746,6 +751,7 @@ Request (all optional; weights in kg, height in cm — clients convert imperial 
   "sex": "MALE", "unitSystem": "METRIC",
   "fitnessGoal": "LOSE_WEIGHT", "activityLevel": "MODERATE", "daysPerWeek": 4,
   "experienceLevel": "BEGINNER", "preferredStyle": "WEIGHTS", "dietType": "NONE", "injuries": "",
+  "allergies": ["PEANUTS", "SHELLFISH"], "allergyNote": "kiwi",
   "healthCaution": false, "healthDataConsent": true, "onboardingDone": true
 }
 ```
@@ -760,6 +766,11 @@ Request (all optional; weights in kg, height in cm — clients convert imperial 
 | `activityLevel` | `SEDENTARY` \| `LIGHT` \| `MODERATE` \| `VERY_ACTIVE` \| `ATHLETE` |
 | `healthCaution` | `true` when the member reports pregnancy or a medical condition |
 | `healthDataConsent` | `true` records consent (first time only); `false` withdraws it |
+| `allergies` | Unique values from `PEANUTS`, `TREE_NUTS`, `DAIRY`, `EGGS`, `FISH`, `SHELLFISH`, `SOY`, `GLUTEN`, `SESAME`. Replaces the list; `[]` clears it |
+| `allergyNote` | Up to 200 characters, trimmed to one line; `null` or blank clears it |
+
+Allergies are sent to meal plans and the coach whenever they're set, with or without health data consent
+(`docs/05-ai/coach-chat.md` → Allergies).
 
 ---
 
@@ -864,6 +875,11 @@ Response `200`:
 Every member AI route returns `429 MEMBER_AI_LIMIT_REACHED` once that feature's monthly limit is used up.
 A single-meal `ai/meal-suggestion` without explicit targets aims at what is left of today's plan,
 bounded between 200 kcal and 40% of the day.
+
+`POST …/ai/meal-suggestion` and `POST …/ai/workout-suggestion` return `{ "suggestion": "<JSON string>",
+"healthDataUsed": true }`. Without health data consent they still work, but age, weight, height, target weight and
+injuries aren't sent and the meal plan doesn't use the saved plan's targets; `healthDataUsed` is then `false`.
+Exercise swaps leave out injuries the same way.
 
 #### AI coach chat — `/gyms/:gymId/members/:memberId/ai/coach/…`
 The member chats with the AI coach about training, nutrition, recovery and their own progress
@@ -1330,7 +1346,7 @@ the routes about the caller's own place in chat: list, join, cancel, leave). Man
 | `GET /gyms/:gymId/channels` | `ChannelView[]`: General first, then by name. Archived channels are left out |
 | `GET /gyms/:gymId/channels/archived` | `chat.channels.manage`. `ChannelView[]` of archived channels |
 | `POST /gyms/:gymId/channels` | `chat.channels.manage`. `{ "name": "Run club", "description"?: "…", "requiresApproval"?: false }` → `201 ChannelSummary` |
-| `PATCH /gyms/:gymId/channels/:channelId` | `chat.channels.manage`. Any of `name`, `description` (`null` or `""` clears it), `requiresApproval` → `ChannelSummary`. Switching approval off lets everyone waiting in |
+| `PATCH /gyms/:gymId/channels/:channelId` | `chat.channels.manage`. Any of `name`, `description` (`null` or `""` clears it), `requiresApproval` → `ChannelSummary`. Switching approval off lets everyone waiting in, and each of them gets `channel.request` (`APPROVED`) and the same push as an approval |
 | `POST /gyms/:gymId/channels/:channelId/archive` | `chat.channels.manage`. → `ChannelSummary` (`archived: true`). Archiving twice changes nothing |
 | `POST /gyms/:gymId/channels/:channelId/restore` | `chat.channels.manage`. → `ChannelSummary` (`archived: false`) |
 | `POST /gyms/:gymId/channels/:channelId/join` | Open channel → `{ "joined": true, "joinRequest": null }`. Needs approval → `{ "joined": false, "joinRequest": { "status": "PENDING", … } }`; asking again returns the same request. Moderators join straight away |
@@ -1678,6 +1694,7 @@ socket.on('channel.request', ({ conversationId, status }) => {
 | `announcements.manage` | Create, update, archive announcements |
 | `chat.manage` | Moderate community chat: delete any message, the reports queue, read and post in every channel |
 | `chat.channels.manage` | Create, edit, archive and restore channels; approve or decline join requests (Owner, Staff) |
+| `leaderboard.submit.self` | Members: `POST /gyms/:gymId/leaderboard/photos` and `POST /gyms/:gymId/leaderboard/submissions` for their own PR (member from the token, always `PENDING`). A body `memberId` needs `leaderboard.review` and is approved at once |
 | `gym.manage` | Update gym profile and schedules |
 
 Permissions are derived from roles at login and refresh, and embedded in the JWT. `OWNER` has every permission;

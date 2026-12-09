@@ -21,6 +21,7 @@ const ctx: MemberContext = {
   gymName: 'Iron Temple',
   organizationId: 'org-1',
   timezone: 'Asia/Manila',
+  healthDataConsent: true,
   age: 28,
   weightKg: 60,
   targetWeightKg: 65,
@@ -32,6 +33,8 @@ const ctx: MemberContext = {
   preferredStyle: 'WEIGHTS',
   dietType: 'VEGETARIAN',
   injuries: null,
+  allergies: [],
+  allergyNote: null,
   recentCheckInsCount: 8,
 };
 
@@ -133,6 +136,62 @@ describe('MealSuggestionUseCase prompt', () => {
     });
     expect(sentPrompt()).not.toContain('Maria');
     expect(sentPrompt()).not.toContain('Santos');
+  });
+});
+
+describe('MealSuggestionUseCase and health data consent', () => {
+  const noConsent: MemberContext = { ...ctx, healthDataConsent: false, age: null, weightKg: null, targetWeightKg: null, heightCm: null };
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    mockLimits.run.mockImplementation((_ctx, _feature, call) => call());
+    mockProvider.chat.mockResolvedValue({ text: '{"meals":[]}', tokensUsed: 100 } as never);
+  });
+
+  it('sends age, weight and height and says so with consent', async () => {
+    mockRepo.findMemberContext.mockResolvedValue(ctx);
+    mockRepo.findActivePlanTargets.mockResolvedValue(null);
+    const result = await new MealSuggestionUseCase(mockProvider, mockRepo, mockLimits).execute('member-1', 'gym-1', {
+      mode: MealPlanMode.FULL_DAY,
+    });
+    expect(sentPrompt()).toContain('- Age: 28');
+    expect(sentPrompt()).toContain('- Weight: 60 kg');
+    expect(result.healthDataUsed).toBe(true);
+  });
+
+  it('still plans without consent, from the goal, diet and request only', async () => {
+    mockRepo.findMemberContext.mockResolvedValue(noConsent);
+    const result = await new MealSuggestionUseCase(mockProvider, mockRepo, mockLimits).execute('member-1', 'gym-1', {
+      mode: MealPlanMode.SINGLE_MEAL,
+      style: MealStyle.QUICK,
+    });
+    const prompt = sentPrompt();
+    expect(prompt).not.toMatch(/Age: |Weight: |Height: /);
+    expect(prompt).toContain('Age and body measurements: not shared');
+    expect(prompt).toContain('Every item must follow the diet: Vegetarian');
+    expect(prompt).toContain('Target calories: use a moderate, typical amount');
+    // The plan's targets come from body data, so they aren't read either.
+    expect(mockRepo.findActivePlanTargets).not.toHaveBeenCalled();
+    expect(result.healthDataUsed).toBe(false);
+  });
+
+  it('sends allergies even without consent, as a rule every meal must follow', async () => {
+    mockRepo.findMemberContext.mockResolvedValue({ ...noConsent, allergies: ['SHELLFISH'], allergyNote: 'mango' });
+    await new MealSuggestionUseCase(mockProvider, mockRepo, mockLimits).execute('member-1', 'gym-1', {
+      mode: MealPlanMode.SINGLE_MEAL,
+    });
+    expect(sentPrompt()).toContain('- Allergies: see the rules below');
+    expect(sentPrompt()).toContain('- Food allergies: never suggest any food or dish containing shellfish');
+    expect(sentPrompt()).toContain('"mango"');
+  });
+
+  it('keeps targets the member typed in without consent', async () => {
+    mockRepo.findMemberContext.mockResolvedValue(noConsent);
+    await new MealSuggestionUseCase(mockProvider, mockRepo, mockLimits).execute('member-1', 'gym-1', {
+      mode: MealPlanMode.FULL_DAY,
+      targetCalories: 2100,
+    });
+    expect(sentPrompt()).toContain('Target calories: 2100 kcal (for the whole day)');
   });
 });
 

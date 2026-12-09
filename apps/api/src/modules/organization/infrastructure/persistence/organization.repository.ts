@@ -4,22 +4,26 @@ import { UserTokenType } from '../../../../common/enums';
 import { inviteExpiresAt } from '../../../../common/auth/invite-expiry';
 import { issueOneTimeToken } from '../../../../common/auth/token-hash';
 
+/** What the org portal shows about an organization. */
+const ORG_DETAIL_SELECT = {
+  id: true,
+  name: true,
+  slug: true,
+  status: true,
+  createdAt: true,
+  _count: { select: { gyms: true } },
+} as const;
+
 @Injectable()
 export class OrganizationRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   findBySlug(slug: string) {
-    return this.prisma.organization.findUnique({
-      where: { slug: slug.toLowerCase() },
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        status: true,
-        createdAt: true,
-        _count: { select: { gyms: true } },
-      },
-    });
+    return this.prisma.organization.findUnique({ where: { slug: slug.toLowerCase() }, select: ORG_DETAIL_SELECT });
+  }
+
+  findById(id: string) {
+    return this.prisma.organization.findUnique({ where: { id }, select: ORG_DETAIL_SELECT });
   }
 
   findUserByEmail(email: string) {

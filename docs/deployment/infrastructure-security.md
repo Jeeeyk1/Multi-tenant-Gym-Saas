@@ -103,9 +103,18 @@ Ubuntu 24.04 LTS on every server.
 
 | Role | Can | Used by |
 |---|---|---|
-| `gym_app` | `SELECT/INSERT/UPDATE/DELETE` on app tables; no DDL, not superuser, not owner | API at runtime (`DATABASE_URL`) |
-| `gym_migrator` | Owns the schema; DDL | Migration step in deploys only |
-| `gym_backup` | Read-only | Nightly `pg_dump` |
+| `gym_app` | `SELECT/INSERT/UPDATE/DELETE` on app tables, `USAGE/SELECT` on sequences; no DDL, not superuser, not owner | API at runtime (`DATABASE_URL`) |
+| `gym_migrator` | Owns the database, the `public` schema and every app object; DDL | `migrate` step in deploys only |
+| `gym_backup` | `SELECT` on tables and sequences; sessions `default_transaction_read_only` | Nightly `pg_dump` |
+| superuser (`POSTGRES_USER`) | Everything | `db-roles` step only (creates the three above) and `psql` by hand |
+
+- Set up by `db/scripts/bootstrap-roles.ts`, run as the superuser by the `db-roles` step before every `migrate`
+  (idempotent; also rotates passwords and moves stray ownership to `gym_migrator`). `ALTER DEFAULT PRIVILEGES FOR
+  ROLE gym_migrator` grants future tables and sequences to `gym_app` and `gym_backup`, so migrations carry no
+  `GRANT`s. Roles are cluster-level objects, which is why this is a bootstrap step and not a migration: migrations
+  run as `gym_migrator`, which can't create roles. Steps: `test-environment.md` §13.
+- `CONNECT` on the database is revoked from `PUBLIC`; `CREATE` on `public` is revoked from `PUBLIC`.
+- Local development keeps one owner user for everything; the roles exist on servers only.
 
 - `password_encryption = scram-sha-256`; `pg_hba.conf` allows only local / private-network connections with scram.
 - `statement_timeout = 30s` for `gym_app`, so a runaway query can't hold the database.
@@ -197,13 +206,17 @@ Every provider gets a separate project or key per environment, with the narrowes
 
 ## 9. Backups and recovery
 
-- Nightly `pg_dump` as `gym_backup`, encrypted with `age` (the private key is kept off the server),
-  uploaded to a private Cloudflare R2 bucket.
-- The upload token can **write but not delete**, and a bucket lifecycle rule removes dumps after 30 days.
-  A compromised server can't erase its own backups.
+- Nightly `pg_dump -Fc` as `gym_backup`, encrypted with `age` to a public key (the private key is kept off the
+  server), uploaded to a private Cloudflare R2 bucket with `rclone`: the `backup` compose service
+  (`deploy/backup/backup.sh`, image `gym-saas-backup`), a heartbeat ping reports missed or failed nights.
+- The upload token is **Object Read & Write on that bucket only** (R2 has no put-only permission). A **bucket lock**
+  retains every object for 30 days, so the token can't delete or overwrite a dump, and a **lifecycle rule** deletes
+  dumps after 31 days. A compromised server can't erase its own backups or read them. Restores use a separate
+  read-only token kept with the age key.
 - Weekly provider snapshots of the server on top of that.
-- **Restore drill every month:** restore the latest dump into a scratch database and run the smoke tests.
-  A backup that hasn't been restored doesn't count.
+- **Restore drill every month:** restore the latest dump into a scratch database (`deploy/backup/restore.sh`,
+  which refuses a non-empty target without `--overwrite`), compare row counts and run the smoke tests.
+  A backup that hasn't been restored doesn't count. Steps: `test-environment.md` §14.
 
 ---
 

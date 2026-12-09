@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { LandingChatUseCase } from '../../application/use-cases/landing-chat.use-case';
-import { PublicRepository } from '../../infrastructure/persistence/public.repository';
+import { ListPublicPlansUseCase } from '../../application/use-cases/list-public-plans.use-case';
 import { ClientIpService } from '../../../../common/rate-limiter/client-ip.service';
 import { CreateSignupRequestUseCase } from '../../../leads/application/use-cases/create-signup-request.use-case';
 import { LandingChatDto } from '../dto/landing-chat.dto';
@@ -10,15 +10,16 @@ import { CreateSignupRequestDto } from '../../../leads/presentation/dto/create-s
 @Controller('public')
 export class PublicController {
   constructor(
-    private readonly repo: PublicRepository,
+    private readonly listPublicPlans: ListPublicPlansUseCase,
     private readonly landingChat: LandingChatUseCase,
     private readonly createSignupRequest: CreateSignupRequestUseCase,
     private readonly clientIp: ClientIpService,
   ) {}
 
+  /** GET /public/plans — the landing page's plan cards (cached). */
   @Get('plans')
   plans() {
-    return this.repo.listActivePlans();
+    return this.listPublicPlans.execute();
   }
 
   /** POST /public/chat — landing assistant. Unauthenticated, so rate-limited by IP. */

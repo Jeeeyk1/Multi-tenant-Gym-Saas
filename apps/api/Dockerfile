@@ -75,6 +75,7 @@ RUN mkdir -p /out/prisma \
 RUN ./node_modules/.bin/esbuild \
     db/scripts/apply-migrations.ts \
     db/scripts/apply-seeds.ts \
+    db/scripts/bootstrap-roles.ts \
     db/scripts/reset-admin-mfa.ts \
     db/seeds/seed-exercises.ts \
     db/seeds/seed-admin.ts \

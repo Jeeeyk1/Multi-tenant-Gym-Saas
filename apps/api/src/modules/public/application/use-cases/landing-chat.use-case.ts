@@ -2,22 +2,17 @@ import { Inject, Injectable } from '@nestjs/common';
 import { RateLimiterService } from '../../../../common/rate-limiter/rate-limiter.service';
 import { TooManyRequestsError } from '../../../../common/errors';
 import { AI_PROVIDER_PORT, AiProviderPort } from '../../../../common/adapters/ai/ai-provider.port';
-import { PublicRepository } from '../../infrastructure/persistence/public.repository';
+import { ListPublicPlansUseCase, type PublicPlan } from './list-public-plans.use-case';
 
-interface PricingPlan {
-  name: string;
-  description: string | null;
-  priceMonthly: { toString(): string } | number;
-  priceYearly: { toString(): string } | number | null;
-  memberLimit: number | null;
-}
+type PricingPlan = Pick<PublicPlan, 'name' | 'description' | 'priceMonthly' | 'priceYearly' | 'memberLimit'>;
 
 interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
 }
 
-// Pricing is added from the active plans (pricingSection) so it can't drift from the landing page.
+// Pricing is added from the same cached plans the landing page shows (pricingSection), so the chat
+// can't quote a plan or price the page doesn't.
 const SYSTEM_PROMPT = `You are Maya, the friendly assistant on the FitOps website. FitOps is gym management software, a VerSolutions product. You help gym owners understand FitOps and answer their questions. Be concise, helpful and conversational. You can respond in Filipino or English depending on how the user writes.
 
 ## About FitOps
@@ -109,7 +104,7 @@ export class LandingChatUseCase {
   constructor(
     @Inject(AI_PROVIDER_PORT) private readonly ai: AiProviderPort,
     private readonly rateLimiter: RateLimiterService,
-    private readonly plans: PublicRepository,
+    private readonly plans: ListPublicPlansUseCase,
   ) {}
 
   async execute(message: string, history: ChatMessage[], ip: string): Promise<string> {
@@ -127,7 +122,7 @@ export class LandingChatUseCase {
       .map((m) => `${m.role === 'user' ? 'User' : 'Maya'}: ${m.content}`)
       .join('\n');
 
-    const plans = await this.plans.listActivePlans().catch(() => []);
+    const plans = await this.plans.execute().catch(() => []);
 
     const prompt = [
       SYSTEM_PROMPT,

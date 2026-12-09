@@ -67,6 +67,11 @@ never edit old migration files
 always create a new migration
 keep migrations idempotent where possible
 test locally before committing
+no GRANT or role statements: on servers migrations run as gym_migrator, and default privileges
+give every new table and sequence to the API role (gym_app) and the backup role (gym_backup)
+automatically (docs/deployment/test-environment.md §13). Locally one user owns everything
+don't rely on superuser rights (no ALTER SYSTEM, COPY FROM a server file, untrusted extensions):
+gym_migrator is not a superuser. Trusted extensions such as pgcrypto and uuid-ossp are fine
 Seeds
 Location
 text

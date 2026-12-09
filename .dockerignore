@@ -31,5 +31,7 @@ apps/landing/*
 !apps/landing/package.json
 
 deploy
+# ...except the backup image's scripts (deploy/backup/Dockerfile).
+!deploy/backup/*.sh
 docker-compose*.yml
 **/Dockerfile

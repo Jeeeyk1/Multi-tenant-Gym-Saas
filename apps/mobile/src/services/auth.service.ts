@@ -1,4 +1,4 @@
-import { api, storeTokens, clearTokens, getRefreshToken } from './api';
+import { api, storeTokens, clearTokens, getRefreshToken, silentRefresh } from './api';
 import type { ResolveCodeResponse, LoginResponse } from '../types';
 
 export const authService = {
@@ -15,17 +15,11 @@ export const authService = {
     return res;
   },
 
-  refresh: async (): Promise<boolean> => {
-    const refreshToken = await getRefreshToken();
-    if (!refreshToken) return false;
-    try {
-      const res = await api.post<LoginResponse>('/auth/refresh', { refreshToken }, { authenticated: false });
-      await storeTokens(res.accessToken, res.refreshToken);
-      return true;
-    } catch {
-      return false;
-    }
-  },
+  /**
+   * False when the refresh token was rejected (sign out). Throws when the server couldn't be reached or failed, so
+   * being offline never signs the member out. Shares api.ts's in-flight refresh, so a rotated token is never re-sent.
+   */
+  refresh: (): Promise<boolean> => silentRefresh(),
 
   logout: async (): Promise<void> => {
     const refreshToken = await getRefreshToken();

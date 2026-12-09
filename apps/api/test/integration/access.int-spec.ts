@@ -46,7 +46,8 @@ describe('Roles and subscription lock', () => {
         exerciseId: world.a.leaderboardExerciseId,
         weightKg: 80,
         reps: 5,
-        photoUrl: `https://res.cloudinary.com/integration-tests/image/upload/gyms/${world.a.gymId}/leaderboard/me.jpg`,
+        // Uploaded by this member (POST leaderboard/photos puts it in their own folder).
+        photoUrl: `https://res.cloudinary.com/integration-tests/image/upload/gyms/${world.a.gymId}/leaderboard/${world.a.member1.userId}/me.jpg`,
       };
       const own = await http.post(`${gym()}/leaderboard/submissions`, pr, tokens.member);
       expect(own.status).toBe(201);

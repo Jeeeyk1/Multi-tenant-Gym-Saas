@@ -7,7 +7,7 @@ import { Text } from '../Text';
 import { useTheme } from '../../context/ThemeContext';
 import { useWeighIn, useWeightLogs } from '../../hooks/fitness-plan';
 import { NumberField, Notice, PrimaryButton, TextButton } from '../onboarding/controls';
-import { kgToLb, lbToKg, toNumber } from '../../lib/units';
+import { formatWeight, parseWeight, toNumber } from '../../lib/units';
 import { formatApiError } from '../../lib/format-error';
 import type { FitnessPlan, WeighInResult } from '../../types';
 
@@ -53,7 +53,7 @@ export function WeightCard({
   const [error, setError] = useState<string | null>(null);
 
   const unit = imperial ? 'lb' : 'kg';
-  const show = (kg: number) => (imperial ? Math.round(kgToLb(kg) * 10) / 10 : Math.round(kg * 10) / 10);
+  const show = (kg: number) => formatWeight(kg, unit);
 
   const logs = (logsQ.data ?? [])
     .map((l) => ({ kg: toNumber(l.weightKg), at: new Date(l.loggedAt).getTime() }))
@@ -65,12 +65,11 @@ export function WeightCard({
   const trend = logs.slice(0, 12).reverse().map((l) => l.kg);
 
   async function save() {
-    const n = toNumber(value);
-    if (n === null) return;
+    const kg = parseWeight(value, unit);
+    if (kg === null) return;
     setError(null);
     try {
-      // The API takes kg with at most 2 decimals.
-      const res = await weighIn.mutateAsync(imperial ? lbToKg(n) : Math.round(n * 100) / 100);
+      const res = await weighIn.mutateAsync(kg);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setResult(res);
       setOpen(false);

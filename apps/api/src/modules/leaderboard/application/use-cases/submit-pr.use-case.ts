@@ -1,10 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { STORAGE_PORT, StoragePort } from '../../../../common/adapters/storage/storage.port';
 import { ForbiddenError, NotFoundError } from '../../../../common/errors';
 import { PrSubmissionStatus, PrSubmissionType, Permission } from '../../../../common/enums';
 import { calculateEstimated1rm } from '../../domain/pr-calculator';
 import { LeaderboardRepository } from '../../infrastructure/persistence/leaderboard.repository';
 import { CacheService } from '../../../../common/cache/cache.service';
 import { leaderboardCacheKey } from '../leaderboard-cache';
+import { ownPrPhotoUrl } from '../pr-photo';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertAnyPermission, assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
 
@@ -20,9 +22,12 @@ export interface SubmitPrInput {
 
 @Injectable()
 export class SubmitPrUseCase {
+  private readonly logger = new Logger(SubmitPrUseCase.name);
+
   constructor(
     private readonly repo: LeaderboardRepository,
     private readonly cache: CacheService,
+    @Inject(STORAGE_PORT) private readonly storage: StoragePort,
   ) {}
 
   async execute(gymId: string, input: SubmitPrInput, caller: AuthenticatedUser) {
@@ -63,6 +68,9 @@ export class SubmitPrUseCase {
       throw new NotFoundError('Exercise not found', 'EXERCISE_NOT_FOUND');
     }
 
+    // Only a photo the submitter uploaded for this gym, so nobody can attach another member's photo or an outside link.
+    const photoUrl = ownPrPhotoUrl(this.storage, this.logger, input.photoUrl, { gymId, userId: caller.sub });
+
     const estimated1rm = calculateEstimated1rm(input.weightKg, input.reps);
     const status = isStaffSubmission
       ? PrSubmissionStatus.APPROVED
@@ -78,7 +86,7 @@ export class SubmitPrUseCase {
       weightKg: input.weightKg,
       reps: input.reps,
       estimated1rm,
-      photoUrl: input.photoUrl,
+      photoUrl,
       status,
       submissionType,
       submittedByUserId: caller.sub,

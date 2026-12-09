@@ -75,6 +75,21 @@ export function useDailyNutrition(date?: string) {
   });
 }
 
+/**
+ * Fetches today's totals from the API now, joining a refetch already in flight. Use it where a number must reflect
+ * meals changed elsewhere (another device, the web) within the cache's stale time, e.g. right after a meal is saved.
+ */
+export function useFetchTodayNutrition() {
+  const { gymId, memberId } = useIds();
+  const queryClient = useQueryClient();
+  return () =>
+    queryClient.fetchQuery({
+      queryKey: fitnessPlanKeys.daily(gymId, memberId, undefined),
+      queryFn: () => fitnessPlanService.getDailyNutrition(gymId!, memberId!),
+      staleTime: 0,
+    });
+}
+
 /** One month (YYYY-MM, gym timezone) of logged days against their targets, for the progress calendar. */
 export function useNutritionCalendar(month: string, enabled = true) {
   const { gymId, memberId } = useIds();

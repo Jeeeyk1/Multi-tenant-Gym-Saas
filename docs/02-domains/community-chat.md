@@ -129,8 +129,8 @@ Every gym has **General** (`is_default`). Staff with `chat.channels.manage` (Own
   channel). Staff approve (the person joins) or decline it (they can ask again). The person's open app gets a
   `channel.request` event either way. An approval also sends an Expo push to the person's devices: "You're in! You
   can now chat in <channel>." (`ChannelJoinNotifier`). Tapping it opens the channel in the app (`data.screen =
-  "channel"`, `conversationId`, `name`). Declines aren't pushed. Neither are the requests that are let in when staff
-  switch approval off. There are no notification preferences yet. Members can cancel a pending request and leave
+  "channel"`, `conversationId`, `name`). Declines aren't pushed. When staff switch approval off, everyone waiting is let in, and each
+  of them gets the same `channel.request` event and push as an explicit approval. There are no notification preferences yet. Members can cancel a pending request and leave
   any channel except General.
 - **Moderation.** Staff with `chat.manage` (Owner, Staff, Trainer) read and post in every channel without joining,
   so moderation (delete, the reports queue) works everywhere. Trainers moderate but don't manage channels, the same

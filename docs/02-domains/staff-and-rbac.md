@@ -90,11 +90,23 @@ their own gym. A role's permissions in `role_permissions` stay the default; a ro
 ## Staff who are also members
 
 A trainer who trains at the same gym has both a `gym_staff` and a `gym_members` row. Their gym token then has
-their staff roles **plus** `MEMBER`, and the member permissions (`checkins.self`, `announcements.view`), so the
+their staff roles **plus** `MEMBER`, and the member permissions (`checkins.self`, `announcements.view`,
+`leaderboard.submit.self`), so the
 app can offer a member view. One function builds the token's roles and permissions for login and refresh:
 `gymClaims()` in `modules/identity/domain/gym-claims.ts`. Someone who is neither staff nor a member can't sign in.
 
 ---
+
+## Member permissions
+
+Every member's token carries the same three permissions. They aren't stored per gym or role: `MEMBER_PERMISSIONS`
+in `modules/identity/domain/gym-claims.ts` adds them at login and refresh, so changing them needs no migration.
+
+| Permission | Lets the member |
+|---|---|
+| `checkins.self` | Check in and out, and see their own check-ins |
+| `announcements.view` | Read announcements |
+| `leaderboard.submit.self` | Upload a PR proof photo and submit their own PR. The member comes from the token, the PR is always `PENDING` until staff with `leaderboard.review` approve it, and a `memberId` in the body (submitting for someone else, approved at once) still needs `leaderboard.review` |
 
 ## Permissions
 

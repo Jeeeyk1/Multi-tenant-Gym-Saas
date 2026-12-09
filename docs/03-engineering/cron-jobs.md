@@ -191,12 +191,17 @@ e.g. lock:cron:auto-checkout
 
 | Job | Schedule | Lock key | Lock TTL |
 |---|---|---|---|
-| `AttendanceReminderJob` — members with no check-in for 3 days | Daily at 08:00 UTC | `lock:cron:attendance-reminder` | 30 min, held until expiry |
-| `MembershipExpiryWarningJob` — memberships expiring in 5 days | Daily at 09:00 UTC | `lock:cron:membership-expiry-warning` | 30 min, held until expiry |
+| `AttendanceReminderJob` — members with no check-in for 3 days | Daily at 08:00 Asia/Manila (00:00 UTC) | `lock:cron:attendance-reminder` | 30 min, held until expiry |
+| `MembershipExpiryWarningJob` — memberships expiring in 5 days | Daily at 09:00 Asia/Manila (01:00 UTC) | `lock:cron:membership-expiry-warning` | 30 min, held until expiry |
 
 They send Expo pushes, which can't be undone, so they hold the lock for the full TTL (see "Distributed lock
 design"). `notification_logs` records each member notified per day, and the queries skip members already
 notified today.
+
+They're the only jobs that don't run in UTC: members get them in the morning, so the `@Cron` decorators pass
+`timeZone: MEMBER_PUSH_TIME_ZONE` (`Asia/Manila`, in `config/cron.config.ts`). Every gym is in the Philippines today.
+Gyms do have their own `gyms.timezone`; sending at each gym's local 08:00 would need an hourly job that picks the
+gyms whose local hour it is. That isn't built.
 
 ---
 
@@ -224,10 +229,11 @@ Follow this checklist:
 | AutoSuspendJob | Daily at 02:00 UTC | `0 2 * * *` |
 | AutoCheckoutJob | Every 15 minutes | `*/15 * * * *` |
 | AnnouncementPublisherJob | Every 5 minutes | `*/5 * * * *` |
-| AttendanceReminderJob | Daily at 08:00 UTC | `0 8 * * *` |
-| MembershipExpiryWarningJob | Daily at 09:00 UTC | `0 9 * * *` |
+| AttendanceReminderJob | Daily at 08:00 Asia/Manila | `0 8 * * *`, `timeZone: 'Asia/Manila'` |
+| MembershipExpiryWarningJob | Daily at 09:00 Asia/Manila | `0 9 * * *`, `timeZone: 'Asia/Manila'` |
 
-All schedules live in `config/cron.config.ts` (`CRON_SCHEDULE`, `CRON_LOCK_TTL`). Containers run in UTC.
+All schedules live in `config/cron.config.ts` (`CRON_SCHEDULE`, `CRON_LOCK_TTL`, `MEMBER_PUSH_TIME_ZONE`). Containers
+run in UTC; only the two push jobs set a time zone.
 
 ---
 

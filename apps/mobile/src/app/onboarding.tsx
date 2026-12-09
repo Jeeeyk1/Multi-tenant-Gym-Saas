@@ -44,11 +44,11 @@ import {
   Sex,
   UnitSystem,
 } from '../constants/enums';
+import { BODY_LIMITS } from '../constants/body-limits';
 import type { ApiErrorFields } from '../services/api';
 import type { DailyTargets } from '../types';
 
-// Same limits as the API (PROFILE_LIMITS); checked here only to give instant feedback.
-const LIMITS = { age: [13, 100], heightCm: [120, 230], weightKg: [30, 300] } as const;
+const LIMITS = BODY_LIMITS;
 
 const STEPS = [
   'welcome',

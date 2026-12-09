@@ -34,14 +34,23 @@ export class MealSuggestionUseCase {
     private readonly limits: MemberAiLimitsService,
   ) {}
 
-  async execute(memberId: string, gymId: string, params: MealPlanParams): Promise<{ suggestion: string }> {
+  /**
+   * Without health data consent the plan still works: the goal, activity level, diet, style and any targets
+   * the member typed are enough for a meal plan, so it's built from those alone (`healthDataUsed: false`).
+   */
+  async execute(
+    memberId: string,
+    gymId: string,
+    params: MealPlanParams,
+  ): Promise<{ suggestion: string; healthDataUsed: boolean }> {
     const ctx = await this.aiRepository.findMemberContext(memberId, gymId);
     if (!ctx) throw new NotFoundError('Member not found', 'MEMBER_NOT_FOUND');
     if (params.mode === MealPlanMode.FULL_DAY && params.targetCalories !== undefined && params.targetCalories < MIN_FULL_DAY_KCAL) {
       throw new ValidationError(`A full day needs at least ${MIN_FULL_DAY_KCAL} kcal`, 'TARGET_CALORIES_TOO_LOW');
     }
 
-    const plan = await this.aiRepository.findActivePlanTargets(memberId);
+    // The saved plan's targets come from the member's body data, so they're used only with consent.
+    const plan = ctx.healthDataConsent ? await this.aiRepository.findActivePlanTargets(memberId) : null;
     const eatenToday =
       plan && params.mode === MealPlanMode.SINGLE_MEAL
         ? await this.aiRepository.sumFoodToday(memberId, ctx.timezone)
@@ -57,7 +66,7 @@ export class MealSuggestionUseCase {
     // in mobile component state (mirrors saveWorkoutPlan).
     await this.aiRepository.saveMealPlan(memberId, gymId, suggestion);
 
-    return { suggestion };
+    return { suggestion, healthDataUsed: ctx.healthDataConsent };
   }
 }
 
@@ -96,6 +105,18 @@ export function defaultMealTargets(
   };
 }
 
+/** Age and body measurements with health data consent; otherwise a line saying they aren't shared. */
+function bodyLines(ctx: MemberContext): string {
+  if (!ctx.healthDataConsent) {
+    return "- Age and body measurements: not shared by the member. Don't guess them; keep portions moderate.";
+  }
+  return [
+    `- Age: ${ctx.age ?? 'unknown'}`,
+    `- Weight: ${ctx.weightKg ? `${ctx.weightKg} kg` : 'unknown'}`,
+    `- Height: ${ctx.heightCm ? `${ctx.heightCm} cm` : 'unknown'}`,
+  ].join('\n');
+}
+
 // The member's name is deliberately not sent to the AI provider: it adds nothing to the plan.
 function buildMealPrompt(
   ctx: MemberContext,
@@ -122,8 +143,10 @@ function buildMealPrompt(
   const requestLines: string[] = [];
   if (targetCalories) {
     requestLines.push(`- Target calories: ${targetCalories} kcal (${isFullDay ? 'for the whole day' : 'for this one meal'})`);
-  } else {
+  } else if (ctx.healthDataConsent) {
     requestLines.push(`- Target calories: estimate an appropriate amount from the profile and goal`);
+  } else {
+    requestLines.push(`- Target calories: use a moderate, typical amount for an adult with this goal and activity level`);
   }
   if (targetProteinG != null) {
     requestLines.push(`- Target protein: ~${targetProteinG} g (${isFullDay ? 'for the whole day' : 'for this one meal'})`);
@@ -143,9 +166,7 @@ function buildMealPrompt(
   return `You are a sports nutritionist at a gym. ${task} Personalise it for this member.
 
 Member profile:
-- Age: ${ctx.age ?? 'unknown'}
-- Weight: ${ctx.weightKg ? `${ctx.weightKg} kg` : 'unknown'}
-- Height: ${ctx.heightCm ? `${ctx.heightCm} cm` : 'unknown'}
+${bodyLines(ctx)}
 - Goal: ${goal.replace(/_/g, ' ')}
 - Activity level: ${level.replace(/_/g, ' ')}
 - Gym sessions in last 30 days: ${ctx.recentCheckInsCount}

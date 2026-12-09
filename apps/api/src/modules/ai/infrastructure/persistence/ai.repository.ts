@@ -4,6 +4,7 @@ import { localDayBounds } from '../../../../common/prisma/local-day-bounds';
 import { localDate } from '../../../../common/time/local-date';
 import { costUsdMicros } from '../../../../common/adapters/ai/ai-pricing';
 import { groupExerciseOptions } from '../../domain/workout-exercise-options';
+import { hasHealthDataConsent } from '../../../members/domain/health-data-consent';
 
 export interface MemberContext {
   memberId: string;
@@ -13,6 +14,11 @@ export interface MemberContext {
   gymName: string;
   organizationId: string;
   timezone: string;
+  /**
+   * Health data consent (`hasHealthDataConsent`). Without it the health fields below (age, weight, target
+   * weight, height, injuries) are null, whatever the profile holds, so no prompt can send them.
+   */
+  healthDataConsent: boolean;
   age: number | null;
   weightKg: number | null;
   targetWeightKg: number | null;
@@ -89,6 +95,7 @@ export class AiRepository {
             preferredStyle: true,
             dietType: true,
             injuries: true,
+            healthDataConsentAt: true,
           },
         },
         checkIns: {
@@ -101,6 +108,9 @@ export class AiRepository {
     });
 
     if (!member) return null;
+    const profile = member.profile;
+    // Health fields are read only with consent; the other fields work without it.
+    const health = hasHealthDataConsent(profile) ? profile : null;
 
     return {
       memberId: member.id,
@@ -110,17 +120,18 @@ export class AiRepository {
       gymName: member.gym.name,
       organizationId: member.gym.organizationId,
       timezone: member.gym.timezone,
-      age: member.profile?.age ?? null,
-      weightKg: member.profile?.weightKg ? Number(member.profile.weightKg) : null,
-      targetWeightKg: member.profile?.targetWeightKg ? Number(member.profile.targetWeightKg) : null,
-      heightCm: member.profile?.heightCm ?? null,
+      healthDataConsent: health !== null,
+      age: health?.age ?? null,
+      weightKg: health?.weightKg ? Number(health.weightKg) : null,
+      targetWeightKg: health?.targetWeightKg ? Number(health.targetWeightKg) : null,
+      heightCm: health?.heightCm ?? null,
       fitnessGoal: member.profile?.fitnessGoal ?? null,
       activityLevel: member.profile?.activityLevel ?? null,
       daysPerWeek: member.profile?.daysPerWeek ?? null,
       experienceLevel: member.profile?.experienceLevel ?? null,
       preferredStyle: member.profile?.preferredStyle ?? null,
       dietType: member.profile?.dietType ?? 'NONE',
-      injuries: member.profile?.injuries ?? null,
+      injuries: health?.injuries ?? null,
       recentCheckInsCount: member.checkIns.length,
     };
   }

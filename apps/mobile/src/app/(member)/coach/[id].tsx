@@ -9,6 +9,7 @@ import { CoachMessageBubble } from '../../../components/coach/CoachMessageBubble
 import { CoachTypingIndicator } from '../../../components/coach/CoachTypingIndicator';
 import { CoachConversationSheet } from '../../../components/coach/CoachConversationSheet';
 import { confirmDeleteChat } from '../../../components/coach/confirm-delete-chat';
+import { HealthDataOffNote } from '../../../components/ai/HealthDataOffNote';
 import {
   COACH_LOW_ALLOWANCE,
   COACH_MESSAGE_MAX_LENGTH,
@@ -24,7 +25,6 @@ import {
   useRenameCoachConversation,
   useSendCoachMessage,
 } from '../../../hooks/coach';
-import { useMyProfile } from '../../../hooks/members';
 import { formatApiError, isRetryableError } from '../../../lib/format-error';
 import { isUuid } from '../../../lib/client-id';
 import { AiCoachErrorCode, AiCoachRole } from '../../../constants/enums';
@@ -60,7 +60,6 @@ export default function CoachChatScreen() {
   const rename = useRenameCoachConversation();
   const remove = useDeleteCoachConversation();
   const allowance = useCoachAllowance();
-  const profileQ = useMyProfile();
 
   const [input, setInput] = useState('');
   const [pending, setPending] = useState<PendingMessage | null>(null);
@@ -174,12 +173,7 @@ export default function CoachChatScreen() {
         Training, food, recovery and your own progress. Your coach doesn&apos;t give medical advice: for pain or a
         medical condition, see a professional.
       </Text>
-      {profileQ.data && !profileQ.data.healthDataConsentAt ? (
-        <Text variant="caption" style={styles.introText} testID="coach-health-data-note">
-          Health data is off, so your coach doesn&apos;t see your body stats or targets. You can turn it on when you set up
-          your fitness plan.
-        </Text>
-      ) : null}
+      <HealthDataOffNote what="your coach doesn't" style={styles.introText} testID="coach-health-data-note" />
       <View style={styles.suggestions}>
         {COACH_SUGGESTIONS.map((q) => (
           <PressableScale

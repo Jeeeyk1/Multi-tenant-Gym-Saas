@@ -1,7 +1,7 @@
 import { LandingChatUseCase, pricingSection } from './landing-chat.use-case';
 import type { AiProviderPort } from '../../../../common/adapters/ai/ai-provider.port';
 import type { RateLimiterService } from '../../../../common/rate-limiter/rate-limiter.service';
-import type { PublicRepository } from '../../infrastructure/persistence/public.repository';
+import type { ListPublicPlansUseCase } from './list-public-plans.use-case';
 
 const standard = {
   name: 'Standard',
@@ -26,7 +26,7 @@ describe('pricingSection', () => {
 describe('LandingChatUseCase', () => {
   const ai = { chat: jest.fn() } as unknown as jest.Mocked<AiProviderPort>;
   const rateLimiter = { hit: jest.fn() } as unknown as jest.Mocked<RateLimiterService>;
-  const plans = { listActivePlans: jest.fn() } as unknown as jest.Mocked<PublicRepository>;
+  const plans = { execute: jest.fn() } as unknown as jest.Mocked<ListPublicPlansUseCase>;
   let useCase: LandingChatUseCase;
 
   beforeEach(() => {
@@ -37,7 +37,7 @@ describe('LandingChatUseCase', () => {
   });
 
   it('answers as FitOps with the live plans in the prompt', async () => {
-    plans.listActivePlans.mockResolvedValue([standard] as never);
+    plans.execute.mockResolvedValue([standard] as never);
     await expect(useCase.execute('How much?', [], '1.2.3.4')).resolves.toBe('Hi!');
     const prompt = ai.chat.mock.calls[0][0];
     expect(prompt).toContain('FitOps');
@@ -45,8 +45,18 @@ describe('LandingChatUseCase', () => {
     expect(prompt).toContain('₱3,999/month');
   });
 
+  it('quotes only the plans the landing page shows, not hardcoded ones', async () => {
+    plans.execute.mockResolvedValue([
+      { name: 'Solo', description: null, priceMonthly: '1499', priceYearly: null, memberLimit: 40 },
+    ] as never);
+    await useCase.execute('What plans do you have?', [], '1.2.3.4');
+    const prompt = ai.chat.mock.calls[0][0];
+    expect(prompt).toContain('- Solo: ₱1,499/month, up to 40 active members');
+    expect(prompt).not.toMatch(/\b(Starter|Standard|Pro)\b/);
+  });
+
   it('still answers when the plans cannot be loaded', async () => {
-    plans.listActivePlans.mockRejectedValue(new Error('db down'));
+    plans.execute.mockRejectedValue(new Error('db down'));
     await useCase.execute('How much?', [], '1.2.3.4');
     expect(ai.chat.mock.calls[0][0]).toContain('Pricing is not available right now');
   });

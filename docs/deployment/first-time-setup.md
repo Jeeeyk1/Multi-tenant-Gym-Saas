@@ -73,13 +73,25 @@ sudo apt install -y postgresql-16
 sudo systemctl enable postgresql
 sudo systemctl start postgresql
 
-# Create DB user and database
-sudo -u postgres psql <<'SQL'
-CREATE USER gymsaas WITH PASSWORD 'CHANGE_ME_STRONG_PASSWORD';
-CREATE DATABASE gymsaas OWNER gymsaas;
-\q
-SQL
+# Create the database (as the postgres superuser)
+sudo -u postgres createdb gymsaas
 ```
+
+Then the least-privilege roles (`infrastructure-security.md` §4): `gym_migrator` owns the schema and runs
+migrations, `gym_app` is the API (no DDL, `statement_timeout` 30s), `gym_backup` is read-only. From the repository
+(section 5), once, and again after any password change (it is idempotent):
+
+```bash
+cd /home/deploy/gym-saas
+for r in MIGRATOR APP BACKUP; do echo "GYM_${r}_PASSWORD=$(openssl rand -hex 32)"; done   # keep these
+sudo -u postgres psql -c '\password postgres'     # superuser password, for this step only
+DATABASE_ADMIN_URL=postgresql://postgres:SUPERUSER_PASSWORD@localhost:5432/gymsaas \
+  GYM_MIGRATOR_PASSWORD=... GYM_APP_PASSWORD=... GYM_BACKUP_PASSWORD=... \
+  pnpm db:bootstrap-roles
+```
+
+`DATABASE_URL` in `.env` uses `gym_app`; migrations and seeds (section 7) run with
+`DATABASE_URL=postgresql://gym_migrator:...@localhost:5432/gymsaas` in front of the command.
 
 **Postgres tuning for 8 GB** (edit `/etc/postgresql/16/main/postgresql.conf`):
 
@@ -148,7 +160,7 @@ nano .env       # or your preferred editor
 | `PORT` | `9001` (API port; Nginx proxies to this) |
 | `API_PREFIX` | `api/v1` |
 | `TRUST_CF_CONNECTING_IP` | `true` behind Cloudflare Tunnel, so rate limits see the visitor's IP rather than the tunnel's. Leave `false` on any host that also accepts traffic directly |
-| `DATABASE_URL` | `postgresql://gymsaas:PASSWORD@localhost:5432/gymsaas?connection_limit=10&pool_timeout=15&connect_timeout=10` |
+| `DATABASE_URL` | `postgresql://gym_app:PASSWORD@localhost:5432/gymsaas?connection_limit=10&pool_timeout=15&connect_timeout=10` |
 | `REDIS_URL` | `redis://:REDIS_PASSWORD@localhost:6379` |
 | `JWT_SECRET` | Gym and organization tokens. Generate: `openssl rand -base64 48` (at least 32 characters) |
 | `JWT_ACCESS_EXPIRES_IN` | `15m` |
@@ -201,15 +213,18 @@ cd /home/deploy/gym-saas
 # Generate the Prisma client
 pnpm prisma:generate
 
+# Migrations and seeds run as the schema owner, not as the API's gym_app
+export MIGRATOR_URL=postgresql://gym_migrator:PASSWORD@localhost:5432/gymsaas
+
 # Run all SQL migrations
-pnpm db:migrate
+DATABASE_URL=$MIGRATOR_URL pnpm db:migrate
 
 # Seed roles, permissions and plans. With NODE_ENV=production in .env the dev
 # fixtures (005_dev_fixtures.sql — demo gym and test logins) are skipped.
-pnpm db:seed
+DATABASE_URL=$MIGRATOR_URL pnpm db:seed
 
 # Seed the first superadmin (prompts for email/password)
-pnpm seed:admin
+DATABASE_URL=$MIGRATOR_URL pnpm seed:admin
 ```
 
 The admin's first sign-in at the admin console asks them to set up an authenticator app (scan a QR code, enter
@@ -217,7 +232,7 @@ a code) and shows 10 backup codes once. Every later sign-in asks for a code afte
 
 Verify the DB is clean:
 ```bash
-psql "postgresql://gymsaas:PASSWORD@localhost:5432/gymsaas" \
+psql "postgresql://gym_app:PASSWORD@localhost:5432/gymsaas" \
   -c "SELECT tier, count(*) FROM plans GROUP BY tier ORDER BY tier;"
 # Should show: BASIC / ENTERPRISE / GROWTH — 1 row each
 ```
@@ -396,8 +411,8 @@ git pull
 
 pnpm install
 
-# Run any new migrations first
-pnpm db:migrate
+# Run any new migrations first (as gym_migrator)
+DATABASE_URL=$MIGRATOR_URL pnpm db:migrate
 
 # Rebuild
 pnpm --filter @gym-saas/api build
@@ -439,13 +454,11 @@ pm2 list                # summary
 ### Backup Postgres
 
 ```bash
-# Manual backup
-pg_dump -U gymsaas gymsaas | gzip > backup-$(date +%F).sql.gz
-
-# Add to crontab (daily at 3am)
-crontab -e
-# 0 3 * * * pg_dump -U gymsaas gymsaas | gzip > /home/deploy/backups/backup-$(date +\%F).sql.gz
+# Manual backup (as the read-only role)
+pg_dump -U gym_backup -h localhost gymsaas | gzip > backup-$(date +%F).sql.gz
 ```
+
+Encrypted off-box backups: separate task (F7).
 
 ---
 
@@ -453,7 +466,7 @@ crontab -e
 
 - [ ] Server created, SSH key set, non-root user `deploy` created
 - [ ] Node 22, pnpm, PM2 installed
-- [ ] Postgres 16 installed, tuned, DB + user created
+- [ ] Postgres 16 installed, tuned, database created, `pnpm db:bootstrap-roles` run
 - [ ] Redis installed, password set, localhost-only
 - [ ] Repo cloned, `pnpm install` done
 - [ ] `.env` filled in — all secrets generated with `openssl rand`

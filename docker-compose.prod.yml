@@ -10,7 +10,11 @@
 #
 # Nothing publishes a port. Traffic arrives through cloudflared (outbound connection to
 # Cloudflare); Postgres and Redis sit on an internal network the internet can't reach.
-# `migrate` runs before the API on every `up`, from the same image as the API.
+# On every `up`, `db-roles` and then `migrate` run before the API, from the same image as the API.
+#
+# Postgres roles (docs/deployment/infrastructure-security.md §4): POSTGRES_USER is the cluster
+# superuser and is used only by `db-roles`. Migrations and seeds run as gym_migrator (owner of the
+# schema), the API as gym_app (read/write, no DDL), backups as gym_backup (read-only).
 
 name: gym-saas
 
@@ -23,7 +27,7 @@ x-logging: &logging
 x-api-env: &api-env
   # Built here from the passwords in compose.env, so each secret lives in one place.
   # Generate the passwords with `openssl rand -hex 32` (URL-safe).
-  DATABASE_URL: postgresql://${POSTGRES_USER:-gym}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in compose.env}@postgres:5432/${POSTGRES_DB:-gym_saas}?connection_limit=10&pool_timeout=15&connect_timeout=10
+  DATABASE_URL: postgresql://gym_app:${GYM_APP_PASSWORD:?set GYM_APP_PASSWORD in compose.env}@postgres:5432/${POSTGRES_DB:-gym_saas}?connection_limit=10&pool_timeout=15&connect_timeout=10
   REDIS_URL: redis://${REDIS_USER:-gym_api}:${REDIS_PASSWORD:?set REDIS_PASSWORD in compose.env}@redis:6379
   NODE_ENV: production
   PORT: "9001"
@@ -88,23 +92,47 @@ services:
       start_period: 5s
     logging: *logging
 
-  # One-shot: SQL migrations, then the seeds every environment needs (roles, permissions,
-  # plans, exercises). Dev fixtures are skipped because NODE_ENV=production.
-  # MIGRATE_DATABASE_URL, when set in api.env, runs this step as a separate owner role.
+  # One-shot, as the superuser: creates gym_migrator, gym_app and gym_backup (passwords from
+  # compose.env), gives every app object to gym_migrator and sets the grants, including default
+  # privileges for tables future migrations create. Idempotent; it runs on every `up`, so changing
+  # a password in compose.env and redeploying rotates it. Gets no api.env (no provider keys).
+  db-roles:
+    image: ${REGISTRY:-ghcr.io/jeeeyk1}/gym-saas-api:${IMAGE_TAG:?set IMAGE_TAG in compose.env}
+    restart: "no"
+    environment:
+      DATABASE_ADMIN_URL: postgresql://${POSTGRES_USER:-gym}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in compose.env}@postgres:5432/${POSTGRES_DB:-gym_saas}?connect_timeout=10
+      GYM_MIGRATOR_PASSWORD: ${GYM_MIGRATOR_PASSWORD:?set GYM_MIGRATOR_PASSWORD in compose.env}
+      GYM_APP_PASSWORD: ${GYM_APP_PASSWORD:?set GYM_APP_PASSWORD in compose.env}
+      GYM_BACKUP_PASSWORD: ${GYM_BACKUP_PASSWORD:?set GYM_BACKUP_PASSWORD in compose.env}
+      NO_COLOR: "1"
+    command: ["node", "db/scripts/bootstrap-roles.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [data]
+    read_only: true
+    tmpfs: [/tmp]
+    logging: *logging
+
+  # One-shot, as gym_migrator: SQL migrations, then the seeds every environment needs (roles,
+  # permissions, plans, exercises). Dev fixtures are skipped because NODE_ENV=production.
   migrate:
     image: ${REGISTRY:-ghcr.io/jeeeyk1}/gym-saas-api:${IMAGE_TAG:?set IMAGE_TAG in compose.env}
     restart: "no"
     env_file: ${API_ENV_FILE:-/etc/gym-saas/api.env}
-    environment: *api-env
+    environment:
+      <<: *api-env
+      DATABASE_URL: postgresql://gym_migrator:${GYM_MIGRATOR_PASSWORD:?set GYM_MIGRATOR_PASSWORD in compose.env}@postgres:5432/${POSTGRES_DB:-gym_saas}?connect_timeout=10
     command:
       - sh
       - -c
       - >-
-        export DATABASE_URL="$${MIGRATE_DATABASE_URL:-$$DATABASE_URL}" &&
         node db/scripts/apply-migrations.js &&
         node db/scripts/apply-seeds.js &&
         node db/seeds/seed-exercises.js
     depends_on:
+      db-roles:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
     networks: [data]

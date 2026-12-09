@@ -31,7 +31,8 @@ cloudflared ──► web:9002     app.<test-domain>, *.<test-domain> (gym subdo
 |---|---|---|
 | `postgres` | `postgres:16-alpine` | Volume `postgres_data`. scram-sha-256 |
 | `redis` | `redis:7-alpine` | Volume `redis_data`, AOF on. ACL user `gym_api`; the default user is off |
-| `migrate` | `gym-saas-api` | One-shot, before the API on every deploy: migrations, then roles, permissions, plans and the exercise library. Dev fixtures are skipped (`NODE_ENV=production`) |
+| `db-roles` | `gym-saas-api` | One-shot, as the Postgres superuser, before `migrate` on every deploy: creates or updates `gym_migrator`, `gym_app`, `gym_backup` and their grants (§13) |
+| `migrate` | `gym-saas-api` | One-shot, as `gym_migrator`, before the API on every deploy: migrations, then roles, permissions, plans and the exercise library. Dev fixtures are skipped (`NODE_ENV=production`) |
 | `api` | `gym-saas-api` | 2 replicas, one Node process each (replaces the PM2 2-worker cluster) |
 | `web` | `gym-saas-web` | Built per environment (its public URLs are in the browser bundle) |
 | `admin` | `gym-saas-admin` | Same image for every environment |
@@ -138,6 +139,9 @@ Generate every secret on the server, fresh for this environment (never reuse pro
 
 ```bash
 echo "POSTGRES_PASSWORD=$(openssl rand -hex 32)"     # compose.env (hex: safe inside a URL)
+echo "GYM_MIGRATOR_PASSWORD=$(openssl rand -hex 32)" # compose.env
+echo "GYM_APP_PASSWORD=$(openssl rand -hex 32)"      # compose.env
+echo "GYM_BACKUP_PASSWORD=$(openssl rand -hex 32)"   # compose.env
 echo "REDIS_PASSWORD=$(openssl rand -hex 32)"        # compose.env
 echo "JWT_SECRET=$(openssl rand -base64 48)"         # api.env
 echo "JWT_ADMIN_SECRET=$(openssl rand -base64 48)"   # api.env
@@ -277,7 +281,7 @@ dc logs -f --tail 100 api               # both API replicas
 dc logs api | grep 'req:<request-id>'   # everything about one request (id from the error or Sentry)
 dc logs migrate                         # what the last deploy migrated
 dc logs cloudflared                     # tunnel connection
-dc exec postgres psql -U gym gym_saas   # SQL shell
+dc exec postgres psql -U gym gym_saas   # SQL shell (superuser; the API itself connects as gym_app)
 dc run --rm -T migrate node db/scripts/reset-admin-mfa.js admin@example.com
 dc restart api
 ```
@@ -287,6 +291,42 @@ dc restart api
 - Tunnel health: Cloudflare Zero Trust → Networks → Tunnels.
 - Disk: `docker system df`; the deploy script prunes dangling images after each deploy.
 
-Backups (encrypted `pg_dump` to R2) and least-privilege Postgres roles are separate tasks (F6, F7); until then take
-a manual dump before risky changes:
-`dc exec -T postgres pg_dump -U gym gym_saas | gzip > ~/gym_saas-$(date +%F).sql.gz`.
+Encrypted backups to R2 are a separate task (F7); until then take a manual dump before risky changes:
+`dc exec -T postgres pg_dump -U gym -Fc gym_saas > ~/gym_saas-$(date +%F).dump`.
+
+## 13. Postgres roles
+
+Three roles do the work; the superuser only sets them up (`infrastructure-security.md` §4):
+
+| Role | Owns / can | Used by |
+|---|---|---|
+| `gym` (`POSTGRES_USER`) | Superuser | `db-roles` only, and `psql` by hand |
+| `gym_migrator` | Owns the database, the `public` schema and every table; DDL | `migrate` (migrations, seeds, `seed-admin`, `reset-admin-mfa`) |
+| `gym_app` | `SELECT/INSERT/UPDATE/DELETE` on tables, `USAGE/SELECT` on sequences; no DDL; `statement_timeout = 30s` | The API (`DATABASE_URL`) |
+| `gym_backup` | `SELECT` on tables and sequences; read-only sessions | `backup` (`pg_dump`) |
+
+`db-roles` (`db/scripts/bootstrap-roles.ts`, bundled in the API image) runs before `migrate` on every deploy. It is
+idempotent: it creates missing roles, sets their passwords from `compose.env`, gives every object in `public` to
+`gym_migrator`, re-applies the grants, and sets default privileges, so tables and sequences that future migrations
+create as `gym_migrator` are granted to `gym_app` and `gym_backup` automatically. A migration that adds a table
+needs no `GRANT`.
+
+- **Rotate a role's password:** change it in `compose.env` and redeploy the current tag
+  (`remote-deploy.sh "$(cat /opt/gym-saas/current-tag)"`).
+- **Fresh server:** nothing extra. Postgres creates the database as `gym`, `db-roles` creates the roles, then
+  `migrate` builds the schema as `gym_migrator`.
+- **Existing database (created before the roles, everything owned by `gym`), once:**
+  1. Add `GYM_MIGRATOR_PASSWORD`, `GYM_APP_PASSWORD` and `GYM_BACKUP_PASSWORD` to `/etc/gym-saas/compose.env`
+     (`openssl rand -hex 32` each). Remove `MIGRATE_DATABASE_URL` from `api.env` if it is there; compose sets the
+     migrate URL now.
+  2. Take a dump first: `dc exec -T postgres pg_dump -U gym -Fc gym_saas > ~/pre-roles.dump`.
+  3. Deploy as usual. `db-roles` moves every table, sequence and function to `gym_migrator` and sets the grants; the
+     new API containers connect as `gym_app`. The old containers keep serving until the new ones are healthy.
+  4. Check:
+     ```bash
+     dc exec postgres psql -U gym gym_saas -c "SELECT tableowner, count(*) FROM pg_tables WHERE schemaname = 'public' GROUP BY 1"
+     # one row: gym_migrator
+     dc exec postgres psql -U gym gym_saas -c "SELECT usename, count(*) FROM pg_stat_activity WHERE datname = 'gym_saas' GROUP BY 1"
+     # the API's connections show as gym_app
+     ```
+- **Manual install without Docker:** see `first-time-setup.md` §3 (`pnpm db:bootstrap-roles`).

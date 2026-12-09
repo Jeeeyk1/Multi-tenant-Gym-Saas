@@ -322,17 +322,29 @@ function SubmitPrModal({
               <Pressable
                 onPress={() => setPhotoUri(null)}
                 style={styles.photoRemove}
+                accessibilityRole="button"
+                accessibilityLabel="Remove photo"
               >
                 <Ionicons name="close-circle" size={24} color={C.error} />
               </Pressable>
             </View>
           ) : (
             <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
-              <Pressable onPress={takePhoto} style={[styles.photoBtn, { borderColor: theme.primary + '60' }]}>
+              <Pressable
+                onPress={takePhoto}
+                style={[styles.photoBtn, { borderColor: theme.primary + '60' }]}
+                accessibilityRole="button"
+                accessibilityLabel="Camera"
+              >
                 <Ionicons name="camera-outline" size={22} color={theme.primary} />
                 <Text style={[styles.photoBtnText, { color: theme.primary }]}>Camera</Text>
               </Pressable>
-              <Pressable onPress={pickPhoto} style={[styles.photoBtn, { borderColor: C.border }]}>
+              <Pressable
+                onPress={pickPhoto}
+                style={[styles.photoBtn, { borderColor: C.border }]}
+                accessibilityRole="button"
+                accessibilityLabel="Gallery"
+              >
                 <Ionicons name="image-outline" size={22} color={C.textSecondary} />
                 <Text style={[styles.photoBtnText, { color: C.textSecondary }]}>Gallery</Text>
               </Pressable>
@@ -645,6 +657,8 @@ export default function LeaderboardScreen() {
       <Pressable
         onPress={() => setSubmitVisible(true)}
         style={[styles.fab, { backgroundColor: theme.primary }]}
+        accessibilityRole="button"
+        accessibilityLabel="Submit a PR"
       >
         <Ionicons name="add" size={28} color={theme.onPrimary} />
       </Pressable>

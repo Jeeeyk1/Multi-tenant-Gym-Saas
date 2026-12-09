@@ -45,7 +45,7 @@ export class AttendanceReminderJob {
     for (const target of targets) {
       for (const token of target.tokens) {
         if (!Expo.isExpoPushToken(token)) {
-          this.logger.warn(`Invalid Expo push token for user ${target.userId}: ${token}`);
+          this.logger.warn(`Skipping an invalid Expo push token for user ${target.userId}`);
           continue;
         }
         messages.push({

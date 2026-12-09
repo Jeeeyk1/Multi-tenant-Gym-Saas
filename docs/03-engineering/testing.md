@@ -305,6 +305,12 @@ pnpm test:cov
 
 These commands run from within `apps/api/`. The root `turbo.json` will add a `test` pipeline.
 
+Shared packages without a test runner use `node:test` against their compiled output:
+
+```bash
+pnpm --filter @gym-saas/utils test         # builds, then runs packages/utils/test/*.test.js (CSP builder)
+```
+
 ## Integration tests
 
 ```bash

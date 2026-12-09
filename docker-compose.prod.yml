@@ -149,6 +149,8 @@ services:
       NODE_ENV: production
       # Server-side calls (middleware token refresh) stay on the internal network.
       API_URL: http://api:9001
+      # true: send the CSP as Content-Security-Policy-Report-Only (violations logged, not blocked).
+      CSP_REPORT_ONLY: ${CSP_REPORT_ONLY:-false}
     depends_on:
       api:
         condition: service_healthy
@@ -167,6 +169,7 @@ services:
       NODE_ENV: production
       API_URL: http://api:9001
       CONSOLE_ENV: ${CONSOLE_ENV:-production}
+      CSP_REPORT_ONLY: ${CSP_REPORT_ONLY:-false}
     depends_on:
       api:
         condition: service_healthy

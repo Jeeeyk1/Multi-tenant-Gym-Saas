@@ -1,7 +1,8 @@
 import path from 'node:path';
 import type { NextConfig } from 'next';
 
-// Sent on every response. A Content-Security-Policy is not set here yet.
+// Sent on every response. The Content-Security-Policy is set per request in src/middleware.ts
+// (it carries a fresh script nonce).
 const securityHeaders = [
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },

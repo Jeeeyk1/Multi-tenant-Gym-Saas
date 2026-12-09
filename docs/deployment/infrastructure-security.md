@@ -156,6 +156,25 @@ Every provider gets a separate project or key per environment, with the narrowes
 
 - Next.js apps send security headers: `poweredByHeader: false`, a Content-Security-Policy, `X-Frame-Options`
   / `frame-ancestors`, `Referrer-Policy`, `Permissions-Policy`.
+- Web and admin build the Content-Security-Policy per request in `src/middleware.ts`, with the shared builder
+  in `packages/utils/src/csp.ts`:
+  - `script-src 'self' 'nonce-<per request>' 'strict-dynamic'`. Next.js reads the nonce from the request's CSP
+    header and puts it on its own scripts; the web root layout reads `x-nonce` for its inline theme script.
+    Nonces need per-request rendering, so both root layouts opt every page out of prerendering. No
+    `'unsafe-inline'` for scripts. `next dev` adds `'unsafe-eval'` (React Refresh), never a production build.
+  - `style-src 'self' 'unsafe-inline'`: React `style` attributes and `next/image` cannot carry a nonce.
+  - `img-src 'self' data: blob: https://res.cloudinary.com` (logos and photos; data: for the MFA QR code,
+    blob: for the logo preview). `font-src 'self' data:` (`next/font` serves Google Fonts from the app).
+  - `connect-src 'self'` plus, on web, the origin of `NEXT_PUBLIC_API_URL` and its `ws(s)://` equivalent
+    (Socket.IO); plus the Sentry ingest origin when `NEXT_PUBLIC_SENTRY_DSN` is set, which also adds a
+    `report-uri` to Sentry's CSP endpoint. Admin's browser code only calls its own route handlers.
+  - `default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`, and
+    `upgrade-insecure-requests` outside development when the Host is not localhost.
+  - `CSP_REPORT_ONLY=true` (runtime, set in `compose.env`) sends `Content-Security-Policy-Report-Only` instead:
+    violations are logged and reported, nothing is blocked. Test runs report-only first; production enforces.
+  - A new browser-side origin (a CDN, an analytics host, R2 media shown on the web) needs adding to the builder
+    call in that app's `src/lib/content-security-policy.ts`, or the browser blocks it.
+- The landing site (Cloudflare Pages) has no CSP yet; its headers would come from Pages, not `next.config`.
 - `next/image` `remotePatterns` list exact hostnames (the Cloudinary host), never `**`.
 - Auth cookies are `httpOnly`, `secure`, `sameSite=lax`, and expire no later than the refresh token they hold.
 - Mobile stores tokens in SecureStore only. Production builds come from EAS with production credentials

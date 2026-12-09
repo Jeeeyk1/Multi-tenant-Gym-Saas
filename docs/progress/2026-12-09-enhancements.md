@@ -92,3 +92,97 @@ examples and the test environment runbook. Nothing pushed; eight local commits.
 2. F6 (roles: point `MIGRATE_DATABASE_URL` at `gym_migrator`), F7 (encrypted backups to R2 + restore drill).
 3. Sentry projects and DSNs per environment; source maps for web/admin.
 4. Bundle ID decision (A8): set `APP_BUNDLE_ID`, regenerate `ios/` with prebuild.
+
+---
+
+# Session 2 — Postgres roles, backups, landing chat pricing (F6, F7)
+
+Branch `chore/backups-and-db-roles` from `develop` at 83acc4e. Three local commits, nothing pushed.
+
+## Completed
+
+1. **Least-privilege Postgres roles** (`db/scripts/bootstrap-roles.ts`, compose `db-roles` step). `gym_migrator` owns
+   the database, `public` and every app object and runs `migrate`; `gym_app` is the API (DML and sequences only, no
+   DDL, `statement_timeout = 30s`); `gym_backup` is read-only. The step runs as the superuser before `migrate` on
+   every deploy, idempotently: creates the roles, sets passwords from `compose.env`, moves stray ownership to
+   `gym_migrator`, grants on existing objects and sets `ALTER DEFAULT PRIVILEGES FOR ROLE gym_migrator` for future
+   tables and sequences. Compose builds the `gym_app` (API) and `gym_migrator` (migrate) URLs from
+   `GYM_*_PASSWORD`; `MIGRATE_DATABASE_URL` removed from `api.env`. `pnpm db:bootstrap-roles` for manual installs.
+2. **Backups and restore** (`deploy/backup/`). `backup.sh`: `pg_dump -Fc` as `gym_backup` → `age` to a public key →
+   rclone upload → size check → optional heartbeat. `--daily` loop in a compose `backup` service
+   (`COMPOSE_PROFILES=backup`, own outbound network). `restore.sh`: list, restore newest or a named dump, refuses a
+   non-empty target without `--overwrite`, one transaction, row counts. Image `gym-saas-backup` added to the deploy
+   workflow. Runbook §14 covers R2 bucket lock, lifecycle, tokens and the monthly drill.
+3. **Landing chat pricing**: it already priced from `saas_plans` (the "Starter/Pro" audit note was stale; Starter,
+   Standard and Pro are the current cards from migration 0050). Added `ListPublicPlansUseCase`, cached 60 s, used by
+   both `GET /public/plans` and the chat. Specs for the cache and for "only DB plans are quoted".
+
+### Local proof (throwaway compose project `gymsaas-f6proof`, no published ports, `down -v` after)
+
+- Upgrade path: migrated as the superuser first (68 tables owned by `gym`), then `up api`: db-roles moved all 68
+  tables and all sequences to `gym_migrator`, database owner `gym_migrator`; migrate ran as `gym_migrator`; API
+  healthy, `/api/v1/health` 200, its connection shows as `gym_app` in `pg_stat_activity`.
+- Write through the API: `POST /public/signup-requests` 201 and the row exists. `GET /public/plans` 200
+  (Starter 2499, Standard 3999, Pro 6999).
+- `gym_app`: `CREATE TABLE` → permission denied for schema public; `ALTER TABLE` → must be owner;
+  `statement_timeout` 30s and `pg_sleep(31)` cancelled; not superuser/createdb/createrole; `UPDATE` works.
+- `gym_backup`: `DELETE` → read-only transaction; `pg_dump -Fc` works (436 KB).
+- Default privileges: a table created by `gym_migrator` was immediately writable by `gym_app` and readable by
+  `gym_backup`.
+- Fresh volume: db-roles then all 71 migrations as `gym_migrator` (pgcrypto/uuid-ossp created by it as trusted
+  extensions), 68 tables owned by `gym_migrator`, health 200, `gym_app` CREATE refused, `gym_backup` dump OK;
+  second db-roles run idempotent.
+- Backup with MinIO (Chainguard image) standing in for R2 and a generated age keypair: wrong bucket and wrong DB
+  password both fail with `FAILED (exit 1)` and upload nothing; real run uploaded
+  `test/gym_saas-…dump.age` (age header confirmed). Restore into a scratch Postgres: 68 tables, 1,108 rows, row
+  counts identical to the source (`diff` clean). Second restore refused (target has 68 tables); `--overwrite`
+  worked; a wrong key fails to decrypt. The `--daily` loop fired at the set minute and re-armed for 86,400 s.
+
+## Decisions
+
+- **Roles in a bootstrap step, not migration 0075.** Roles are cluster-level and migrations run as `gym_migrator`,
+  which can't create roles. Running it on every deploy (not `docker-entrypoint-initdb.d`, which only runs on an
+  empty volume) also handles the existing test database, password rotation and ownership drift with no manual SQL.
+  It lives in the API image (bundled JS, like migrate), so nothing extra is copied to the server. 0075 unused.
+- **Explicit grants + default privileges for `gym_backup`** rather than `pg_read_all_data`, as specified; narrower
+  (public schema only). `default_transaction_read_only` on top.
+- **rclone over aws-cli**: one static binary from Alpine, configured entirely from env vars, smaller image.
+- **Schedule as a loop in the container** rather than a host systemd timer: nothing to install on the host, it
+  ships and restarts with the stack. Missed or failed nights are caught by the heartbeat.
+- **Encrypted file staged on a volume, then uploaded** (not streamed): a dump that fails half way is never uploaded,
+  which matters because the bucket lock would keep a truncated "latest" for 30 days.
+- **R2 token: Object Read & Write, bucket-scoped**; R2 has no put-only permission, so a **bucket lock (30 days)**
+  provides "can't delete", with a lifecycle rule at 31 days.
+- **Backup service behind a compose profile**, and its `BACKUP_*` values optional in compose (compose interpolates
+  disabled services too); `backup.sh` refuses to start without them.
+- **Public plans cache: 60 s TTL, no invalidation from admin plan edits** (same trade as resolve-code), to avoid
+  coupling the admin module to the public cache key.
+
+## Files
+
+- New: `db/scripts/bootstrap-roles.ts`, `deploy/backup/{Dockerfile,backup.sh,restore.sh}`,
+  `apps/api/src/modules/public/application/use-cases/list-public-plans.use-case{,.spec}.ts`.
+- Changed: `docker-compose.prod.yml`, `apps/api/Dockerfile`, `.dockerignore`, `.github/workflows/deploy.yml`,
+  `package.json`, `deploy/{compose,api}.env.example`, public controller, module, landing chat use case + spec,
+  `docs/deployment/{test-environment,infrastructure-security,first-time-setup}.md`,
+  `docs/03-engineering/migration-workflow.md`.
+
+## Not done / not verified
+
+- Real R2 (bucket lock, lifecycle, token scopes) and a real heartbeat endpoint: documented, not exercised. MinIO
+  stood in for R2 with root credentials, so the write-only/lock behaviour was not tested.
+- Docker Hub pulls hang on this machine (Docker Desktop proxy), so the proof images were built from copies of the
+  Dockerfiles without the `# syntax=docker/dockerfile:1.7` line, with `node:22-bookworm-slim` fetched from ECR
+  Public via crane. The committed Dockerfiles are unchanged apart from the bootstrap script line; CI builds them
+  normally. Community MinIO binaries/images are no longer published; Chainguard's MinIO image was used.
+- The deploy workflow's new `backup` matrix entry has not run; amd64 build of the backup image not tried locally.
+- Long queries under `statement_timeout = 30s`: no API path was profiled; reports or AI-insights queries over a large
+  gym are the most likely to hit it.
+
+## Next session
+
+1. Create the R2 bucket, lock and lifecycle rules, both tokens and the age keypair per environment; fill
+   `compose.env`; first backup and restore drill on the test server.
+2. On the test server: add the three `GYM_*_PASSWORD` values before deploying this branch (the deploy fails fast
+   without them), then run the checks in runbook §13.
+3. Heartbeat monitor (Better Stack or healthchecks.io) for `BACKUP_HEARTBEAT_URL`.

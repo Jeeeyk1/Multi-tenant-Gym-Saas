@@ -1,8 +1,12 @@
 import { MEMBER_ROLE, MemberStatus, Permission } from '../../../common/enums';
 import { applyRoleOverrides, type RoleOverride } from '../../../common/auth/role-settings';
 
-// Every member can check in and read announcements; not stored per gym.
-export const MEMBER_PERMISSIONS: readonly string[] = [Permission.CHECKINS_SELF, Permission.ANNOUNCEMENTS_VIEW];
+// Every member can check in, read announcements and submit their own PR for review; not stored per gym.
+export const MEMBER_PERMISSIONS: readonly string[] = [
+  Permission.CHECKINS_SELF,
+  Permission.ANNOUNCEMENTS_VIEW,
+  Permission.LEADERBOARD_SUBMIT_SELF,
+];
 
 /**
  * Membership statuses that still sign in as a member. Expired members can sign in to see that

@@ -13,7 +13,12 @@ export class UploadPrPhotoUseCase {
 
   async execute(gymId: string, buffer: Buffer, caller: AuthenticatedUser): Promise<{ url: string }> {
     assertGymAccess(caller, gymId);
-    assertAnyPermission(caller, Permission.LEADERBOARD_SUBMIT, Permission.LEADERBOARD_REVIEW);
+    assertAnyPermission(
+      caller,
+      Permission.LEADERBOARD_SUBMIT_SELF,
+      Permission.LEADERBOARD_SUBMIT,
+      Permission.LEADERBOARD_REVIEW,
+    );
     const result = await this.storage.uploadImage(buffer, {
       folder: `gyms/${gymId}/leaderboard`,
     });

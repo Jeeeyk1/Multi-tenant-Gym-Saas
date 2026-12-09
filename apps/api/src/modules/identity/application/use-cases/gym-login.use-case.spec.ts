@@ -109,7 +109,7 @@ describe('GymLoginUseCase', () => {
     expect(mockJwt.signUser).toHaveBeenCalledWith(
       expect.objectContaining({
         roles: ['MEMBER'],
-        permissions: ['checkins.self', 'announcements.view'],
+        permissions: ['checkins.self', 'announcements.view', 'leaderboard.submit.self'],
       }),
     );
   });

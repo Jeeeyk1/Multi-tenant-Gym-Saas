@@ -1,6 +1,7 @@
 /**
- * Permission keys. Staff keys match the `permissions` table (db/seeds/002_permissions.sql); `checkins.self` and
- * `announcements.view` are granted to every member at login (gym-login.use-case.ts) and aren't stored.
+ * Permission keys. Staff keys match the `permissions` table (db/seeds/002_permissions.sql). The member keys
+ * (`checkins.self`, `announcements.view`, `leaderboard.submit.self`) are granted to every member in the token
+ * (`MEMBER_PERMISSIONS` in modules/identity/domain/gym-claims.ts) and aren't stored.
  */
 export enum Permission {
   /** The member list and badges: name and status. */
@@ -29,6 +30,8 @@ export enum Permission {
   GYM_SETTINGS = 'gym.settings',
   LEADERBOARD_VIEW = 'leaderboard.view',
   LEADERBOARD_SUBMIT = 'leaderboard.submit',
+  /** Members: submit their own PR. It always waits for staff review. */
+  LEADERBOARD_SUBMIT_SELF = 'leaderboard.submit.self',
   LEADERBOARD_REVIEW = 'leaderboard.review',
   LEADERBOARD_MANAGE = 'leaderboard.manage',
   BADGES_MANAGE = 'badges.manage',

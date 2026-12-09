@@ -6,7 +6,7 @@ import { LeaderboardRepository } from '../../infrastructure/persistence/leaderbo
 import { CacheService } from '../../../../common/cache/cache.service';
 import { leaderboardCacheKey } from '../leaderboard-cache';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
-import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
+import { assertAnyPermission, assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
 
 export interface SubmitPrInput {
   exerciseId: string;
@@ -30,10 +30,12 @@ export class SubmitPrUseCase {
 
     const isStaffSubmission = !!input.targetMemberId;
 
+    // Submitting for someone else (auto-approved) needs leaderboard.review. Submitting for yourself needs the
+    // member permission (or the staff one); the member comes from the token and the PR waits for review.
     if (isStaffSubmission) {
       assertPermission(caller, Permission.LEADERBOARD_REVIEW);
     } else {
-      assertPermission(caller, Permission.LEADERBOARD_SUBMIT);
+      assertAnyPermission(caller, Permission.LEADERBOARD_SUBMIT_SELF, Permission.LEADERBOARD_SUBMIT);
     }
 
     // Resolve the member being submitted for

@@ -169,7 +169,7 @@ describe('RefreshTokenUseCase', () => {
       mockRepo.findGymMember.mockResolvedValue({ id: 'm-1', status: 'EXPIRED' });
       await useCase.execute('raw');
       expect(mockJwt.signUser).toHaveBeenCalledWith(
-        expect.objectContaining({ roles: ['MEMBER'], permissions: ['checkins.self', 'announcements.view'] }),
+        expect.objectContaining({ roles: ['MEMBER'], permissions: ['checkins.self', 'announcements.view', 'leaderboard.submit.self'] }),
       );
     });
 

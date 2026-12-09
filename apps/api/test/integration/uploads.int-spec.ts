@@ -38,9 +38,16 @@ describe('Image uploads', () => {
       expect(res.body.url).toContain(`gyms/${world.a.gymId}/leaderboard`);
     });
 
-    it('is refused to a member token without leaderboard permissions', async () => {
-      const before = t.storage.uploads.length;
+    it('is stored for a member proving their own PR', async () => {
       const res = await upload(path(), 'photo', tokens.member, JPEG, 'pr.jpg', 'image/jpeg');
+      expect(res.status).toBe(201);
+      expect(res.body.url).toContain(`gyms/${world.a.gymId}/leaderboard`);
+    });
+
+    it('is refused to a token from another gym, without storing anything', async () => {
+      const otherMember = (await gymLogin(t.app, world.b.gymCode, world.b.member1.email)).accessToken;
+      const before = t.storage.uploads.length;
+      const res = await upload(path(), 'photo', otherMember, JPEG, 'pr.jpg', 'image/jpeg');
       expect(res.status).toBe(403);
       expect(t.storage.uploads.length).toBe(before);
     });

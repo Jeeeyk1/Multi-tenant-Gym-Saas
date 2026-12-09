@@ -89,7 +89,7 @@ export class LeaderboardController {
 
   // ── Photo upload ─────────────────────────────────────────────────────────
 
-  /** POST /gyms/:gymId/leaderboard/photos — proof photo for a PR (needs leaderboard.submit or leaderboard.review). */
+  /** POST /gyms/:gymId/leaderboard/photos — proof photo for a PR (leaderboard.submit.self, leaderboard.submit or leaderboard.review). */
   @Post('leaderboard/photos')
   @HttpCode(HttpStatus.CREATED)
   @UseInterceptors(
@@ -108,7 +108,10 @@ export class LeaderboardController {
 
   // ── Submissions ──────────────────────────────────────────────────────────
 
-  /** POST /gyms/:gymId/leaderboard/submissions — member self-submit */
+  /**
+   * POST /gyms/:gymId/leaderboard/submissions — a member's own PR (PENDING, member from the token), or with
+   * `memberId` a staff submission for a member (leaderboard.review, approved at once).
+   */
   @Post('leaderboard/submissions')
   @HttpCode(HttpStatus.CREATED)
   submitPr(

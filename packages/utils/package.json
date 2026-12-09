@@ -17,7 +17,7 @@
     "dev": "tsc --watch",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src --ext .ts",
-    "test": "tsc && node --test test/"
+    "test": "tsc && node --test test/*.test.js"
   },
   "devDependencies": {
     "typescript": "^5.5.0"

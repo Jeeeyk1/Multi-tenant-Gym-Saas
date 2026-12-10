@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity, TextInput, Modal, Platform } from 'react-native';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
@@ -6,9 +6,17 @@ import { Ionicons } from '@expo/vector-icons';
 import { AppLoader } from '../../components/AppLoader';
 import { useCustomBadges, useAwardBadge } from '../../hooks/badges';
 import { BadgeMedal } from '../../components/badges/BadgeMedal';
-import { useStaffMembers } from '../../hooks/staff';
+import { useStaffMemberSearch } from '../../hooks/staff';
+import { useDebouncedValue } from '../../lib/use-debounced-value';
+import { formatApiError } from '../../lib/format-error';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT } from '../../constants/theme';
 import type { CustomBadge, MemberListItem } from '../../types';
+import { withStaffPermission } from '../../components/StaffPermissionGate';
+import { Permission } from '../../constants/enums';
+
+/** Matches listed in the award sheet; typing narrows them down. */
+const AWARD_RESULTS_LIMIT = 8;
+const SEARCH_DEBOUNCE_MS = 300;
 
 function AwardModal({
   badge,
@@ -17,7 +25,6 @@ function AwardModal({
   badge: CustomBadge | null;
   onClose: () => void;
 }) {
-  const membersQ = useStaffMembers();
   const awardMutation = useAwardBadge();
 
   const [search, setSearch] = useState('');
@@ -26,13 +33,13 @@ function AwardModal({
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
-  const members = membersQ.data?.data;
-  const filtered = useMemo(() => {
-    const list = members ?? [];
-    const q = search.trim().toLowerCase();
-    if (!q) return list.slice(0, 8);
-    return list.filter((m) => m.user.fullName.toLowerCase().includes(q)).slice(0, 8);
-  }, [members, search]);
+  // The API searches the whole gym, by name (and membership number for staff who see details).
+  const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
+  const membersQ = useStaffMemberSearch(debouncedSearch, {
+    limit: AWARD_RESULTS_LIMIT,
+    enabled: badge !== null && selected === null,
+  });
+  const filtered: MemberListItem[] = membersQ.data?.data ?? [];
 
   const reset = () => {
     setSearch('');
@@ -54,7 +61,7 @@ function AwardModal({
       { memberId: selected.id, customBadgeId: badge.id, proofNotes: notes.trim() || undefined },
       {
         onSuccess: () => setDone(true),
-        onError: (err) => setError((err as { message?: string })?.message ?? 'Failed to award badge'),
+        onError: (err) => setError(formatApiError(err, 'Failed to award badge')),
       },
     );
   };
@@ -101,7 +108,15 @@ function AwardModal({
                         <Text style={styles.memberNo}>{m.membershipNumber}</Text>
                       </TouchableOpacity>
                     ))}
-                    {filtered.length === 0 && <Text style={styles.noResults}>No members found</Text>}
+                    {membersQ.isLoading ? (
+                      <ActivityIndicator color={COLORS.primary} style={styles.membersLoader} />
+                    ) : membersQ.isError ? (
+                      <TouchableOpacity onPress={() => membersQ.refetch()} accessibilityRole="button">
+                        <Text style={styles.noResults}>Couldn&apos;t load members. Tap to try again.</Text>
+                      </TouchableOpacity>
+                    ) : filtered.length === 0 ? (
+                      <Text style={styles.noResults}>No members found</Text>
+                    ) : null}
                   </View>
                 </>
               )}
@@ -144,7 +159,7 @@ function AwardModal({
   );
 }
 
-export default function StaffBadgesScreen() {
+function StaffBadgesScreen() {
   const router = useRouter();
   const badgesQ = useCustomBadges();
   const badges = badgesQ.data ?? [];
@@ -153,7 +168,13 @@ export default function StaffBadgesScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} activeOpacity={0.7}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backBtn}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
           <Ionicons name="arrow-back" size={22} color={COLORS.text} />
         </TouchableOpacity>
         <Text style={styles.screenTitle}>Award badges</Text>
@@ -266,6 +287,7 @@ const styles = StyleSheet.create({
     ...FONT.regular,
   },
   memberList: { gap: 2 },
+  membersLoader: { paddingVertical: SPACING.md },
   memberRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -303,3 +325,5 @@ const styles = StyleSheet.create({
   doneWrap: { alignItems: 'center', gap: SPACING.md, paddingVertical: SPACING.lg },
   doneText: { fontSize: 15, color: COLORS.text, ...FONT.medium, textAlign: 'center' },
 });
+
+export default withStaffPermission(Permission.BADGES_AWARD, 'Award badges', StaffBadgesScreen);

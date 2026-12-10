@@ -14,7 +14,7 @@ import { useToast } from '../../../components/ui';
 import { formatApiError } from '../../../lib/format-error';
 import type { StaffAnnouncement } from '../../../types';
 import { useAuth } from '../../../context/AuthContext';
-import { Permission } from '../../../constants/enums';
+import { AnnouncementErrorCode, Permission } from '../../../constants/enums';
 import { enumLabel } from '../../../lib/enum-label';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -67,6 +67,21 @@ function parseScheduleInput(value: string): string | null {
   const d = new Date(trimmed);
   if (isNaN(d.getTime())) return null;
   return d.toISOString();
+}
+
+const EXPIRY_IN_PAST = 'The expiry date has already passed. Pick a later date, or leave it empty.';
+const EXPIRY_BEFORE_PUBLISH = 'The expiry date must be after the publish date.';
+
+/** What to tell staff when posting fails; the API refuses the same dates the form checks. */
+function createErrorMessage(err: unknown): string {
+  switch ((err as { code?: string } | null)?.code) {
+    case AnnouncementErrorCode.ANNOUNCEMENT_EXPIRY_IN_PAST:
+      return EXPIRY_IN_PAST;
+    case AnnouncementErrorCode.ANNOUNCEMENT_EXPIRY_BEFORE_PUBLISH:
+      return EXPIRY_BEFORE_PUBLISH;
+    default:
+      return formatApiError(err, 'Failed to create announcement');
+  }
 }
 
 // ─── Create Modal ─────────────────────────────────────────────────────────────
@@ -137,6 +152,15 @@ function CreateModal({ visible, onClose, onSubmit, submitting }: CreateModalProp
         return;
       }
       expiresAt = parsed;
+      // Members never see a post whose expiry has passed, so it can't be posted.
+      if (new Date(expiresAt) <= new Date()) {
+        setError(EXPIRY_IN_PAST);
+        return;
+      }
+      if (publishAt && new Date(expiresAt) <= new Date(publishAt)) {
+        setError(EXPIRY_BEFORE_PUBLISH);
+        return;
+      }
     }
 
     setError(null);
@@ -396,7 +420,7 @@ export default function AnnouncementsScreen() {
       toast.show(dto.publishAt ? 'Announcement scheduled' : 'Announcement posted');
     } catch (err) {
       // The create sheet is still open here and would hide a toast, so this stays an alert.
-      Alert.alert('Error', formatApiError(err, 'Failed to create announcement'));
+      Alert.alert("Couldn't post the announcement", createErrorMessage(err));
       throw err;
     }
   };

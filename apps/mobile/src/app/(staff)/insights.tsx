@@ -9,6 +9,8 @@ import { InsightsToolResultView } from '../../components/InsightsToolResultView'
 import { InsightsActionCard, isExpired, type ActionStatus } from '../../components/InsightsActionCard';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT } from '../../constants/theme';
 import type { AiUsageView, InsightsHistoryTurn, InsightsPendingAction, InsightsStep } from '../../types';
+import { withStaffPermission } from '../../components/StaffPermissionGate';
+import { Permission } from '../../constants/enums';
 
 const HISTORY_TURNS = 6;
 const STEP_REVEAL_MS = 450;
@@ -77,7 +79,7 @@ function usageMessage(usage: AiUsageView): string | null {
   return `${a.today.used} of ${a.today.limit} questions today`;
 }
 
-export default function StaffInsightsScreen() {
+function StaffInsightsScreen() {
   const router = useRouter();
   const mutation = useInsightsQuery();
   const actions = useInsightsActions();
@@ -200,7 +202,13 @@ export default function StaffInsightsScreen() {
     >
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} activeOpacity={0.7}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backBtn}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
           <Ionicons name="arrow-back" size={22} color={COLORS.text} />
         </TouchableOpacity>
         <Text style={styles.screenTitle}>AI assistant</Text>
@@ -464,3 +472,5 @@ const styles = StyleSheet.create({
   },
   sendBtnDisabled: { opacity: 0.4 },
 });
+
+export default withStaffPermission(Permission.INSIGHTS_QUERY, 'AI assistant', StaffInsightsScreen);

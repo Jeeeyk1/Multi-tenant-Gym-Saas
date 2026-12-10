@@ -8,6 +8,8 @@ import { StaffHeader } from '../../components/StaffHeader';
 import { useGymRenewals } from '../../hooks/staff';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT } from '../../constants/theme';
 import type { GymRenewal } from '../../types';
+import { withStaffPermission } from '../../components/StaffPermissionGate';
+import { Permission } from '../../constants/enums';
 
 const METHOD_LABEL: Record<string, string> = {
   CASH: 'Cash',
@@ -46,7 +48,7 @@ function RenewalRow({ item }: { item: GymRenewal }) {
   );
 }
 
-export default function StaffRenewalsScreen() {
+function StaffRenewalsScreen() {
   const router = useRouter();
   const renewalsQ = useGymRenewals();
   const renewals = renewalsQ.data ?? [];
@@ -113,3 +115,5 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 16, color: COLORS.textSecondary, ...FONT.semibold, marginTop: 8 },
   emptySub: { fontSize: 13, color: COLORS.textMuted, ...FONT.regular, textAlign: 'center' },
 });
+
+export default withStaffPermission(Permission.MEMBERS_DETAILS, 'Renewals', StaffRenewalsScreen);

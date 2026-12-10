@@ -140,6 +140,18 @@ export enum CheckInErrorCode {
   MEMBER_NOT_FOUND   = 'MEMBER_NOT_FOUND',
 }
 
+// Error codes POST /gyms/:gymId/members/:id/renew returns (apps/api/src/modules/renewals/application/use-cases/renew-membership.use-case.ts)
+export enum RenewalErrorCode {
+  MISSING_PLAN_ID = 'MISSING_PLAN_ID',
+  PLAN_NOT_FOUND  = 'PLAN_NOT_FOUND',
+}
+
+// Error codes for creating and editing announcements (apps/api/src/common/enums/announcement-error-code.enum.ts)
+export enum AnnouncementErrorCode {
+  ANNOUNCEMENT_EXPIRY_IN_PAST        = 'ANNOUNCEMENT_EXPIRY_IN_PAST',
+  ANNOUNCEMENT_EXPIRY_BEFORE_PUBLISH = 'ANNOUNCEMENT_EXPIRY_BEFORE_PUBLISH',
+}
+
 // Values of `primaryMuscle` on GET /exercise-library (apps/api/src/common/enums/library-muscle.enum.ts)
 export enum LibraryMuscle {
   ABDOMINALS  = 'abdominals',

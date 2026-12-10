@@ -8,6 +8,8 @@ import { useGymPlans } from '../../hooks/staff';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT, STAFF_SURFACE_RAISED } from '../../constants/theme';
 import type { MembershipPlan } from '../../types';
 import { enumLabel } from '../../lib/enum-label';
+import { withStaffPermission } from '../../components/StaffPermissionGate';
+import { Permission } from '../../constants/enums';
 
 function formatMoney(n: number): string {
   return `₱${Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -41,7 +43,7 @@ function PlanCard({ item }: { item: MembershipPlan }) {
   );
 }
 
-export default function StaffPlansScreen() {
+function StaffPlansScreen() {
   const router = useRouter();
   const plansQ = useGymPlans();
   const plans = plansQ.data ?? [];
@@ -49,7 +51,13 @@ export default function StaffPlansScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} activeOpacity={0.7}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backBtn}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
           <Ionicons name="arrow-back" size={22} color={COLORS.text} />
         </TouchableOpacity>
         <Text style={styles.screenTitle}>Membership plans</Text>
@@ -135,3 +143,5 @@ const styles = StyleSheet.create({
   emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 80, gap: SPACING.sm },
   emptyTitle: { fontSize: 16, color: COLORS.textSecondary, ...FONT.semibold, marginTop: 8 },
 });
+
+export default withStaffPermission(Permission.PLANS_VIEW, 'Membership plans', StaffPlansScreen);

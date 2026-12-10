@@ -72,7 +72,15 @@ async function apiError(response: Response, fallback: string): Promise<Error & A
 const KEYS = {
   accessToken: 'access_token',
   refreshToken: 'refresh_token',
+  sessionUser: 'session_user',
 };
+
+/** Who signed in, from the login response: the access token carries no name or email. */
+export interface SessionUser {
+  id: string;
+  email: string;
+  fullName: string;
+}
 
 async function getAccessToken(): Promise<string | null> {
   return SecureStore.getItemAsync(KEYS.accessToken);
@@ -90,6 +98,21 @@ export async function storeTokens(accessToken: string, refreshToken: string) {
 export async function clearTokens() {
   await SecureStore.deleteItemAsync(KEYS.accessToken);
   await SecureStore.deleteItemAsync(KEYS.refreshToken);
+  await SecureStore.deleteItemAsync(KEYS.sessionUser);
+}
+
+export async function storeSessionUser(user: SessionUser) {
+  await SecureStore.setItemAsync(KEYS.sessionUser, JSON.stringify(user));
+}
+
+/** The stored user, or null when there is none or it can't be read. */
+export async function getSessionUser(): Promise<SessionUser | null> {
+  try {
+    const raw = await SecureStore.getItemAsync(KEYS.sessionUser);
+    return raw ? (JSON.parse(raw) as SessionUser) : null;
+  } catch {
+    return null;
+  }
 }
 
 export { getAccessToken, getRefreshToken };

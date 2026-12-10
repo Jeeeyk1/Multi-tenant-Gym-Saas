@@ -6,9 +6,11 @@ tags: [auth-onboarding, smoke]
 - runFlow: ../subflows/sign-in.yaml
 - takeScreenshot: auth-04-signed-in
 - runFlow: ../subflows/open-me.yaml
+# Centre it: rows near the bottom sit under the tab dock, and a tap there opens a tab instead.
 - scrollUntilVisible:
     element: "Sign out"
     direction: DOWN
+    centerElement: true
 - tapOn: "Sign out"
 - extendedWaitUntil:
     visible: "Join your gym"

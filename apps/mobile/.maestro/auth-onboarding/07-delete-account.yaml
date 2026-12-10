@@ -11,9 +11,11 @@ tags: [auth-onboarding]
       EMAIL: ${NEW_EMAIL}
       PASSWORD: ${NEW_PASSWORD}
 - runFlow: ../subflows/open-me.yaml
+# Centre it: rows near the bottom sit under the tab dock, and a tap there opens a tab instead.
 - scrollUntilVisible:
     element: ".*Delete account.*"
     direction: DOWN
+    centerElement: true
 - tapOn: ".*Delete account.*"
 - extendedWaitUntil:
     visible: "What gets deleted"
@@ -22,51 +24,50 @@ tags: [auth-onboarding]
 # No password: asked for one.
 - scrollUntilVisible:
     element:
-      text: "Delete account"
-      index: 1
+      id: "delete-account-submit"
     direction: DOWN
 - tapOn:
-    text: "Delete account"
-    index: 1
+    id: "delete-account-submit"
 - assertVisible: "Enter your password to continue."
 # Wrong password: refused after confirming.
-- tapOn: "Password"
+- tapOn:
+    id: "delete-account-password"
 - inputText: "qa-not-the-password"
 - tapOn: "Enter your password"
 - tapOn:
-    text: "Delete account"
-    index: 1
+    id: "delete-account-submit"
 - extendedWaitUntil:
-    visible: "Delete your account?"
+    visible: "Delete your account\\?"
     timeout: 5000
-- tapOn: ".*Delete account.*"
+- runFlow: confirm-delete-alert.yaml
 - extendedWaitUntil:
     visible: "That password isn.t right."
     timeout: 15000
 # Right password, then Cancel in the confirmation: nothing happens.
-- tapOn: "Password"
+- tapOn:
+    id: "delete-account-password"
 - eraseText: 30
 - inputText: ${NEW_PASSWORD}
 - tapOn: "Enter your password"
 - tapOn:
-    text: "Delete account"
-    index: 1
+    id: "delete-account-submit"
 - extendedWaitUntil:
-    visible: "Delete your account?"
+    visible: "Delete your account\\?"
     timeout: 5000
-- tapOn: "Cancel"
+- runFlow: cancel-delete-alert.yaml
 - assertVisible: "What gets deleted"
 # Delete for real.
 - tapOn:
-    text: "Delete account"
-    index: 1
+    id: "delete-account-submit"
 - extendedWaitUntil:
-    visible: "Delete your account?"
+    visible: "Delete your account\\?"
     timeout: 5000
-- tapOn: ".*Delete account.*"
+- runFlow: confirm-delete-alert.yaml
+# Back on the gym code screen with a toast. (The API answers after cleaning up stored photos; the app gives up after
+# 20 s, so a slow storage service shows "Could not delete your account" although it was deleted.)
 - extendedWaitUntil:
     visible: "Join your gym"
-    timeout: 20000
+    timeout: 30000
 - takeScreenshot: auth-07-deleted
 # The login is gone.
 - runFlow:

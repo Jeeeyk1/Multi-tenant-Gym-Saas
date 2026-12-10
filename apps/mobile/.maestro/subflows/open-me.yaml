@@ -1,12 +1,15 @@
-# Opens the Me (profile) tab and scrolls to its settings rows. A tab tap can be swallowed while Home is still
-# settling, so try again. Row labels include their icons, so match them with ".*".
+# Opens the Me (profile) tab and scrolls to its settings rows. Row labels include their icons, so match them with ".*".
+# The dock resizes its tabs as focus changes, and Maestro can read the Me tab's bounds from before the resize (a tap
+# on its centre then lands on Chat). Me is always the right-most tab, so tap near the dock's right end instead.
 appId: com.gymSaas.mobile
 ---
 - runFlow: dismiss-badge-popup.yaml
+- waitForAnimationToEnd
 - retry:
     maxRetries: 2
     commands:
-      - tapOn: "Me"
+      - tapOn:
+          point: "90%,93%"
       - scrollUntilVisible:
           element: ".*Blocked people.*"
           direction: DOWN

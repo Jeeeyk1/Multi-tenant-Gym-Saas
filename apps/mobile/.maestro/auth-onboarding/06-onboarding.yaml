@@ -19,11 +19,21 @@ tags: [auth-onboarding]
     visible: "Let.s go"
     timeout: 30000
 - takeScreenshot: auth-06-welcome
-- tapOn: "Let.s go"
-- extendedWaitUntil:
-    visible: "I agree"
-    timeout: 20000
-- tapOn: "I agree"
+# Health data consent comes next; it's skipped when it was already given (a rerun on the same member).
+# A tap while the coach is still animating can be ignored, so try again.
+- retry:
+    maxRetries: 2
+    commands:
+      - waitForAnimationToEnd
+      - tapOn: "Let.s go"
+      - extendedWaitUntil:
+          visible: "I agree|Stay healthy.*"
+          timeout: 10000
+- runFlow:
+    when:
+      visible: "I agree"
+    commands:
+      - tapOn: "I agree"
 - extendedWaitUntil:
     visible: "Stay healthy.*"
     timeout: 20000
@@ -37,12 +47,19 @@ tags: [auth-onboarding]
 - extendedWaitUntil:
     visible: "Age"
     timeout: 20000
+# Each field's accessibility label repeats the label above it; index 1 is the field.
 - tapOn: "kg · cm"
-- tapOn: "Age"
+- tapOn:
+    text: "Age"
+    index: 1
 - inputText: "30"
-- tapOn: "Height"
+- tapOn:
+    text: "Height"
+    index: 1
 - inputText: "170"
-- tapOn: "Current weight"
+- tapOn:
+    text: "Current weight"
+    index: 1
 - inputText: "70"
 - tapOn: "Continue"
 # Goal weight is optional when staying healthy.

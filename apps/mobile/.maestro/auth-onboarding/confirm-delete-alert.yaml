@@ -1,0 +1,11 @@
+# Taps "Delete account" in the "Delete your account?" alert. The screen behind it has a title and a button with the
+# same text, and the alert's buttons don't always show in Maestro's view hierarchy, so tap where the alert's
+# destructive button sits (the alert is centred; its first button is just above the middle of the screen).
+appId: com.gymSaas.mobile
+---
+- waitForAnimationToEnd
+- tapOn:
+    point: "50%,52%"
+- extendedWaitUntil:
+    notVisible: "Delete your account\\?"
+    timeout: 5000

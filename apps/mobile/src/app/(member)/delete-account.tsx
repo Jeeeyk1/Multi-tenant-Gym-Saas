@@ -114,6 +114,7 @@ export default function DeleteAccountScreen() {
               returnKeyType="done"
               onSubmitEditing={confirm}
               accessibilityLabel="Password"
+              testID="delete-account-password"
               editable={status === 'idle'}
             />
             {error ? (
@@ -123,7 +124,7 @@ export default function DeleteAccountScreen() {
             ) : null}
           </View>
 
-          <Button label="Delete account" variant="danger" onPress={confirm} status={status} />
+          <Button label="Delete account" variant="danger" onPress={confirm} status={status} testID="delete-account-submit" />
           <Button label="Cancel" variant="ghost" onPress={() => router.back()} disabled={status === 'loading'} />
         </ScrollView>
       </KeyboardAvoidingView>

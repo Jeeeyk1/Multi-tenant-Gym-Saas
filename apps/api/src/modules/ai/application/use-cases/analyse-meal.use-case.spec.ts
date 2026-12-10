@@ -20,7 +20,7 @@ const mockStorage = {
   ownImageUrl: jest.fn(),
 } as unknown as jest.Mocked<StoragePort>;
 
-const ctx = { memberId: 'member-1', gymId: 'gym-1', organizationId: 'org-1', userId: 'user-1', timezone: 'Asia/Manila' };
+const ctx = { memberId: 'member-1', gymId: 'gym-1', organizationId: 'org-1', userId: 'user-1', timezone: 'Asia/Manila', memberStatus: 'ACTIVE' };
 const ANSWER = JSON.stringify({ description: 'Adobo', calories: 600, proteinG: 35.5, carbsG: 40, fatG: 30, notes: 'ok' });
 const OWN = 'https://res.cloudinary.com/demo/image/upload/v1/members/member-1/food-logs/a.jpg';
 

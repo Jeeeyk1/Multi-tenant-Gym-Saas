@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ForbiddenError, TooManyRequestsError } from '../../../common/errors';
+import { MemberAiErrorCode } from '../../../common/enums';
 import { localDate } from '../../../common/time/local-date';
 import { costUsdMicros } from '../../../common/adapters/ai/ai-pricing';
 import type { AuthenticatedUser } from '../../../common/types/auth.types';
@@ -90,15 +91,16 @@ export class AiAllowanceService {
   async assertMemberPoolAvailable(gymId: string): Promise<void> {
     const plan = await this.repo.findGymAiPlan(gymId);
     if (!plan) {
-      throw new TooManyRequestsError("Your gym's AI features aren't available right now.", 'GYM_AI_ALLOWANCE_EXCEEDED');
+      throw new TooManyRequestsError("Your gym's AI features aren't available right now.", MemberAiErrorCode.GYM_AI_ALLOWANCE_EXCEEDED);
     }
     const used = await this.repo.sumCost(gymId, MEMBER_FEATURE_KEYS, plan.periodStart);
     const pool = poolStatus(used, plan.memberCapUsdMicros, plan.periodEnd, plan.timezone);
     if (isPoolExhausted(pool)) {
       this.logger.warn(`member AI allowance used up gym=${gymId} used=${pool.usedUsdMicros} cap=${pool.capUsdMicros}`);
       throw new TooManyRequestsError(
-        `Your gym's AI features are paused for this month. They come back on ${localDate(plan.periodEnd, plan.timezone)}.`,
-        'GYM_AI_ALLOWANCE_EXCEEDED',
+        "Your gym's AI features are paused for this month.",
+        MemberAiErrorCode.GYM_AI_ALLOWANCE_EXCEEDED,
+        { resetsAt: plan.periodEnd.toISOString() },
       );
     }
   }

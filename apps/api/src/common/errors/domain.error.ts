@@ -17,6 +17,11 @@ export abstract class DomainError extends Error {
   constructor(
     message: string,
     public readonly code: string,
+    /**
+     * Optional structured data for the client to build its own copy from (e.g. a reset time),
+     * sent as `details` in the error response. Never put internal or other-tenant data here.
+     */
+    public readonly details?: Record<string, unknown>,
   ) {
     super(message);
     this.name = this.constructor.name;

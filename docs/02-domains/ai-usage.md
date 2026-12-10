@@ -49,8 +49,10 @@ the plan, the new values and the admin. Defaults:
   - `RATE_LIMITED`: the burst limit.
 
 ## Members' AI
-- Checked in `MemberAiLimitsService.run()`: first the gym pool (`GYM_AI_ALLOWANCE_EXCEEDED`), then the member's own
-  limit (`MEMBER_AI_LIMIT_REACHED`).
+- Checked in `MemberAiLimitsService.run()`, which every member AI feature goes through: first the membership
+  (`403 MEMBERSHIP_NOT_ACTIVE` unless it is ACTIVE, core-flows §13), then the gym pool (`GYM_AI_ALLOWANCE_EXCEEDED`),
+  then the member's own limit (`MEMBER_AI_LIMIT_REACHED`). Codes are `MemberAiErrorCode`.
+- The two 429s carry `details.resetsAt` (ISO instant); the message has no date, the app writes it in its own words.
 - The gym pool isn't locked, so at worst one call already in flight goes slightly over.
 - The AI coach chat (`coach_chat`) is one of these features: 100 messages a month per member, plus a 10-a-minute
   burst limit (`docs/05-ai/coach-chat.md`).

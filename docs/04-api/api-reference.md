@@ -85,6 +85,10 @@ All errors follow this shape:
 
 `code` is the machine-readable error identifier — use it in frontend error handling, not `message`.
 
+Some errors also carry `details`, structured data for the client to write its own copy from (only present when set).
+For example the member AI limit errors send `"details": { "resetsAt": "2026-12-31T16:00:00.000Z" }`, which the app
+formats as a local date.
+
 ---
 
 ## Endpoints
@@ -872,7 +876,8 @@ Response `200`:
   ]
 }
 ```
-Every member AI route returns `429 MEMBER_AI_LIMIT_REACHED` once that feature's monthly limit is used up.
+Every member AI route returns `403 MEMBERSHIP_NOT_ACTIVE` when the membership isn't ACTIVE (e.g. EXPIRED), and
+`429 MEMBER_AI_LIMIT_REACHED` once that feature's monthly limit is used up (`details.resetsAt` is when it resets).
 A single-meal `ai/meal-suggestion` without explicit targets aims at what is left of today's plan,
 bounded between 200 kcal and 40% of the day.
 
@@ -911,8 +916,10 @@ Response `200`:
 Nothing is saved when the call fails, so the app can send the same text again. Errors:
 - `404 COACH_CONVERSATION_NOT_FOUND` — not this member's chat, or deleted (also while the coach was answering).
 - `429 RATE_LIMITED` — more than 10 messages in a minute.
-- `429 MEMBER_AI_LIMIT_REACHED` — this month's 100 messages are used; the message gives the reset date.
-- `429 GYM_AI_ALLOWANCE_EXCEEDED` — the gym's monthly members' AI pool (by plan) is used up.
+- `403 MEMBERSHIP_NOT_ACTIVE` — the membership is EXPIRED (or otherwise not ACTIVE); nothing is counted.
+- `429 MEMBER_AI_LIMIT_REACHED` — this month's 100 messages are used; `details.resetsAt` is when they reset.
+- `429 GYM_AI_ALLOWANCE_EXCEEDED` — the gym's monthly members' AI pool (by plan) is used up; `details.resetsAt` is when
+  it comes back (absent when the gym has no plan).
 - `502 AI_COACH_UNAVAILABLE` — the provider failed or took longer than 30 s (not counted). `502 AI_BAD_RESPONSE` —
   an empty reply (counted).
 

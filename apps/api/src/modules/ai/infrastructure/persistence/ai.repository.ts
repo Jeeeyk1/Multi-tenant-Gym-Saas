@@ -9,6 +9,8 @@ import { hasHealthDataConsent } from '../../../members/domain/health-data-consen
 export interface MemberContext {
   memberId: string;
   userId: string;
+  /** gym_members.status (MemberStatus). Member AI is only for ACTIVE members (MemberAiLimitsService.run). */
+  memberStatus: string;
   fullName: string;
   gymId: string;
   gymName: string;
@@ -76,6 +78,7 @@ export class AiRepository {
       select: {
         id: true,
         userId: true,
+        status: true,
         gym: {
           select: {
             id: true,
@@ -120,6 +123,7 @@ export class AiRepository {
     return {
       memberId: member.id,
       userId: member.userId,
+      memberStatus: member.status,
       fullName: member.user.fullName,
       gymId: member.gym.id,
       gymName: member.gym.name,

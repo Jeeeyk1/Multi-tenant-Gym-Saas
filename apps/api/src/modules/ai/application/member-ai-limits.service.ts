@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { TooManyRequestsError } from '../../../common/errors';
-import { AiFeature } from '../../../common/enums';
-import { localDate } from '../../../common/time/local-date';
+import { ForbiddenError, TooManyRequestsError } from '../../../common/errors';
+import { AiFeature, MemberAiErrorCode, MemberStatus } from '../../../common/enums';
 import { AiRepository, type MemberContext } from '../infrastructure/persistence/ai.repository';
 import { MONTHLY_MEMBER_AI_LIMITS } from '../domain/member-ai-limits';
 import { AiAllowanceService } from '../../ai-usage/application/ai-allowance.service';
@@ -50,14 +49,24 @@ export class MemberAiLimitsService {
    * Tokens are recorded as soon as the provider answers, before the answer is parsed, so
    * a reply that fails to parse still counts. If the provider call itself fails, nothing
    * was billed and the reservation is released.
-   * Throws 429 MEMBER_AI_LIMIT_REACHED when the limit is used up, and 429 GYM_AI_ALLOWANCE_EXCEEDED
-   * when the gym's monthly member AI allowance (by plan) is used up.
+   * Every member AI feature goes through here, so this is where the member rules are enforced:
+   * - 403 MEMBERSHIP_NOT_ACTIVE when the membership isn't ACTIVE (e.g. EXPIRED; core-flows §13),
+   * - 429 GYM_AI_ALLOWANCE_EXCEEDED when the gym's monthly member AI allowance (by plan) is used up,
+   * - 429 MEMBER_AI_LIMIT_REACHED when the member's limit is used up.
+   * The 429s carry `details.resetsAt` (ISO) so clients write the reset date in their own words.
    */
   async run<T extends Pick<AiResponse, 'inputTokens' | 'outputTokens' | 'model'>>(
-    ctx: Pick<MemberContext, 'organizationId' | 'userId' | 'gymId' | 'timezone'>,
+    ctx: Pick<MemberContext, 'organizationId' | 'userId' | 'gymId' | 'timezone' | 'memberStatus'>,
     feature: AiFeature,
     call: () => Promise<T>,
   ): Promise<T> {
+    if (ctx.memberStatus !== MemberStatus.ACTIVE) {
+      this.logger.warn(`member AI refused gym=${ctx.gymId} user=${ctx.userId} feature=${feature} status=${ctx.memberStatus}`);
+      throw new ForbiddenError(
+        'Your membership is not active, so AI features are paused. Renew it to use them again.',
+        MemberAiErrorCode.MEMBERSHIP_NOT_ACTIVE,
+      );
+    }
     // The gym's pool is checked first and not locked: at worst one call in flight goes slightly over.
     await this.allowance.assertMemberPoolAvailable(ctx.gymId);
     const month = await this.aiRepository.monthBounds(ctx.timezone);
@@ -65,8 +74,9 @@ export class MemberAiLimitsService {
     const reservationId = await this.aiRepository.reserveMemberUsage(ctx, feature, limit, month.start);
     if (!reservationId) {
       throw new TooManyRequestsError(
-        `Monthly limit of ${limit} reached. It resets on ${localDate(month.end, ctx.timezone)}.`,
-        'MEMBER_AI_LIMIT_REACHED',
+        `You've used this month's limit of ${limit}.`,
+        MemberAiErrorCode.MEMBER_AI_LIMIT_REACHED,
+        { resetsAt: month.end.toISOString() },
       );
     }
 

@@ -65,7 +65,7 @@ export default function TrainScreen() {
 
   const s = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: C.background },
-    content: { padding: SPACING.lg, paddingBottom: SPACING.xxl },
+    content: { paddingHorizontal: SPACING.md, paddingBottom: SPACING.xxl },
     centered: { flex: 1, backgroundColor: C.background, alignItems: 'center', justifyContent: 'center' },
     pageTitle: { color: C.text, marginBottom: SPACING.lg },
     resumeCard: {

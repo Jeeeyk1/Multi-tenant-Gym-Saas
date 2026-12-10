@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Animated } from 'react-native';
 import { Text } from '../../components/Text';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Logo, Wordmark } from '../../components/Logo';
@@ -117,18 +116,13 @@ export default function EntryScreen() {
             disabled={isLoading || !code.trim()}
             activeOpacity={0.85}
           >
-            <LinearGradient
-              colors={theme.gradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.button}
-            >
+            <View style={[styles.button, { backgroundColor: theme.primary }]}>
               {isLoading ? (
                 <ActivityIndicator color={theme.onPrimary} size="small" />
               ) : (
                 <Text style={[styles.buttonText, { color: theme.onPrimary }]}>Continue</Text>
               )}
-            </LinearGradient>
+            </View>
           </TouchableOpacity>
         </Animated.View>
       </View>

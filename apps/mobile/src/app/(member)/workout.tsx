@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { View, ScrollView, Pressable, StyleSheet, Modal, ActivityIndicator, Alert } from 'react-native';
 import { Text } from '../../components/Text';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
@@ -195,17 +194,12 @@ export default function WorkoutScreen() {
           </View>
 
           {/* Timer ring */}
-          <LinearGradient
-            colors={theme.gradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.timerRing}
-          >
+          <View style={[styles.timerRing, { backgroundColor: theme.primary }]}>
             <View style={styles.timerInner}>
               <Text style={styles.timerText}>{formatDuration(elapsed)}</Text>
               <Text style={styles.timerLabel}>elapsed</Text>
             </View>
-          </LinearGradient>
+          </View>
 
           <Text style={styles.startedAt}>
             Started at{' '}
@@ -247,14 +241,9 @@ export default function WorkoutScreen() {
       <View style={styles.container}>
         <ScrollView contentContainerStyle={[styles.summaryContent, { paddingTop: insets.top + SPACING.lg }]} showsVerticalScrollIndicator={false}>
           <View style={styles.doneHeader}>
-            <LinearGradient
-              colors={theme.gradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.doneCircle}
-            >
+            <View style={[styles.doneCircle, { backgroundColor: theme.primary }]}>
               <Icon name="checkmark" size={48} color={theme.onPrimary} />
-            </LinearGradient>
+            </View>
             <Text style={styles.doneTitle}>Workout complete!</Text>
             <Text style={styles.doneSub}>{statusText}</Text>
             {(isReadingHealth || isSaving) && (

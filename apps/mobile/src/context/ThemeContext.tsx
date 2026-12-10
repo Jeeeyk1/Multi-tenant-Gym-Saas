@@ -6,7 +6,6 @@ import { onAccent, readableAccent } from '../theme/accent';
 export interface GymTheme {
   primary: string;
   secondary: string;
-  gradient: [string, string];
   /** primary at ~12% opacity — tinted card/badge backgrounds */
   primaryMuted: string;
   /** Readable text color on `primary`. */
@@ -41,7 +40,6 @@ function buildTheme(
   return {
     primary,
     secondary,
-    gradient: [primary, secondary],
     primaryMuted: `${primary}20`,
     onPrimary: onAccent(primary),
     accentText: readableAccent(primary, [colors.background, colors.surface]),

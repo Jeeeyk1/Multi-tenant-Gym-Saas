@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { View, ScrollView, Pressable, StyleSheet, RefreshControl } from 'react-native';
 import { Text } from '../../../components/Text';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../../context/ThemeContext';
 import { AppLoader } from '../../../components/AppLoader';
@@ -289,12 +288,7 @@ export default function TrainScreen() {
             accessibilityHint="Choose a saved workout, today's plan, an empty workout or timer only"
             style={({ pressed }) => [s.startCardWrap, pressed && { opacity: 0.9 }]}
           >
-            <LinearGradient
-              colors={theme.gradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={s.startCard}
-            >
+            <View style={[s.startCard, { backgroundColor: theme.primary }]}>
               <View style={s.startCardContent}>
                 <View>
                   <Text style={s.startEyebrow}>Ready to train?</Text>
@@ -304,7 +298,7 @@ export default function TrainScreen() {
                   <Icon name="barbell" size={32} color={theme.onPrimary} />
                 </View>
               </View>
-            </LinearGradient>
+            </View>
           </Pressable>
         )}
 

@@ -75,7 +75,7 @@ export function OverloadCelebration({ celebration, onDismiss }: OverloadCelebrat
     return () => clearTimeout(id);
   }, [message, celebration.gain, onDismiss]);
 
-  const colors = [theme.primary, theme.gradient[1], C.success];
+  const colors = [theme.primary, theme.secondary, C.success];
 
   return (
     <Animated.View

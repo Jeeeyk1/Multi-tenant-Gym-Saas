@@ -1,7 +1,7 @@
 import { IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 
 export class SubmitPrDto {
-  @IsUUID()
+  @IsUUID('loose')
   exerciseId!: string;
 
   @IsNumber()
@@ -23,7 +23,7 @@ export class SubmitPrDto {
   notes?: string;
 
   @IsOptional()
-  // 'loose' (any 8-4-4-4-12 hex id): the dev seed's member ids have no version digit, which @IsUUID() refuses.
+  // 'loose' (any 8-4-4-4-12 hex id): the dev seed's member ids have no version digit, which @IsUUID('loose') refuses.
   @IsUUID('loose')
   memberId?: string;
 }

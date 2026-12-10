@@ -13,7 +13,7 @@ export class SendCoachMessageDto {
   message!: string;
 
   @IsOptional()
-  @IsUUID()
+  @IsUUID('loose')
   conversationId?: string;
 }
 

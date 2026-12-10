@@ -27,3 +27,11 @@ describe('SendMessageDto', () => {
     expect(errors(SendMessageDto, { content: 'x'.repeat(4001) })).toEqual(['content']);
   });
 });
+
+describe('SendMessageEventDto', () => {
+  it("accepts a seeded conversation id that isn't version 4, and refuses one that isn't UUID-shaped", () => {
+    // The dev gym's General channel keeps its fixed seed id (BUG-0094).
+    expect(errors(SendMessageEventDto, { conversationId: '00000000-0000-0000-0000-000000000008', content: 'Hi' })).toEqual([]);
+    expect(errors(SendMessageEventDto, { conversationId: 'general', content: 'Hi' })).toEqual(['conversationId']);
+  });
+});

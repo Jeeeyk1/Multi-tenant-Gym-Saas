@@ -10,6 +10,6 @@ export class SendMessageDto {
   content!: string;
 
   @IsOptional()
-  @IsUUID()
+  @IsUUID('loose')
   replyToId?: string;
 }

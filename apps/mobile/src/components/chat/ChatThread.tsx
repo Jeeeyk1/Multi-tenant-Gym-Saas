@@ -565,7 +565,11 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
             onBadgesPress={() =>
               setBadgeOwner({ name: item.sender.fullName, badges: equippedBadgesQ.data?.get(item.sender.id) ?? [] })
             }
-            onLongPress={setActionMessage}
+            onLongPress={(msg) => {
+              // The actions sheet would open behind the keyboard, which stays up after sending.
+              Keyboard.dismiss();
+              setActionMessage(msg);
+            }}
             hideReply={Boolean(item.replyTo?.sender?.id && blockedIds.has(item.replyTo.sender.id))}
           />
         )}

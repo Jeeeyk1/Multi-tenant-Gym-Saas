@@ -71,6 +71,9 @@ Use class-validator.
 
 Use `@IsEnum(MyEnum)` for any field that has a fixed set of values. Never use `@IsIn(['A', 'B'])` with raw string arrays.
 
+Validate ids with `@IsUUID('loose')` (UUID shape only). The strict checks also require a version digit, which the
+seeded fixture ids (`00000000-0000-0000-0000-00000000000N`) don't have, and the database accepts any UUID.
+
 ---
 
 ## Enums

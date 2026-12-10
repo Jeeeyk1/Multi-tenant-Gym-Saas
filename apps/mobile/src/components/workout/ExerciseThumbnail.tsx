@@ -22,7 +22,7 @@ export function ExerciseThumbnail({ uri, width }: ExerciseThumbnailProps) {
     return (
       // Decorative: the row's text names the exercise.
       <View style={[styles.frame, size, { backgroundColor: theme.primaryMuted }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Icon name="barbell-outline" size={24} color={theme.primary} />
+        <Icon name="barbell-outline" size={24} color={theme.accentText} />
       </View>
     );
   }

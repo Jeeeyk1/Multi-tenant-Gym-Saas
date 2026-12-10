@@ -98,7 +98,7 @@ export default function AnnouncementsScreen() {
       {header}
       <ScrollView
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => announcementsQ.refetch()} tintColor={theme.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => announcementsQ.refetch()} tintColor={theme.accentText} />}
         showsVerticalScrollIndicator={false}
       >
         <TouchableOpacity
@@ -108,7 +108,7 @@ export default function AnnouncementsScreen() {
           accessibilityRole="button"
           accessibilityLabel="Community chat. Talk with your gym community"
         >
-          <Icon name="chatbubbles" size={20} color={theme.primary} />
+          <Icon name="chatbubbles" size={20} color={theme.accentText} />
           <View style={{ flex: 1 }}>
             <Text style={styles.chatBannerTitle}>Community chat</Text>
             <Text style={styles.chatBannerSub}>Talk with your gym community</Text>

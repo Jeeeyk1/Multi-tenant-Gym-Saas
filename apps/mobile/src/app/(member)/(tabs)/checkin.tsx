@@ -124,7 +124,7 @@ export default function CheckInScreen() {
       <ScreenHeader title="Check in" subtitle={gymInfo?.gymName || undefined} />
       <ScrollView
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accentText} />}
       >
         {loading ? (
           <View style={styles.stack}>

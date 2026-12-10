@@ -151,7 +151,7 @@ export default function NutritionScreen() {
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.primary} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.accentText} />}
         >
           {dailyQ.isError && !dailyQ.data && (
             <View style={styles.gap}>
@@ -212,8 +212,8 @@ export default function NutritionScreen() {
                     pressed && { opacity: 0.85 },
                   ]}
                 >
-                  <Icon name="sparkles-outline" size={24} color={theme.primary} />
-                  <Text variant="label" style={{ color: theme.primary, fontFamily: 'Inter_600SemiBold' }}>
+                  <Icon name="sparkles-outline" size={24} color={theme.accentText} />
+                  <Text variant="label" style={{ color: theme.accentText, fontFamily: 'Inter_600SemiBold' }}>
                     Meal idea
                   </Text>
                   {targetReached && (

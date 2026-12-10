@@ -239,7 +239,7 @@ function SubmitPrModal({
           </Pressable>
           <Text style={styles.modalTitle}>Submit PR</Text>
           <Pressable onPress={busy ? undefined : handleSubmit} style={[styles.modalHeaderBtn, busy && { opacity: 0.5 }]}>
-            <Text style={[styles.modalSave, { color: theme.primary }]}>
+            <Text style={[styles.modalSave, { color: theme.accentText }]}>
               {step === 'uploading' ? 'Uploading…' : step === 'submitting' ? 'Sending…' : 'Submit'}
             </Text>
           </Pressable>
@@ -308,7 +308,7 @@ function SubmitPrModal({
           {/* 1RM Preview */}
           {w !== null && r !== null && (
             <View style={[styles.est1rmBadge, { backgroundColor: theme.primary + '15', borderColor: theme.primary + '40' }]}>
-              <Text style={[styles.est1rmText, { color: theme.primary }]}>
+              <Text style={[styles.est1rmText, { color: theme.accentText }]}>
                 Est. 1RM: {(w * (1 + r / 30)).toFixed(1)} kg
               </Text>
             </View>
@@ -347,8 +347,8 @@ function SubmitPrModal({
                 accessibilityRole="button"
                 accessibilityLabel="Camera"
               >
-                <Icon name="camera-outline" size={24} color={theme.primary} />
-                <Text style={[styles.photoBtnText, { color: theme.primary }]}>Camera</Text>
+                <Icon name="camera-outline" size={24} color={theme.accentText} />
+                <Text style={[styles.photoBtnText, { color: theme.accentText }]}>Camera</Text>
               </Pressable>
               <Pressable
                 onPress={pickPhoto}
@@ -510,7 +510,7 @@ export default function LeaderboardScreen() {
   if (loading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator color={theme.primary} />
+        <ActivityIndicator color={theme.accentText} />
       </View>
     );
   }
@@ -522,7 +522,7 @@ export default function LeaderboardScreen() {
       <ScreenHeader title="Leaderboard" onBack={() => router.back()} />
       <ScrollView
         style={{ flex: 1 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.accentText} />}
       >
         <View style={styles.header}>
           <View style={styles.tabRow}>
@@ -534,7 +534,7 @@ export default function LeaderboardScreen() {
                 accessibilityRole="tab"
                 accessibilityState={{ selected: tab === t }}
               >
-                <Text style={[styles.tabText, tab === t && { color: theme.primary, ...FONT.semibold }]}>
+                <Text style={[styles.tabText, tab === t && { color: theme.accentText, ...FONT.semibold }]}>
                   {t === 'board' ? 'Rankings' : 'My PRs'}
                 </Text>
               </Pressable>
@@ -604,7 +604,7 @@ export default function LeaderboardScreen() {
                             />
                           </View>
                           <View style={styles.rankStats}>
-                            <Text style={[styles.rankORM, { color: theme.primary }]}>
+                            <Text style={[styles.rankORM, { color: theme.accentText }]}>
                               {Number(entry.estimated1rm).toFixed(1)} kg
                             </Text>
                             <Text style={styles.rankLifted}>
@@ -638,7 +638,7 @@ export default function LeaderboardScreen() {
                     <Text style={styles.prDate}>{fmtDate(pr.submittedAt)}</Text>
                   </View>
                   <View style={styles.prCardRight}>
-                    <Text style={[styles.prORM, { color: theme.primary }]}>
+                    <Text style={[styles.prORM, { color: theme.accentText }]}>
                       {Number(pr.estimated1rm).toFixed(1)} kg
                     </Text>
                     <Text style={styles.prORMLabel}>Est. 1RM</Text>

@@ -50,12 +50,12 @@ export default function ForgotPasswordScreen() {
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()} accessibilityRole="button">
-          <Text style={[styles.backText, { color: theme.primary }]}>← Back to sign in</Text>
+          <Text style={[styles.backText, { color: theme.accentText }]}>← Back to sign in</Text>
         </TouchableOpacity>
 
         {sentTo ? (
           <View style={styles.header} accessibilityLiveRegion="polite">
-            <Icon name="mail-outline" size={48} color={theme.primary} />
+            <Icon name="mail-outline" size={48} color={theme.accentText} />
             <Text style={styles.title} accessibilityRole="header">Check your email</Text>
             <Text style={styles.subtitle}>
               If an account exists for {sentTo}, we&apos;ve sent a link to reset your password. It expires in 1 hour.

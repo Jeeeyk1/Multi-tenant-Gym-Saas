@@ -99,7 +99,7 @@ export default function AIScreen() {
                 accessibilityRole="tab"
                 accessibilityState={{ selected: activeTab === t }}
               >
-                <Text style={[styles.tabText, activeTab === t && styles.tabTextActive, activeTab === t && { color: theme.primary }]}>
+                <Text style={[styles.tabText, activeTab === t && styles.tabTextActive, activeTab === t && { color: theme.accentText }]}>
                   {t === 'workout' ? 'Workout' : t === 'nutrition' ? 'Meal plan' : 'Food diary'}
                 </Text>
               </Pressable>
@@ -281,8 +281,8 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
             <>
               <View style={[styles.planHeader, { backgroundColor: theme.primary + '18', borderColor: theme.primary + '30' }]}>
                 <View style={styles.planHeaderRow}>
-                  <Icon name="barbell-outline" size={20} color={theme.primary} />
-                  <Text style={[styles.planFocus, { color: theme.primary }]}>{activeDay.focus}</Text>
+                  <Icon name="barbell-outline" size={20} color={theme.accentText} />
+                  <Text style={[styles.planFocus, { color: theme.accentText }]}>{activeDay.focus}</Text>
                 </View>
                 <View style={styles.planMeta}>
                   <View style={styles.planMetaItem}>
@@ -331,13 +331,13 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
                         <View style={styles.exerciseStats}>
                           {ex.sets != null && (
                             <View style={[styles.statPill, { backgroundColor: theme.primary + '15' }]}>
-                              <Text style={[styles.statValue, { color: theme.primary }]}>{ex.sets}</Text>
+                              <Text style={[styles.statValue, { color: theme.accentText }]}>{ex.sets}</Text>
                               <Text style={styles.statLabel}>sets</Text>
                             </View>
                           )}
                           {ex.reps != null && (
                             <View style={[styles.statPill, { backgroundColor: theme.primary + '15' }]}>
-                              <Text style={[styles.statValue, { color: theme.primary }]}>{formatPlanReps(ex.reps).value}</Text>
+                              <Text style={[styles.statValue, { color: theme.accentText }]}>{formatPlanReps(ex.reps).value}</Text>
                               {formatPlanReps(ex.reps).unit && (
                                 <Text style={styles.statLabel}>{formatPlanReps(ex.reps).unit}</Text>
                               )}
@@ -371,11 +371,11 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
                             accessibilityLabel={`Swap ${ex.name}`}
                           >
                             {swappingKey === `${activeDay.day}|${section.title}|${ex.name}` ? (
-                              <ActivityIndicator size="small" color={theme.primary} />
+                              <ActivityIndicator size="small" color={theme.accentText} />
                             ) : (
                               <>
-                                <Icon name="swap-horizontal" size={16} color={theme.primary} />
-                                <Text style={[styles.swapBtnText, { color: theme.primary }]}>Swap</Text>
+                                <Icon name="swap-horizontal" size={16} color={theme.accentText} />
+                                <Text style={[styles.swapBtnText, { color: theme.accentText }]}>Swap</Text>
                               </>
                             )}
                           </Pressable>
@@ -394,7 +394,7 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
       {!weekPlan && !initialising && !loading && (
         <View style={styles.workoutEmpty}>
           <View style={[styles.iconCircle, { backgroundColor: theme.primary + '18' }]}>
-            <Icon name="barbell-outline" size={32} color={theme.primary} />
+            <Icon name="barbell-outline" size={32} color={theme.accentText} />
           </View>
           <Text style={styles.heroTitle}>Weekly workout plan</Text>
           <Text style={styles.heroSub}>
@@ -475,7 +475,7 @@ function SwapExerciseModal({
         <ScrollView style={styles.modalBody} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: SPACING.md }}>
           {target && (
             <View style={[styles.swapCurrentCard, { borderColor: theme.primary + '30' }]}>
-              <Icon name="barbell-outline" size={20} color={theme.primary} />
+              <Icon name="barbell-outline" size={20} color={theme.accentText} />
               <Text style={styles.swapCurrentName}>{target.ex.name}</Text>
             </View>
           )}
@@ -501,7 +501,7 @@ function SwapExerciseModal({
                     { borderColor: active ? theme.primary : C.border, backgroundColor: active ? theme.primary + '18' : 'transparent' },
                   ]}
                 >
-                  <Text style={[styles.swapChipText, { color: active ? theme.primary : C.textSecondary }]}>{r}</Text>
+                  <Text style={[styles.swapChipText, { color: active ? theme.accentText : C.textSecondary }]}>{r}</Text>
                 </Pressable>
               );
             })}
@@ -853,7 +853,7 @@ function OptionCard({
       accessibilityState={{ selected }}
     >
       <View style={[styles.optionIcon, { backgroundColor: theme.primary + '18' }]}>
-        <Icon name={icon} size={20} color={theme.primary} />
+        <Icon name={icon} size={20} color={theme.accentText} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.optionTitle}>{title}</Text>
@@ -863,7 +863,7 @@ function OptionCard({
         name={selected ? 'checkmark-circle' : 'chevron-forward'}
         size={selected ? 24 : 20}
         filled={selected}
-        color={selected ? theme.primary : C.textMuted}
+        color={selected ? theme.accentText : C.textMuted}
       />
     </Pressable>
   );
@@ -951,10 +951,10 @@ function ExerciseDetailModal({
             {/* Sets / reps / rest summary */}
             <View style={styles.exModalStats}>
               {exercise.sets != null && (
-                <Text style={[styles.exModalStat, { color: theme.primary }]}>{exercise.sets} sets</Text>
+                <Text style={[styles.exModalStat, { color: theme.accentText }]}>{exercise.sets} sets</Text>
               )}
               {exercise.reps != null && (
-                <Text style={[styles.exModalStat, { color: theme.primary }]}>
+                <Text style={[styles.exModalStat, { color: theme.accentText }]}>
                   {[formatPlanReps(exercise.reps).value, formatPlanReps(exercise.reps).unit].filter(Boolean).join(' ')}
                 </Text>
               )}
@@ -998,7 +998,7 @@ function ExerciseDetailModal({
               <View style={styles.muscleRow}>
                 {instructions.targetMuscles.map((m) => (
                   <View key={m} style={[styles.musclePill, { backgroundColor: theme.primary + '18' }]}>
-                    <Text style={[styles.musclePillText, { color: theme.primary }]}>{m}</Text>
+                    <Text style={[styles.musclePillText, { color: theme.accentText }]}>{m}</Text>
                   </View>
                 ))}
               </View>
@@ -1040,9 +1040,9 @@ function ExerciseDetailModal({
                   </View>
                 </View>
                 <View style={[styles.modRow, { marginTop: SPACING.sm }]}>
-                  <Icon name="arrow-up-circle-outline" size={16} color={theme.primary} />
+                  <Icon name="arrow-up-circle-outline" size={16} color={theme.accentText} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.modLabel, { color: theme.primary }]}>Harder</Text>
+                    <Text style={[styles.modLabel, { color: theme.accentText }]}>Harder</Text>
                     <Text style={styles.modText}>{instructions.harder}</Text>
                   </View>
                 </View>
@@ -1052,7 +1052,7 @@ function ExerciseDetailModal({
             {/* Form tip from plan */}
             {exercise.tip && (
               <View style={[styles.exSection, styles.tipCard]}>
-                <Icon name="bulb-outline" size={16} color={theme.primary} />
+                <Icon name="bulb-outline" size={16} color={theme.accentText} />
                 <Text style={styles.tipCardText}>{exercise.tip}</Text>
               </View>
             )}
@@ -1129,7 +1129,7 @@ function NutritionTab({ gymId, memberId, theme }: TabProps) {
     <ScrollView style={styles.tabContent} contentContainerStyle={styles.tabContentInner}>
       <View style={styles.heroCard}>
         <View style={[styles.iconCircle, { backgroundColor: theme.primary + '18' }]}>
-          <Icon name="nutrition-outline" size={32} color={theme.primary} />
+          <Icon name="nutrition-outline" size={32} color={theme.accentText} />
         </View>
         <Text style={styles.heroTitle}>Meal plan</Text>
         <Text style={styles.heroSub}>
@@ -1379,7 +1379,7 @@ function ModeCard({
       accessibilityLabel={`${title}. ${sub}`}
     >
       <View style={[styles.iconCircle, { backgroundColor: theme.primary + '18', width: 48, height: 48, borderRadius: 24, marginBottom: 0 }]}>
-        <Icon name={icon} size={24} color={theme.primary} />
+        <Icon name={icon} size={24} color={theme.accentText} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.modeCardTitle}>{title}</Text>
@@ -1412,8 +1412,8 @@ function MealPlanView({
       {/* Summary header */}
       <View style={[styles.planHeader, { backgroundColor: theme.primary + '18', borderColor: theme.primary + '30' }]}>
         <View style={styles.planHeaderRow}>
-          <Icon name="nutrition-outline" size={20} color={theme.primary} />
-          <Text style={[styles.planFocus, { color: theme.primary }]}>{plan.title}</Text>
+          <Icon name="nutrition-outline" size={20} color={theme.accentText} />
+          <Text style={[styles.planFocus, { color: theme.accentText }]}>{plan.title}</Text>
         </View>
         <View style={styles.planMeta}>
           <View style={styles.planMetaItem}>
@@ -1438,7 +1438,7 @@ function MealPlanView({
         <View key={i} style={styles.mealCard}>
           <View style={styles.mealCardHeader}>
             <Text style={styles.mealCardName}>{meal.name}</Text>
-            <Text style={[styles.mealCardCals, { color: theme.primary }]}>{meal.calories} kcal</Text>
+            <Text style={[styles.mealCardCals, { color: theme.accentText }]}>{meal.calories} kcal</Text>
           </View>
           <View style={styles.macroRow}>
             <MacroChip label="Protein" value={`${meal.proteinG}`} unit="g" theme={theme} />
@@ -1460,12 +1460,12 @@ function MealPlanView({
       {plan.tips.length > 0 && (
         <View style={styles.suggestionCard}>
           <View style={styles.suggestionCardHeader}>
-            <Icon name="bulb-outline" size={16} color={theme.primary} />
-            <Text style={[styles.suggestionCardLabel, { color: theme.primary }]}>Tips</Text>
+            <Icon name="bulb-outline" size={16} color={theme.accentText} />
+            <Text style={[styles.suggestionCardLabel, { color: theme.accentText }]}>Tips</Text>
           </View>
           {plan.tips.map((tip, i) => (
             <View key={i} style={styles.mistakeRow}>
-              <Icon name="checkmark-circle-outline" size={16} color={theme.primary} />
+              <Icon name="checkmark-circle-outline" size={16} color={theme.accentText} />
               <Text style={styles.mistakeText}>{tip}</Text>
             </View>
           ))}
@@ -1761,8 +1761,8 @@ function LogMealModal({
 
               <View style={[styles.analysisCard, { borderColor: theme.primary + '40' }]}>
                 <View style={styles.analysisHeader}>
-                  <Icon name="sparkles" size={16} color={theme.primary} />
-                  <Text style={[styles.analysisTitle, { color: theme.primary }]}>AI analysis</Text>
+                  <Icon name="sparkles" size={16} color={theme.accentText} />
+                  <Text style={[styles.analysisTitle, { color: theme.accentText }]}>AI analysis</Text>
                 </View>
                 <Text style={styles.analysisDesc}>{analysis.description}</Text>
                 <View style={styles.macroRow}>
@@ -1834,8 +1834,8 @@ function SuggestionCard({
   return (
     <View style={styles.suggestionCard}>
       <View style={styles.suggestionCardHeader}>
-        <Icon name={icon} size={16} color={theme.primary} />
-        <Text style={[styles.suggestionCardLabel, { color: theme.primary }]}>AI response</Text>
+        <Icon name={icon} size={16} color={theme.accentText} />
+        <Text style={[styles.suggestionCardLabel, { color: theme.accentText }]}>AI response</Text>
         {dateLabel && <Text style={styles.suggestionCardDate}>Generated {dateLabel}</Text>}
       </View>
       <Text style={styles.suggestionText}>{text}</Text>
@@ -1850,7 +1850,7 @@ function FoodLogRow({ log, theme }: { log: FoodLog; theme: ReturnType<typeof use
   return (
     <View style={styles.logRow}>
       <View style={[styles.logIcon, { backgroundColor: theme.primary + '18' }]}>
-        <Icon name="fast-food-outline" size={20} color={theme.primary} />
+        <Icon name="fast-food-outline" size={20} color={theme.accentText} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.logDesc}>{log.description}</Text>
@@ -1877,7 +1877,7 @@ function MacroChip({
   const styles = useMemo(() => makeStyles(C, theme.onPrimary), [C, theme.onPrimary]);
   return (
     <View style={[styles.macroChip, { backgroundColor: theme.primary + '12' }]}>
-      <Text style={[styles.macroValue, { color: theme.primary }]}>
+      <Text style={[styles.macroValue, { color: theme.accentText }]}>
         {value}{unit ? <Text style={styles.macroUnit}> {unit}</Text> : null}
       </Text>
       <Text style={styles.macroLabel}>{label}</Text>

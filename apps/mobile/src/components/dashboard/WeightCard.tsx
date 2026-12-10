@@ -114,7 +114,7 @@ export function WeightCard({
             </Text>
           )}
         </View>
-        <Sparkline values={trend} target={target} color={theme.primary} targetColor={C.textMuted} />
+        <Sparkline values={trend} target={target} color={theme.accentText} targetColor={C.textMuted} />
       </View>
 
       {result?.goalReached ? (
@@ -144,8 +144,8 @@ export function WeightCard({
           pressed && { opacity: 0.85 },
         ]}
       >
-        <Icon name="scale-outline" size={20} color={due ? theme.primary : C.textSecondary} />
-        <Text variant="label" style={{ color: due ? theme.primary : C.textSecondary, fontFamily: 'Inter_600SemiBold' }}>
+        <Icon name="scale-outline" size={20} color={due ? theme.accentText : C.textSecondary} />
+        <Text variant="label" style={{ color: due ? theme.accentText : C.textSecondary, fontFamily: 'Inter_600SemiBold' }}>
           {due ? 'Time for your weekly weigh-in' : 'Log weight'}
         </Text>
       </Pressable>

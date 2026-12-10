@@ -75,7 +75,7 @@ export default function BadgesScreen() {
       />
 
       {collectionQ.isLoading ? (
-        <ActivityIndicator style={{ marginTop: 48 }} color={theme.primary} />
+        <ActivityIndicator style={{ marginTop: 48 }} color={theme.accentText} />
       ) : collectionQ.isError || !data ? (
         <View style={styles.content}>
           <Notice tone="error">{formatApiError(collectionQ.error, 'Could not load your badges.')}</Notice>
@@ -84,7 +84,7 @@ export default function BadgesScreen() {
       ) : (
         <ScrollView
           contentContainerStyle={styles.content}
-          refreshControl={<RefreshControl refreshing={collectionQ.isRefetching} onRefresh={() => collectionQ.refetch()} tintColor={theme.primary} />}
+          refreshControl={<RefreshControl refreshing={collectionQ.isRefetching} onRefresh={() => collectionQ.refetch()} tintColor={theme.accentText} />}
         >
           <Text variant="label" style={{ color: C.textSecondary }}>
             EQUIPPED · ONE PER CATEGORY

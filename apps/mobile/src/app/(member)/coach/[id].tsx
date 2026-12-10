@@ -178,7 +178,7 @@ export default function CoachChatScreen() {
       testID="coach-intro"
     >
       <View style={[styles.introIcon, { backgroundColor: theme.primary + '1F' }]}>
-        <Icon name="sparkles" size={24} color={theme.primary} />
+        <Icon name="sparkles" size={24} color={theme.accentText} />
       </View>
       <Text variant="h3" style={{ color: C.text, textAlign: 'center' }} accessibilityRole="header">
         Ask your coach

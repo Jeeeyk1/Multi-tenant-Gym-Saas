@@ -141,7 +141,7 @@ export default function ActivateScreen() {
             accessibilityRole="link"
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Text style={[styles.signInLinkText, { color: theme.primary }]}>Already activated? Sign in</Text>
+            <Text style={[styles.signInLinkText, { color: theme.accentText }]}>Already activated? Sign in</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

@@ -217,10 +217,10 @@ function EquippedSlots({ equipped, hasBadges, onPress }: { equipped: EquippedBad
         })}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: SPACING.md }}>
-        <Text style={{ color: theme.primary, fontSize: 14, ...FONT.medium }}>
+        <Text style={{ color: theme.accentText, fontSize: 14, ...FONT.medium }}>
           {hasBadges ? 'See all badges' : 'See badges you can earn'}
         </Text>
-        <Icon name="chevron-forward" size={16} color={theme.primary} />
+        <Icon name="chevron-forward" size={16} color={theme.accentText} />
       </View>
     </Pressable>
   );
@@ -484,7 +484,7 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
           </Pressable>
           <Text style={s.title}>Edit profile</Text>
           <Pressable onPress={saving ? undefined : handleSave} style={[s.headerBtn, saving && { opacity: 0.5 }]}>
-            <Text style={{ color: theme.primary, fontSize: 16, ...FONT.semibold, textAlign: 'right' }}>
+            <Text style={{ color: theme.accentText, fontSize: 16, ...FONT.semibold, textAlign: 'right' }}>
               {saving ? 'Saving…' : 'Save'}
             </Text>
           </Pressable>
@@ -669,7 +669,7 @@ export default function ProfileScreen() {
   }), [C, theme.onPrimary]);
 
   if (loading) {
-    return <View style={s.centered}><ActivityIndicator color={theme.primary} /></View>;
+    return <View style={s.centered}><ActivityIndicator color={theme.accentText} /></View>;
   }
 
   if (!member) {
@@ -738,7 +738,7 @@ export default function ProfileScreen() {
           <View style={s.cardHeader}>
             <Text style={s.sectionTitle}>Fitness profile</Text>
             <Pressable onPress={() => setEditVisible(true)} style={{ paddingVertical: 4, paddingHorizontal: SPACING.sm }}>
-              <Text style={{ color: theme.primary, fontSize: 14, ...FONT.medium }}>Edit</Text>
+              <Text style={{ color: theme.accentText, fontSize: 14, ...FONT.medium }}>Edit</Text>
             </Pressable>
           </View>
           {hasProfileData ? (

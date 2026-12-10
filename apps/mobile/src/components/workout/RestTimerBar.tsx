@@ -108,7 +108,7 @@ export function RestTimerBar({ rest, exerciseName, onAdjust, onSkip, alertPermis
             />
           </Svg>
           {isOver ? (
-            <Icon name="checkmark" size={24} color={theme.primary} />
+            <Icon name="checkmark" size={24} color={theme.accentText} />
           ) : (
             <Text style={styles.clock}>{formatClock(remaining)}</Text>
           )}

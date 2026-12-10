@@ -65,7 +65,7 @@ export function DeloadWeekCard() {
     <View style={styles.card} accessible={card.kind === 'unavailable'} accessibilityLabel={`${card.title}. ${card.detail}`}>
       <View style={styles.header}>
         <View style={[styles.icon, { backgroundColor: theme.primaryMuted }]}>
-          <Icon name="leaf-outline" size={20} color={theme.primary} />
+          <Icon name="leaf-outline" size={20} color={theme.accentText} />
         </View>
         <View style={styles.body}>
           <Text style={[styles.title, { color: C.text }]}>{card.title}</Text>

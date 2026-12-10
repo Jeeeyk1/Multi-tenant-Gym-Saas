@@ -35,7 +35,7 @@ export function SetupPlanCard({
           {subtitle}
         </Text>
       </View>
-      <Icon name="chevron-forward" size={20} color={theme.primary} />
+      <Icon name="chevron-forward" size={20} color={theme.accentText} />
     </Pressable>
   );
 }

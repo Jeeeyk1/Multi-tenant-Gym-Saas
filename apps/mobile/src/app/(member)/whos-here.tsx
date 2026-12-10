@@ -129,7 +129,7 @@ export default function WhosHereScreen() {
           <RefreshControl
             refreshing={activeQ.isRefetching}
             onRefresh={activeQ.refetch}
-            tintColor={theme.primary}
+            tintColor={theme.accentText}
           />
         }
       >

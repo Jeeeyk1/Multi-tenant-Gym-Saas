@@ -62,7 +62,7 @@ export default function ChatScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={
-          <RefreshControl refreshing={channelsQ.isRefetching} onRefresh={() => channelsQ.refetch()} tintColor={theme.primary} />
+          <RefreshControl refreshing={channelsQ.isRefetching} onRefresh={() => channelsQ.refetch()} tintColor={theme.accentText} />
         }
         showsVerticalScrollIndicator={false}
       >
@@ -87,7 +87,7 @@ export default function ChatScreen() {
           testID="chat-browse-channels"
         >
           <View style={[styles.rowIcon, { backgroundColor: theme.primaryMuted }]}>
-            <Icon name="compass-outline" size={20} color={theme.primary} />
+            <Icon name="compass-outline" size={20} color={theme.accentText} />
           </View>
           <View style={styles.rowText}>
             <Text style={styles.rowTitle}>Browse channels</Text>

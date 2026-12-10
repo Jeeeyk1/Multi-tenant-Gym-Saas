@@ -166,7 +166,7 @@ export default function WorkoutScreen() {
         <Modal visible={showIdlePrompt} transparent animationType="fade">
           <View style={styles.modalOverlay}>
             <View style={styles.modalCard}>
-              <Icon name="alarm-outline" size={48} color={theme.primary} style={styles.modalIcon} />
+              <Icon name="alarm-outline" size={48} color={theme.accentText} style={styles.modalIcon} />
               <Text style={styles.modalTitle}>Still working out?</Text>
               <Text style={styles.modalBody}>
                 You've been active a while. Are you still training?
@@ -247,7 +247,7 @@ export default function WorkoutScreen() {
             <Text style={styles.doneTitle}>Workout complete!</Text>
             <Text style={styles.doneSub}>{statusText}</Text>
             {(isReadingHealth || isSaving) && (
-              <ActivityIndicator color={theme.primary} size="small" style={{ marginTop: 6 }} />
+              <ActivityIndicator color={theme.accentText} size="small" style={{ marginTop: 6 }} />
             )}
             {unsaved && !isSaving ? (
               <Button
@@ -270,7 +270,7 @@ export default function WorkoutScreen() {
             </View>
             <View style={[styles.summaryRow, styles.summaryRowBorder]}>
               <Text style={styles.summaryLabel}>Duration</Text>
-              <Text style={[styles.summaryValue, { color: theme.primary }]}>
+              <Text style={[styles.summaryValue, { color: theme.accentText }]}>
                 {summary.durationMinutes} min
               </Text>
             </View>
@@ -295,7 +295,7 @@ export default function WorkoutScreen() {
                   <Text style={styles.hkBadge}>  Health</Text>
                 </View>
                 {isReadingHealth && summary.caloriesBurned == null ? (
-                  <ActivityIndicator color={theme.primary} size="small" />
+                  <ActivityIndicator color={theme.accentText} size="small" />
                 ) : (
                   <Text style={styles.summaryValue}>{summary.caloriesBurned} kcal</Text>
                 )}
@@ -309,7 +309,7 @@ export default function WorkoutScreen() {
                   <Text style={styles.hkBadge}>  Health</Text>
                 </View>
                 {isReadingHealth && summary.avgHeartRate == null ? (
-                  <ActivityIndicator color={theme.primary} size="small" />
+                  <ActivityIndicator color={theme.accentText} size="small" />
                 ) : (
                   <Text style={styles.summaryValue}>{summary.avgHeartRate} bpm</Text>
                 )}

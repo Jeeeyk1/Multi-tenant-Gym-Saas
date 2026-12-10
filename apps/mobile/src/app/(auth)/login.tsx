@@ -67,7 +67,7 @@ export default function LoginScreen() {
         showsVerticalScrollIndicator={false}
       >
         <TouchableOpacity style={styles.backButton} onPress={changeCode} accessibilityRole="button">
-          <Text style={[styles.backText, { color: theme.primary }]}>← Change code</Text>
+          <Text style={[styles.backText, { color: theme.accentText }]}>← Change code</Text>
         </TouchableOpacity>
 
         {/* Gym identity header */}
@@ -122,7 +122,7 @@ export default function LoginScreen() {
                 style={styles.showHide}
                 onPress={() => setShowPassword((v) => !v)}
               >
-                <Text style={[styles.showHideText, { color: theme.primary }]}>
+                <Text style={[styles.showHideText, { color: theme.accentText }]}>
                   {showPassword ? 'Hide' : 'Show'}
                 </Text>
               </TouchableOpacity>
@@ -135,7 +135,7 @@ export default function LoginScreen() {
             accessibilityRole="link"
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Text style={[styles.forgotText, { color: theme.primary }]}>Forgot password?</Text>
+            <Text style={[styles.forgotText, { color: theme.accentText }]}>Forgot password?</Text>
           </TouchableOpacity>
 
           <TouchableOpacity

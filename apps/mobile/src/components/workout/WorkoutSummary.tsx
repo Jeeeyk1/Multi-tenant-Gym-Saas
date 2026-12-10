@@ -48,7 +48,7 @@ export function WorkoutSummary({ stats, unit, state, progress = [] }: WorkoutSum
       <View style={styles.hero}>
         {state.status === 'saving' ? (
           <View style={[styles.badge, { backgroundColor: theme.primaryMuted }]}>
-            <ActivityIndicator color={theme.primary} />
+            <ActivityIndicator color={theme.accentText} />
           </View>
         ) : (
           <Animated.View

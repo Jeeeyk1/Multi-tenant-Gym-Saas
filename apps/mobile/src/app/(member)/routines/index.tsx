@@ -73,7 +73,7 @@ export default function RoutinesScreen() {
         keyExtractor={(r) => r.id}
         contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + SPACING.xl }]}
         refreshControl={
-          <RefreshControl refreshing={routinesQ.isRefetching} onRefresh={() => routinesQ.refetch()} tintColor={theme.primary} />
+          <RefreshControl refreshing={routinesQ.isRefetching} onRefresh={() => routinesQ.refetch()} tintColor={theme.accentText} />
         }
         renderItem={({ item, index }) => (
           <Animated.View entering={index < STAGGERED_ROWS ? FadeInDown.delay(index * STAGGER_MS).springify().damping(18) : undefined}>
@@ -96,7 +96,7 @@ export default function RoutinesScreen() {
         onBack={() => router.back()}
         right={
           <PressableScale onPress={openNew} style={styles.newButton} accessibilityRole="button" accessibilityLabel="New workout">
-            <Icon name="add" size={32} color={theme.primary} />
+            <Icon name="add" size={32} color={theme.accentText} />
           </PressableScale>
         }
       />

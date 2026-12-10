@@ -54,7 +54,7 @@ export function MessageActionsSheet({ message, isMine, onClose, onReport, onBloc
       accessibilityRole="button"
       accessibilityLabel={label}
     >
-      <Icon name={icon} size={20} color={destructive ? C.error : theme.primary} />
+      <Icon name={icon} size={20} color={destructive ? C.error : theme.accentText} />
       <Text style={[styles.optionText, { color: destructive ? C.error : C.text }]}>{label}</Text>
     </PressableScale>
   );

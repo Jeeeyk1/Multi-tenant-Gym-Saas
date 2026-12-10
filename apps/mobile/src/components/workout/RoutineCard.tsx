@@ -36,7 +36,7 @@ export function RoutineCard({ routine, onPress, onStart, startDisabled = false }
       }}
     >
       <View style={[styles.icon, { backgroundColor: theme.primaryMuted }]}>
-        <Icon name="barbell" size={20} color={theme.primary} />
+        <Icon name="barbell" size={20} color={theme.accentText} />
       </View>
       <View style={styles.body}>
         <Text style={styles.name} numberOfLines={1}>

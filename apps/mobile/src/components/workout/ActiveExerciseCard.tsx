@@ -136,7 +136,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({
           accessibilityRole="button"
           accessibilityLabel={`Add a set to ${library.name}`}
         >
-          <Icon name="add" size={20} color={theme.primary} />
+          <Icon name="add" size={20} color={theme.accentText} />
           <Text style={styles.addSetText}>Add set</Text>
         </PressableScale>
       ) : null}

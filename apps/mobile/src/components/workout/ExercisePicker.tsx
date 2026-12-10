@@ -179,7 +179,7 @@ function PickerContent({ onClose, onAdd, addedIds, remaining }: Omit<ExercisePic
         initialNumToRender={12}
         ListFooterComponent={
           libraryQ.isFetchingNextPage ? (
-            <ActivityIndicator style={styles.footerSpinner} color={theme.primary} />
+            <ActivityIndicator style={styles.footerSpinner} color={theme.accentText} />
           ) : libraryQ.isFetchNextPageError ? (
             <View style={styles.footerError}>
               <Text variant="label" style={{ color: C.textMuted }}>

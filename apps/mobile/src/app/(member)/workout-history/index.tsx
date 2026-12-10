@@ -155,7 +155,7 @@ export default function WorkoutHistoryScreen() {
 
       <ScrollView
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accentText} />}
         showsVerticalScrollIndicator={false}
       >
         {sessions.length === 0 ? (
@@ -176,19 +176,19 @@ export default function WorkoutHistoryScreen() {
             {/* Summary strip */}
             <View style={styles.summaryStrip}>
               <View style={styles.summaryItem}>
-                <Text style={[styles.summaryNum, { color: theme.primary }]}>{sessions.length}</Text>
+                <Text style={[styles.summaryNum, { color: theme.accentText }]}>{sessions.length}</Text>
                 <Text style={styles.summaryLabel}>Sessions</Text>
               </View>
               <View style={styles.summaryDivider} />
               <View style={styles.summaryItem}>
-                <Text style={[styles.summaryNum, { color: theme.primary }]}>
+                <Text style={[styles.summaryNum, { color: theme.accentText }]}>
                   {sessions.reduce((acc, s) => acc + s.durationMinutes, 0)}
                 </Text>
                 <Text style={styles.summaryLabel}>Total min</Text>
               </View>
               <View style={styles.summaryDivider} />
               <View style={styles.summaryItem}>
-                <Text style={[styles.summaryNum, { color: theme.primary }]}>
+                <Text style={[styles.summaryNum, { color: theme.accentText }]}>
                   {Math.round(sessions.reduce((acc, s) => acc + s.durationMinutes, 0) / sessions.length)}
                 </Text>
                 <Text style={styles.summaryLabel}>Avg min</Text>
@@ -229,7 +229,7 @@ export default function WorkoutHistoryScreen() {
                       </View>
 
                       <View style={styles.sessionRight}>
-                        <Text style={[styles.sessionDuration, { color: theme.primary }]}>
+                        <Text style={[styles.sessionDuration, { color: theme.accentText }]}>
                           {session.durationMinutes} min
                         </Text>
                         {session.caloriesBurned != null && (
@@ -253,9 +253,9 @@ export default function WorkoutHistoryScreen() {
                 disabled={isLoadingMore}
               >
                 {isLoadingMore ? (
-                  <ActivityIndicator color={theme.primary} size="small" />
+                  <ActivityIndicator color={theme.accentText} size="small" />
                 ) : (
-                  <Text style={[styles.loadMoreText, { color: theme.primary }]}>Load more</Text>
+                  <Text style={[styles.loadMoreText, { color: theme.accentText }]}>Load more</Text>
                 )}
               </Pressable>
             )}

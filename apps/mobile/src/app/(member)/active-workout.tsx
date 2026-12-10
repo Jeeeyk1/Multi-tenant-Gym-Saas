@@ -378,11 +378,11 @@ export default function ActiveWorkoutScreen() {
 
       <View style={styles.strip}>
         <View style={styles.stripItem}>
-          <Icon name="time-outline" size={16} color={theme.primary} />
+          <Icon name="time-outline" size={16} color={theme.accentText} />
           <ElapsedTime since={workout.startedAt} label="Workout time" style={styles.stripValue} />
         </View>
         <View style={styles.stripItem}>
-          <Icon name="checkmark-done" size={16} color={theme.primary} />
+          <Icon name="checkmark-done" size={16} color={theme.accentText} />
           <Text style={styles.stripValue}>{`${done} ${done === 1 ? 'set' : 'sets'}`}</Text>
         </View>
       </View>
@@ -467,7 +467,7 @@ export default function ActiveWorkoutScreen() {
             accessibilityLabel="Add your first exercise"
           >
             <View style={[styles.emptyIcon, { backgroundColor: theme.primaryMuted }]}>
-              <Icon name="add" size={24} color={theme.primary} />
+              <Icon name="add" size={24} color={theme.accentText} />
             </View>
             <Text variant="h3" style={{ color: C.text }}>
               Add your first exercise
@@ -503,7 +503,7 @@ export default function ActiveWorkoutScreen() {
             accessibilityRole="button"
             accessibilityLabel="Add exercises"
           >
-            <Icon name="add" size={20} color={theme.primary} />
+            <Icon name="add" size={20} color={theme.accentText} />
             <Text style={styles.addText}>Add exercises</Text>
           </PressableScale>
         ) : null}
@@ -550,7 +550,7 @@ export default function ActiveWorkoutScreen() {
               accessibilityRole="button"
               accessibilityLabel="Reorder exercises"
             >
-              <Icon name="swap-vertical" size={20} color={theme.primary} />
+              <Icon name="swap-vertical" size={20} color={theme.accentText} />
               <Text style={[styles.menuText, { color: C.text }]}>Reorder exercises</Text>
             </PressableScale>
           ) : null}

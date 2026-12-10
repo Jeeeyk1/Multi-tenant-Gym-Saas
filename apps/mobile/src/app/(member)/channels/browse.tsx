@@ -145,7 +145,7 @@ export default function BrowseChannelsScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={
-          <RefreshControl refreshing={channelsQ.isRefetching} onRefresh={() => channelsQ.refetch()} tintColor={theme.primary} />
+          <RefreshControl refreshing={channelsQ.isRefetching} onRefresh={() => channelsQ.refetch()} tintColor={theme.accentText} />
         }
         showsVerticalScrollIndicator={false}
       >

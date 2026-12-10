@@ -277,7 +277,7 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
               accessibilityLabel="Add your first exercise"
             >
               <View style={[styles.emptyIcon, { backgroundColor: theme.primaryMuted }]}>
-                <Icon name="add" size={24} color={theme.primary} />
+                <Icon name="add" size={24} color={theme.accentText} />
               </View>
               <Text variant="h3" style={{ color: C.text }}>
                 Add your first exercise
@@ -316,7 +316,7 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
               accessibilityLabel="Add exercises"
               accessibilityState={{ disabled: remaining === 0 }}
             >
-              <Icon name="add" size={20} color={theme.primary} />
+              <Icon name="add" size={20} color={theme.accentText} />
               <Text style={styles.addText}>
                 {remaining === 0 ? `Full (${ROUTINE_LIMITS.maxExercises} exercises)` : 'Add exercises'}
               </Text>

@@ -87,7 +87,7 @@ export default function DashboardScreen() {
       <ScrollView
         style={{ flex: 1, backgroundColor: C.background }}
         contentContainerStyle={[styles.content, { paddingTop: insets.top + SPACING.sm }]}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.accentText} />}
         showsVerticalScrollIndicator={false}
       >
         <GreetingBanner name={firstName} streak={streak} lastCheckInToday={lastCheckInToday} kcalLeft={dailyQ.data?.remaining?.kcal ?? null} />
@@ -264,7 +264,7 @@ function LinkRow({
         <View style={[styles.dot, { backgroundColor: C.success }]} />
       ) : icon ? (
         <View style={[styles.rowIcon, { backgroundColor: accent ? theme.primaryMuted : C.background }]}>
-          <Icon name={icon} size={20} color={accent ? theme.primary : C.textSecondary} />
+          <Icon name={icon} size={20} color={accent ? theme.accentText : C.textSecondary} />
         </View>
       ) : null}
       <View style={styles.flex}>

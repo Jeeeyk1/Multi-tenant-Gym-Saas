@@ -233,7 +233,7 @@ export default function TrainScreen() {
         style={s.container}
         contentContainerStyle={[s.content, { paddingTop: insets.top + SPACING.sm }]}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accentText} />
         }
         showsVerticalScrollIndicator={false}
       >
@@ -267,15 +267,15 @@ export default function TrainScreen() {
 
         <View style={s.statsRow}>
           <View style={s.statCard}>
-            <Text style={[s.statNum, { color: theme.primary }]}>{weekSessions.length}</Text>
+            <Text style={[s.statNum, { color: theme.accentText }]}>{weekSessions.length}</Text>
             <Text style={s.statLabel}>This week</Text>
           </View>
           <View style={s.statCard}>
-            <Text style={[s.statNum, { color: theme.primary }]}>{weekMinutes}</Text>
+            <Text style={[s.statNum, { color: theme.accentText }]}>{weekMinutes}</Text>
             <Text style={s.statLabel}>Minutes</Text>
           </View>
           <View style={s.statCard}>
-            <Text style={[s.statNum, { color: theme.primary }]}>{streak}</Text>
+            <Text style={[s.statNum, { color: theme.accentText }]}>{streak}</Text>
             <Text style={s.statLabel}>Workout streak</Text>
           </View>
         </View>
@@ -308,7 +308,7 @@ export default function TrainScreen() {
           accessibilityRole="button"
           accessibilityLabel="Leaderboard"
         >
-          <Icon name="trophy-outline" size={24} color={theme.primary} />
+          <Icon name="trophy-outline" size={24} color={theme.accentText} />
           <View style={{ flex: 1 }}>
             <Text style={s.resumeTitle}>Leaderboard</Text>
             <Text style={s.resumeSub}>See where you rank on each lift</Text>
@@ -322,7 +322,7 @@ export default function TrainScreen() {
           accessibilityRole="button"
           accessibilityLabel="Progress calendar"
         >
-          <Icon name="calendar-outline" size={24} color={theme.primary} />
+          <Icon name="calendar-outline" size={24} color={theme.accentText} />
           <View style={{ flex: 1 }}>
             <Text style={s.resumeTitle}>Progress calendar</Text>
             <Text style={s.resumeSub}>Your training days and nutrition at a glance</Text>
@@ -334,7 +334,7 @@ export default function TrainScreen() {
           <Text style={s.sectionTitle} accessibilityRole="header">My workouts</Text>
           {routines.length > 0 && (
             <PressableScale onPress={() => router.push('/(member)/routines')} hitSlop={12} accessibilityRole="button">
-              <Text style={[s.sectionLink, { color: theme.primary }]}>See all</Text>
+              <Text style={[s.sectionLink, { color: theme.accentText }]}>See all</Text>
             </PressableScale>
           )}
         </View>
@@ -351,7 +351,7 @@ export default function TrainScreen() {
           </View>
         ) : routines.length === 0 ? (
           <View style={s.routineEmpty}>
-            <Icon name="albums-outline" size={32} color={theme.primary} style={s.emptyIcon} />
+            <Icon name="albums-outline" size={32} color={theme.accentText} style={s.emptyIcon} />
             <Text style={s.emptyTitle}>Build your first workout</Text>
             <Text style={s.emptySub}>Save your go-to exercises, like Push day, and reuse them any day.</Text>
             <Button
@@ -383,7 +383,7 @@ export default function TrainScreen() {
           <Text style={s.sectionTitle}>Recent sessions</Text>
           {sessions.length > 0 && (
             <Pressable onPress={() => router.push('/(member)/workout-history')}>
-              <Text style={[s.sectionLink, { color: theme.primary }]}>View all</Text>
+              <Text style={[s.sectionLink, { color: theme.accentText }]}>View all</Text>
             </Pressable>
           )}
         </View>
@@ -417,7 +417,7 @@ export default function TrainScreen() {
                       {formatSessionDay(session.startedAt)} · {formatSessionTime(session.startedAt)}
                     </Text>
                   </View>
-                  <Text style={[s.sessionDuration, { color: theme.primary }]}>
+                  <Text style={[s.sessionDuration, { color: theme.accentText }]}>
                     {session.durationMinutes} min
                   </Text>
                 </PressableScale>

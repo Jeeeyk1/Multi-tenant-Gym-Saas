@@ -64,7 +64,7 @@ export function OptionList<T extends string | number>({
                 </Text>
               )}
             </View>
-            {selected && <Icon name="checkmark-circle" size={20} color={theme.primary} filled />}
+            {selected && <Icon name="checkmark-circle" size={20} color={theme.accentText} filled />}
           </Pressable>
         );
       })}
@@ -172,7 +172,7 @@ export function NumberField({
         <InputAccessoryView nativeID={accessoryId}>
           <View style={[styles.accessory, { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border }]}>
             <Pressable onPress={Keyboard.dismiss} accessibilityRole="button" hitSlop={8}>
-              <Text variant="bodyMed" style={{ color: theme.primary }}>
+              <Text variant="bodyMed" style={{ color: theme.accentText }}>
                 Done
               </Text>
             </Pressable>
@@ -240,7 +240,7 @@ export function TextButton({ label, onPress, disabled = false }: { label: string
 export function Notice({ tone, children }: { tone: 'info' | 'warning' | 'error'; children: ReactNode }) {
   const { theme } = useTheme();
   const palette = {
-    info: { bg: theme.primaryMuted, fg: theme.colors.text, icon: 'information-circle' as IconName, iconColor: theme.primary },
+    info: { bg: theme.primaryMuted, fg: theme.colors.text, icon: 'information-circle' as IconName, iconColor: theme.accentText },
     warning: { bg: theme.colors.warningBg, fg: theme.colors.text, icon: 'alert-circle' as IconName, iconColor: theme.colors.warning },
     error: { bg: theme.colors.errorBg, fg: theme.colors.text, icon: 'close-circle' as IconName, iconColor: theme.colors.error },
   }[tone];

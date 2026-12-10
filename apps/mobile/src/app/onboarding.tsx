@@ -408,7 +408,7 @@ export default function OnboardingScreen() {
             ['refresh-outline', 'You can withdraw this anytime in your profile; your plan is then deleted'],
           ].map(([icon, text]) => (
             <View key={text} style={styles.consentRow}>
-              <Icon name={icon as 'body-outline'} size={20} color={theme.primary} />
+              <Icon name={icon as 'body-outline'} size={20} color={theme.accentText} />
               <Text variant="label" style={{ color: colors.text, flex: 1 }}>
                 {text}
               </Text>
@@ -587,7 +587,7 @@ export default function OnboardingScreen() {
               name={healthCaution ? 'checkbox' : 'square-outline'}
               size={24}
               filled={healthCaution}
-              color={healthCaution ? theme.primary : colors.textMuted}
+              color={healthCaution ? theme.accentText : colors.textMuted}
             />
             <Text variant="label" style={{ color: colors.text, flex: 1 }}>
               I&apos;m pregnant or have a medical condition
@@ -607,7 +607,7 @@ export default function OnboardingScreen() {
           </View>
         ) : (
           <View style={styles.calculating}>
-            <Icon name="calculator-outline" size={32} color={theme.primary} />
+            <Icon name="calculator-outline" size={32} color={theme.accentText} />
             <Text variant="bodyMed" style={{ color: colors.textSecondary }}>
               Calculating your plan…
             </Text>

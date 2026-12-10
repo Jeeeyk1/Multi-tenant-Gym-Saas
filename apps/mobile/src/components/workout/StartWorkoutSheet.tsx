@@ -40,7 +40,7 @@ function Option({ icon, title, subtitle, onPress, disabled, busy, styles }: Opti
       accessibilityState={{ disabled: Boolean(disabled), busy: Boolean(busy) }}
     >
       <View style={[styles.optionIcon, { backgroundColor: theme.primaryMuted }]}>
-        <Icon name={icon} size={20} color={theme.primary} />
+        <Icon name={icon} size={20} color={theme.accentText} />
       </View>
       <View style={styles.optionBody}>
         <Text style={styles.optionTitle} numberOfLines={1}>
@@ -51,9 +51,9 @@ function Option({ icon, title, subtitle, onPress, disabled, busy, styles }: Opti
         </Text>
       </View>
       {busy ? (
-        <ActivityIndicator color={theme.primary} />
+        <ActivityIndicator color={theme.accentText} />
       ) : (
-        <Icon name="play" size={20} color={disabled ? theme.colors.textMuted : theme.primary} />
+        <Icon name="play" size={20} color={disabled ? theme.colors.textMuted : theme.accentText} />
       )}
     </PressableScale>
   );
@@ -142,7 +142,7 @@ export function StartWorkoutSheet({ visible, onClose }: StartWorkoutSheetProps) 
           <Text variant="label" style={{ color: theme.colors.textMuted }}>
             Save the exercises you repeat, then start them here.
           </Text>
-          <Text style={[styles.createText, { color: theme.primary }]}>Create a workout</Text>
+          <Text style={[styles.createText, { color: theme.accentText }]}>Create a workout</Text>
         </PressableScale>
       ) : (
         <View style={styles.list}>

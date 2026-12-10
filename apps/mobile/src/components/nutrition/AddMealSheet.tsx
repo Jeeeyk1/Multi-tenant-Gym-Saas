@@ -60,7 +60,7 @@ function Tile({
       ]}
     >
       <View style={[styles.tileIcon, { backgroundColor: theme.primaryMuted }]}>
-        <Icon name={icon} size={24} color={theme.primary} />
+        <Icon name={icon} size={24} color={theme.accentText} />
       </View>
       <Text variant="bodyMed" style={{ color: C.text }}>
         {title}

@@ -89,7 +89,7 @@ export function RoutineExerciseRow({ item, index, count, dragHandle, onEdit, onR
               accessibilityRole="button"
               accessibilityLabel={`Rest ${spokenRest(item.restSeconds)}`}
             >
-              <Icon name="timer-outline" size={16} color={theme.primary} />
+              <Icon name="timer-outline" size={16} color={theme.accentText} />
               <Text style={styles.chipText}>{formatRest(item.restSeconds)}</Text>
             </PressableScale>
             <PressableScale
@@ -99,7 +99,7 @@ export function RoutineExerciseRow({ item, index, count, dragHandle, onEdit, onR
               accessibilityRole="button"
               accessibilityLabel={item.targetSets ? `${item.targetSets} target ${item.targetSets === 1 ? 'set' : 'sets'}` : 'Target sets'}
             >
-              <Icon name="layers-outline" size={16} color={theme.primary} />
+              <Icon name="layers-outline" size={16} color={theme.accentText} />
               <Text style={styles.chipText}>{setsLabel}</Text>
             </PressableScale>
           </View>

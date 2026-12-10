@@ -70,7 +70,7 @@ export function TargetsReveal({ targets }: { targets: DailyTargets }) {
             },
           ]}
         >
-          <Text variant="label" style={{ color: theme.primary, fontFamily: 'Inter_600SemiBold' }}>
+          <Text variant="label" style={{ color: theme.accentText, fontFamily: 'Inter_600SemiBold' }}>
             YOU&apos;RE IN
           </Text>
         </Animated.View>

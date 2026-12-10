@@ -186,7 +186,7 @@ export const SetRow = memo(function SetRow({
           accessibilityActions={[{ name: 'remove', label: 'Remove set' }]}
           onAccessibilityAction={handleAction}
         >
-          <Text style={[styles.setNumberText, set.done && { color: theme.primary }]}>{index + 1}</Text>
+          <Text style={[styles.setNumberText, set.done && { color: theme.accentText }]}>{index + 1}</Text>
         </View>
 
         <Text style={styles.last} numberOfLines={1} importantForAccessibility="no" accessibilityElementsHidden>

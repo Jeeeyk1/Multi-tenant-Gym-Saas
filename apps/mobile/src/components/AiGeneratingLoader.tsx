@@ -81,7 +81,7 @@ export function AiGeneratingLoader({
           </Svg>
         </Animated.View>
         <View style={styles.icon}>
-          <Icon name={icon} size={32} color={theme.primary} />
+          <Icon name={icon} size={32} color={theme.accentText} />
         </View>
       </View>
 

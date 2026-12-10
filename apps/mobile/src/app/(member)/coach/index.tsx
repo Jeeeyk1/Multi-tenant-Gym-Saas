@@ -77,7 +77,7 @@ export default function CoachChatsScreen() {
       accessibilityHint="Opens the chat. Long press for rename and delete."
       testID={`coach-chat-row-${item.id}`}
     >
-      <Icon name="chatbubble-ellipses-outline" size={20} color={theme.primary} />
+      <Icon name="chatbubble-ellipses-outline" size={20} color={theme.accentText} />
       <View style={styles.rowText}>
         <Text style={styles.title} numberOfLines={1}>
           {item.title}
@@ -139,7 +139,7 @@ export default function CoachChatsScreen() {
         onEndReached={() => listQ.hasNextPage && !listQ.isFetchingNextPage && listQ.fetchNextPage()}
         onEndReachedThreshold={0.5}
         refreshControl={
-          <RefreshControl refreshing={listQ.isRefetching && !listQ.isFetchingNextPage} onRefresh={() => listQ.refetch()} tintColor={theme.primary} />
+          <RefreshControl refreshing={listQ.isRefetching && !listQ.isFetchingNextPage} onRefresh={() => listQ.refetch()} tintColor={theme.accentText} />
         }
         ListFooterComponent={
           <Text variant="caption" style={styles.footnote}>
@@ -164,7 +164,7 @@ export default function CoachChatsScreen() {
             accessibilityLabel="New chat"
             testID="coach-new-chat-button"
           >
-            <Icon name="create-outline" size={24} color={theme.primary} />
+            <Icon name="create-outline" size={24} color={theme.accentText} />
           </PressableScale>
         }
       />

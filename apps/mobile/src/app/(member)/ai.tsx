@@ -13,10 +13,11 @@ import { useMyMember, useMyProfile } from '../../hooks/members';
 import { AiGeneratingLoader } from '../../components/AiGeneratingLoader';
 import { HealthDataOffNote } from '../../components/ai/HealthDataOffNote';
 import { aiService } from '../../services/ai.service';
-import { formatApiError } from '../../lib/format-error';
+import { memberAiErrorMessage } from '../../lib/member-ai-errors';
 import { foodLogErrorMessage, mealLimitError } from '../../lib/food-log-errors';
 import { useLogFood } from '../../hooks/nutrition';
-import { Button, useToast } from '../../components/ui';
+import { Button, EmptyState, useToast } from '../../components/ui';
+import { MemberStatus } from '../../constants/enums';
 import { useStartWorkout } from '../../components/workout/useStartWorkout';
 import { parseWorkoutPlan, todaysPlanDay, useLatestWorkoutPlan, useSetLatestWorkoutPlan } from '../../hooks/ai-workout-plan';
 import { MuscleMapClip } from '../../components/workout/MuscleMapClip';
@@ -50,6 +51,8 @@ export default function AIScreen() {
   const [activeTab, setActiveTab] = useState<Tab>('workout');
   const memberQ = useMyMember();
   const memberId = memberQ.data?.id ?? null;
+  // The API refuses member AI unless the membership is ACTIVE (MEMBERSHIP_NOT_ACTIVE); say so up front.
+  const inactive = memberQ.data !== undefined && memberQ.data.status !== MemberStatus.ACTIVE;
 
   return (
     <View style={styles.container}>
@@ -59,42 +62,59 @@ export default function AIScreen() {
         end={{ x: 1, y: 0 }}
         style={styles.header}
       >
-        <Ionicons name="flash" size={22} color={theme.onPrimary} />
-        <Text style={styles.headerTitle}>AI coach</Text>
-        <Pressable
-          onPress={() => router.push('/(member)/coach')}
-          style={[styles.chatLink, { borderColor: theme.onPrimary + '66' }]}
-          accessibilityRole="button"
-          accessibilityLabel="Chat with your coach"
-          testID="ai-coach-chat-link"
-        >
-          <Ionicons name="chatbubbles-outline" size={18} color={theme.onPrimary} />
-          <Text style={[styles.chatLinkText, { color: theme.onPrimary }]}>Chat</Text>
-        </Pressable>
+        <Ionicons name="flash" size={22} color={theme.onPrimary} accessible={false} />
+        <Text style={styles.headerTitle} accessibilityRole="header">AI coach</Text>
+        {!inactive && (
+          // The gradient's far end is any gym colour, so the pill has its own solid primary fill and
+          // onPrimary text: that pair always contrasts, whatever it sits on.
+          <Pressable
+            onPress={() => router.push('/(member)/coach')}
+            style={[styles.chatLink, { backgroundColor: theme.primary, borderColor: theme.onPrimary + '40' }]}
+            accessibilityRole="button"
+            accessibilityLabel="Chat with your coach"
+            testID="ai-coach-chat-link"
+          >
+            <Ionicons name="chatbubbles-outline" size={18} color={theme.onPrimary} accessible={false} />
+            <Text style={[styles.chatLinkText, { color: theme.onPrimary }]}>Chat</Text>
+          </Pressable>
+        )}
       </LinearGradient>
 
-      <View style={styles.tabs}>
-        {(['workout', 'nutrition', 'diary'] as Tab[]).map((t) => (
-          <Pressable
-            key={t}
-            style={[styles.tab, activeTab === t && styles.tabActive, activeTab === t && { borderBottomColor: theme.primary }]}
-            onPress={() => setActiveTab(t)}
-          >
-            <Text style={[styles.tabText, activeTab === t && styles.tabTextActive, activeTab === t && { color: theme.primary }]}>
-              {t === 'workout' ? 'Workout' : t === 'nutrition' ? 'Meal plan' : 'Food diary'}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      {inactive ? (
+        <EmptyState
+          icon="lock-closed-outline"
+          title="AI coach is paused"
+          message="Your membership has expired, so AI features are paused. Renew it at your gym to use them again."
+          action={{ label: 'View membership', onPress: () => router.push('/(member)/membership') }}
+        />
+      ) : (
+        <>
+          <View style={styles.tabs}>
+            {(['workout', 'nutrition', 'diary'] as Tab[]).map((t) => (
+              <Pressable
+                key={t}
+                style={[styles.tab, activeTab === t && styles.tabActive, activeTab === t && { borderBottomColor: theme.primary }]}
+                onPress={() => setActiveTab(t)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: activeTab === t }}
+              >
+                <Text style={[styles.tabText, activeTab === t && styles.tabTextActive, activeTab === t && { color: theme.primary }]}>
+                  {t === 'workout' ? 'Workout' : t === 'nutrition' ? 'Meal plan' : 'Food diary'}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
 
-      {activeTab === 'workout' && (
-        <WorkoutTab gymId={user?.gymId ?? ''} memberId={memberId} theme={theme} />
-      )}
-      {activeTab === 'nutrition' && (
-        <NutritionTab gymId={user?.gymId ?? ''} memberId={memberId} theme={theme} />
-      )}
-      {activeTab === 'diary' && (
-        <DiaryTab gymId={user?.gymId ?? ''} memberId={memberId} theme={theme} />
+          {activeTab === 'workout' && (
+            <WorkoutTab gymId={user?.gymId ?? ''} memberId={memberId} theme={theme} />
+          )}
+          {activeTab === 'nutrition' && (
+            <NutritionTab gymId={user?.gymId ?? ''} memberId={memberId} theme={theme} />
+          )}
+          {activeTab === 'diary' && (
+            <DiaryTab gymId={user?.gymId ?? ''} memberId={memberId} theme={theme} />
+          )}
+        </>
       )}
     </View>
   );
@@ -141,7 +161,7 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
         setPickedDay(null);
         setPlan(() => ({ plan, generatedAt: new Date().toISOString() }));
       } catch (err) {
-        toast.show(formatApiError(err, 'Could not generate a workout plan. Try again.'), { tone: 'error' });
+        toast.show(memberAiErrorMessage(err, 'Could not generate a workout plan. Try again.'), { tone: 'error' });
       } finally {
         setLoading(false);
       }
@@ -165,8 +185,8 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
           const plan = saved && replaceExercise(saved.plan, dayName, sectionTitle, ex.name, res.exercise);
           return saved && plan ? { ...saved, plan } : saved;
         });
-      } catch {
-        toast.show('Could not find an alternative right now. Try again.', { tone: 'error' });
+      } catch (err) {
+        toast.show(memberAiErrorMessage(err, 'Could not find an alternative right now. Try again.'), { tone: 'error' });
       } finally {
         setSwappingKey(null);
       }
@@ -1034,7 +1054,7 @@ function NutritionTab({ gymId, memberId, theme }: TabProps) {
         setSuggestion(res.suggestion);
         setGeneratedAt(new Date().toISOString());
       } catch (err) {
-        toast.show(formatApiError(err, 'Could not generate a meal plan. Try again.'), { tone: 'error' });
+        toast.show(memberAiErrorMessage(err, 'Could not generate a meal plan. Try again.'), { tone: 'error' });
       } finally {
         setLoading(false);
       }
@@ -1520,8 +1540,7 @@ function LogMealModal({
       setAnalysis({ ...result, photoUrl: url });
       setStep('result');
     } catch (err: unknown) {
-      const e = err as { message?: string };
-      setError(e?.message ?? 'Could not analyse the photo. Please try again.');
+      setError(memberAiErrorMessage(err, 'Could not analyse the photo. Please try again.'));
       setStep('photo');
     }
   };

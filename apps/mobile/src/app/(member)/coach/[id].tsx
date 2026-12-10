@@ -15,7 +15,9 @@ import {
   COACH_MESSAGE_MAX_LENGTH,
   COACH_SUGGESTIONS,
   allowanceLine,
+  coachErrorMessage,
   isCoachLimitError,
+  limitResetsAt,
 } from '../../../components/coach/coach-copy';
 import { useTheme } from '../../../context/ThemeContext';
 import {
@@ -26,8 +28,9 @@ import {
   useSendCoachMessage,
 } from '../../../hooks/coach';
 import { formatApiError, isRetryableError } from '../../../lib/format-error';
+import { formatResetDay } from '../../../lib/member-ai-errors';
 import { isUuid } from '../../../lib/client-id';
-import { AiCoachErrorCode, AiCoachRole } from '../../../constants/enums';
+import { AiCoachErrorCode, AiCoachRole, MemberAiErrorCode } from '../../../constants/enums';
 import { FONT, RADIUS, SPACING, type ColorPalette } from '../../../constants/theme';
 import type { CoachConversation, CoachMessage } from '../../../types';
 
@@ -64,18 +67,23 @@ export default function CoachChatScreen() {
   const [input, setInput] = useState('');
   const [pending, setPending] = useState<PendingMessage | null>(null);
   // Set by a limit error, so the composer pauses even if the allowance couldn't be loaded.
-  const [limitCode, setLimitCode] = useState<string | null>(null);
+  const [limit, setLimit] = useState<{ code: string; resetsAt?: string } | null>(null);
+  const limitCode = limit?.code ?? null;
   const [options, setOptions] = useState<CoachConversation | null>(null);
   const listRef = useRef<FlatList<Row>>(null);
 
   const paused = limitCode !== null || allowance.remaining === 0;
   const sending = send.isPending;
   const notFound = (messagesQ.error as { code?: string } | null)?.code === AiCoachErrorCode.COACH_CONVERSATION_NOT_FOUND;
-  const memberLimit = allowance.remaining === 0 || limitCode === AiCoachErrorCode.MEMBER_AI_LIMIT_REACHED;
+  const memberLimit = allowance.remaining === 0 || limitCode === MemberAiErrorCode.MEMBER_AI_LIMIT_REACHED;
+  const gymPaused = limitCode === MemberAiErrorCode.GYM_AI_ALLOWANCE_EXCEEDED && !memberLimit;
+  const gymBack = gymPaused ? formatResetDay(limit?.resetsAt) : null;
   const line =
-    limitCode === AiCoachErrorCode.GYM_AI_ALLOWANCE_EXCEEDED && !memberLimit
-      ? "Your gym's AI features are paused for now."
-      : allowanceLine(memberLimit ? 0 : allowance.remaining, allowance.resetsAt);
+    limitCode === MemberAiErrorCode.MEMBERSHIP_NOT_ACTIVE
+      ? 'Your membership has expired, so the coach is paused.'
+      : gymPaused
+        ? `Your gym's AI features are paused for now.${gymBack ? ` They come back on ${gymBack}.` : ''}`
+        : allowanceLine(memberLimit ? 0 : allowance.remaining, allowance.resetsAt ?? limit?.resetsAt);
   const low = allowance.remaining !== undefined && allowance.remaining <= COACH_LOW_ALLOWANCE;
 
   const rows = useMemo<Row[]>(() => {
@@ -111,12 +119,12 @@ export default function CoachChatScreen() {
             router.back();
             return;
           }
-          const limit = isCoachLimitError(err);
-          if (limit) setLimitCode(code ?? null);
+          const pause = isCoachLimitError(err);
+          if (pause && code) setLimit({ code, resetsAt: limitResetsAt(err) });
           setPending({
             text: message,
-            error: formatApiError(err, "The coach couldn't answer. Please try again."),
-            retryable: !limit && isRetryableError(err),
+            error: coachErrorMessage(err),
+            retryable: !pause && isRetryableError(err),
           });
         },
       },

@@ -11,6 +11,8 @@ export interface ApiErrorFields {
   /** Correlation id from the API response body — surface it in error UI so a user
    * can quote it, and it can be grepped server-side (see docs/03-engineering/logging-and-observability.md). */
   requestId?: string;
+  /** Structured data some errors carry for the app to build its own copy from, e.g. `{ resetsAt }`. */
+  details?: Record<string, unknown>;
 }
 
 /** Long enough for a slow mobile connection; past it the call fails like being offline, so screens show retry. */
@@ -66,6 +68,7 @@ async function apiError(response: Response, fallback: string): Promise<Error & A
   err.code = body.code;
   err.statusCode = response.status;
   err.requestId = body.requestId;
+  err.details = body.details;
   return err;
 }
 

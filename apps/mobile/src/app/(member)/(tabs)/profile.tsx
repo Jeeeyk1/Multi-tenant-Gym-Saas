@@ -133,6 +133,20 @@ function Row({ label, value, C }: { label: string; value: string; C: ColorPalett
   );
 }
 
+/** A footer link with its own 44pt target. */
+function AboutLink({ label, onPress, color }: { label: string; onPress: () => void; color: string }) {
+  return (
+    <Pressable onPress={onPress} style={aboutLinkStyles.target} accessibilityRole="link" accessibilityLabel={label}>
+      <Text style={[aboutLinkStyles.text, { color }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const aboutLinkStyles = StyleSheet.create({
+  target: { minHeight: 44, paddingHorizontal: SPACING.sm, justifyContent: 'center' },
+  text: { fontSize: 12, ...FONT.regular, textDecorationLine: 'underline' },
+});
+
 function NavRow({ icon, label, onPress, C }: { icon: string; label: string; onPress: () => void; C: ColorPalette }) {
   return (
     <Pressable
@@ -664,8 +678,8 @@ export default function ProfileScreen() {
     gymInitial: { fontSize: 18, ...FONT.bold },
     gymName: { flex: 1, fontSize: 16, color: C.text, ...FONT.semibold },
     about: { alignItems: 'center', gap: SPACING.xs, marginTop: SPACING.lg },
-    aboutLinks: { fontSize: 12, color: C.textMuted, ...FONT.regular, textAlign: 'center' },
-    aboutLink: { color: C.textMuted, textDecorationLine: 'underline' },
+    aboutText: { fontSize: 12, color: C.textMuted, ...FONT.regular, textAlign: 'center' },
+    aboutLinks: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
   }), [C, theme.onPrimary]);
 
   if (loading) {
@@ -836,13 +850,13 @@ export default function ProfileScreen() {
         {/* About */}
         <View style={s.about}>
           <PoweredByFitOps />
-          <Text style={s.aboutLinks}>
-            Version {APP_VERSION} ·{' '}
-            <Text style={s.aboutLink} onPress={() => Linking.openURL(TERMS_URL)}>Terms</Text> ·{' '}
-            <Text style={s.aboutLink} onPress={() => Linking.openURL(PRIVACY_URL)}>Privacy</Text> ·{' '}
-            <Text style={s.aboutLink} onPress={() => router.push('/(member)/credits')}>Credits</Text> ·{' '}
-            <Text style={s.aboutLink} onPress={() => Linking.openURL(VERSOLUTIONS_URL)}>VerSolutions</Text>
-          </Text>
+          <Text style={s.aboutText}>Version {APP_VERSION}</Text>
+          <View style={s.aboutLinks}>
+            <AboutLink label="Terms" onPress={() => Linking.openURL(TERMS_URL)} color={C.textMuted} />
+            <AboutLink label="Privacy" onPress={() => Linking.openURL(PRIVACY_URL)} color={C.textMuted} />
+            <AboutLink label="Credits" onPress={() => router.push('/(member)/credits')} color={C.textMuted} />
+            <AboutLink label="VerSolutions" onPress={() => Linking.openURL(VERSOLUTIONS_URL)} color={C.textMuted} />
+          </View>
         </View>
       </ScrollView>
       <StatusBarFill />

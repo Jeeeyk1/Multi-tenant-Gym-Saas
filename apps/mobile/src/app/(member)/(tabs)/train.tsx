@@ -282,7 +282,7 @@ export default function TrainScreen() {
             onPress={() => setStartOpen(true)}
             accessibilityRole="button"
             accessibilityLabel="Start workout"
-            accessibilityHint="Choose a saved workout, today's plan, an empty workout or timer only"
+            accessibilityHint="Opens the ways to start a workout"
             style={({ pressed }) => [s.startCardWrap, pressed && { opacity: 0.9 }]}
           >
             <View style={[s.startCard, { backgroundColor: theme.primary }]}>

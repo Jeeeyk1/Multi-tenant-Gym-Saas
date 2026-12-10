@@ -181,7 +181,14 @@ export class InsightsRepository {
   async findMemberById(gymId: string, memberId: string) {
     const row = await this.prisma.gymMember.findFirst({
       where: { id: memberId, gymId },
-      select: { id: true, membershipNumber: true, status: true, membershipPlanId: true, user: { select: { fullName: true } } },
+      select: {
+        id: true,
+        membershipNumber: true,
+        status: true,
+        expiryDate: true,
+        membershipPlanId: true,
+        user: { select: { fullName: true } },
+      },
     });
     return row
       ? {
@@ -189,6 +196,7 @@ export class InsightsRepository {
           name: row.user.fullName,
           membershipNumber: row.membershipNumber,
           status: row.status,
+          expiryDate: row.expiryDate,
           hasPlan: row.membershipPlanId !== null,
         }
       : null;

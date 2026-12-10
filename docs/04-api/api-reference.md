@@ -700,7 +700,7 @@ Response `200`:
 ---
 
 #### PATCH /gyms/:gymId/members/:id/reactivate
-Reactivate a suspended member.
+Reactivate a suspended (or expired) member whose expiry date hasn't passed.
 
 **Requires `members.manage` permission.**
 
@@ -708,6 +708,8 @@ Response `200`:
 ```json
 { "id": "...", "status": "ACTIVE" }
 ```
+Errors: `409 ALREADY_ACTIVE`, `409 MEMBERSHIP_EXPIRED` (the expiry date has passed; renew instead, which also
+makes the member active), `409 MEMBER_DELETED`.
 
 ---
 

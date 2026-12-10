@@ -100,6 +100,12 @@ UNIQUE(gym_id, user_id)
 A member suspended at one gym can still log in and access other gyms they belong to.
 Suspension only blocks access within the gym where it was applied.
 
+**Reactivating doesn't extend a membership.**
+Staff can reactivate a SUSPENDED or EXPIRED member only while the expiry date hasn't passed (valid through the
+expiry date, the same rule as check-in). Once it has, reactivate returns `409 MEMBERSHIP_EXPIRED` and the member
+comes back through a renewal, which sets the new expiry and `ACTIVE` together. Otherwise staff would see an active
+member who is still refused at check-in.
+
 `users.is_active = false` is the only platform-level login block. It is set by SUPER_ADMIN, or when a person deletes
 their account (below), never by gym staff.
 

@@ -27,7 +27,14 @@ const caller: AuthenticatedUser = {
   permissions: ['insights.query', 'members.create', 'members.renew', 'members.suspend', 'members.edit'],
 };
 const ctx: ToolContext = { gymId: 'gym-1', caller };
-const juan = { memberId: M1, name: 'Juan Cruz', membershipNumber: 'MBR-0001', status: 'ACTIVE', hasPlan: true };
+const juan = {
+  memberId: M1,
+  name: 'Juan Cruz',
+  membershipNumber: 'MBR-0001',
+  status: 'ACTIVE',
+  expiryDate: new Date(Date.now() + 30 * 86_400_000),
+  hasPlan: true,
+};
 const monthly = { id: P1, name: 'Monthly', price: 500, durationDays: 30, isActive: true };
 
 const tools = () => new ActionTools(repo, plansRepo, registerMember, renewMembership, suspendMember, reactivateMember);
@@ -111,6 +118,11 @@ describe('ActionTools', () => {
       await expect(
         tools().propose(call(AssistantAction.RENEW_MEMBERSHIP, { member_id: M1, amount_paid: 500 }), ctx),
       ).rejects.toThrow('no plan yet');
+    });
+
+    it('points to a renewal instead of reactivating a member whose membership has expired', async () => {
+      repo.findMemberById.mockResolvedValueOnce({ ...juan, status: 'EXPIRED', expiryDate: new Date(Date.now() - 3 * 86_400_000) } as never);
+      await expect(tools().propose(call(AssistantAction.REACTIVATE_MEMBER, { member_id: M1 }), ctx)).rejects.toThrow('renew_membership');
     });
 
     it('refuses an id that is not a uuid without querying (e.g. a membership number)', async () => {

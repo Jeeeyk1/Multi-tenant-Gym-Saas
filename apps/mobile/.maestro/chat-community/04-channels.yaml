@@ -1,0 +1,42 @@
+# Browse channels: join an open channel and leave it; ask to join one that needs approval and cancel the request.
+# Needs db/qa/chat-reset.ts ("QA Open" and "QA Approval" exist and the member is in neither).
+appId: com.gymSaas.mobile
+name: 04-channels
+tags: [chat-community]
+---
+- runFlow: ../subflows/sign-in.yaml
+- tapOn: "Chat"
+- tapOn: "Browse channels"
+- extendedWaitUntil:
+    visible: "QA Open"
+    timeout: 10000
+- assertVisible: "QA Approval"
+- assertVisible: "Staff approve new members"
+- takeScreenshot: chat-04-browse
+# Approval channel: request, then cancel.
+- tapOn: "Request to join"
+- extendedWaitUntil:
+    visible: "Request sent. Staff will review it."
+    timeout: 10000
+- assertVisible: "Requested. Staff will review it."
+- tapOn: "Cancel request"
+- extendedWaitUntil:
+    visible: "Request cancelled"
+    timeout: 10000
+- assertVisible: "Request to join"
+# Open channel: joining opens it.
+- tapOn: "Join"
+- extendedWaitUntil:
+    visible: "Message QA Open…"
+    timeout: 15000
+- takeScreenshot: chat-04-joined
+- tapOn: "Channel options"
+- tapOn: "Leave channel"
+- extendedWaitUntil:
+    visible: "Leave QA Open\\?"
+    timeout: 5000
+- tapOn: "Leave"
+- extendedWaitUntil:
+    visible: "You left QA Open"
+    timeout: 10000
+- assertNotVisible: "QA Open, .*"

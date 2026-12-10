@@ -1,0 +1,39 @@
+# Block a member from their message: their messages disappear. Unblock from Me → Blocked people: they come back.
+appId: com.gymSaas.mobile
+name: 03-block-and-unblock
+tags: [chat-community]
+---
+- runFlow: ../subflows/sign-in.yaml
+- runFlow: ../subflows/open-general.yaml
+- longPressOn: ".*Congrats! 7 days in a row for me.*"
+- extendedWaitUntil:
+    visible: "Block Alex Test"
+    timeout: 5000
+- tapOn: "Block Alex Test"
+- extendedWaitUntil:
+    visible: "Block Alex Test\\?"
+    timeout: 5000
+- tapOn: "Block"
+- extendedWaitUntil:
+    visible: "Blocked Alex Test"
+    timeout: 10000
+- assertNotVisible: ".*Congrats! 7 days in a row for me.*"
+- assertVisible: ".*Anyone up for legs tomorrow at 6.*"
+- takeScreenshot: chat-03-blocked
+# Unblock from Me.
+- tapOn: "Back"
+- runFlow: ../subflows/open-me.yaml
+- tapOn: ".*Blocked people.*"
+- extendedWaitUntil:
+    visible: "Alex Test"
+    timeout: 10000
+- takeScreenshot: chat-03-blocked-list
+- tapOn: "Unblock"
+- extendedWaitUntil:
+    visible: "No one blocked"
+    timeout: 10000
+- tapOn: "Back"
+- runFlow: ../subflows/open-general.yaml
+- extendedWaitUntil:
+    visible: ".*Congrats! 7 days in a row for me.*"
+    timeout: 10000

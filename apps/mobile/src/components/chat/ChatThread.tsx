@@ -514,6 +514,9 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
           onPress={sendMessage}
           disabled={!input.trim() || !isConnected}
           activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel="Send message"
+          testID="chat-send-button"
         >
           <Text style={styles.sendIcon}>↑</Text>
         </TouchableOpacity>

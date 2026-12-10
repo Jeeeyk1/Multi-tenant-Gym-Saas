@@ -1,0 +1,45 @@
+# Staff see the community chat from More → Chat, can switch channels, post, and delete a message.
+# Needs STAFF_EMAIL and STAFF_PASSWORD (db/qa/with-fixture-env.sh sets QA_STAFF_EMAIL and QA_STAFF_PASSWORD).
+appId: com.gymSaas.mobile
+name: 05-staff-view
+tags: [chat-community]
+---
+- runFlow: ../subflows/launch-fresh.yaml
+- runFlow:
+    file: ../subflows/sign-in-form.yaml
+    env:
+      EMAIL: ${STAFF_EMAIL}
+      PASSWORD: ${STAFF_PASSWORD}
+- runFlow:
+    file: ../subflows/dismiss-save-password.yaml
+    env:
+      WAIT_FOR: "More"
+- extendedWaitUntil:
+    visible: "More"
+    timeout: 20000
+- tapOn: "More"
+- tapOn: "Chat"
+- extendedWaitUntil:
+    visible: "Community chat"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: ".*Anyone up for legs tomorrow at 6.*"
+    timeout: 15000
+- assertVisible: "Long-press a message to delete it."
+- assertVisible: "QA Open"
+- takeScreenshot: chat-05-staff
+- tapOn: "Message…"
+- inputText: "QA staff note"
+- tapOn: "Send message"
+- extendedWaitUntil:
+    visible: ".*QA staff note.*"
+    timeout: 10000
+- longPressOn: ".*QA staff note.*"
+- extendedWaitUntil:
+    visible: "Delete message"
+    timeout: 5000
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "Message deleted"
+    timeout: 10000
+- assertNotVisible: ".*QA staff note.*"

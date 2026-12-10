@@ -287,6 +287,9 @@ export default function StaffChatScreen() {
           style={[styles.sendBtn, { backgroundColor: COLORS.primary }, (!input.trim() || !isConnected) && styles.sendBtnDisabled]}
           onPress={sendMessage}
           disabled={!input.trim() || !isConnected}
+          accessibilityRole="button"
+          accessibilityLabel="Send message"
+          testID="staff-chat-send-button"
         >
           <Ionicons name="arrow-up" size={20} color={COLORS.onPrimary} />
         </TouchableOpacity>

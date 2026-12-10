@@ -7,6 +7,7 @@ export class SendMessageDto {
   content!: string;
 
   @IsOptional()
-  @IsUUID()
+  // 'loose', like the socket payloads: dev fixture message ids have no version digit.
+  @IsUUID('loose')
   replyToId?: string;
 }

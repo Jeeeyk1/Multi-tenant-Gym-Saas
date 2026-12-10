@@ -1,0 +1,27 @@
+# Report another member's message from its long-press menu. Reporting the same message again is accepted quietly
+# (one report per person), so the flow can rerun.
+appId: com.gymSaas.mobile
+name: 02-report-message
+tags: [chat-community]
+---
+- runFlow: ../subflows/sign-in.yaml
+- runFlow: ../subflows/open-general.yaml
+- longPressOn: ".*Anyone up for legs tomorrow at 6.*"
+- extendedWaitUntil:
+    visible: "Report message"
+    timeout: 5000
+- assertVisible: "Block Jessa Test"
+- tapOn: "Report message"
+- extendedWaitUntil:
+    visible: "Why are you reporting this?"
+    timeout: 5000
+- takeScreenshot: chat-02-reasons
+- tapOn: "Spam or scam"
+- extendedWaitUntil:
+    visible: "Thanks for reporting. Gym staff will review it."
+    timeout: 10000
+# Reporting doesn't hide the message.
+- assertVisible: ".*Anyone up for legs tomorrow at 6.*"
+# Your own messages have no report or block menu.
+- longPressOn: ".*QA hello from the rules flow.*"
+- assertNotVisible: "Report message"

@@ -1,0 +1,33 @@
+# A member's first post asks them to accept the community rules, then sends what they typed. The next post goes
+# straight through. Needs db/qa/chat-reset.ts (rules not accepted yet).
+appId: com.gymSaas.mobile
+name: 01-rules-and-send
+tags: [chat-community, smoke]
+---
+- runFlow: ../subflows/sign-in.yaml
+- runFlow: ../subflows/open-general.yaml
+# Seeded messages from other members show.
+- assertVisible: ".*Anyone up for legs tomorrow at 6.*"
+- tapOn: "Message General…"
+- inputText: "QA hello from the rules flow"
+# Close the keyboard first (a tap on the message list does it): if it's still up, it covers the rules sheet's
+# button (found 2026-12-10, reported to the bug board).
+- tapOn: "Dana Test"
+- tapOn: "Send message"
+- extendedWaitUntil:
+    visible: "Community rules"
+    timeout: 10000
+- takeScreenshot: chat-01-rules
+- tapOn: "Accept and continue"
+- extendedWaitUntil:
+    visible: ".*QA hello from the rules flow.*"
+    timeout: 10000
+- assertNotVisible: "Community rules"
+- tapOn: "Message General…"
+- inputText: "QA second message"
+- tapOn: "Send message"
+- extendedWaitUntil:
+    visible: ".*QA second message.*"
+    timeout: 10000
+- assertNotVisible: "Community rules"
+- takeScreenshot: chat-01-sent

@@ -1,0 +1,12 @@
+# Community chat flows. Run `pnpm exec tsx db/qa/chat-reset.ts` from the repo root first: it creates the QA
+# channels, clears the fixture member's blocks, join requests and rules acceptance, and removes earlier QA messages.
+# 01 accepts the rules the others rely on, so the flows run in this order and stop at the first failure.
+# 05 signs in as the fixture staff login (STAFF_EMAIL, STAFF_PASSWORD).
+executionOrder:
+  continueOnFailure: false
+  flowsOrder:
+    - 01-rules-and-send
+    - 02-report-message
+    - 03-block-and-unblock
+    - 04-channels
+    - 05-staff-view

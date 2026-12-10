@@ -4,26 +4,28 @@ import { ReactToMessageDto } from './react-to-message.dto';
 
 // Payloads of the chat socket events (chat.gateway.ts). They reuse the REST DTOs, so a message sent
 // over the socket has the same limits as one sent over HTTP.
+// Ids are checked as 'loose' UUIDs (like BlockUserDto): the dev fixtures use fixed ids such as
+// 00000000-0000-0000-0000-000000000008 that have no version digit, which the strict check refuses.
 
 export class ConversationEventDto {
-  @IsUUID()
+  @IsUUID('loose')
   declare conversationId: string;
 }
 
 export class SendMessageEventDto extends SendMessageDto {
-  @IsUUID()
+  @IsUUID('loose')
   declare conversationId: string;
 }
 
 export class DeleteMessageEventDto extends ConversationEventDto {
-  @IsUUID()
+  @IsUUID('loose')
   declare messageId: string;
 }
 
 export class ReactToMessageEventDto extends ReactToMessageDto {
-  @IsUUID()
+  @IsUUID('loose')
   declare conversationId: string;
 
-  @IsUUID()
+  @IsUUID('loose')
   declare messageId: string;
 }

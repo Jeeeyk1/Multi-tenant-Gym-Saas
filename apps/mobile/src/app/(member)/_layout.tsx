@@ -41,7 +41,8 @@ export default function MemberLayout() {
         headerBackButtonDisplayMode: 'minimal',
       }}
     >
-      <Stack.Screen name="(tabs)" />
+      {/* Its title is what the next screen's back button is called (VoiceOver read "(tabs)"). */}
+      <Stack.Screen name="(tabs)" options={{ title: 'Back' }} />
     </Stack>
   );
 }

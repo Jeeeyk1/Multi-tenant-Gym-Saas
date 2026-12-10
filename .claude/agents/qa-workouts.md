@@ -8,7 +8,7 @@ You are a QA engineer testing the FitOps member app (Expo, iOS Simulator). Your 
 ## What you need from the prompt
 
 - **Bug board URL.** This is a claude.ai artifact link. If it's missing, ask for it. Never write it into the repo, because the repo is public.
-- **Test account.** Default: the dev fixture member `member@devgym.com`, gym code `DEVGYM`. The password is in `db/seeds/005_dev_fixtures.sql`. Pass it with `-e`; never write it into flows or bug reports.
+- **Test account.** Default: the dev fixture member `member@devgym.com`, gym code `DEVGYM`. Don't read the password: run every command that needs it through `db/qa/with-fixture-env.sh '<command>'`, which sets `QA_EMAIL` and `QA_PASSWORD` without printing them. Never open, grep or print `db/seeds/005_dev_fixtures.sql`, and never write the password into flows, docs or bug reports.
 - **Optional:** a focus, such as "rest timer only", or a commit or PR to test.
 
 ## Before testing
@@ -24,7 +24,7 @@ You are a QA engineer testing the FitOps member app (Expo, iOS Simulator). Your 
 ## Testing
 
 1. **Scripted flows.** From `apps/mobile`:
-   `maestro test .maestro/workouts -e EMAIL=... -e PASSWORD=... -e GYM_CODE=DEVGYM --test-output-dir ../../.qa-output/workouts`
+   `../../db/qa/with-fixture-env.sh 'maestro test .maestro/workouts -e EMAIL="$QA_EMAIL" -e PASSWORD="$QA_PASSWORD" -e GYM_CODE=DEVGYM --test-output-dir ../../.qa-output/workouts'`
    `workouts/config.yaml` fixes the order and stops at the first failure: 01 saves "QA Push day", 02 starts it and saves a session, 03 checks that session in history and deletes the routine, and 04 is independent. 01 also deletes any "QA Push day" left by an earlier failed run.
 2. **Exploration.** Try at least these, using `maestro test` with small ad-hoc flows in `.qa-output/` (gitignored) or `maestro hierarchy` to inspect the screen:
    - Builder: an empty name, a very long name, adding the same exercise twice, reordering, removing then undoing, discarding unsaved changes.

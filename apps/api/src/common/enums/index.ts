@@ -50,3 +50,4 @@ export { AiCoachRole } from './ai-coach-role.enum';
 export { ImageFormat } from './image-format.enum';
 export { FoodLogErrorCode } from './food-log-error-code.enum';
 export { LeaderboardErrorCode } from './leaderboard-error-code.enum';
+export { AnnouncementErrorCode } from './announcement-error-code.enum';

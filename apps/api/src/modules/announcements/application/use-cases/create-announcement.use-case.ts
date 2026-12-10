@@ -5,6 +5,7 @@ import { publishedAnnouncementsCacheKey } from '../announcements-cache';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
+import { assertValidExpiry } from '../../domain/announcement-dates';
 
 export interface CreateAnnouncementInput {
   title: string;
@@ -21,9 +22,10 @@ export class CreateAnnouncementUseCase {
     private readonly cache: CacheService,
   ) {}
 
-  async execute(gymId: string, input: CreateAnnouncementInput, caller: AuthenticatedUser) {
+  async execute(gymId: string, input: CreateAnnouncementInput, caller: AuthenticatedUser, now: Date = new Date()) {
     assertGymAccess(caller, gymId);
     assertPermission(caller, Permission.ANNOUNCEMENTS_MANAGE);
+    assertValidExpiry(input.expiresAt, input.publishAt, now);
 
     const status = resolveStatus(input.publishAt);
 

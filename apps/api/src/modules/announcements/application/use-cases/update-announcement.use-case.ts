@@ -6,6 +6,7 @@ import { publishedAnnouncementsCacheKey } from '../announcements-cache';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
+import { assertValidExpiry } from '../../domain/announcement-dates';
 
 export interface UpdateAnnouncementInput {
   title?: string;
@@ -42,6 +43,15 @@ export class UpdateAnnouncementUseCase {
       throw new ForbiddenError(
         `Cannot update an announcement with status ${announcement.status}`,
         'ANNOUNCEMENT_NOT_EDITABLE',
+      );
+    }
+
+    // A new expiry must be in the future; either date changing must keep expiry after publish.
+    if ('expiresAt' in input || 'publishAt' in input) {
+      assertValidExpiry(
+        'expiresAt' in input ? input.expiresAt : announcement.expiresAt,
+        'publishAt' in input ? input.publishAt : announcement.publishAt,
+        'expiresAt' in input ? new Date() : undefined,
       );
     }
 

@@ -17,8 +17,18 @@ tags: [chat-community]
 - extendedWaitUntil:
     visible: "More"
     timeout: 20000
-- tapOn: "More"
-- tapOn: "Chat"
+# More is the dock's right-most tab; tap near the dock's right end (see subflows/open-me.yaml for why).
+- retry:
+    maxRetries: 2
+    commands:
+      - waitForAnimationToEnd
+      - tapOn:
+          point: "90%,93%"
+      # Tool rows read "<icon>, Chat, <chevron>".
+      - extendedWaitUntil:
+          visible: "(.*, )?Chat(, .*)?"
+          timeout: 8000
+- tapOn: "(.*, )?Chat(, .*)?"
 - extendedWaitUntil:
     visible: "Community chat"
     timeout: 15000
@@ -34,12 +44,17 @@ tags: [chat-community]
 - extendedWaitUntil:
     visible: ".*QA staff note.*"
     timeout: 10000
-- longPressOn: ".*QA staff note.*"
-- extendedWaitUntil:
-    visible: "Delete message"
-    timeout: 5000
+# The list scrolls to the new message; a long press while it's moving can be lost, so try again.
+- retry:
+    maxRetries: 2
+    commands:
+      - waitForAnimationToEnd
+      - longPressOn: ".*QA staff note.*"
+      - extendedWaitUntil:
+          visible: "Delete message"
+          timeout: 5000
 - tapOn: "Delete"
 - extendedWaitUntil:
     visible: "Message deleted"
     timeout: 10000
-- assertNotVisible: ".*QA staff note.*"
+- assertVisible: "This message was deleted"

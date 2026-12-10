@@ -32,7 +32,14 @@ tags: [chat-community]
 - extendedWaitUntil:
     visible: "No one blocked"
     timeout: 10000
-- tapOn: "Back"
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Back"
+      # The Me row ("<icon>, Blocked people, <chevron>"), not this screen's title.
+      - extendedWaitUntil:
+          visible: ".*, Blocked people, .*"
+          timeout: 5000
 - runFlow: ../subflows/open-general.yaml
 - extendedWaitUntil:
     visible: ".*Congrats! 7 days in a row for me.*"

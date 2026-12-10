@@ -10,9 +10,8 @@ tags: [chat-community, smoke]
 - assertVisible: ".*Anyone up for legs tomorrow at 6.*"
 - tapOn: "Message General…"
 - inputText: "QA hello from the rules flow"
-# Close the keyboard first (a tap on the message list does it): if it's still up, it covers the rules sheet's
-# button (found 2026-12-10, reported to the bug board).
-- tapOn: "Dana Test"
+# Close the keyboard first: if it's still up, it covers the rules sheet's button (found 2026-12-10).
+- hideKeyboard
 - tapOn: "Send message"
 - extendedWaitUntil:
     visible: "Community rules"

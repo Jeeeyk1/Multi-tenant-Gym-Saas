@@ -2,14 +2,17 @@ import React, { useCallback } from 'react';
 import { View, ScrollView, StyleSheet, RefreshControl } from 'react-native';
 import { Text } from '../../../components/Text';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../../context/AuthContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { useActivePublicCheckins, useMyCheckinStreak, useMyMember, useMyCheckIns, useMyProfile } from '../../../hooks/members';
-import { useCurrentFitnessPlan, useDailyNutrition } from '../../../hooks/fitness-plan';
+import { fitnessPlanKeys, useCurrentFitnessPlan, useDailyNutrition } from '../../../hooks/fitness-plan';
+import { workoutKeys } from '../../../hooks/workouts';
 import { TodayCard } from '../../../components/dashboard/TodayCard';
 import { SetupPlanCard } from '../../../components/dashboard/SetupPlanCard';
 import { WeightCard } from '../../../components/dashboard/WeightCard';
+import { WeekCard } from '../../../components/dashboard/WeekCard';
 import { MemberStatus, UnitSystem } from '../../../constants/enums';
 import { GreetingBanner } from '../../../components/GreetingBanner';
 import { MembershipCard } from '../../../components/MembershipCard';
@@ -32,6 +35,7 @@ function membershipNeedsAttention(member: GymMember): boolean {
 
 export default function DashboardScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { user } = useAuth();
   const { theme } = useTheme();
   const C = theme.colors;
@@ -72,6 +76,8 @@ export default function DashboardScreen() {
     whosHereQ.refetch();
     planQ.refetch();
     dailyQ.refetch();
+    queryClient.invalidateQueries({ queryKey: fitnessPlanKeys.allCalendars() });
+    queryClient.invalidateQueries({ queryKey: workoutKeys.allCalendars() });
   }
 
   const latest = checkIns[0];
@@ -162,6 +168,7 @@ export default function DashboardScreen() {
                 }
               />
             )}
+            <WeekCard />
             {planQ.data && (
               <WeightCard
                 plan={planQ.data}

@@ -1,4 +1,4 @@
-import { api, storeTokens, clearTokens, getRefreshToken, silentRefresh } from './api';
+import { api, storeTokens, storeSessionUser, clearTokens, getRefreshToken, silentRefresh } from './api';
 import type { ResolveCodeResponse, LoginResponse } from '../types';
 
 export const authService = {
@@ -12,6 +12,7 @@ export const authService = {
       { authenticated: false },
     );
     await storeTokens(res.accessToken, res.refreshToken);
+    await storeSessionUser(res.user);
     return res;
   },
 

@@ -6,6 +6,7 @@ import { publishedAnnouncementsCacheKey } from '../announcements-cache';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
+import { assertValidExpiry } from '../../domain/announcement-dates';
 
 export interface UpdateAnnouncementInput {
   title?: string;
@@ -48,6 +49,15 @@ export class UpdateAnnouncementUseCase {
     // Re-evaluate status only when publishAt is explicitly provided in the update.
     // A cleared publishAt means "publish now", which stores now as the publish time.
     const publishAt = 'publishAt' in input ? (input.publishAt ?? new Date()) : undefined;
+
+    // A new expiry must be in the future; either date changing must keep expiry after publish.
+    if ('expiresAt' in input || 'publishAt' in input) {
+      assertValidExpiry(
+        'expiresAt' in input ? input.expiresAt : announcement.expiresAt,
+        publishAt ?? announcement.publishAt,
+        'expiresAt' in input ? new Date() : undefined,
+      );
+    }
     const status = publishAt ? resolveStatus(publishAt) : undefined;
 
     const updated = await this.repo.update(announcementId, {

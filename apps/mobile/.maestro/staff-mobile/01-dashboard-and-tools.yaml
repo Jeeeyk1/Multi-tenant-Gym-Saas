@@ -9,7 +9,7 @@ tags: [staff-mobile]
 - runFlow: ../subflows/sign-in-staff.yaml
 - assertVisible: "Good (morning|afternoon|evening), Dev"
 - assertVisible: "Staff"
-# Each tile is one element whose label is "<icon>, <value>, <label>".
+# Each tile is one element labelled "<value>, <label>" (the "Expiring soon" tile starts with "7 days, ").
 - assertVisible: ".*[0-9]+, Active right now"
 - assertVisible: ".*[0-9]+, Total members"
 - assertVisible: ".*[0-9]+, Expiring soon"
@@ -17,7 +17,7 @@ tags: [staff-mobile]
 - assertVisible: ".*Check in a member.*"
 - assertVisible: "Currently active"
 # The fixture gym has 26 members, so the tile must not say 0.
-- assertNotVisible: ".*, 0, Total members"
+- assertNotVisible: "0, Total members"
 - tapOn: "More"
 - extendedWaitUntil:
     visible: "Tools"

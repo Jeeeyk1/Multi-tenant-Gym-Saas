@@ -9,6 +9,8 @@ import { useGymRenewals } from '../../hooks/staff';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT } from '../../constants/theme';
 import type { GymRenewal } from '../../types';
 import { formatMoney, paymentMethodLabel } from '../../lib/money';
+import { withStaffPermission } from '../../components/StaffPermissionGate';
+import { Permission } from '../../constants/enums';
 
 
 function formatDate(iso: string): string {
@@ -37,7 +39,7 @@ function RenewalRow({ item }: { item: GymRenewal }) {
   );
 }
 
-export default function StaffRenewalsScreen() {
+function StaffRenewalsScreen() {
   const router = useRouter();
   const renewalsQ = useGymRenewals();
   const renewals = renewalsQ.data ?? [];
@@ -104,3 +106,5 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 16, color: COLORS.textSecondary, ...FONT.semibold, marginTop: 8 },
   emptySub: { fontSize: 13, color: COLORS.textMuted, ...FONT.regular, textAlign: 'center' },
 });
+
+export default withStaffPermission(Permission.MEMBERS_DETAILS, 'Renewals', StaffRenewalsScreen);

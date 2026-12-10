@@ -64,6 +64,11 @@ Three predefined system roles (`roles`, `is_system_role = true`), mirrored by `S
 - **Web pages** are guarded by the same permission as their menu item (e.g. Settings needs `gym.settings`, Staff
   needs `staff.manage`; member pages need `members.view`, adding a member needs `members.create`), so typing a URL
   leads back to the dashboard instead of an empty page.
+- **Staff app screens** behind a More menu tool are guarded the same way (`withStaffPermission()` in
+  `apps/mobile/src/components/StaffPermissionGate.tsx`): Plans needs `plans.view`, Renewals `members.details`, the
+  AI assistant `insights.query`, Badges `badges.award` and Community chat `chat.manage`. Opened by a link without the
+  permission, they say plainly that the role can't use them. A staff-only account (no membership at the gym) never
+  sees the member app: `(member)/_layout.tsx` sends a link like `/chat` to the staff screen of the same name.
 - The matrix lives in `db/seeds/003_role_permissions.sql` (fresh databases) and migrations 0051, 0053 and 0070
   (existing ones). Change them together.
 

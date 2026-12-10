@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity, Modal, TextInput, KeyboardAvoidingView, Platform, Pressable } from 'react-native';
 import { Text } from '../../../components/Text';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,10 +10,17 @@ import {
   useCheckInManual,
   useCheckInQrScan,
   useCheckOut,
-  useStaffMembers,
+  useStaffMemberSearch,
 } from '../../../hooks/staff';
+import { useAuth } from '../../../context/AuthContext';
+import { Permission } from '../../../constants/enums';
+import { useDebouncedValue } from '../../../lib/use-debounced-value';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT } from '../../../constants/theme';
 import type { StaffCheckIn, MemberListItem } from '../../../types';
+
+/** How many matches the search sheet lists; typing more narrows them down. */
+const SEARCH_RESULTS_LIMIT = 20;
+const SEARCH_DEBOUNCE_MS = 300;
 
 function getInitials(name: string): string {
   const parts = name.trim().split(' ');
@@ -97,6 +104,9 @@ function MemberRow({
       onPress={() => onCheckIn(item.id)}
       disabled={isLoading}
       activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={`Check in ${item.user.fullName}`}
+      accessibilityState={{ busy: isLoading }}
     >
       <View style={styles.memberAvatar}>
         <Text style={[styles.memberAvatarText, { color: COLORS.primary }]}>{getInitials(item.user.fullName)}</Text>
@@ -198,7 +208,6 @@ function QrScannerTab({
 export default function CheckInsScreen() {
 
   const activeListQ = useActiveCheckIns();
-  const membersQ = useStaffMembers();
   const checkOutMutation = useCheckOut();
   const checkInManualMutation = useCheckInManual();
 
@@ -210,8 +219,6 @@ export default function CheckInsScreen() {
     ? checkOutMutation.variables ?? null
     : null;
 
-  const members: MemberListItem[] = membersQ.data?.data ?? [];
-  const membersLoading = membersQ.isFetching;
   const checkingInId = checkInManualMutation.isPending
     ? checkInManualMutation.variables ?? null
     : null;
@@ -220,6 +227,17 @@ export default function CheckInsScreen() {
   const [modalTab, setModalTab] = useState<'search' | 'scan'>('scan');
   const [searchQuery, setSearchQuery] = useState('');
   const [checkInError, setCheckInError] = useState<string | null>(null);
+  const { can } = useAuth();
+  // The API matches membership numbers only for members.details; trainers search by name.
+  const searchesDetails = can(Permission.MEMBERS_DETAILS);
+
+  // The API searches the whole gym; the sheet only loads members while its Search tab is open.
+  const debouncedSearch = useDebouncedValue(searchQuery.trim(), SEARCH_DEBOUNCE_MS);
+  const membersQ = useStaffMemberSearch(debouncedSearch, {
+    limit: SEARCH_RESULTS_LIMIT,
+    enabled: modalVisible && modalTab === 'search',
+  });
+  const members: MemberListItem[] = membersQ.data?.data ?? [];
 
   const handleCheckOut = (checkinId: string) => {
     checkOutMutation.mutate(checkinId);
@@ -230,12 +248,6 @@ export default function CheckInsScreen() {
     setModalTab('scan');
     setCheckInError(null);
     setSearchQuery('');
-  };
-
-  const loadMembersIfNeeded = () => {
-    // Cached by TanStack Query — refetch only if stale or empty.
-    if (membersQ.data) return;
-    membersQ.refetch();
   };
 
   const closeModal = () => {
@@ -268,19 +280,6 @@ export default function CheckInsScreen() {
     }
   };
 
-  // ── Filtered member list ───────────────────────────────────────────────────
-
-  const filteredMembers = useMemo(() => {
-    if (!searchQuery.trim()) return members;
-    const q = searchQuery.toLowerCase();
-    return members.filter(
-      (m) =>
-        m.user.fullName.toLowerCase().includes(q) ||
-        // Trainers only receive name and status.
-        Boolean(m.membershipNumber?.toLowerCase().includes(q)),
-    );
-  }, [members, searchQuery]);
-
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
@@ -291,7 +290,13 @@ export default function CheckInsScreen() {
         subtitle={`${activeList.length} active`}
         borderBottom
         right={
-          <TouchableOpacity style={[styles.checkInFab, { backgroundColor: COLORS.primary }]} onPress={openModal} activeOpacity={0.8}>
+          <TouchableOpacity
+            style={[styles.checkInFab, { backgroundColor: COLORS.primary }]}
+            onPress={openModal}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Check in"
+          >
             <Ionicons name="person-add-outline" size={18} color={COLORS.onPrimary} />
             <Text style={styles.checkInFabText}>Check in</Text>
           </TouchableOpacity>
@@ -360,7 +365,7 @@ export default function CheckInsScreen() {
             {/* Modal header */}
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Check in member</Text>
-              <TouchableOpacity onPress={closeModal}>
+              <TouchableOpacity onPress={closeModal} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
                 <Ionicons name="close" size={22} color={COLORS.textMuted} />
               </TouchableOpacity>
             </View>
@@ -376,7 +381,7 @@ export default function CheckInsScreen() {
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalTab, modalTab === 'search' && { borderBottomColor: COLORS.primary, borderBottomWidth: 2 }]}
-                onPress={() => { setModalTab('search'); setCheckInError(null); loadMembersIfNeeded(); }}
+                onPress={() => { setModalTab('search'); setCheckInError(null); }}
               >
                 <Ionicons name="search-outline" size={16} color={modalTab === 'search' ? COLORS.primary : COLORS.textMuted} />
                 <Text style={[styles.modalTabText, modalTab === 'search' && { color: COLORS.primary }]}>Search</Text>
@@ -403,7 +408,7 @@ export default function CheckInsScreen() {
                   <Ionicons name="search-outline" size={18} color={COLORS.textMuted} style={styles.searchIcon} />
                   <TextInput
                     style={styles.searchInput}
-                    placeholder="Name or membership number"
+                    placeholder={searchesDetails ? 'Name or membership number' : 'Name'}
                     placeholderTextColor={COLORS.textMuted}
                     value={searchQuery}
                     onChangeText={setSearchQuery}
@@ -411,19 +416,26 @@ export default function CheckInsScreen() {
                     autoCapitalize="none"
                   />
                   {searchQuery.length > 0 && (
-                    <TouchableOpacity onPress={() => setSearchQuery('')}>
+                    <TouchableOpacity onPress={() => setSearchQuery('')} accessibilityRole="button" accessibilityLabel="Clear search">
                       <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
                     </TouchableOpacity>
                   )}
                 </View>
 
-                {membersLoading ? (
+                {membersQ.isLoading ? (
                   <View style={styles.modalLoading}>
                     <ActivityIndicator color={COLORS.primary} />
                   </View>
+                ) : membersQ.isError ? (
+                  <View style={styles.modalEmpty}>
+                    <Text style={styles.modalEmptyText}>Couldn&apos;t load members.</Text>
+                    <TouchableOpacity onPress={() => membersQ.refetch()} style={styles.retryBtn} accessibilityRole="button">
+                      <Text style={[styles.retryText, { color: COLORS.primary }]}>Try again</Text>
+                    </TouchableOpacity>
+                  </View>
                 ) : (
                   <FlatList
-                    data={filteredMembers}
+                    data={members}
                     keyExtractor={(item) => item.id}
                     keyboardShouldPersistTaps="handled"
                     contentContainerStyle={styles.memberListContent}

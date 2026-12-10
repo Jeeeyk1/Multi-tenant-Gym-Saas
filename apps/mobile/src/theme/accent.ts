@@ -28,3 +28,27 @@ function contrastRatio(a: string, b: string): number {
 export function onAccent(accent: string): string {
   return contrastRatio(accent, DARK_TEXT) >= contrastRatio(accent, LIGHT_TEXT) ? DARK_TEXT : LIGHT_TEXT;
 }
+
+const MIN_TEXT_CONTRAST = 4.5;
+const MIX_STEP = 0.05;
+
+function mix(hex: string, toward: [number, number, number], amount: number): string {
+  const rgb = hexToRgb(hex) ?? toward;
+  return `#${rgb
+    .map((v, i) => Math.round(v + (toward[i] - v) * amount).toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
+/**
+ * The accent as text or a thin icon: darkened on light backgrounds, lightened on dark ones, just
+ * enough to read at 4.5:1 on each of `backgrounds`. Any gym colour works; fills keep the raw accent.
+ */
+export function readableAccent(accent: string, backgrounds: string[]): string {
+  const lightBackground = backgrounds.every((bg) => relativeLuminance(bg) > 0.5);
+  const toward: [number, number, number] = lightBackground ? [0, 0, 0] : [255, 255, 255];
+  for (let amount = 0; amount < 1; amount += MIX_STEP) {
+    const candidate = mix(accent, toward, amount);
+    if (backgrounds.every((bg) => contrastRatio(candidate, bg) >= MIN_TEXT_CONTRAST)) return candidate;
+  }
+  return lightBackground ? DARK_TEXT : LIGHT_TEXT;
+}

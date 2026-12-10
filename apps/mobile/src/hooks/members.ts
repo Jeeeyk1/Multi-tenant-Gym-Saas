@@ -59,6 +59,11 @@ export function useMyProfile() {
   });
 }
 
+/**
+ * The member's latest check-ins; the first one tells whether they're checked in now. Staff check-outs and
+ * auto check-out happen elsewhere, so this is live data: it refetches when the app returns to the foreground,
+ * and Home and Check in also refetch it when they gain focus.
+ */
 export function useMyCheckIns(limit = 7) {
   const { user } = useAuth();
   const gymId = user?.gymId;
@@ -66,6 +71,8 @@ export function useMyCheckIns(limit = 7) {
     queryKey: memberKeys.myCheckIns(gymId, limit),
     queryFn: () => memberService.getMyCheckIns(gymId!, limit),
     enabled: Boolean(gymId),
+    staleTime: STALE.live,
+    refetchOnWindowFocus: true,
   });
 }
 

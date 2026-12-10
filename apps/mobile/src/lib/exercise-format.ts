@@ -33,6 +33,18 @@ export function spokenRest(seconds: number): string {
   return parts.join(' ');
 }
 
+/** A plain count or range: "10", "8-12", "8–12". */
+const PLAIN_REPS = /^\d+(\s*[-–]\s*\d+)?$/;
+
+/**
+ * An AI plan's free-text reps with its unit: "8-12" → "8-12 reps", but "5 min", "30 sec" and "20 each side" already
+ * say what they are, so they stay as they are.
+ */
+export function formatPlanReps(reps: string): { value: string; unit: string | null } {
+  const value = reps.trim();
+  return { value, unit: PLAIN_REPS.test(value) ? (value === '1' ? 'rep' : 'reps') : null };
+}
+
 /** "5 exercises · Chest, shoulders, triceps" */
 export function routineSummary(routine: WorkoutRoutine): string {
   const count = routine.exercises.length;

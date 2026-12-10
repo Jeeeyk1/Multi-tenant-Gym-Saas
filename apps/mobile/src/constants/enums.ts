@@ -307,11 +307,16 @@ export enum AiFeatureKey {
   COACH_CHAT = 'coach_chat',
 }
 
-// Error codes the AI coach endpoints return
+// Error codes every member AI endpoint can return (apps/api/src/common/enums/member-ai-error-code.enum.ts)
+export enum MemberAiErrorCode {
+  MEMBERSHIP_NOT_ACTIVE     = 'MEMBERSHIP_NOT_ACTIVE',
+  MEMBER_AI_LIMIT_REACHED   = 'MEMBER_AI_LIMIT_REACHED',
+  GYM_AI_ALLOWANCE_EXCEEDED = 'GYM_AI_ALLOWANCE_EXCEEDED',
+}
+
+// Error codes only the AI coach endpoints return (plus MemberAiErrorCode)
 export enum AiCoachErrorCode {
   COACH_CONVERSATION_NOT_FOUND = 'COACH_CONVERSATION_NOT_FOUND',
-  MEMBER_AI_LIMIT_REACHED      = 'MEMBER_AI_LIMIT_REACHED',
-  GYM_AI_ALLOWANCE_EXCEEDED    = 'GYM_AI_ALLOWANCE_EXCEEDED',
   RATE_LIMITED                 = 'RATE_LIMITED',
   AI_COACH_UNAVAILABLE         = 'AI_COACH_UNAVAILABLE',
 }

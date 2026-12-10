@@ -172,13 +172,16 @@ export default function DashboardScreen() {
 
           {member && membershipNeedsAttention(member) && <MembershipCard member={member} />}
 
-          <LinkRow
-            icon="sparkles"
-            title="AI coach"
-            subtitle="Chat, workouts, meal ideas and form tips"
-            onPress={() => router.push('/(member)/ai')}
-            accent
-          />
+          {/* AI is for active memberships only (the API refuses it otherwise); the card above says why. */}
+          {member?.status === MemberStatus.ACTIVE && (
+            <LinkRow
+              icon="sparkles"
+              title="AI coach"
+              subtitle="Chat, workouts, meal ideas and form tips"
+              onPress={() => router.push('/(member)/ai')}
+              accent
+            />
+          )}
 
           {hereCount !== undefined && (
             <LinkRow

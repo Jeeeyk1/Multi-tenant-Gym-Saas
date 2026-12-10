@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { MemberAiLimitsService } from './member-ai-limits.service';
 import type { AiRepository } from '../infrastructure/persistence/ai.repository';
-import { AiFeature } from '../../../common/enums';
+import { AiFeature, MemberStatus } from '../../../common/enums';
 import { MONTHLY_MEMBER_AI_LIMITS } from '../domain/member-ai-limits';
 import type { AiAllowanceService } from '../../ai-usage/application/ai-allowance.service';
 
@@ -14,7 +14,7 @@ const mockRepo = {
 } as unknown as jest.Mocked<AiRepository>;
 const allowance = { assertMemberPoolAvailable: jest.fn() } as unknown as jest.Mocked<AiAllowanceService>;
 
-const ctx = { organizationId: 'org-1', userId: 'user-1', gymId: 'gym-1', timezone: 'Asia/Manila' };
+const ctx = { organizationId: 'org-1', userId: 'user-1', gymId: 'gym-1', timezone: 'Asia/Manila', memberStatus: MemberStatus.ACTIVE };
 const month = { start: new Date('2026-11-30T16:00:00Z'), end: new Date('2026-12-31T16:00:00Z') };
 
 describe('MemberAiLimitsService', () => {
@@ -64,16 +64,31 @@ describe('MemberAiLimitsService', () => {
       expect(result.model).toBe('openai/gpt-oss-120b');
     });
 
-    it('refuses without calling the provider once the limit is used up, giving the local reset date', async () => {
+    it('refuses without calling the provider once the limit is used up, giving the reset time as data', async () => {
       mockRepo.reserveMemberUsage.mockResolvedValue(null);
-      await expect(service.run(ctx, AiFeature.WORKOUT_PLAN, call)).rejects.toMatchObject({
+      const err = await service.run(ctx, AiFeature.WORKOUT_PLAN, call).catch((e: unknown) => e);
+      expect(err).toMatchObject({
         code: 'MEMBER_AI_LIMIT_REACHED',
         statusCode: 429,
-        // 2026-12-31T16:00Z is midnight on Jan 1 in Manila.
-        message: expect.stringContaining('2027-01-01'),
+        // 2026-12-31T16:00Z is midnight on Jan 1 in Manila; the app formats it.
+        details: { resetsAt: '2026-12-31T16:00:00.000Z' },
       });
+      expect((err as Error).message).not.toMatch(/\d{4}-\d{2}-\d{2}/);
       expect(call).not.toHaveBeenCalled();
     });
+
+    it.each([MemberStatus.EXPIRED, MemberStatus.SUSPENDED, MemberStatus.DELETED])(
+      'refuses a %s member with 403 MEMBERSHIP_NOT_ACTIVE before touching any allowance or the provider',
+      async (memberStatus) => {
+        await expect(service.run({ ...ctx, memberStatus }, AiFeature.COACH_CHAT, call)).rejects.toMatchObject({
+          code: 'MEMBERSHIP_NOT_ACTIVE',
+          statusCode: 403,
+        });
+        expect(allowance.assertMemberPoolAvailable).not.toHaveBeenCalled();
+        expect(mockRepo.reserveMemberUsage).not.toHaveBeenCalled();
+        expect(call).not.toHaveBeenCalled();
+      },
+    );
 
     it("stops before reserving when the gym's member AI allowance is used up", async () => {
       allowance.assertMemberPoolAvailable.mockRejectedValue(Object.assign(new Error('paused'), { code: 'GYM_AI_ALLOWANCE_EXCEEDED' }));

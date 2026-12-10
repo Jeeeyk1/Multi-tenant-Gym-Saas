@@ -8,7 +8,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAiUsage, useAnalyseMeal, useAnalyseMealPhoto, useLogFood, useRecentFoods } from '../../hooks/nutrition';
 import { useFetchTodayNutrition } from '../../hooks/fitness-plan';
 import { NumberField, Notice, PrimaryButton, TextButton } from '../onboarding/controls';
-import { formatApiError } from '../../lib/format-error';
+import { memberAiErrorMessage } from '../../lib/member-ai-errors';
 import { caloriesLimitError, foodLogErrorMessage, macroLimitError, mealLimitError } from '../../lib/food-log-errors';
 import { toNumber } from '../../lib/units';
 import { AiThinking } from './AiThinking';
@@ -148,7 +148,7 @@ export function AddMealSheet({
       });
       setStep('result');
     } catch (err) {
-      setError(formatApiError(err, 'Could not estimate this meal.'));
+      setError(memberAiErrorMessage(err, 'Could not estimate this meal.'));
       setStep('describe');
     }
   }
@@ -177,7 +177,7 @@ export function AddMealSheet({
       });
       setStep('result');
     } catch (err) {
-      setError(formatApiError(err, 'Could not read this photo.'));
+      setError(memberAiErrorMessage(err, 'Could not read this photo.'));
       setStep('photo');
     }
   }

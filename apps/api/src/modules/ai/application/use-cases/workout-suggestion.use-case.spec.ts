@@ -14,6 +14,7 @@ const mockRepo = {
 const ctx: MemberContext = {
   memberId: 'member-1',
   userId: 'user-1',
+  memberStatus: 'ACTIVE',
   fullName: 'Maria Santos',
   gymId: 'gym-1',
   gymName: 'Iron Temple',

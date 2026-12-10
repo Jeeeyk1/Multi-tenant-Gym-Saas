@@ -1,0 +1,132 @@
+# Makes ONE AI request (a coach chat message). The member sends a short message from a new chat: the input clears,
+# the coach answers, and the chat is saved under the message as its title. The chat survives a relaunch, can be
+# renamed, and is deleted after confirming.
+# Data: the fixture member with no "QA" coach chats (deleted before and after) and messages left this month.
+appId: com.gymSaas.mobile
+name: 02-chat-message
+tags: [ai-coach, ai-request]
+onFlowComplete:
+  - runScript:
+      file: scripts/coach-qa.js
+      env:
+        ACTION: cleanup-chats
+---
+- runScript:
+    file: scripts/coach-qa.js
+    env:
+      ACTION: cleanup-chats
+- runFlow: ../subflows/sign-in.yaml
+- tapOn: "AI coach.*"
+- extendedWaitUntil:
+    visible: "Meal plan"
+    timeout: 15000
+- tapOn:
+    id: "ai-coach-chat-link"
+- extendedWaitUntil:
+    visible: "No chats yet"
+    timeout: 10000
+- tapOn: "New chat"
+- extendedWaitUntil:
+    visible: "Ask your coach"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "\\d+ messages? left this month"
+    timeout: 10000
+# Right after the screen opens, the first tap can miss the input and the text goes nowhere, so check and retry.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn:
+          id: "coach-message-input"
+      - eraseText: 60
+      - inputText: "QA test: one short tip for better sleep"
+      - assertVisible:
+          id: "coach-message-input"
+          text: "QA test: one short tip for better sleep"
+# The keyboard stays open (tapping elsewhere doesn't close it here); Send sits above it.
+- tapOn:
+    id: "coach-send-button"
+# The message shows at once and the input clears while the coach answers.
+- extendedWaitUntil:
+    visible: "You: QA test: one short tip for better sleep"
+    timeout: 5000
+- assertVisible:
+    id: "coach-send-button"
+    enabled: false
+# The reply can take a while; the API gives the provider 30 s.
+- extendedWaitUntil:
+    visible: "Coach: .+"
+    timeout: 45000
+- assertNotVisible:
+    id: "coach-typing-indicator"
+# Once saved, the header shows the chat's title and its options.
+- extendedWaitUntil:
+    visible:
+      id: "coach-chat-options"
+    timeout: 10000
+- assertVisible: "QA test: one short tip for better sleep"
+- assertVisible: "\\d+ messages? left this month"
+
+# The chat is still there after a relaunch.
+- launchApp:
+    arguments:
+      RCT_jsLocation: localhost:9005
+- extendedWaitUntil:
+    visible: "Train"
+    timeout: 30000
+- runFlow: ../subflows/dismiss-badge-popup.yaml
+- tapOn: "Home"
+- tapOn: "AI coach.*"
+- extendedWaitUntil:
+    visible: "Meal plan"
+    timeout: 15000
+- tapOn:
+    id: "ai-coach-chat-link"
+- extendedWaitUntil:
+    visible: "QA test: one short tip for better sleep.*"
+    timeout: 10000
+- assertVisible: "Chats are deleted 90 days after their last message."
+- tapOn: "QA test: one short tip for better sleep.*"
+- extendedWaitUntil:
+    visible: "You: QA test: one short tip for better sleep"
+    timeout: 10000
+- assertVisible: "Coach: .+"
+
+# Rename.
+- tapOn:
+    id: "coach-chat-options"
+- tapOn: "Rename chat"
+# The name field opens focused with the cursor at the end; tapping it would move the cursor.
+- eraseText: 60
+- inputText: "QA renamed chat"
+# While the keyboard is open, the first tap on Save only closes it (BUG-0074), so close it first.
+- tapOn: "Rename chat"
+- tapOn:
+    id: "coach-rename-save"
+- extendedWaitUntil:
+    visible: "Chat renamed"
+    timeout: 10000
+- assertVisible: "QA renamed chat"
+# The options button ignores taps while the sheet is still closing, so wait for the toast to go.
+- extendedWaitUntil:
+    notVisible: "Chat renamed"
+    timeout: 8000
+
+# Delete, after confirming.
+- tapOn:
+    id: "coach-chat-options"
+- extendedWaitUntil:
+    visible: "Delete chat"
+    timeout: 5000
+- tapOn: "Delete chat"
+- extendedWaitUntil:
+    visible: "Delete \"QA renamed chat\"\\?"
+    timeout: 5000
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "No chats yet"
+    timeout: 10000
+- runScript:
+    file: scripts/coach-qa.js
+    env:
+      ACTION: assert-no-chats

@@ -1,0 +1,103 @@
+# A member who hasn't onboarded signs in, goes through every questionnaire step (switching units on the
+# way) and lands on Home with a daily target. Resets the member's onboarding through the API first, so
+# it can run again.
+# Data: a throwaway member (qa+...@example.com) at GYM_CODE with an activated password, passed as
+# ONB_EMAIL / ONB_PASSWORD. Never the fixture member: the reset withdraws health-data consent.
+appId: com.gymSaas.mobile
+name: 03-onboarding
+tags: [auth-onboarding]
+---
+- runScript: scripts/reset-onboarding.js
+# The shared sign-in subflow waits for the tab bar, which onboarding hides, so sign in here.
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    arguments:
+      RCT_jsLocation: localhost:9005
+- extendedWaitUntil:
+    visible: "Join your gym"
+    timeout: 30000
+- tapOn: "e.g. DEVGYM"
+- inputText: ${GYM_CODE}
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 15000
+- tapOn: "your@email.com"
+- inputText: ${ONB_EMAIL}
+- tapOn: "••••••••"
+- inputText: ${ONB_PASSWORD}
+- tapOn: "Welcome back"
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Not Now|Let.s go"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Not Now"
+    commands:
+      - tapOn: "Not Now"
+# Welcome: the coach types its greeting, then the button appears.
+- extendedWaitUntil:
+    visible: "Let.s go"
+    timeout: 15000
+- assertVisible: "Hey QA! Welcome to .*"
+- takeScreenshot: auth-03-welcome
+- tapOn: "Let.s go"
+# Consent, goal and sex.
+- extendedWaitUntil: { visible: "I agree", timeout: 15000 }
+- tapOn: "I agree"
+- extendedWaitUntil: { visible: "Lose fat.*", timeout: 15000 }
+- tapOn: "Lose fat.*"
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "Male", timeout: 15000 }
+- tapOn: "Male"
+- tapOn: "Continue"
+# Body. With the number pad open the weight field sits under Continue, so scroll before tapping it.
+- extendedWaitUntil: { visible: "kg · cm", timeout: 15000 }
+- tapOn: { text: "Age", index: 1 }
+- inputText: "30"
+- tapOn: { text: "Height", index: 1 }
+- inputText: "180"
+- swipe: { start: "50%,45%", end: "50%,25%" }
+- tapOn: { text: "Current weight", index: 1 }
+- inputText: "84"
+# Imperial shows the same numbers converted.
+- tapOn: "lb · ft"
+- assertVisible: { text: "5", index: 0 }
+- assertVisible: "185.2"
+- tapOn: "kg · cm"
+- assertVisible: "180"
+- takeScreenshot: auth-03-body
+- tapOn: "Continue"
+# Goal weight: losing fat needs a target below the current weight.
+- extendedWaitUntil: { visible: "Goal weight", timeout: 15000 }
+- tapOn: { text: "Goal weight", index: 1 }
+- inputText: "90"
+- assertVisible: "To lose fat, aim below your current weight"
+- eraseText: 4
+- inputText: "78"
+- assertNotVisible: "To lose fat, aim below your current weight"
+- tapOn: "What.s your goal weight\\?"
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "Moderately active.*", timeout: 15000 }
+- tapOn: "Moderately active.*"
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "3 times a week", timeout: 15000 }
+- tapOn: "3 times a week"
+- tapOn: "Intermediate.*"
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "Build my plan", timeout: 15000 }
+- tapOn: "Build my plan"
+# The API works out the pace options; the recommended one is preselected.
+- extendedWaitUntil: { visible: "Use this plan", timeout: 30000 }
+- takeScreenshot: auth-03-plan
+- tapOn: "Use this plan"
+- extendedWaitUntil: { visible: "Go to my dashboard", timeout: 30000 }
+- assertVisible: "On track to reach your goal by .*"
+- takeScreenshot: auth-03-reveal
+- tapOn: "Go to my dashboard"
+- extendedWaitUntil: { visible: "Home|New .*badge", timeout: 30000 }
+- runFlow: ../subflows/dismiss-badge-popup.yaml
+- assertVisible: ".*kcal left today.*"
+- takeScreenshot: auth-03-home

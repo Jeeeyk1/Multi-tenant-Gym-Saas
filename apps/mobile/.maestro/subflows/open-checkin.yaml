@@ -1,0 +1,12 @@
+# Opens the Check in tab (its label adds ", checked in now" while the member is checked in).
+appId: com.gymSaas.mobile
+---
+- runFlow: dismiss-badge-popup.yaml
+# A tab tap can be swallowed while Home is still settling, so try again.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Check in(, checked in now)?"
+      - extendedWaitUntil:
+          visible: "Not checked in|Checked in at.*|Can.t check in"
+          timeout: 8000

@@ -1,0 +1,88 @@
+# Community chat, channels and announcements — test catalogue
+
+General and the other community channels (browsing, joining, approval requests, leaving), sending and reading
+messages, unread counts, the community rules, reporting and blocking, gym isolation, and announcements. Specs:
+`docs/00-product/member-app-feature-notes.md` §1, `docs/00-product/core-flows.md` §10 and §11,
+`docs/02-domains/community-chat.md` and `docs/02-domains/announcements.md`.
+
+How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro/chat-community/`, **explore**
+means exploratory testing by `qa-chat-community`, and **phone** means a manual check on a real device.
+
+Latest results are from `test/qa-new-areas@4710331` (first run on 2026-12-10, Run 1 in
+`runs/2026-12-10-chat-community.md`).
+
+## Messages
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| CC-M01 | Send a message in General; it shows at once and after a relaunch | flow 01 | pass |
+| CC-M02 | Empty or whitespace-only text can't be sent from the app | explore | pass (Send stays disabled) |
+| CC-M03 | The API refuses a whitespace-only message | explore | fail (BUG-0061) |
+| CC-M04 | A long message (several lines) sends and wraps | explore | pass |
+| CC-M05 | Emoji and links send and show as typed | explore | pass (links aren't tappable, not in the spec) |
+| CC-M06 | Several messages sent quickly all arrive once, in order | explore | pass |
+| CC-M07 | Opening a channel or sending shows the newest message in full above the message box | explore | fail (BUG-0053) |
+| CC-M08 | Scrolling up loads older messages (history is paginated) | explore | fail (BUG-0054: only the newest 50) |
+| CC-M09 | A member can delete their own message | explore | fail (BUG-0055) |
+| CC-M10 | Deleted messages read "This message was deleted" in the sender's place | explore | fail (BUG-0063) |
+| CC-M11 | Another person's message arrives live over the WebSocket and is still there after a relaunch | explore | pass (trainer over the socket) |
+| CC-M12 | Unread count on the Chat tab after messages arrive; opening the channel clears it | explore | pass (the count updates on focus or pull to refresh, not live) |
+| CC-M13 | Message limits: 4,000 characters in the API, 1,000 in the app's box | explore | pass |
+
+## Channels
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| CC-C01 | Browse channels lists channels the member isn't in; Join opens the channel; post; Leave from Channel options | flow 02 | pass |
+| CC-C02 | A channel that needs approval: Request to join, Cancel request, request again; "Waiting for approval" on the Chat tab | explore | pass |
+| CC-C03 | Staff approve the request; the channel moves to the member's list after a refresh | explore | pass |
+| CC-C04 | An archived channel disappears for members (list 200 without it, history 404); opening it from a stale list says "This channel is no longer available." | explore | pass |
+| CC-C05 | Channel order: General first, then the others by name | explore | pass (the dev gym's two General rows swap places, BUG-0064) |
+| CC-C06 | General has no Channel options and can't be left | explore | pass |
+| CC-C07 | A channel created by staff shows in Browse channels | explore | fail (BUG-0060: not on the empty state for up to a minute, and no pull to refresh) |
+| CC-C08 | Every gym has one General | explore | fail (BUG-0064, dev data) |
+| CC-C09 | Staff-only channels | not tested | not in the spec (every active channel is visible to members) |
+
+## Safety
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| CC-S01 | Community rules show before a member's first post; accepting sends the message | flow 01, explore | pass (the server switch is off locally, so the app asks but the API doesn't require it) |
+| CC-S02 | The rules and Channel options sheets aren't covered by the keyboard | explore | fail (BUG-0056) |
+| CC-S03 | Report a message: reasons, confirmation, staff see it in the reports queue with the reporter | flow 03 | pass |
+| CC-S04 | Reporting your own message or blocking yourself is refused (API) | explore | pass (422 CANNOT_REPORT_OWN / CANNOT_BLOCK_SELF) |
+| CC-S05 | Block a user: their messages disappear at once, stay hidden live and after a relaunch | flow 03, explore | pass |
+| CC-S06 | Blocked people lists them; Unblock brings their messages back | flow 03 | pass |
+| CC-S07 | A member can't moderate: delete others' messages, read or resolve reports, archive, approve (API) | explore | pass (403 for each) |
+
+## Isolation
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| CC-I01 | Another gym's channels, messages and announcements can't be read or posted to by REST (as the gym or under the member's own gym) | explore | pass (403 GYM_ACCESS_DENIED / 404 CONVERSATION_NOT_FOUND) |
+| CC-I02 | Another gym's conversation can't be joined or posted to over the socket | explore | pass (CONVERSATION_NOT_FOUND) |
+
+## Announcements
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| CC-A01 | Announcements opens from the Chat tab; a new announcement is listed and opens with its text and author | flow 04 | pass |
+| CC-A02 | Pinned announcements come first under Pinned, the rest under Latest | explore | pass |
+| CC-A03 | Each announcement shows how long ago it was posted | explore | fail (BUG-0057: "20797d ago") |
+| CC-A04 | A read announcement stays read after a refresh or relaunch | explore | fail (BUG-0058) |
+| CC-A05 | An announcement published while the member is on the screen appears on pull to refresh | explore | pass (not live; the spec doesn't ask for live) |
+| CC-A06 | The screen has a way back | explore | fail (BUG-0059) |
+
+## Accessibility
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| CC-X01 | Send, Close and icon-only controls have labels; icon glyphs aren't read | explore | fail (BUG-0062) |
+| CC-X02 | Channel rows are read with their member count and unread count | explore | pass ("General, 6 members, 2 unread") |
+
+## Can't test on the simulator
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| CC-P01 | The "You're in!" push after a join request is approved, and tapping it opens the channel | phone | not tested (push) |
+| CC-P02 | The chat reconnects after the phone sleeps or the network drops, and catches up | phone | not tested (real-device background and reconnect) |

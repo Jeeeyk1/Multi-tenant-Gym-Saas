@@ -1,0 +1,11 @@
+# Check-in and Home flows. Each one starts and ends with the member checked out (scripts/checkin-qa.js), so they
+# don't depend on each other. They need the member (EMAIL / PASSWORD); 03 and 04 also need STAFF_EMAIL /
+# STAFF_PASSWORD. The API allows 10 sign-ins a minute per address, so each script step signs in once per account;
+# if a run hits 429, wait a minute and run again.
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - 01-home-and-qr
+    - 02-self-check-in-and-out
+    - 03-staff-check-in
+    - 04-whos-here-visibility

@@ -1,0 +1,56 @@
+# Staff check a member in by searching for them (core-flows §8), see them in the active list and on the
+# dashboard, then check them out.
+# Data: the fixture staff account, and a throwaway member "QA Desk Member" that the script registers as the owner
+# and deletes afterwards (the fixture members' seeded ids aren't standard UUIDs, so the API refuses them here).
+appId: com.gymSaas.mobile
+name: 03-manual-check-in
+tags: [staff-mobile]
+onFlowComplete:
+  - runScript:
+      file: scripts/staff-qa.js
+      env:
+        ACTION: remove-desk-member
+---
+- runScript:
+    file: scripts/staff-qa.js
+    env:
+      ACTION: create-desk-member
+- runFlow: ../subflows/sign-in-staff.yaml
+# A tab tap right after sign-in is sometimes swallowed, so try again.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Check-ins"
+      - extendedWaitUntil:
+          visible: "[0-9]+ active"
+          timeout: 8000
+- tapOn: ".*, Check in"
+- extendedWaitUntil:
+    visible: "Check in member"
+    timeout: 5000
+- tapOn: ".*, Search"
+- tapOn: "Name or membership number"
+- inputText: "QA Desk"
+- extendedWaitUntil:
+    visible: "QA Desk Member"
+    timeout: 10000
+- tapOn: "QA Desk Member"
+# The sheet closes and the member is in the active list.
+- extendedWaitUntil:
+    notVisible: "Check in member"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "QA Desk Member"
+    timeout: 10000
+- assertVisible: "MBR-.* · In at .*"
+- tapOn: "Home"
+- extendedWaitUntil:
+    visible: "QA Desk Member"
+    timeout: 10000
+- tapOn: "Check-ins"
+- tapOn:
+    text: "Out"
+    rightOf: "QA Desk Member"
+- extendedWaitUntil:
+    notVisible: "QA Desk Member"
+    timeout: 10000

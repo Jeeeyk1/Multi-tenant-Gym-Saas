@@ -63,10 +63,20 @@ and is not stored in the repository.
 | `qa-workouts` | My workouts, builder, active workout, rest timer, history | flows written |
 | `qa-overload-badges` | Overload celebration, badges, deload weeks | flows written |
 | `qa-nutrition-calendar` | Meal logging, progress calendar | flows written |
-| `qa-auth-onboarding` | Gym code, sign-in, activation, onboarding | planned |
-| `qa-chat-community` | Chat and community | planned |
+| `qa-auth-onboarding` | Gym code, sign-in, activation, sessions, onboarding, account deletion | flows written |
+| `qa-chat-community` | Chat, channels, reporting and blocking, announcements | flows written |
+| `qa-checkin-home` | Check-in, presence, Home, membership states | flows written |
+| `qa-ai-coach` | AI coach chat, suggestions, meal ideas, usage limits (8 AI requests per run) | flows written |
+| `qa-staff-mobile` | Staff screens in the mobile app, per role (owner, staff, trainer) | flows written |
 
-New area agents copy `qa-workouts.md` and change the area, the flows folder and the exploration list.
+`ux-review` is not a QA agent: it walks the app on its own simulator and writes a design review to `docs/ux/reviews/`.
+Give QA and UX runs different simulators and pass `--udid` to every Maestro command.
+
+`db/qa/with-fixture-env.sh` sets every fixture account's sign-in: `QA_EMAIL` / `QA_PASSWORD` (member),
+`QA_STAFF_*`, `QA_TRAINER_*` and `QA_OWNER_*`.
+
+New area agents copy `qa-checkin-home.md` (the newest template) and change the area, the spec, the exploration list
+and the severity rules.
 
 ## Simulator gotchas
 

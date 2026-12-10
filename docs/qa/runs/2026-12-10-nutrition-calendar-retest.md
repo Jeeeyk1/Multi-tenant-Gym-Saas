@@ -62,3 +62,68 @@ the re-test notes.
   folder, one in its food-logs folder); there is no member endpoint to delete them.
 - **Secrets:** none printed. The sign-in token was kept in a mode-600 file in the session scratchpad and deleted
   after the run; the Cloudinary cloud name came from a stored logo URL in the local database.
+
+## Run 2: re-test of BUG-0032 (optional carbs and fat in Quick add) on the unmerged fix branch
+
+- **Build:** `fix/qa-round-2@31c422c` (app code as of `e9e1911`; 31c422c adds docs and agent files only; not
+  merged; debug build, Metro on port 9005 serving this worktree, API on this branch)
+- **Device:** iPhone 17 Pro simulator, iOS 26.4 (device time zone Asia/Manila, same as the dev gym)
+- **Who:** `qa-nutrition-calendar` agent, 14:45 to 15:15 Manila time
+
+Scenario `clean`; member METRIC, 84 kg. Ad-hoc flows are in `.qa-output/nc-1210c/`. AI calls used: none.
+
+### Scripted flows
+
+| Flow | Result |
+|------|--------|
+| 01-quick-add | pass |
+
+### Bug re-tests
+
+| Check | Bug | Result |
+|-------|-----|--------|
+| Quick add shows Carbs and Fat fields (g) and the line "Only calories are needed. Add the others if you know them." | BUG-0032 | pass |
+| A meal with a name and calories only (400 kcal) logs | BUG-0032 | pass |
+| 500 kcal, protein 30, carbs 45.5, fat "12,5": Edit meal shows Carbs 45.5 and Fat 12.5; the Nutrition day card and Home's Today card show carbs 46/283 g and fat 13/64 g | BUG-0032 | pass |
+| The same meal's row shows "P 30 g" only, as it does for every meal (AI estimates too) | BUG-0032 | finding (by design; carbs and fat are seen in Edit meal and the totals) |
+| Carbs 10000, and separately fat 10000: "Up to 9,999.9 g per meal." and Log it disabled | BUG-0032 | pass |
+| Carbs 9999.9 with fat "9999,9": no message, Log it enabled, the meal saves | BUG-0032 | pass |
+| Accessibility tree: the inputs read "Carbs" and "Fat", the caption reads as text, no icon glyphs | BUG-0032 | pass |
+
+### Exploration around Quick add
+
+| Area | Check | Result |
+|------|-------|--------|
+| Decimals | Carbs 12.55 is stored as 12.6 (one decimal, like the API) | pass |
+| Decimals | A lone "." in Carbs saves the meal with no carbs, no error | pass |
+| Required fields | Calories filled in and no name: Log it is disabled while the caption says only calories are needed, and nothing says a name is missing (2 of 2) | fail (BUG-0044) |
+| Today card | The Carbs bar is drawn in the gym's near-black secondary colour and can barely be seen on the dark card (Nutrition and Home) | fail (BUG-0045) |
+| Today card | Totals over 9,999 g print "10058/283 g" without a thousands separator (kcal uses one) | finding, not filed (needs an unrealistic day) |
+| Text and photo estimates, meal idea | | not tested (not needed; no AI calls used) |
+| Camera, haptics, notifications, HealthKit, real-device performance | | not tested (simulator) |
+
+### Bugs found
+
+| Id | Severity | Title |
+|----|----------|-------|
+| BUG-0044 | low | Quick add: the caption says "Only calories are needed", but Log it stays disabled until a meal name is typed, with no hint why |
+| BUG-0045 | low | Today card (Nutrition and Home): the Carbs progress bar is near-black on the dark card and can barely be seen |
+
+### Board updates
+
+BUG-0032 set to fixed (fixed in PR #91 from `fix/qa-round-2`, e9e1911, not merged yet), with the re-test notes.
+
+### Notes
+
+- **Flow fixes (test-only):** on an open sheet, `tapOn: "Close"` matches the full-screen backdrop first and leaves
+  the sheet open; use `index: 1`. Opening Log a meal straight after a save can miss while the toast animates; a
+  `waitForAnimationToEnd` and a wait for "Quick add.*" first fix it. `takeScreenshot` with an absolute path failed,
+  so screenshots were taken with `xcrun simctl io <udid> screenshot`.
+- **Cleanup:** all five "QA " meals were deleted in the app and the member was re-seeded with scenario `clean`.
+- **Secrets:** none printed. The password went to Maestro through `db/qa/with-fixture-env.sh` only; no
+  `commands.json` was read.
+
+## Run 3 (integrator, ad-hoc flow)
+
+- **Build:** `fix/qa-round-2` after 31c422c, iPhone 17 Pro simulator (iOS 26.4).
+- **BUG-0044:** pass. Quick add shows "A name and calories are all you need. Add the others if you know them."

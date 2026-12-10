@@ -7,8 +7,8 @@ How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro
 **explore** means exploratory testing by `qa-nutrition-calendar`, and **phone** means a manual check on a real
 device.
 
-Latest results are from `fix/qa-round-2@29a44c3` (re-test on 2026-12-10, Run 1 in
-`runs/2026-12-10-nutrition-calendar-retest.md`) or `develop@77e9f94` (re-test on 2026-12-09, Run 1 in
+Latest results are from `fix/qa-round-2@31c422c` (app code `e9e1911`; re-test on 2026-12-10, Run 2 in
+`runs/2026-12-10-nutrition-calendar-retest.md`), `fix/qa-round-2@29a44c3` (Run 1 of the same file) or `develop@77e9f94` (re-test on 2026-12-09, Run 1 in
 `runs/2026-12-09-nutrition-calendar-retest.md`) where noted; other rows are from `test/qa-nutrition-calendar@b54e600`
 (Run 2 in `runs/2026-12-08-nutrition-calendar.md`).
 
@@ -16,19 +16,22 @@ Latest results are from `fix/qa-round-2@29a44c3` (re-test on 2026-12-10, Run 1 i
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| NC-L01 | Quick add (name, calories, protein) logs a meal; today's total updates | flow 01 | pass (29a44c3) |
-| NC-L02 | Quick add edge cases: calories only, 0, large numbers, decimals, empty name | explore | pass (BUG-0018, BUG-0019 fixed; re-tested on 77e9f94) |
+| NC-L01 | Quick add (name, calories, protein) logs a meal; today's total updates | flow 01 | pass (e9e1911) |
+| NC-L02 | Quick add edge cases: calories only, 0, large numbers, decimals, empty name | explore | pass (BUG-0018, BUG-0019 fixed; re-tested on 77e9f94; calories only re-checked on e9e1911) |
 | NC-L03 | Text estimate: normal, vague and non-food descriptions | explore | pass (normal, non-food); vague not tested (AI budget) |
 | NC-L04 | Photo estimate from the library; the photo is kept on the meal | explore | pass (BUG-0026 fixed; end to end on 77e9f94; the local upload is intermittent) |
 | NC-L05 | Eat it again re-logs a recent meal | explore | pass (29a44c3, today and yesterday) |
 | NC-L06 | Meal idea uses what's left today | explore | pass |
 | NC-L07 | Photo upload after the login token expired (15 min idle on Snap it) | explore | pass (BUG-0025 fixed; 2 runs on 77e9f94) |
 | NC-L08 | Meal idea at or over today's target | explore | pass (BUG-0023 fixed; re-tested on 77e9f94) |
-| NC-L09 | Quick add offers every value the spec's manual entry names (calories, protein, carbs, fat) | explore | fail (BUG-0032, 77e9f94) |
+| NC-L09 | Quick add offers every value the spec's manual entry names (calories, protein, carbs, fat) | explore | pass (BUG-0032 fixed on e9e1911, not merged: optional Carbs and Fat save to Edit meal and the Nutrition and Home totals; the meal row shows protein only, by design) |
 | NC-L10 | Estimate card "kcal left" line and "Meal logged" toast after the day's meals changed elsewhere (another device) within a minute | explore | pass (BUG-0033 fixed on 29a44c3, not merged; Eat it again and Quick add, meal added and deleted via the API) |
 | NC-L11 | Pull to refresh on Nutrition picks up a meal added or deleted elsewhere (totals and list), today and an earlier day; Home agrees | explore | pass (29a44c3) |
 | NC-L12 | Estimate card "kcal left" line when the day changes elsewhere while the add sheet is already open | explore | finding (29a44c3): the card keeps the figure from when the sheet opened; the toast is right (noted on BUG-0033) |
 | NC-L13 | Meal and PR photos are stored at up to 1600 px on the long side (logos 400) | explore | pass (BUG-0028 fixed on 29a44c3: 2400 px upload stored at 1600x1067; logo by code only) |
+| NC-L14 | Quick add Carbs and Fat: decimals and a comma ("12,5"), two decimals rounded to one, a lone ".", over 9,999.9 g shows the limit and disables Log it, 9,999.9 saves; inputs labelled | explore | pass (e9e1911) |
+| NC-L15 | Quick add copy matches what's required (a name and calories) | explore | fail (BUG-0044, e9e1911) |
+| NC-L16 | Today card macro bars are clearly visible on the dark card (Nutrition and Home) | explore | fail (BUG-0045, e9e1911: Carbs uses the gym's near-black secondary colour) |
 
 ## Editing and backdating
 

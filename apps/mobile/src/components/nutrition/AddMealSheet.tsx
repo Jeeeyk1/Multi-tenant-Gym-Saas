@@ -393,7 +393,7 @@ export function AddMealSheet({
             <NumberField label="Fat" value={fat} onChange={setFat} suffix="g" decimal error={fatError} />
           </View>
           <Text variant="caption" style={{ color: C.textMuted }}>
-            Only calories are needed. Add the others if you know them.
+            A name and calories are all you need. Add the others if you know them.
           </Text>
           {error && <Notice tone="error">{error}</Notice>}
           <PrimaryButton

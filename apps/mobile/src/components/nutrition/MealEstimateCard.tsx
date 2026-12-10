@@ -103,7 +103,7 @@ export function MealEstimateCard({
       </View>
       <View style={styles.pills}>
         <MacroPill label="Protein" grams={scaled.proteinG} color={theme.primary} />
-        <MacroPill label="Carbs" grams={scaled.carbsG} color={theme.secondary} />
+        <MacroPill label="Carbs" grams={scaled.carbsG} color={C.macroCarbs} />
         <MacroPill label="Fat" grams={scaled.fatG} color={C.warning} />
       </View>
 

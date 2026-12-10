@@ -9,6 +9,7 @@ import { AppLoader } from '../../components/AppLoader';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import type { ColorPalette } from '../../constants/theme';
 import type { GymMember, MembershipRenewal } from '../../types';
+import { formatMoney, paymentMethodLabel } from '../../lib/money';
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', {
@@ -16,10 +17,6 @@ function formatDate(iso: string): string {
     month: 'short',
     day: 'numeric',
   });
-}
-
-function formatCurrency(amount: number): string {
-  return `₱${amount.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 function daysUntil(iso: string): number {
@@ -183,7 +180,7 @@ function CurrentCard({ member, styles, C }: { member: GymMember; styles: Members
       <Row label="Membership #" value={member.membershipNumber} styles={styles} />
       <Row label="Expires" value={formatDate(member.expiryDate)} styles={styles} />
       <View style={[styles.expiryBadge, { backgroundColor: expiry.color + '22' }]}>
-        <Ionicons name="time-outline" size={14} color={expiry.color} />
+        <Ionicons name="time-outline" size={14} color={expiry.color} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
         <Text style={[styles.expiryBadgeText, { color: expiry.color }]}>{expiry.text}</Text>
       </View>
       <Text style={styles.helpText}>
@@ -199,7 +196,7 @@ function RenewalsSection({ renewals, styles, C }: { renewals: MembershipRenewal[
       <Text style={styles.sectionTitle}>Renewal history</Text>
       {renewals.length === 0 ? (
         <View style={styles.emptyCard}>
-          <Ionicons name="document-text-outline" size={32} color={C.textMuted} />
+          <Ionicons name="document-text-outline" size={32} color={C.textMuted} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           <Text style={styles.emptyText}>No renewals yet</Text>
         </View>
       ) : (
@@ -215,10 +212,10 @@ function RenewalsSection({ renewals, styles, C }: { renewals: MembershipRenewal[
                   Extended to {formatDate(r.newExpiry)}
                 </Text>
                 {r.paymentMethod && (
-                  <Text style={styles.renewalSub}>via {r.paymentMethod}</Text>
+                  <Text style={styles.renewalSub}>{paymentMethodLabel(r.paymentMethod)}</Text>
                 )}
               </View>
-              <Text style={styles.renewalAmount}>{formatCurrency(r.amountPaid)}</Text>
+              <Text style={styles.renewalAmount}>{formatMoney(r.amountPaid)}</Text>
             </View>
           ))}
         </View>

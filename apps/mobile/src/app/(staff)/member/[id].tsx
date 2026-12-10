@@ -16,10 +16,11 @@ import { useToast } from '../../../components/ui';
 import { formatApiError } from '../../../lib/format-error';
 import type { RenewalRecord } from '../../../types';
 import { useAuth } from '../../../context/AuthContext';
-import { Permission } from '../../../constants/enums';
+import { MemberErrorCode, Permission } from '../../../constants/enums';
 import { useEquippedBadgesMap } from '../../../hooks/badges';
 import { BadgeStack } from '../../../components/badges/BadgeStack';
 import { enumLabel } from '../../../lib/enum-label';
+import { formatMoney, paymentMethodLabel } from '../../../lib/money';
 
 const STATUS_COLOR: Record<string, string> = {
   ACTIVE: COLORS.active,
@@ -183,8 +184,8 @@ function RenewalRow({ record }: { record: RenewalRecord }) {
     <View style={styles.renewalRow}>
       <View style={styles.renewalLeft}>
         <Text style={styles.renewalAmount}>
-          {record.amountPaid.toLocaleString()}
-          {record.paymentMethod ? ` · ${record.paymentMethod}` : ''}
+          {formatMoney(record.amountPaid)}
+          {record.paymentMethod ? ` · ${paymentMethodLabel(record.paymentMethod)}` : ''}
         </Text>
         <Text style={styles.renewalDates}>
           {formatShortDate(record.previousExpiry)} → {formatShortDate(record.newExpiry)}
@@ -290,7 +291,13 @@ export default function MemberDetailScreen() {
     if (!member) return;
     reactivateMutation.mutate(member.id, {
       onSuccess: () => toast.show(`${member.user.fullName} reactivated`),
-      onError: (err: unknown) => toast.show(formatApiError(err, 'Failed to reactivate member'), { tone: 'error' }),
+      onError: (err: unknown) => {
+        if ((err as { code?: string }).code === MemberErrorCode.MEMBERSHIP_EXPIRED) {
+          toast.show('Their membership has expired. Renew it to make them active again.', { tone: 'error' });
+          return;
+        }
+        toast.show(formatApiError(err, 'Failed to reactivate member'), { tone: 'error' });
+      },
     });
   };
 

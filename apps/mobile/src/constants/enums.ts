@@ -162,6 +162,12 @@ export enum LibraryMuscle {
 }
 
 // Error codes the workout-routines endpoints return (apps/api/src/modules/workouts/application/use-cases)
+// Staff actions on a member (apps/api members module)
+export enum MemberErrorCode {
+  /** Reactivate refused: the expiry date has passed, so the membership comes back through a renewal. */
+  MEMBERSHIP_EXPIRED = 'MEMBERSHIP_EXPIRED',
+}
+
 export enum RoutineErrorCode {
   UNKNOWN_EXERCISE      = 'UNKNOWN_EXERCISE',
   ROUTINE_NAME_REQUIRED = 'ROUTINE_NAME_REQUIRED',

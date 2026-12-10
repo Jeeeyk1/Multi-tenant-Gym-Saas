@@ -106,6 +106,8 @@ export interface CheckIn {
   checkedInAt: string;
   checkedOutAt: string | null;
   method: 'APP_SELF_CHECKIN' | 'MANUAL_STAFF' | 'QR_STAFF_SCAN' | 'QR_SELF_SCAN';
+  /** True when the gym's auto check-out closed the visit; its length is then the cut-off, not time trained. */
+  isAutoCheckout?: boolean;
   member?: {
     id: string;
     membershipNumber: string;

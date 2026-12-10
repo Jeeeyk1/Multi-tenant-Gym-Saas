@@ -78,7 +78,7 @@ export function TargetsReveal({ targets }: { targets: DailyTargets }) {
 
       <View style={styles.grid}>
         <Macro label="Protein" value={`${protein} g`} color={theme.primary} />
-        <Macro label="Carbs" value={`${carbs} g`} color={theme.secondary} />
+        <Macro label="Carbs" value={`${carbs} g`} color={theme.colors.macroCarbs} />
         <Macro label="Fat" value={`${fat} g`} color={theme.colors.warning} />
         <Macro label="Water" value={`${(water / 1000).toFixed(1)} L`} color={theme.colors.textSecondary} />
       </View>

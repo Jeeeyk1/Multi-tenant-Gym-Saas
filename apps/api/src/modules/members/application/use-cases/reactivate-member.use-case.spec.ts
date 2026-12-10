@@ -15,7 +15,11 @@ const gymCaller: AuthenticatedUser = {
   permissions: ['members.edit'],
 };
 
-const suspendedMember = { id: 'member-1', gymId: 'gym-1', status: 'SUSPENDED', user: { id: 'user-1' } };
+const DAY = 86_400_000;
+const future = new Date(Date.now() + 30 * DAY);
+const past = new Date(Date.now() - 3 * DAY);
+
+const suspendedMember = { id: 'member-1', gymId: 'gym-1', status: 'SUSPENDED', expiryDate: future, user: { id: 'user-1' } };
 const activeMember = { ...suspendedMember, status: 'ACTIVE' };
 
 describe('ReactivateMemberUseCase', () => {
@@ -33,10 +37,30 @@ describe('ReactivateMemberUseCase', () => {
     expect(mockRepo.updateStatus).toHaveBeenCalledWith('member-1', 'ACTIVE');
   });
 
-  it('reactivates an expired member', async () => {
+  it('reactivates an EXPIRED member whose expiry date is still ahead (e.g. the date was corrected)', async () => {
     mockRepo.findMemberById.mockResolvedValue({ ...suspendedMember, status: 'EXPIRED' } as any);
     await useCase.execute('gym-1', 'member-1', gymCaller);
     expect(mockRepo.updateStatus).toHaveBeenCalledWith('member-1', 'ACTIVE');
+  });
+
+  it('reactivates a member whose membership runs out today', async () => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    mockRepo.findMemberById.mockResolvedValue({ ...suspendedMember, expiryDate: today } as any);
+    await useCase.execute('gym-1', 'member-1', gymCaller);
+    expect(mockRepo.updateStatus).toHaveBeenCalledWith('member-1', 'ACTIVE');
+  });
+
+  it('refuses an expired member whose expiry date has passed: a renewal brings them back', async () => {
+    mockRepo.findMemberById.mockResolvedValue({ ...suspendedMember, status: 'EXPIRED', expiryDate: past } as any);
+    await expect(useCase.execute('gym-1', 'member-1', gymCaller)).rejects.toMatchObject({ code: 'MEMBERSHIP_EXPIRED' });
+    expect(mockRepo.updateStatus).not.toHaveBeenCalled();
+  });
+
+  it('refuses a suspended member whose expiry date has passed while suspended', async () => {
+    mockRepo.findMemberById.mockResolvedValue({ ...suspendedMember, expiryDate: past } as any);
+    await expect(useCase.execute('gym-1', 'member-1', gymCaller)).rejects.toMatchObject({ code: 'MEMBERSHIP_EXPIRED' });
+    expect(mockRepo.updateStatus).not.toHaveBeenCalled();
   });
 
   it('throws NotFoundError when member not found', async () => {

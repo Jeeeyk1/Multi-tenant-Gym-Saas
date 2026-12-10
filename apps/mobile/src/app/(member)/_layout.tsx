@@ -15,7 +15,14 @@ export default function MemberLayout() {
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background } }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: theme.colors.background },
+        // Screens that show the native header get a bare chevron, not the previous route's name ("(tabs)").
+        headerBackButtonDisplayMode: 'minimal',
+      }}
+    >
       <Stack.Screen name="(tabs)" />
     </Stack>
   );

@@ -24,6 +24,8 @@ export const DARK_COLORS = {
   secondary: DEFAULT_ACCENT,
   secondaryDark: DEFAULT_ACCENT,
   alert: '#FB923C',
+  /** Carbs in macro bars and pills. Fixed, not the gym's secondary colour, which can vanish on the card. */
+  macroCarbs: '#38BDF8',
 
   // Text
   text: '#FFFFFF',
@@ -58,6 +60,7 @@ export const LIGHT_COLORS = {
   secondary: '#0891B2',
   secondaryDark: '#0E7490',
   alert: '#F59E0B',
+  macroCarbs: '#0284C7',
 
   // Text
   text: '#0A0A0F',
@@ -93,6 +96,7 @@ export const STAFF_COLORS: ColorPalette = {
   secondary: '#3B82F6',
   secondaryDark: '#1E40AF',
   alert: '#FB923C',
+  macroCarbs: '#38BDF8',
 
   text: '#F5F7FA',
   textSecondary: '#CBD5E1',

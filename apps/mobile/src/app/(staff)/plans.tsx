@@ -8,10 +8,7 @@ import { useGymPlans } from '../../hooks/staff';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT, STAFF_SURFACE_RAISED } from '../../constants/theme';
 import type { MembershipPlan } from '../../types';
 import { enumLabel } from '../../lib/enum-label';
-
-function formatMoney(n: number): string {
-  return `₱${Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
+import { formatMoney } from '../../lib/money';
 
 function formatDuration(days: number): string {
   if (days % 365 === 0) return `${days / 365} year${days / 365 > 1 ? 's' : ''}`;

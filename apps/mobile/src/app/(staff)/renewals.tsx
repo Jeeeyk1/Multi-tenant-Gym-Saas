@@ -8,17 +8,8 @@ import { StaffHeader } from '../../components/StaffHeader';
 import { useGymRenewals } from '../../hooks/staff';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT } from '../../constants/theme';
 import type { GymRenewal } from '../../types';
+import { formatMoney, paymentMethodLabel } from '../../lib/money';
 
-const METHOD_LABEL: Record<string, string> = {
-  CASH: 'Cash',
-  GCASH: 'GCash',
-  BANK_TRANSFER: 'Bank transfer',
-  CREDIT_CARD: 'Card',
-};
-
-function formatMoney(n: number): string {
-  return `₱${Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -34,7 +25,7 @@ function RenewalRow({ item }: { item: GymRenewal }) {
       <View style={styles.rowMeta}>
         <Text style={styles.metaText} numberOfLines={1}>
           {item.member.membershipPlan?.name ?? 'No plan'}
-          {item.paymentMethod ? ` · ${METHOD_LABEL[item.paymentMethod] ?? item.paymentMethod}` : ''}
+          {item.paymentMethod ? ` · ${paymentMethodLabel(item.paymentMethod)}` : ''}
         </Text>
         <Text style={styles.metaText}>{formatDate(item.renewedAt)}</Text>
       </View>

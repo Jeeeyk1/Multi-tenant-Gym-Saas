@@ -16,7 +16,7 @@ app code, flows or the bug board. Functional bugs belong to the `qa-<area>` agen
 - **Test account.** Default: the dev fixture member `member@devgym.com`, gym code `DEVGYM`. Run commands that need
   it through `db/qa/with-fixture-env.sh '<command using "$QA_EMAIL" and "$QA_PASSWORD">'`. Never open, grep or print
   `db/seeds/005_dev_fixtures.sql`, `.env` files, tokens or anything else secret.
-  Maestro saves typed text, including the password, to `commands.json` in its debug output; never read those files.
+  Maestro saves typed text, including the password, to `commands.json` and `maestro.log` in its debug output; never read those files.
 - **Optional:** a question to answer, e.g. "should the calendar be on Home?".
 
 ## Before reviewing

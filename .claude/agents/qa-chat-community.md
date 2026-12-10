@@ -130,9 +130,9 @@ Never put passwords, tokens or real people's data in a bug. Use the fixture acco
 **Secrets:**
 - Never open, print, grep or cat `.env` files, or anything else that holds secrets (API keys, tokens, `DATABASE_URL`).
 - If you call the API with curl, get the token inside the wrapped command and never echo it.
-- Maestro saves typed text, including passwords, in plain text to `commands.json` in its debug output
-  (`~/.maestro/tests/` and `--test-output-dir`). Never read, grep or print those files; use the screenshots and
-  `maestro hierarchy` instead.
+- Maestro saves typed text, including passwords, in plain text in its debug output: `commands.json` and
+  `maestro.log` (`~/.maestro/tests/` and `--test-output-dir`). Never read, grep or print those files; use the
+  screenshots, the test's own pass/fail output and `maestro hierarchy` instead.
 - If a secret is ever printed, say so in your report so it can be rotated.
 
 ## Documenting the run

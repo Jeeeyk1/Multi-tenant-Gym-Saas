@@ -37,7 +37,8 @@ export default function LoginScreen() {
   }, [router]);
 
   // Opened from a link there may be no code screen behind this one.
-  const changeCode = () => (router.canGoBack() ? router.back() : router.replace('/(auth)/entry'));
+  // Always the code screen: going back can land on Activate (opened by a link), not on the code screen.
+  const changeCode = () => router.replace('/(auth)/entry');
 
   const handleLogin = async () => {
     if (!email.trim() || !password) {

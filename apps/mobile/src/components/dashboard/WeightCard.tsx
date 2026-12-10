@@ -7,8 +7,10 @@ import { Text } from '../Text';
 import { useTheme } from '../../context/ThemeContext';
 import { useWeighIn, useWeightLogs } from '../../hooks/fitness-plan';
 import { NumberField, Notice, PrimaryButton, TextButton } from '../onboarding/controls';
-import { kgToLb, lbToKg, toNumber } from '../../lib/units';
+import { formatWeight, kgToLb, parseWeight, toNumber } from '../../lib/units';
 import { formatApiError } from '../../lib/format-error';
+import { BODY_LIMITS } from '../../constants/body-limits';
+import { FitnessDirection } from '../../constants/enums';
 import type { FitnessPlan, WeighInResult } from '../../types';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -50,10 +52,12 @@ export function WeightCard({
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState('');
   const [result, setResult] = useState<WeighInResult | null>(null);
+  // Praise only a weigh-in that moved toward the goal; the plan is also recalculated after moving away from it.
+  const [towardGoal, setTowardGoal] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const unit = imperial ? 'lb' : 'kg';
-  const show = (kg: number) => (imperial ? Math.round(kgToLb(kg) * 10) / 10 : Math.round(kg * 10) / 10);
+  const show = (kg: number) => formatWeight(kg, unit);
 
   const logs = (logsQ.data ?? [])
     .map((l) => ({ kg: toNumber(l.weightKg), at: new Date(l.loggedAt).getTime() }))
@@ -63,15 +67,27 @@ export function WeightCard({
   const target = plan?.targetWeightKg ?? null;
   const due = !latest || Date.now() - latest.at > WEEK_MS;
   const trend = logs.slice(0, 12).reverse().map((l) => l.kg);
+  // Past the goal in the plan's direction there's nothing left "to go".
+  const pastGoal =
+    target !== null &&
+    current !== null &&
+    ((plan?.direction === FitnessDirection.LOSS && current <= target) ||
+      (plan?.direction === FitnessDirection.GAIN && current >= target));
+  const typedKg = parseWeight(value, unit);
+  const [minKg, maxKg] = BODY_LIMITS.weightKg;
+  const rangeError =
+    typedKg !== null && (typedKg < minKg || typedKg > maxKg)
+      ? `Enter a weight between ${limitLabel(minKg, unit, 'up')} and ${limitLabel(maxKg, unit, 'down')} ${unit}.`
+      : null;
 
   async function save() {
-    const n = toNumber(value);
-    if (n === null) return;
+    const kg = typedKg;
+    if (kg === null || rangeError) return;
     setError(null);
     try {
-      // The API takes kg with at most 2 decimals.
-      const res = await weighIn.mutateAsync(imperial ? lbToKg(n) : Math.round(n * 100) / 100);
+      const res = await weighIn.mutateAsync(kg);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setTowardGoal(target !== null && current !== null && Math.abs(kg - target) < Math.abs(current - target));
       setResult(res);
       setOpen(false);
       setValue('');
@@ -92,7 +108,9 @@ export function WeightCard({
           </Text>
           {target !== null && current !== null && (
             <Text variant="caption" style={{ color: C.textSecondary }}>
-              Goal {show(target)} {unit} · {show(Math.abs(current - target))} {unit} to go
+              {pastGoal
+                ? `Goal ${show(target)} ${unit} · reached`
+                : `Goal ${show(target)} ${unit} · ${show(Math.abs(current - target))} ${unit} to go`}
             </Text>
           )}
         </View>
@@ -100,12 +118,19 @@ export function WeightCard({
       </View>
 
       {result?.goalReached ? (
-        <Pressable onPress={onGoalReached} accessibilityRole="button">
+        <Pressable
+          onPress={onGoalReached}
+          accessibilityRole="button"
+          // Spelled out, so VoiceOver doesn't read the notice icon's glyph.
+          accessibilityLabel="You reached your goal weight! Tap to set your next goal."
+        >
           <Notice tone="info">You reached your goal weight! Tap to set your next goal.</Notice>
         </Pressable>
       ) : result?.planUpdated && result.plan ? (
         <Notice tone="info">
-          Nice progress! Your plan was updated to {result.plan.targetKcal.toLocaleString()} kcal a day.
+          {towardGoal
+            ? `Nice progress! Your plan was updated to ${result.plan.targetKcal.toLocaleString()} kcal a day.`
+            : `Your plan was updated to ${result.plan.targetKcal.toLocaleString()} kcal a day to match your new weight.`}
         </Notice>
       ) : null}
 
@@ -135,9 +160,12 @@ export function WeightCard({
             <Text variant="caption" style={{ color: C.textSecondary }}>
               Same time of day each week gives the clearest trend — mornings are best.
             </Text>
-            <NumberField label="Today's weight" value={value} onChange={setValue} suffix={unit} decimal />
+            {/* A row, because NumberField is flex: 1 for side-by-side fields and collapses in this sheet's column. */}
+            <View style={styles.fieldRow}>
+              <NumberField label="Today's weight" value={value} onChange={setValue} suffix={unit} decimal error={rangeError} />
+            </View>
             {error && <Notice tone="error">{error}</Notice>}
-            <PrimaryButton label="Save" onPress={save} disabled={toNumber(value) === null} loading={weighIn.isPending} />
+            <PrimaryButton label="Save" onPress={save} disabled={typedKg === null || rangeError !== null} loading={weighIn.isPending} />
             <TextButton label="Cancel" onPress={() => setOpen(false)} />
           </View>
         </KeyboardAvoidingView>
@@ -146,9 +174,17 @@ export function WeightCard({
   );
 }
 
+/** A limit in the member's unit, rounded inward to lb's 1 decimal so typing the number shown is accepted. */
+function limitLabel(kg: number, unit: 'kg' | 'lb', round: 'up' | 'down'): string {
+  if (unit === 'kg') return formatWeight(kg, unit);
+  const tenths = kgToLb(kg) * 10;
+  return String((round === 'up' ? Math.ceil(tenths) : Math.floor(tenths)) / 10);
+}
+
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 12, marginBottom: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  fieldRow: { flexDirection: 'row' },
   weighBtn: {
     flexDirection: 'row',
     alignItems: 'center',

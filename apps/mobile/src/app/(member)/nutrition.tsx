@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -94,6 +94,13 @@ export default function NutritionScreen() {
   // The API won't suggest a meal under its minimum, so at or over target the idea would only push the day further over.
   const targetReached = remaining !== null && remaining.kcal <= 0;
   const addTitle = isToday ? 'Log a meal' : `Add a meal to ${inlineLabel}`;
+  // Pull to refresh: meals logged on another device or the web show without waiting for the cache to go stale.
+  const [refreshing, setRefreshing] = useState(false);
+  async function refresh() {
+    setRefreshing(true);
+    await Promise.allSettled([todayQ.refetch(), dailyQ.refetch(), logsQ.refetch()]);
+    setRefreshing(false);
+  }
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: C.background }]} edges={['top']}>
@@ -144,7 +151,11 @@ export default function NutritionScreen() {
           </View>
         )}
 
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.primary} />}
+        >
           {dailyQ.isError && !dailyQ.data && (
             <View style={styles.gap}>
               <Notice tone="error">{formatApiError(dailyQ.error, 'Could not load this day.')}</Notice>

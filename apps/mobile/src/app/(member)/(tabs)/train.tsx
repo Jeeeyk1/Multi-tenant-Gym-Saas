@@ -350,7 +350,7 @@ export default function TrainScreen() {
         </View>
       ) : routines.length === 0 ? (
         <View style={s.routineEmpty}>
-          <Ionicons name="albums-outline" size={32} color={theme.primary} style={s.emptyIcon} />
+          <Ionicons name="albums-outline" size={32} color={theme.primary} style={s.emptyIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           <Text style={s.emptyTitle}>Build your first workout</Text>
           <Text style={s.emptySub}>Save your go-to exercises, like Push day, and reuse them any day.</Text>
           <Button
@@ -389,7 +389,7 @@ export default function TrainScreen() {
 
       {recentSessions.length === 0 ? (
         <View style={s.emptyCard}>
-          <Ionicons name="barbell-outline" size={36} color={C.textMuted} style={s.emptyIcon} />
+          <Ionicons name="barbell-outline" size={36} color={C.textMuted} style={s.emptyIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           <Text style={s.emptyTitle}>No sessions yet</Text>
           <Text style={s.emptySub}>Complete your first workout to see it here</Text>
         </View>

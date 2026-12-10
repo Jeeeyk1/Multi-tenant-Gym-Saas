@@ -3,10 +3,16 @@ export interface UploadResult {
   publicId: string;
 }
 
+/** Longest side, in pixels, kept for a gym logo. */
+export const LOGO_MAX_SIZE = 400;
+/** Longest side, in pixels, kept for meal and PR photos: enough for the AI estimate and for viewing full screen. */
+export const PHOTO_MAX_SIZE = 1600;
+
 export interface StoragePort {
+  /** `maxSize` scales the image down, keeping its proportions, so neither side is longer; it never scales up. */
   uploadImage(
     buffer: Buffer,
-    options: { folder?: string; publicId?: string },
+    options: { folder?: string; publicId?: string; maxSize?: number },
   ): Promise<UploadResult>;
   deleteImage(publicId: string): Promise<void>;
   /**

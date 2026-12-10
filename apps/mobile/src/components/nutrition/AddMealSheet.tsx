@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -6,6 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { Text } from '../Text';
 import { useTheme } from '../../context/ThemeContext';
 import { useAiUsage, useAnalyseMeal, useAnalyseMealPhoto, useLogFood, useRecentFoods } from '../../hooks/nutrition';
+import { useFetchTodayNutrition } from '../../hooks/fitness-plan';
 import { NumberField, Notice, PrimaryButton, TextButton } from '../onboarding/controls';
 import { formatApiError } from '../../lib/format-error';
 import { caloriesLimitError, foodLogErrorMessage, macroLimitError, mealLimitError } from '../../lib/food-log-errors';
@@ -85,7 +86,7 @@ export function AddMealSheet({
   date?: string;
   /** "Yesterday", "Mon, Nov 30": used in the confirmation for an earlier day. */
   dayLabel?: string;
-  /** Only for today: the confirmation says how much is left. */
+  /** Only for today: the estimate card says how much is left after the meal. */
   kcalLeftToday: number | null;
   onClose: () => void;
   /** Called after a successful save with a short confirmation to show. */
@@ -99,11 +100,21 @@ export function AddMealSheet({
   const recentQ = useRecentFoods();
   const usageQ = useAiUsage();
   const left = (feature: string) => usageQ.data?.features.find((f) => f.feature === feature)?.remaining;
+  const fetchToday = useFetchTodayNutrition();
+
+  // The estimate card's "kcal left" comes from the cached day, which can be a minute old if meals changed on another
+  // device. Refresh it when the sheet opens for today; the parent re-renders with the new kcalLeftToday.
+  useEffect(() => {
+    if (visible && !date) fetchToday().catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the sheet opens
+  }, [visible, date]);
 
   const [step, setStep] = useState<Step>('menu');
   const [description, setDescription] = useState('');
   const [kcal, setKcal] = useState('');
   const [protein, setProtein] = useState('');
+  const [carbs, setCarbs] = useState('');
+  const [fat, setFat] = useState('');
   const [estimate, setEstimate] = useState<Estimate | null>(null);
   const [toLog, setToLog] = useState<MealNumbers | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -113,6 +124,8 @@ export function AddMealSheet({
     setDescription('');
     setKcal('');
     setProtein('');
+    setCarbs('');
+    setFat('');
     setEstimate(null);
     setToLog(null);
     setError(null);
@@ -200,7 +213,12 @@ export function AddMealSheet({
         photoUrl,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      const after = date || kcalLeftToday === null ? null : kcalLeftToday - meal.calories;
+      // Today's totals after this meal, from the API rather than the cache, so the toast matches the day card.
+      const after = date
+        ? null
+        : await fetchToday()
+            .then((day) => day.remaining?.kcal ?? null)
+            .catch(() => null);
       onLogged(
         date
           ? `Meal added to ${dayLabel ?? date}.`
@@ -218,6 +236,8 @@ export function AddMealSheet({
 
   const kcalError = caloriesLimitError(toNumber(kcal));
   const proteinError = macroLimitError(toNumber(protein));
+  const carbsError = macroLimitError(toNumber(carbs));
+  const fatError = macroLimitError(toNumber(fat));
   const textLeft = left(FEATURE_MEAL_TEXT);
   const photoLeft = left(FEATURE_MEAL_PHOTO);
   const title =
@@ -368,18 +388,27 @@ export function AddMealSheet({
               error={proteinError}
             />
           </View>
+          <View style={styles.row}>
+            <NumberField label="Carbs" value={carbs} onChange={setCarbs} suffix="g" decimal error={carbsError} />
+            <NumberField label="Fat" value={fat} onChange={setFat} suffix="g" decimal error={fatError} />
+          </View>
+          <Text variant="caption" style={{ color: C.textMuted }}>
+            A name and calories are all you need. Add the others if you know them.
+          </Text>
           {error && <Notice tone="error">{error}</Notice>}
           <PrimaryButton
             label="Log it"
             loading={logFood.isPending}
-            disabled={!description.trim() || toNumber(kcal) === null || Boolean(kcalError || proteinError)}
+            disabled={
+              !description.trim() || toNumber(kcal) === null || Boolean(kcalError || proteinError || carbsError || fatError)
+            }
             onPress={() =>
               save({
                 description: description.trim(),
                 calories: toNumber(kcal) ?? 0,
                 proteinG: toNumber(protein),
-                carbsG: null,
-                fatG: null,
+                carbsG: toNumber(carbs),
+                fatG: toNumber(fat),
               })
             }
           />

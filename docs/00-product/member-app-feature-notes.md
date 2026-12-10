@@ -86,8 +86,10 @@ Members have two ways to plan workouts:
 | **Silver** | 3 months |
 | **Gold** | 6 months or more |
 
-- **Weekly goal:** Within ±10% of the daily calorie target on at least 5 days of the week.
-- **Consistent month:** The member meets the weekly goal in at least 3 of its 4 weeks.
+- **Weekly goal:** On at least 5 days of the week, the member is within ±10% of the daily calorie target and eats
+  at least 90% of the protein target (the same "on target" day as the progress calendar).
+- **Consistent month:** The member meets the weekly goal in at least 75% of the weeks that start in the month: 3 of
+  4, or 4 of 5.
 - Missing a full month resets progress, but members keep the badges they've already earned.
 
 **Progressive overload**

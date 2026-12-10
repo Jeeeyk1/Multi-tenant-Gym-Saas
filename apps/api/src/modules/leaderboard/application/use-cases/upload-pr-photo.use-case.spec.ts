@@ -16,7 +16,7 @@ describe('UploadPrPhotoUseCase', () => {
 
   it.each([[Permission.LEADERBOARD_SUBMIT_SELF], [Permission.LEADERBOARD_SUBMIT], [Permission.LEADERBOARD_REVIEW]])('stores the photo for a caller with %s', async (p) => {
     await expect(useCase.execute('gym-1', Buffer.from('x'), caller([p]))).resolves.toEqual({ url: 'https://img/x.jpg' });
-    expect(storage.uploadImage).toHaveBeenCalledWith(expect.any(Buffer), { folder: 'gyms/gym-1/leaderboard' });
+    expect(storage.uploadImage).toHaveBeenCalledWith(expect.any(Buffer), { folder: 'gyms/gym-1/leaderboard/u1', maxSize: 1600 });
   });
 
   it('refuses a caller who may not submit PRs, without storing anything', async () => {

@@ -122,7 +122,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const exp = (payload.exp as number) ?? 0;
 
     if (Date.now() / 1000 > exp) {
-      const refreshed = await authService.refresh();
+      let refreshed: boolean;
+      try {
+        refreshed = await authService.refresh();
+      } catch {
+        // Offline or the server failed: stay signed in with what the token says. The first request that gets a 401
+        // refreshes again once the connection is back.
+        applyPayload(payload);
+        syncGymBranding(payload.gymId as string | undefined);
+        setIsLoading(false);
+        return;
+      }
       if (!refreshed) {
         await clearTokens();
         await clearPreferredView();

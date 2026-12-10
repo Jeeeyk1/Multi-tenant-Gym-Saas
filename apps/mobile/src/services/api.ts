@@ -115,7 +115,7 @@ const FORBIDDEN = 403;
 let isRefreshing = false;
 let refreshPromise: Promise<boolean> | null = null;
 
-async function silentRefresh(): Promise<boolean> {
+export async function silentRefresh(): Promise<boolean> {
   // Deduplicate concurrent refresh calls — only one in-flight at a time.
   if (isRefreshing && refreshPromise) return refreshPromise;
 

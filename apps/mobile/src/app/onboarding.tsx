@@ -33,7 +33,7 @@ import { PaceCards } from '../components/onboarding/PaceCards';
 import { TargetsReveal } from '../components/onboarding/TargetsReveal';
 import { formatGoalDate } from '../components/onboarding/format';
 import { useInstantContent, useReduceMotion, useScreenReader } from '../components/onboarding/use-reduce-motion';
-import { cmToFeetInches, feetInchesToCm, kgToLb, lbToKg, toNumber } from '../lib/units';
+import { cmToFeetInches, feetInchesToCm, formatWeight, lbToKg, parseWeight, toNumber } from '../lib/units';
 import { formatApiError } from '../lib/format-error';
 import {
   ActivityLevel,
@@ -44,11 +44,11 @@ import {
   Sex,
   UnitSystem,
 } from '../constants/enums';
+import { BODY_LIMITS } from '../constants/body-limits';
 import type { ApiErrorFields } from '../services/api';
 import type { DailyTargets } from '../types';
 
-// Same limits as the API (PROFILE_LIMITS); checked here only to give instant feedback.
-const LIMITS = { age: [13, 100], heightCm: [120, 230], weightKg: [30, 300] } as const;
+const LIMITS = BODY_LIMITS;
 
 const STEPS = [
   'welcome',
@@ -143,7 +143,7 @@ export default function OnboardingScreen() {
   const savedCm = toNumber(existing?.heightCm);
   const savedFtIn = savedCm !== null ? cmToFeetInches(savedCm) : null;
   const displayWeight = (kg: number | null) =>
-    kg === null ? '' : String(startImperial ? Math.round(kgToLb(kg) * 10) / 10 : kg);
+    kg === null ? '' : formatWeight(kg, startImperial ? 'lb' : 'kg');
   const [units, setUnits] = useState<UnitSystem>(startImperial ? UnitSystem.IMPERIAL : UnitSystem.METRIC);
   const [age, setAge] = useState(existing?.age ? String(existing.age) : '');
   const [heightCm, setHeightCm] = useState(savedCm !== null ? String(savedCm) : '');
@@ -176,9 +176,7 @@ export default function OnboardingScreen() {
   // ── Derived metric values ────────────────────────────────────────────────────
   const toKg = useCallback(
     (text: string) => {
-      const n = toNumber(text);
-      if (n === null) return null;
-      return imperial ? lbToKg(n) : Math.round(n * 100) / 100;
+      return parseWeight(text, imperial ? 'lb' : 'kg');
     },
     [imperial],
   );
@@ -219,7 +217,7 @@ export default function OnboardingScreen() {
     const convertWeight = (text: string) => {
       const n = toNumber(text);
       if (n === null) return text;
-      return next === UnitSystem.IMPERIAL ? String(Math.round(kgToLb(n) * 10) / 10) : String(lbToKg(n));
+      return next === UnitSystem.IMPERIAL ? formatWeight(n, 'lb') : String(lbToKg(n));
     };
     setWeight(convertWeight(weight));
     setTarget(convertWeight(target));

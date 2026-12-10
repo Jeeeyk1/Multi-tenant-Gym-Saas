@@ -20,7 +20,8 @@ export function ExerciseThumbnail({ uri, width }: ExerciseThumbnailProps) {
 
   if (!uri || failed) {
     return (
-      <View style={[styles.frame, size, { backgroundColor: theme.primaryMuted }]}>
+      // Decorative: the row's text names the exercise.
+      <View style={[styles.frame, size, { backgroundColor: theme.primaryMuted }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Ionicons name="barbell-outline" size={width / 3} color={theme.primary} />
       </View>
     );

@@ -25,7 +25,7 @@ export class CloudinaryAdapter implements StoragePort {
 
   uploadImage(
     buffer: Buffer,
-    options: { folder?: string; publicId?: string },
+    options: { folder?: string; publicId?: string; maxSize?: number },
   ): Promise<UploadResult> {
     return new Promise((resolve, reject) => {
       const stream = cloudinary.uploader.upload_stream(
@@ -35,8 +35,10 @@ export class CloudinaryAdapter implements StoragePort {
           public_id: uploadPublicId(options.folder ?? 'gym-saas', options.publicId),
           resource_type: 'image',
           overwrite: true,
-          // Limit logo dimensions server-side so storage costs stay predictable
-          transformation: [{ width: 400, height: 400, crop: 'limit' }],
+          // Size limit applied server-side so storage costs stay predictable.
+          ...(options.maxSize && {
+            transformation: [{ width: options.maxSize, height: options.maxSize, crop: 'limit' }],
+          }),
         },
         (error, result) => {
           if (error) return reject(new Error(error.message));

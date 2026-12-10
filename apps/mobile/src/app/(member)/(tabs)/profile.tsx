@@ -27,7 +27,7 @@ import {
   PreferredStyle,
   UnitSystem,
 } from '../../../constants/enums';
-import { cmToFeetInches, feetInchesToCm, kgToLb, lbToKg, toNumber } from '../../../lib/units';
+import { cmToFeetInches, feetInchesToCm, formatWeight, parseWeight, toNumber } from '../../../lib/units';
 import { FONT, RADIUS, SPACING } from '../../../constants/theme';
 import { onAccent } from '../../../theme/accent';
 import { PoweredByFitOps } from '../../../components/Logo';
@@ -336,10 +336,10 @@ function DaysPicker({ value, onChange, C, primary }: {
   );
 }
 
-function formatWeight(kg: number | string, imperial: boolean): string {
+function weightLabel(kg: number | string, imperial: boolean): string {
   const n = toNumber(kg);
   if (n === null) return '—';
-  return imperial ? `${Math.round(kgToLb(n) * 10) / 10} lb` : `${Math.round(n * 10) / 10} kg`;
+  return imperial ? `${formatWeight(n, 'lb')} lb` : `${formatWeight(n, 'kg')} kg`;
 }
 
 function formatHeight(cm: number | string, imperial: boolean): string {
@@ -364,7 +364,7 @@ interface ProfileForm {
 function weightForForm(kg: number | string | null | undefined, imperial: boolean): string {
   const n = toNumber(kg);
   if (n === null) return '';
-  return String(imperial ? Math.round(kgToLb(n) * 10) / 10 : n);
+  return formatWeight(n, imperial ? 'lb' : 'kg');
 }
 
 function profileToForm(p: MemberProfile | null, imperial: boolean): ProfileForm {
@@ -411,7 +411,7 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
   // Only send body metrics the member changed, so opening Edit and saving doesn't drift
   // the stored kg/cm through a lb or ft/in round trip.
   const changed = (...keys: (keyof ProfileForm)[]) => keys.some((k) => form[k] !== initialForm[k]);
-  const toKg = (v: string) => (imperial ? lbToKg(parseFloat(v)) : parseFloat(v));
+  const toKg = (v: string) => parseWeight(v, imperial ? 'lb' : 'kg');
 
   function handleSave() {
     setError(null);
@@ -717,6 +717,9 @@ export default function ProfileScreen() {
         <Pressable
           onPress={() => router.push('/(member)/membership')}
           style={({ pressed }) => [s.card, pressed && { opacity: 0.85 }]}
+          // Spelled out, so VoiceOver doesn't read the chevron's glyph.
+          accessibilityRole="button"
+          accessibilityLabel={`Membership, number ${member.membershipNumber}, plan ${member.plan?.name ?? 'none'}, expires ${expiryDate}`}
         >
           <View style={s.cardHeader}>
             <Text style={s.sectionTitle}>Membership</Text>
@@ -744,8 +747,8 @@ export default function ProfileScreen() {
               {profile!.dietType && profile!.dietType !== DietType.NONE && <Row label="Diet" value={fmtEnum(profile!.dietType, DIET_LABELS)} C={C} />}
               {profile!.daysPerWeek != null && <Row label="Days / week" value={`${profile!.daysPerWeek} day${profile!.daysPerWeek !== 1 ? 's' : ''}`} C={C} />}
               {profile!.age != null && <Row label="Age" value={`${profile!.age} yrs`} C={C} />}
-              {profile!.weightKg != null && <Row label="Weight" value={formatWeight(profile!.weightKg, imperial)} C={C} />}
-              {profile!.targetWeightKg != null && <Row label="Target" value={formatWeight(profile!.targetWeightKg, imperial)} C={C} />}
+              {profile!.weightKg != null && <Row label="Weight" value={weightLabel(profile!.weightKg, imperial)} C={C} />}
+              {profile!.targetWeightKg != null && <Row label="Target" value={weightLabel(profile!.targetWeightKg, imperial)} C={C} />}
               {profile!.heightCm != null && <Row label="Height" value={formatHeight(profile!.heightCm, imperial)} C={C} />}
               {profile!.injuries && <Row label="Injuries" value={profile!.injuries} C={C} />}
               {allergySummary(profile!) && <Row label="Allergies" value={allergySummary(profile!)!} C={C} />}

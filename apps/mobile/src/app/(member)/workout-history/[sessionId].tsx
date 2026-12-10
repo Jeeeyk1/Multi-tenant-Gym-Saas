@@ -102,7 +102,7 @@ export default function WorkoutSessionScreen() {
       >
         <View style={styles.summary}>
           <View style={styles.titleRow}>
-            <View style={[styles.typeIcon, { backgroundColor: typeColor + '22' }]}>
+            <View style={[styles.typeIcon, { backgroundColor: typeColor + '22' }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <Ionicons name={workoutTypeIcon(session.workoutType)} size={22} color={typeColor} />
             </View>
             <View style={styles.titles}>
@@ -136,7 +136,7 @@ export default function WorkoutSessionScreen() {
 
         {session.exercises.length === 0 ? (
           <View style={styles.note}>
-            <Ionicons name="information-circle-outline" size={18} color={C.textMuted} />
+            <Ionicons name="information-circle-outline" size={18} color={C.textMuted} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
             <Text variant="label" style={styles.noteText}>
               {noSetsNote}
             </Text>

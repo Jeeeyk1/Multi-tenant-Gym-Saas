@@ -17,7 +17,7 @@ import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
 import { ImageFilePipe, imageMimeFilter, LOGO_FORMATS } from '../../../../common/uploads/image-file';
 import { ForbiddenError } from '../../../../common/errors';
-import { STORAGE_PORT } from '../../../../common/adapters/storage/storage.port';
+import { LOGO_MAX_SIZE, STORAGE_PORT } from '../../../../common/adapters/storage/storage.port';
 import type { StoragePort } from '../../../../common/adapters/storage/storage.port';
 import { CreateGymUseCase } from '../../application/use-cases/create-gym.use-case';
 import { GetGymByCodeUseCase } from '../../application/use-cases/get-gym-by-code.use-case';
@@ -113,6 +113,7 @@ export class GymController {
     const result = await this.storage.uploadImage(file.buffer, {
       folder: 'gym-saas/logos',
       publicId: `gym-${gymId}-logo`,
+      maxSize: LOGO_MAX_SIZE,
     });
     return { url: result.url };
   }

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { STORAGE_PORT, StoragePort } from '../../../../common/adapters/storage/storage.port';
+import { PHOTO_MAX_SIZE, STORAGE_PORT, StoragePort } from '../../../../common/adapters/storage/storage.port';
 import { foodPhotoFolder } from '../food-photo';
 
 @Injectable()
@@ -11,6 +11,7 @@ export class UploadFoodPhotoUseCase {
   async execute(memberId: string, buffer: Buffer): Promise<{ url: string }> {
     const result = await this.storage.uploadImage(buffer, {
       folder: foodPhotoFolder(memberId),
+      maxSize: PHOTO_MAX_SIZE,
     });
     return { url: result.url };
   }

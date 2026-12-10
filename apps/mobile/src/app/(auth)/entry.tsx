@@ -88,7 +88,7 @@ export default function EntryScreen() {
             { opacity: contentOpacity, transform: [{ translateY: contentY }] },
           ]}
         >
-          <Text style={styles.heading}>Join your gym</Text>
+          <Text variant="h2" style={styles.heading} accessibilityRole="header">Join your gym</Text>
           <Text style={styles.subheading}>
             Enter your gym code. Ask your gym staff if you don't have it yet.
           </Text>
@@ -156,8 +156,6 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
   },
   heading: {
-    fontSize: 22,
-    ...FONT.bold,
     color: COLORS.text,
     marginBottom: 2,
   },

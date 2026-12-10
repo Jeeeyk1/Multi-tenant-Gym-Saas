@@ -210,7 +210,7 @@ function NutritionFooter({ days, styles }: { days: Parameters<typeof nutritionSu
         <Swatch color={C.warningBg} border={C.warning} label="Almost" styles={styles} />
         <Swatch color={C.errorBg} border={C.error} label="Off target" styles={styles} />
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: C.textMuted }]} />
+          <View style={[styles.legendDot, { backgroundColor: C.textSecondary }]} />
           <Text variant="caption" style={{ color: C.textSecondary }}>
             Logged, no target
           </Text>
@@ -245,10 +245,10 @@ function WorkoutFooter({
         accessible
         accessibilityLabel={`Legend: trained, ${hasDeload ? 'deload week, ' : ''}beat last time`}
       >
-        <Swatch color={theme.primaryMuted} label="Trained" styles={styles} />
+        <Swatch color={theme.primaryMuted} border={theme.accentText} label="Trained" styles={styles} />
         {hasDeload ? <Swatch color={C.surfaceAlt} border={C.border} label="Deload week" styles={styles} /> : null}
         <View style={styles.legendItem}>
-          <Icon name="trending-up" size={16} color={C.success} />
+          <Icon name="trending-up" size={16} color={theme.accentText} />
           <Text variant="caption" style={{ color: C.textSecondary }}>
             Beat last time
           </Text>
@@ -295,7 +295,7 @@ function makeStyles(theme: GymTheme) {
     footer: { gap: SPACING.sm },
     legend: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
     legendItem: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
-    swatch: { width: 14, height: 14, borderRadius: 4, borderWidth: 1 },
+    swatch: { width: 16, height: 16, borderRadius: 4, borderWidth: 1 },
     legendDot: { width: 6, height: 6, borderRadius: 3, marginHorizontal: 4 },
   });
 }

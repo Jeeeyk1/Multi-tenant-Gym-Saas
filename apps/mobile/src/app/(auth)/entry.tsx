@@ -6,6 +6,8 @@ import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Logo, Wordmark } from '../../components/Logo';
 import { authService } from '../../services/auth.service';
+import { gymCodeErrorMessage } from '../../lib/auth-errors';
+import { ResolvedCodeType } from '../../constants/enums';
 import { useTheme } from '../../context/ThemeContext';
 import { COLORS, SPACING, RADIUS, FONT, DEFAULT_ACCENT } from '../../constants/theme';
 
@@ -45,6 +47,11 @@ export default function EntryScreen() {
     setIsLoading(true);
     try {
       const result = await authService.resolveCode(trimmed);
+      // The app signs in to a gym only; the API says which kind of code this is.
+      if (result.type !== ResolvedCodeType.GYM) {
+        setError("That's an organisation code. Owners sign in on the web. Ask your gym for its gym code.");
+        return;
+      }
       await AsyncStorage.setItem('pending_gym_code', trimmed);
       await AsyncStorage.setItem('pending_gym_name', result.name ?? '');
       await AsyncStorage.setItem('pending_gym_logo', result.logoUrl ?? '');
@@ -53,8 +60,7 @@ export default function EntryScreen() {
       }
       router.push('/(auth)/login');
     } catch (err: unknown) {
-      const e = err as { message?: string };
-      setError(e?.message ?? 'Invalid code. Please try again.');
+      setError(gymCodeErrorMessage(err));
     } finally {
       setIsLoading(false);
     }

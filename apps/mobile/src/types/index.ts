@@ -1,14 +1,13 @@
-import type { AiCoachRole, BadgeCategory, BadgeRarity, BadgeTier, JoinRequestStatus, NutritionDayStatus, OverloadKind, OverloadResult } from '../constants/enums';
+import type { AiCoachRole, BadgeCategory, BadgeRarity, BadgeTier, JoinRequestStatus, NutritionDayStatus, OverloadKind, OverloadResult, ResolvedCodeType } from '../constants/enums';
 // Auth
 export interface ResolveCodeResponse {
-  type: 'GYM' | 'ORG';
-  gymId?: string;
-  name?: string;
+  type: ResolvedCodeType;
+  name: string;
+  /** Gym codes only. */
+  code?: string;
   logoUrl?: string | null;
   primaryColor?: string | null;
   secondaryColor?: string | null;
-  organizationId?: string;
-  organizationName?: string;
 }
 
 export interface LoginResponse {

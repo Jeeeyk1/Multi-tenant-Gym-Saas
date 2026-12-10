@@ -1,8 +1,7 @@
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
-import { View, StyleSheet, ScrollView, Pressable, ActivityIndicator, TextInput, Modal, KeyboardAvoidingView, Platform, Alert, Image, TouchableOpacity, Linking } from 'react-native';
+import { View, StyleSheet, ScrollView, Pressable, ActivityIndicator, TextInput, Modal, KeyboardAvoidingView, Platform } from 'react-native';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
-import * as ImagePicker from 'expo-image-picker';
 import { Animated } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { AppLoader } from '../../components/AppLoader';
@@ -13,14 +12,12 @@ import { HealthDataOffNote } from '../../components/ai/HealthDataOffNote';
 import { aiService } from '../../services/ai.service';
 import { useIdempotencyKey } from '../../lib/idempotency';
 import { memberAiErrorMessage } from '../../lib/member-ai-errors';
-import { foodLogErrorMessage, mealLimitError } from '../../lib/food-log-errors';
 import {
   MEAL_PLAN_MAX_CALORIES,
   MEAL_PLAN_MAX_PROTEIN_G,
   MEAL_PLAN_MIN_CALORIES,
   MEAL_PLAN_MIN_FULL_DAY_CALORIES,
 } from '../../constants/nutrition-limits';
-import { useLogFood } from '../../hooks/nutrition';
 import { Button, EmptyState, Icon, type IconName, ScreenHeader, useToast } from '../../components/ui';
 import { MemberStatus } from '../../constants/enums';
 import { formatPlanReps, spokenRest } from '../../lib/exercise-format';
@@ -28,10 +25,10 @@ import { useStartWorkout } from '../../components/workout/useStartWorkout';
 import { parseWorkoutPlan, todaysPlanDay, useLatestWorkoutPlan, useSetLatestWorkoutPlan } from '../../hooks/ai-workout-plan';
 import { MuscleMapClip } from '../../components/workout/MuscleMapClip';
 import { ExercisePhotos } from '../../components/workout/ExercisePhotos';
-import { SPACING, FONT, RADIUS, type ColorPalette } from '../../constants/theme';
-import type { FoodLog, MealAnalysis, MealPlan, MealPlanMode, MealPlanRequest, WorkoutWeekPlan, WorkoutDay, WorkoutExercise, ExerciseInstructions, ExerciseMedia, WorkoutPlanRequest, WorkoutFocus, WorkoutEmphasis } from '../../types';
+import { SPACING, FONT, RADIUS, SIZE, type ColorPalette } from '../../constants/theme';
+import type { MealPlan, MealPlanMode, MealPlanRequest, WorkoutWeekPlan, WorkoutDay, WorkoutExercise, ExerciseInstructions, ExerciseMedia, WorkoutPlanRequest, WorkoutFocus, WorkoutEmphasis } from '../../types';
 
-type Tab = 'workout' | 'nutrition' | 'diary';
+type Tab = 'workout' | 'nutrition';
 
 const WORKOUT_LOADING_MESSAGES = [
   'Warming up…',
@@ -91,7 +88,7 @@ export default function AIScreen() {
       ) : (
         <>
           <View style={styles.tabs}>
-            {(['workout', 'nutrition', 'diary'] as Tab[]).map((t) => (
+            {(['workout', 'nutrition'] as Tab[]).map((t) => (
               <Pressable
                 key={t}
                 style={[styles.tab, activeTab === t && styles.tabActive, activeTab === t && { borderBottomColor: theme.primary }]}
@@ -100,7 +97,7 @@ export default function AIScreen() {
                 accessibilityState={{ selected: activeTab === t }}
               >
                 <Text style={[styles.tabText, activeTab === t && styles.tabTextActive, activeTab === t && { color: theme.accentText }]}>
-                  {t === 'workout' ? 'Workout' : t === 'nutrition' ? 'Meal plan' : 'Food diary'}
+                  {t === 'workout' ? 'Workout' : 'Meal plan'}
                 </Text>
               </Pressable>
             ))}
@@ -111,9 +108,6 @@ export default function AIScreen() {
           )}
           {activeTab === 'nutrition' && (
             <NutritionTab gymId={user?.gymId ?? ''} memberId={memberId} theme={theme} />
-          )}
-          {activeTab === 'diary' && (
-            <DiaryTab gymId={user?.gymId ?? ''} memberId={memberId} theme={theme} />
           )}
         </>
       )}
@@ -214,24 +208,15 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
 
   return (
     <ScrollView style={styles.tabContent} contentContainerStyle={styles.tabContentInner}>
-      {/* Generate button */}
-      <Pressable
-        style={[styles.generateBtn, { backgroundColor: theme.primary }, (loading || initialising) && styles.generateBtnDisabled]}
+      {/* Once there is a plan, starting the day is the main action; regenerating replaces the plan and uses AI. */}
+      <Button
+        label={weekPlan ? 'Regenerate plan' : 'Generate weekly plan'}
+        icon="sparkles"
+        variant={weekPlan ? 'secondary' : 'primary'}
+        status={loading ? 'loading' : 'idle'}
+        disabled={initialising || !memberId}
         onPress={() => setShowModal(true)}
-        disabled={loading || initialising || !memberId}
-        accessibilityRole="button"
-        accessibilityLabel={weekPlan ? 'Regenerate plan' : 'Generate weekly plan'}
-        accessibilityState={{ disabled: loading || initialising || !memberId, busy: loading }}
-      >
-        {loading ? (
-          <ActivityIndicator color={theme.onPrimary} size="small" />
-        ) : (
-          <>
-            <Icon name="sparkles" size={16} color={theme.onPrimary} />
-            <Text style={styles.generateBtnText}>{weekPlan ? 'Regenerate plan' : 'Generate weekly plan'}</Text>
-          </>
-        )}
-      </Pressable>
+      />
       <HealthDataOffNote what="workout plans don't" style={styles.healthNote} testID="workout-health-data-note" />
 
       {initialising && (
@@ -311,7 +296,12 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
               {activeDay.sections.map((section) => (
                 <View key={section.title} style={styles.sectionBlock}>
                   <Text style={styles.sectionTitle}>{section.title}</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.exerciseRow}>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={styles.exerciseCarousel}
+                    contentContainerStyle={styles.exerciseRow}
+                  >
                     {section.exercises.map((ex, i) => (
                       <Pressable
                         key={i}
@@ -1079,6 +1069,7 @@ function parseMealPlan(raw: string | null): MealPlan | null {
 
 function NutritionTab({ gymId, memberId, theme }: TabProps) {
   const toast = useToast();
+  const router = useRouter();
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(C, theme.onPrimary), [C, theme.onPrimary]);
   const [suggestion, setSuggestion] = useState<string | null>(null);
@@ -1154,6 +1145,19 @@ function NutritionTab({ gymId, memberId, theme }: TabProps) {
         </Pressable>
         <HealthDataOffNote what="meal plans don't" style={styles.healthNote} testID="meal-health-data-note" />
       </View>
+
+      {/* Meals are logged in one place, Nutrition, so its totals, targets and badges count them. */}
+      <Pressable
+        style={styles.nutritionLink}
+        onPress={() => router.push('/(member)/nutrition')}
+        accessibilityRole="button"
+        accessibilityLabel="Log meals in Nutrition"
+        accessibilityHint="Opens Nutrition, where you log what you eat"
+      >
+        <Icon name="restaurant-outline" size={20} color={theme.accentText} />
+        <Text style={styles.nutritionLinkText}>Log meals in Nutrition</Text>
+        <Icon name="chevron-forward" size={16} color={C.textMuted} />
+      </Pressable>
 
       {loading && (
         <AiGeneratingLoader
@@ -1475,344 +1479,6 @@ function MealPlanView({
   );
 }
 
-// ─── Food Diary Tab ───────────────────────────────────────────────────────────
-
-function DiaryTab({ gymId, memberId, theme }: TabProps) {
-  const C = theme.colors;
-  const styles = useMemo(() => makeStyles(C, theme.onPrimary), [C, theme.onPrimary]);
-  const [logs, setLogs] = useState<FoodLog[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [showModal, setShowModal] = useState(false);
-
-  const refresh = useCallback(async () => {
-    if (!gymId || !memberId) return;
-    setLoading(true);
-    try {
-      const data = await aiService.listFoodLogs(gymId, memberId);
-      setLogs(data);
-    } catch {
-      // silently ignore
-    } finally {
-      setLoading(false);
-    }
-  }, [gymId, memberId]);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
-
-  const onLogged = (log: FoodLog) => {
-    setLogs((prev) => [log, ...prev]);
-    setShowModal(false);
-  };
-
-  return (
-    <View style={styles.tabContent}>
-      <View style={styles.diaryHeader}>
-        <Text style={styles.diaryTitle}>Today's food log</Text>
-        <Pressable
-          style={[styles.logBtn, { backgroundColor: theme.primary }]}
-          onPress={() => setShowModal(true)}
-          disabled={!memberId}
-          accessibilityRole="button"
-          accessibilityLabel="Log meal"
-          accessibilityState={{ disabled: !memberId }}
-        >
-          <Icon name="add" size={20} color={theme.onPrimary} />
-          <Text style={styles.logBtnText}>Log meal</Text>
-        </Pressable>
-      </View>
-
-      {loading ? (
-        <View style={{ marginTop: SPACING.xl, alignItems: 'center' }}>
-          <AppLoader />
-        </View>
-      ) : logs.length === 0 ? (
-        <View style={styles.emptyState}>
-          <Icon name="fast-food-outline" size={48} color={C.textMuted} />
-          <Text style={styles.emptyText}>No meals logged yet</Text>
-          <Text style={styles.emptySub}>Tap "Log meal" to track what you eat</Text>
-        </View>
-      ) : (
-        <ScrollView contentContainerStyle={{ padding: SPACING.md }}>
-          {logs.map((log) => (
-            <FoodLogRow key={log.id} log={log} theme={theme} />
-          ))}
-        </ScrollView>
-      )}
-
-      <LogMealModal
-        visible={showModal}
-        gymId={gymId}
-        memberId={memberId}
-        theme={theme}
-        onClose={() => setShowModal(false)}
-        onLogged={onLogged}
-      />
-    </View>
-  );
-}
-
-// ─── Log Meal Modal ───────────────────────────────────────────────────────────
-
-type ModalStep = 'photo' | 'uploading' | 'analysing' | 'result';
-
-function LogMealModal({
-  visible,
-  gymId,
-  memberId,
-  theme,
-  onClose,
-  onLogged,
-}: {
-  visible: boolean;
-  gymId: string;
-  memberId: string | null;
-  theme: ReturnType<typeof useTheme>['theme'];
-  onClose: () => void;
-  onLogged: (log: FoodLog) => void;
-}) {
-  const C = theme.colors;
-  const styles = useMemo(() => makeStyles(C, theme.onPrimary), [C, theme.onPrimary]);
-  const [step, setStep] = useState<ModalStep>('photo');
-  const [photoUri, setPhotoUri] = useState<string | null>(null);
-  // With the uploaded photo's URL, so the logged meal keeps its photo.
-  const [analysis, setAnalysis] = useState<(MealAnalysis & { photoUrl: string }) | null>(null);
-  const [note, setNote] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const logFood = useLogFood();
-  const saving = logFood.isPending;
-
-  const reset = () => {
-    setStep('photo');
-    setPhotoUri(null);
-    setAnalysis(null);
-    setNote('');
-    setError(null);
-  };
-
-  const handleClose = () => { reset(); onClose(); };
-
-  // ── Pick photo ────────────────────────────────────────────────────────────
-
-  const pickPhoto = async (source: 'camera' | 'gallery') => {
-    try {
-      let result: ImagePicker.ImagePickerResult;
-      if (source === 'camera') {
-        const perm = await ImagePicker.requestCameraPermissionsAsync();
-        if (!perm.granted) {
-          // Once denied, iOS won't ask again, so point the member to Settings.
-          Alert.alert('Camera access needed', 'Allow camera access in Settings to photograph your meal.', [
-            { text: 'Not now', style: 'cancel' },
-            { text: 'Open settings', onPress: () => Linking.openSettings() },
-          ]);
-          return;
-        }
-        result = await ImagePicker.launchCameraAsync({
-          mediaTypes: 'images',
-          quality: 0.8,
-          allowsEditing: true,
-          aspect: [4, 3],
-        });
-      } else {
-        result = await ImagePicker.launchImageLibraryAsync({
-          mediaTypes: 'images',
-          quality: 0.8,
-          allowsEditing: true,
-          aspect: [4, 3],
-        });
-      }
-
-      if (result.canceled || !result.assets[0]) return;
-      const uri = result.assets[0].uri;
-      setPhotoUri(uri);
-      await uploadAndAnalyse(uri);
-    } catch {
-      setError('Could not access photo. Please try again.');
-    }
-  };
-
-  // ── Upload + analyse ──────────────────────────────────────────────────────
-
-  const photoIdem = useIdempotencyKey();
-  const uploadAndAnalyse = async (uri: string) => {
-    if (!gymId || !memberId) return;
-    setError(null);
-
-    try {
-      setStep('uploading');
-      const { url } = await aiService.uploadFoodPhoto(gymId, memberId, uri);
-
-      setStep('analysing');
-      // Keyed by the photo picked: a retry uploads again (a new URL) but isn't charged twice.
-      const result = await aiService.analyseMeal(gymId, memberId, { photoUrl: url }, photoIdem.keyFor(uri));
-      photoIdem.done();
-      setAnalysis({ ...result, photoUrl: url });
-      setStep('result');
-    } catch (err: unknown) {
-      setError(memberAiErrorMessage(err, 'Could not analyse the photo. Please try again.'));
-      setStep('photo');
-    }
-  };
-
-  // ── Save to diary ─────────────────────────────────────────────────────────
-
-  const save = async () => {
-    if (!analysis) return;
-    const overLimit = mealLimitError(analysis);
-    if (overLimit) {
-      Alert.alert('Error', overLimit);
-      return;
-    }
-    try {
-      const log = await logFood.mutateAsync({
-        description: note.trim() || analysis.description,
-        calories: analysis.calories,
-        proteinG: analysis.proteinG,
-        carbsG: analysis.carbsG,
-        fatG: analysis.fatG,
-        photoUrl: analysis.photoUrl,
-      });
-      onLogged(log);
-      reset();
-    } catch (err) {
-      Alert.alert('Error', foodLogErrorMessage(err, 'Could not save the meal log.'));
-    }
-  };
-
-  // ── Render ────────────────────────────────────────────────────────────────
-
-  const isLoading = step === 'uploading' || step === 'analysing';
-
-  return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleClose}>
-      <KeyboardAvoidingView
-        style={styles.modalContainer}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        {/* Header */}
-        <View style={styles.modalHeader}>
-          <Text style={styles.modalTitle}>Log a meal</Text>
-          <Pressable onPress={handleClose} disabled={isLoading} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
-            <Icon name="close" size={24} color={C.text} />
-          </Pressable>
-        </View>
-
-        <ScrollView style={styles.modalBody} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: SPACING.md }}>
-
-          {/* ── Step: pick photo ── */}
-          {step === 'photo' && (
-            <>
-              <View style={[styles.photoPlaceholder, { borderColor: theme.primary + '60' }]}>
-                <Icon name="camera-outline" size={48} color={C.textMuted} />
-                <Text style={styles.photoPlaceholderText}>Take or choose a photo of your meal</Text>
-              </View>
-
-              {error && (
-                <View style={styles.errorBox}>
-                  <Icon name="warning-outline" size={16} color={C.error} />
-                  <Text style={styles.errorText}>{error}</Text>
-                </View>
-              )}
-
-              <TouchableOpacity
-                style={[styles.photoBtn, { backgroundColor: theme.primary }]}
-                onPress={() => pickPhoto('camera')}
-                activeOpacity={0.8}
-                accessibilityRole="button"
-                accessibilityLabel="Take photo"
-              >
-                <Icon name="camera" size={20} color={theme.onPrimary} />
-                <Text style={styles.photoBtnText}>Take photo</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.photoBtn, styles.photoBtnSecondary]}
-                onPress={() => pickPhoto('gallery')}
-                activeOpacity={0.8}
-                accessibilityRole="button"
-                accessibilityLabel="Choose from Gallery"
-              >
-                <Icon name="images-outline" size={20} color={C.text} />
-                <Text style={[styles.photoBtnText, { color: C.text }]}>Choose from Gallery</Text>
-              </TouchableOpacity>
-            </>
-          )}
-
-          {/* ── Step: loading ── */}
-          {isLoading && (
-            <View style={styles.loadingState}>
-              {photoUri && (
-                <Image source={{ uri: photoUri }} style={styles.photoPreview} resizeMode="cover" />
-              )}
-              <View style={{ marginTop: SPACING.lg }}><AppLoader /></View>
-              <Text style={styles.loadingText}>
-                {step === 'uploading' ? 'Uploading photo…' : 'Analysing your meal…'}
-              </Text>
-            </View>
-          )}
-
-          {/* ── Step: result ── */}
-          {step === 'result' && analysis && (
-            <>
-              {photoUri && (
-                <Image source={{ uri: photoUri }} style={styles.photoPreview} resizeMode="cover" />
-              )}
-
-              <View style={[styles.analysisCard, { borderColor: theme.primary + '40' }]}>
-                <View style={styles.analysisHeader}>
-                  <Icon name="sparkles" size={16} color={theme.accentText} />
-                  <Text style={[styles.analysisTitle, { color: theme.accentText }]}>AI analysis</Text>
-                </View>
-                <Text style={styles.analysisDesc}>{analysis.description}</Text>
-                <View style={styles.macroRow}>
-                  <MacroChip label="Calories" value={`${analysis.calories}`} unit="kcal" theme={theme} />
-                  <MacroChip label="Protein" value={`${analysis.proteinG}`} unit="g" theme={theme} />
-                  <MacroChip label="Carbs" value={`${analysis.carbsG}`} unit="g" theme={theme} />
-                  <MacroChip label="Fat" value={`${analysis.fatG}`} unit="g" theme={theme} />
-                </View>
-                {analysis.notes ? (
-                  <Text style={styles.analysisNotes}>{analysis.notes}</Text>
-                ) : null}
-              </View>
-
-              <View>
-                <Text style={styles.inputLabel}>Add a note (optional)</Text>
-                <TextInput
-                  style={styles.textArea}
-                  placeholder="e.g. Large portion, homemade…"
-                  placeholderTextColor={C.textMuted}
-                  value={note}
-                  onChangeText={setNote}
-                  multiline
-                  numberOfLines={2}
-                />
-              </View>
-
-              <Pressable
-                style={[styles.saveBtn, { backgroundColor: theme.primary }, saving && styles.saveBtnDisabled]}
-                onPress={save}
-                disabled={saving}
-              >
-                {saving ? (
-                  <ActivityIndicator color={theme.onPrimary} size="small" />
-                ) : (
-                  <Text style={styles.saveBtnText}>Save to diary</Text>
-                )}
-              </Pressable>
-
-              <Pressable style={styles.retakeBtn} onPress={reset} accessibilityRole="button" accessibilityLabel="Retake photo">
-                <Icon name="camera-outline" size={16} color={C.textMuted} />
-                <Text style={styles.retakeBtnText}>Retake photo</Text>
-              </Pressable>
-            </>
-          )}
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </Modal>
-  );
-}
-
 // ─── Shared Components ────────────────────────────────────────────────────────
 
 function SuggestionCard({
@@ -1839,25 +1505,6 @@ function SuggestionCard({
         {dateLabel && <Text style={styles.suggestionCardDate}>Generated {dateLabel}</Text>}
       </View>
       <Text style={styles.suggestionText}>{text}</Text>
-    </View>
-  );
-}
-
-function FoodLogRow({ log, theme }: { log: FoodLog; theme: ReturnType<typeof useTheme>['theme'] }) {
-  const C = theme.colors;
-  const styles = useMemo(() => makeStyles(C, theme.onPrimary), [C, theme.onPrimary]);
-  const time = new Date(log.loggedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-  return (
-    <View style={styles.logRow}>
-      <View style={[styles.logIcon, { backgroundColor: theme.primary + '18' }]}>
-        <Icon name="fast-food-outline" size={20} color={theme.accentText} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.logDesc}>{log.description}</Text>
-        <Text style={styles.logMeta}>
-          {log.calories ? `${log.calories} kcal · ` : ''}{time}
-        </Text>
-      </View>
     </View>
   );
 }
@@ -1982,6 +1629,23 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
   generateBtnDisabled: {
     opacity: 0.6,
   },
+  nutritionLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    minHeight: SIZE.buttonStaff,
+    paddingHorizontal: SPACING.md,
+    backgroundColor: C.surface,
+    borderRadius: RADIUS.xl,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  nutritionLinkText: {
+    flex: 1,
+    fontSize: 14,
+    ...FONT.semibold,
+    color: C.text,
+  },
   healthNote: {
     textAlign: 'center',
     marginTop: SPACING.sm,
@@ -2020,76 +1684,6 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     lineHeight: 22,
   },
   // Diary tab
-  diaryHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: SPACING.md,
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
-  },
-  diaryTitle: {
-    fontSize: 16,
-    ...FONT.semibold,
-    color: C.text,
-  },
-  logBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 6,
-    paddingHorizontal: SPACING.md,
-    borderRadius: RADIUS.pill,
-  },
-  logBtnText: {
-    fontSize: 13,
-    ...FONT.semibold,
-    color: onAccent,
-  },
-  emptyState: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: SPACING.sm,
-    paddingVertical: SPACING.xl * 2,
-  },
-  emptyText: {
-    fontSize: 16,
-    ...FONT.semibold,
-    color: C.textSecondary,
-  },
-  emptySub: {
-    fontSize: 13,
-    color: C.textMuted,
-  },
-  logRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: SPACING.sm,
-    backgroundColor: C.surface,
-    borderRadius: RADIUS.xl,
-    padding: SPACING.md,
-    marginBottom: SPACING.sm,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  logIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: RADIUS.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  logDesc: {
-    fontSize: 14,
-    ...FONT.medium,
-    color: C.text,
-    marginBottom: 3,
-  },
-  logMeta: {
-    fontSize: 12,
-    color: C.textMuted,
-  },
   // Modal
   modalContainer: {
     flex: 1,
@@ -2118,18 +1712,6 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     color: C.text,
     marginBottom: SPACING.sm,
   },
-  textArea: {
-    backgroundColor: C.surface,
-    borderRadius: RADIUS.control,
-    borderWidth: 1,
-    borderColor: C.border,
-    padding: SPACING.md,
-    fontSize: 14,
-    color: C.text,
-    minHeight: 80,
-    textAlignVertical: 'top',
-    marginBottom: SPACING.md,
-  },
   analyseBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2146,17 +1728,6 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
   analyseBtnText: {
     fontSize: 14,
     ...FONT.semibold,
-  },
-  analysisCard: {
-    borderWidth: 1,
-    borderRadius: RADIUS.xl,
-    padding: SPACING.md,
-    marginBottom: SPACING.md,
-  },
-  analysisTitle: {
-    fontSize: 12,
-    ...FONT.semibold,
-    marginBottom: SPACING.sm,
   },
   macroRow: {
     flexDirection: 'row',
@@ -2180,107 +1751,8 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     color: C.textMuted,
     marginTop: 2,
   },
-  analysisNotes: {
-    fontSize: 12,
-    color: C.textSecondary,
-    fontStyle: 'italic',
-  },
-  saveBtn: {
-    alignItems: 'center',
-    paddingVertical: SPACING.md,
-    justifyContent: 'center',
-    borderRadius: RADIUS.button,
-    marginTop: SPACING.sm,
-    marginBottom: SPACING.xl,
-  },
-  saveBtnDisabled: {
-    opacity: 0.5,
-  },
-  saveBtnText: {
-    fontSize: 15,
-    ...FONT.semibold,
-    color: onAccent,
-  },
 
   // Photo modal
-  photoPlaceholder: {
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderRadius: RADIUS.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: SPACING.xl,
-    gap: SPACING.sm,
-  },
-  photoPlaceholderText: {
-    fontSize: 13,
-    color: C.textMuted,
-    textAlign: 'center',
-    ...FONT.regular,
-  },
-  errorBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.xs,
-    backgroundColor: C.errorBg,
-    borderWidth: 1,
-    borderColor: C.error,
-    borderRadius: RADIUS.sm,
-    padding: SPACING.sm,
-  },
-  errorText: {
-    flex: 1,
-    fontSize: 13,
-    color: C.error,
-    ...FONT.regular,
-  },
-  photoBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: SPACING.sm,
-    paddingVertical: 14,
-    borderRadius: RADIUS.button,
-  },
-  photoBtnSecondary: {
-    backgroundColor: C.surface,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  photoBtnText: {
-    fontSize: 15,
-    color: onAccent,
-    ...FONT.semibold,
-  },
-  photoPreview: {
-    width: '100%',
-    height: 220,
-    borderRadius: RADIUS.lg,
-    backgroundColor: C.border,
-  },
-  loadingState: {
-    alignItems: 'center',
-    paddingVertical: SPACING.xl,
-    gap: SPACING.sm,
-  },
-  loadingText: {
-    fontSize: 14,
-    color: C.textSecondary,
-    ...FONT.regular,
-    marginTop: SPACING.sm,
-  },
-  analysisHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.xs,
-    marginBottom: SPACING.sm,
-  },
-  analysisDesc: {
-    fontSize: 13,
-    color: C.textSecondary,
-    ...FONT.regular,
-    marginBottom: SPACING.sm,
-  },
   macroUnit: {
     fontSize: 10,
     color: C.textMuted,
@@ -2593,8 +2065,13 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     color: C.textSecondary,
     paddingHorizontal: 2,
   },
+  // Runs to the screen edges so the last card scrolls fully into view with the same inset as the first.
+  exerciseCarousel: {
+    marginHorizontal: -SPACING.md,
+  },
   exerciseRow: {
     gap: SPACING.sm,
+    paddingHorizontal: SPACING.md,
     paddingBottom: 4,
   },
   exerciseCard: {

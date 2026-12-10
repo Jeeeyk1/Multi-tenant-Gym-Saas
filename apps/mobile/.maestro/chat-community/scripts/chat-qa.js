@@ -1,5 +1,5 @@
 // Sets up and cleans up data for the chat-community flows through the API. Pick what it does with ACTION:
-//   find-general       output.generalId: the member's General (the dev gym has two, listed in no fixed order)
+//   find-general       output.generalId: the member's General (one per gym since migration 0074)
 //   cleanup-messages   the member deletes their own "QA flow" messages in General
 //   open-channel       staff create the open channel "QA Flow channel" (or reuse it); output.channelId
 //   retire-channel     staff rename "QA Flow channel" to a unique name and archive it (channels can't be deleted)

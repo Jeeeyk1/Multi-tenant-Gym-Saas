@@ -1,0 +1,13 @@
+# Opens the Me (profile) tab and scrolls to its settings rows. A tab tap can be swallowed while Home is still
+# settling, so try again. Row labels include their icons, so match them with ".*".
+appId: com.gymSaas.mobile
+---
+- runFlow: dismiss-badge-popup.yaml
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Me"
+      - scrollUntilVisible:
+          element: ".*Blocked people.*"
+          direction: DOWN
+          timeout: 10000

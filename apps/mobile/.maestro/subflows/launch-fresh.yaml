@@ -1,0 +1,16 @@
+# Launches the app from a fresh state on the "Join your gym" screen.
+# Tokens live in the iOS Keychain (expo-secure-store), which clearState alone leaves behind.
+# Debug builds keep Metro's address in app storage, which clearState wipes, so pass it back in.
+# Metro's port defaults to 9005 (the mobile app's `start` script); pass -e METRO_PORT=<port> for another Metro.
+# (A flow-level `env:` would win over -e, so the default is set here instead.)
+appId: com.gymSaas.mobile
+---
+- evalScript: "${output.metroPort = typeof METRO_PORT === 'undefined' ? '9005' : METRO_PORT}"
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    arguments:
+      RCT_jsLocation: localhost:${output.metroPort}
+- extendedWaitUntil:
+    visible: "Join your gym"
+    timeout: 30000

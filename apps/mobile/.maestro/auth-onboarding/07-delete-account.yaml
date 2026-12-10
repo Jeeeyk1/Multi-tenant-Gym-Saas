@@ -1,0 +1,79 @@
+# The member 06 onboarded deletes their account: a wrong password is refused, Cancel keeps it, and after deleting
+# the login no longer works. Needs NEW_EMAIL and NEW_PASSWORD from db/qa/throwaway-member.ts. Never run it with the
+# shared fixture member.
+appId: com.gymSaas.mobile
+name: 07-delete-account
+tags: [auth-onboarding]
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      EMAIL: ${NEW_EMAIL}
+      PASSWORD: ${NEW_PASSWORD}
+- runFlow: ../subflows/open-me.yaml
+- scrollUntilVisible:
+    element: ".*Delete account.*"
+    direction: DOWN
+- tapOn: ".*Delete account.*"
+- extendedWaitUntil:
+    visible: "What gets deleted"
+    timeout: 10000
+- takeScreenshot: auth-07-delete-screen
+# No password: asked for one.
+- scrollUntilVisible:
+    element:
+      text: "Delete account"
+      index: 1
+    direction: DOWN
+- tapOn:
+    text: "Delete account"
+    index: 1
+- assertVisible: "Enter your password to continue."
+# Wrong password: refused after confirming.
+- tapOn: "Password"
+- inputText: "qa-not-the-password"
+- tapOn: "Enter your password"
+- tapOn:
+    text: "Delete account"
+    index: 1
+- extendedWaitUntil:
+    visible: "Delete your account?"
+    timeout: 5000
+- tapOn: ".*Delete account.*"
+- extendedWaitUntil:
+    visible: "That password isn.t right."
+    timeout: 15000
+# Right password, then Cancel in the confirmation: nothing happens.
+- tapOn: "Password"
+- eraseText: 30
+- inputText: ${NEW_PASSWORD}
+- tapOn: "Enter your password"
+- tapOn:
+    text: "Delete account"
+    index: 1
+- extendedWaitUntil:
+    visible: "Delete your account?"
+    timeout: 5000
+- tapOn: "Cancel"
+- assertVisible: "What gets deleted"
+# Delete for real.
+- tapOn:
+    text: "Delete account"
+    index: 1
+- extendedWaitUntil:
+    visible: "Delete your account?"
+    timeout: 5000
+- tapOn: ".*Delete account.*"
+- extendedWaitUntil:
+    visible: "Join your gym"
+    timeout: 20000
+- takeScreenshot: auth-07-deleted
+# The login is gone.
+- runFlow:
+    file: ../subflows/sign-in-form.yaml
+    env:
+      EMAIL: ${NEW_EMAIL}
+      PASSWORD: ${NEW_PASSWORD}
+- extendedWaitUntil:
+    visible: "Wrong email or password. Please try again."
+    timeout: 15000

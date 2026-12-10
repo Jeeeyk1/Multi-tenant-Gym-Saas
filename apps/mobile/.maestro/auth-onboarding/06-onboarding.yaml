@@ -1,0 +1,84 @@
+# A brand-new member signs in and goes through onboarding to the dashboard. Needs NEW_EMAIL and NEW_PASSWORD from
+# db/qa/throwaway-member.ts. Picks "Stay healthy", so the plan is maintenance and no pace has to be chosen.
+appId: com.gymSaas.mobile
+name: 06-onboarding
+tags: [auth-onboarding]
+---
+- runFlow: ../subflows/launch-fresh.yaml
+- runFlow:
+    file: ../subflows/sign-in-form.yaml
+    env:
+      EMAIL: ${NEW_EMAIL}
+      PASSWORD: ${NEW_PASSWORD}
+- runFlow:
+    file: ../subflows/dismiss-save-password.yaml
+    env:
+      WAIT_FOR: "Let.s go"
+# The coach types each message; the button shows when it's done.
+- extendedWaitUntil:
+    visible: "Let.s go"
+    timeout: 30000
+- takeScreenshot: auth-06-welcome
+- tapOn: "Let.s go"
+- extendedWaitUntil:
+    visible: "I agree"
+    timeout: 20000
+- tapOn: "I agree"
+- extendedWaitUntil:
+    visible: "Stay healthy.*"
+    timeout: 20000
+- tapOn: "Stay healthy.*"
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Prefer not to say.*"
+    timeout: 20000
+- tapOn: "Prefer not to say.*"
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Age"
+    timeout: 20000
+- tapOn: "kg · cm"
+- tapOn: "Age"
+- inputText: "30"
+- tapOn: "Height"
+- inputText: "170"
+- tapOn: "Current weight"
+- inputText: "70"
+- tapOn: "Continue"
+# Goal weight is optional when staying healthy.
+- extendedWaitUntil:
+    visible: "Goal weight"
+    timeout: 20000
+- tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "Lightly active.*"
+    timeout: 20000
+- tapOn: "Lightly active.*"
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "3 times a week"
+    timeout: 20000
+- tapOn: "3 times a week"
+- tapOn: "Beginner.*"
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "No restrictions"
+    timeout: 20000
+- tapOn: "No restrictions"
+- tapOn: "Build my plan"
+- extendedWaitUntil:
+    visible: "Use this plan"
+    timeout: 30000
+- assertVisible: ".*kcal / day"
+- takeScreenshot: auth-06-plan
+- tapOn: "Use this plan"
+- extendedWaitUntil:
+    visible: "Go to my dashboard"
+    timeout: 30000
+- takeScreenshot: auth-06-reveal
+- tapOn: "Go to my dashboard"
+- runFlow: ../subflows/dismiss-badge-popup.yaml
+- extendedWaitUntil:
+    visible: "Train"
+    timeout: 20000
+- takeScreenshot: auth-06-dashboard

@@ -1,0 +1,27 @@
+# The gym code screen: an unknown code is refused, a known one opens the gym's sign-in, and Change code goes back.
+appId: com.gymSaas.mobile
+name: 01-gym-code
+tags: [auth-onboarding, smoke]
+---
+- runFlow: ../subflows/launch-fresh.yaml
+- tapOn: "e.g. DEVGYM"
+- inputText: "QANOSUCHGYM"
+- tapOn: "Continue"
+# The error comes from the API; any message is fine as long as we stay on this screen.
+- extendedWaitUntil:
+    visible: "Join your gym"
+    timeout: 10000
+- assertNotVisible: "Welcome back"
+- takeScreenshot: auth-01-unknown-code
+- eraseText: 20
+- inputText: ${GYM_CODE}
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 15000
+- assertVisible: "Forgot password?"
+- takeScreenshot: auth-01-sign-in
+- tapOn: "← Change code"
+- extendedWaitUntil:
+    visible: "Join your gym"
+    timeout: 10000

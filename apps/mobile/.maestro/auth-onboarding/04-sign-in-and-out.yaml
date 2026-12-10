@@ -1,0 +1,26 @@
+# Sign in as the fixture member, sign out from Me, and check the session is gone after a relaunch.
+appId: com.gymSaas.mobile
+name: 04-sign-in-and-out
+tags: [auth-onboarding, smoke]
+---
+- runFlow: ../subflows/sign-in.yaml
+- takeScreenshot: auth-04-signed-in
+- runFlow: ../subflows/open-me.yaml
+- scrollUntilVisible:
+    element: "Sign out"
+    direction: DOWN
+- tapOn: "Sign out"
+- extendedWaitUntil:
+    visible: "Join your gym"
+    timeout: 15000
+# Relaunch without clearing anything: signing out must not leave a session behind.
+- stopApp
+- evalScript: "${output.metroPort = typeof METRO_PORT === 'undefined' ? '9005' : METRO_PORT}"
+- launchApp:
+    arguments:
+      RCT_jsLocation: localhost:${output.metroPort}
+- extendedWaitUntil:
+    visible: "Join your gym|Welcome back"
+    timeout: 30000
+- assertNotVisible: "Train"
+- takeScreenshot: auth-04-signed-out

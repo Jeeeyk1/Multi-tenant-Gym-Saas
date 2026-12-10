@@ -1,0 +1,13 @@
+# Auth and onboarding flows. 01–05 use the shared fixture member (EMAIL, PASSWORD); 06 and 07 need a brand-new
+# member (NEW_EMAIL, NEW_PASSWORD) from db/qa/throwaway-member.ts, which also removes it afterwards.
+# 07 deletes the account 06 onboarded, so they run in this order and stop at the first failure.
+executionOrder:
+  continueOnFailure: false
+  flowsOrder:
+    - 01-gym-code
+    - 02-wrong-password
+    - 03-forgot-password
+    - 04-sign-in-and-out
+    - 05-activation-link
+    - 06-onboarding
+    - 07-delete-account

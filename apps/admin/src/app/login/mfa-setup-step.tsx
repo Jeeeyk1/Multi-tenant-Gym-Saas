@@ -71,7 +71,7 @@ export function MfaSetupStep({ onRestart }: { onRestart: (error?: string | null)
 
       <div>
         <p className="text-xs text-muted-foreground mb-1">Can&apos;t scan it? Enter this key in the app:</p>
-        <code className="block w-full break-all rounded-lg bg-background border border-border px-3 py-2 text-xs font-mono text-foreground select-all">
+        <code data-testid="mfa-setup-key" className="block w-full break-all rounded-lg bg-background border border-border px-3 py-2 text-xs font-mono text-foreground select-all">
           {setup.secret.replace(/(.{4})/g, '$1 ').trim()}
         </code>
       </div>

@@ -50,3 +50,6 @@ coverage/
 
 # E2E test output (screenshots, logs)
 .qa-output/
+e2e/.state/
+e2e/playwright-report/
+e2e/test-results/

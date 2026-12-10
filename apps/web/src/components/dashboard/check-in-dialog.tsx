@@ -39,13 +39,36 @@ export function CheckInDialog({ gymId }: Props) {
     if (members.length === 0) {
       setLoadingMembers(true);
       try {
-        const data = await loadMembers(gymId);
-        setMembers(data);
+        setMembers(await loadMembers(gymId));
+      } catch {
+        setError('Could not load members. Check your connection and try again.');
       } finally {
         setLoadingMembers(false);
       }
     }
   }
+
+  // The first page holds up to 100 members. A search also asks the server, so bigger gyms find everyone.
+  useEffect(() => {
+    const q = search.trim();
+    if (!open || !q) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      loadMembers(gymId, q)
+        .then((found) => {
+          if (!active) return;
+          setMembers((current) => {
+            const known = new Set(current.map((m) => m.id));
+            return [...current, ...found.filter((m) => !known.has(m.id))];
+          });
+        })
+        .catch(() => undefined);
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [gymId, open, search]);
 
   function handleClose() {
     clearTimeout(closeTimer.current);
@@ -119,6 +142,7 @@ export function CheckInDialog({ gymId }: Props) {
           <input
             type="text"
             placeholder="Search name, membership # or email…"
+            aria-label="Search members"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             autoFocus

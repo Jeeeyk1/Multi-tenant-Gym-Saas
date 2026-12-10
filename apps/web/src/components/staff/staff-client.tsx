@@ -211,17 +211,17 @@ function InviteModal({ gymId, canGrantOwner, onClose }: { gymId: string; canGran
     <Dialog open onClose={onClose} title="Invite to your team" size="sm" dismissible={!isPending}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+          <label htmlFor="invite-full-name" className="block text-xs font-medium text-muted-foreground mb-1.5">
             Full name <span className="text-destructive">*</span>
           </label>
-          <input name="fullName" type="text" required placeholder="Jane Doe" disabled={isPending}
+          <input id="invite-full-name" name="fullName" type="text" required placeholder="Jane Doe" disabled={isPending}
             className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition" />
         </div>
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+          <label htmlFor="invite-email" className="block text-xs font-medium text-muted-foreground mb-1.5">
             Email <span className="text-destructive">*</span>
           </label>
-          <input name="email" type="email" required placeholder="jane@example.com" disabled={isPending}
+          <input id="invite-email" name="email" type="email" required placeholder="jane@example.com" disabled={isPending}
             className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition" />
         </div>
         <fieldset>
@@ -255,10 +255,10 @@ function InviteModal({ gymId, canGrantOwner, onClose }: { gymId: string; canGran
           </div>
         </fieldset>
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+          <label htmlFor="invite-phone" className="block text-xs font-medium text-muted-foreground mb-1.5">
             Phone <span className="text-muted-foreground font-normal normal-case">(optional)</span>
           </label>
-          <input name="phone" type="tel" placeholder="+63 912 345 6789" disabled={isPending}
+          <input id="invite-phone" name="phone" type="tel" placeholder="+63 912 345 6789" disabled={isPending}
             className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition" />
         </div>
         {error && (

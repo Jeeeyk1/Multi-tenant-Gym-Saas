@@ -26,9 +26,12 @@ export async function checkInMember(gymId: string, memberId: string): Promise<{ 
   }
 }
 
-export async function loadMembers(gymId: string): Promise<MemberListItem[]> {
-  const data = await api.get<{ data: MemberListItem[] }>(
-    `/gyms/${gymId}/members?page=1&limit=200`,
-  );
+/** The API's largest page of members. Beyond it, the check-in dialog finds people by searching. */
+const MEMBER_PICKER_LIMIT = 100;
+
+export async function loadMembers(gymId: string, search = ''): Promise<MemberListItem[]> {
+  const query = new URLSearchParams({ page: '1', limit: String(MEMBER_PICKER_LIMIT) });
+  if (search.trim()) query.set('search', search.trim());
+  const data = await api.get<{ data: MemberListItem[] }>(`/gyms/${gymId}/members?${query}`);
   return data.data;
 }

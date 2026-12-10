@@ -1,0 +1,26 @@
+{
+  "name": "@gym-saas/e2e",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Playwright smoke tests for the web staff portal and the admin console",
+  "scripts": {
+    "db:prepare": "tsx scripts/prepare-db.ts",
+    "build:apps": "tsx scripts/build-apps.ts",
+    "test": "playwright test",
+    "test:full": "pnpm db:prepare && pnpm build:apps && playwright test",
+    "report": "playwright show-report",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^20.0.0",
+    "@types/pg": "^8.11.0",
+    "bcrypt": "^5.1.1",
+    "dotenv": "^16.4.0",
+    "ioredis": "^5.3.2",
+    "otpauth": "^9.6.0",
+    "pg": "^8.12.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.5.0"
+  }
+}

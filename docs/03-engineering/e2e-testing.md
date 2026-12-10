@@ -1,4 +1,10 @@
-# Mobile end-to-end testing
+# End-to-end testing
+
+- **Member app:** Maestro flows on the iOS Simulator, run by QA agents (below).
+- **Web staff portal and admin console:** Playwright smoke tests, run in CI
+  ([Web and admin smoke tests](#web-and-admin-smoke-tests-playwright)).
+
+## Mobile (Maestro)
 
 The member app is tested end to end with [Maestro](https://maestro.mobile.dev). It drives the app on the iOS
 Simulator the way a member would: tapping, typing and checking what's on screen. QA agents run the flows and record
@@ -86,3 +92,64 @@ New area agents copy `qa-workouts.md` and change the area, the flows folder and 
 
 Haptics, lock-screen notifications (the rest timer alert), HealthKit, the camera, real-device performance, and media
 on r2.dev (blocked on some office networks). Check these by hand on a phone before a release.
+
+## Web and admin smoke tests (Playwright)
+
+`e2e/` (package `@gym-saas/e2e`) drives the built web portal and admin console in Chromium against the real API,
+on a throwaway database with the dev fixtures. It is a smoke suite: one pass through each main flow, not every
+edge case. CI runs it in the job "E2E smoke (web + admin)".
+
+| Spec | Flow |
+|------|------|
+| `web/auth.setup.ts` | Owner signs in (gym code, email, password); the session is reused by the owner specs |
+| `web/members.spec.ts` | Register a member with a plan, check them in, renew the membership |
+| `web/staff.spec.ts` | Invite a staff member (shows as Invite pending) |
+| `web/chat-moderation.spec.ts` | Dismiss one reported message, remove another |
+| `web/billing.spec.ts` | Billing page loads and lists the open invoice |
+| `web/staff-access.spec.ts` | Staff sign in; Billing, Staff and Settings are hidden and their URLs redirect |
+| `admin/admin.spec.ts` | First sign-in turns on the authenticator, then sign-in with a code, gym list, verify a payment |
+
+### Running locally
+
+Prerequisites: the local Postgres and Redis running (`pnpm db:up`), shared packages built and the Prisma client
+generated. Chromium once: `pnpm --filter @gym-saas/e2e exec playwright install chromium`.
+
+```bash
+pnpm --filter @gym-saas/e2e test:full   # fresh database, build api/web/admin, run the suite
+pnpm --filter @gym-saas/e2e test        # rerun on the same database and builds
+pnpm --filter @gym-saas/e2e report      # open the last HTML report
+```
+
+- **Database and Redis:** `gym_saas_e2e` on the server in the root `.env` `DATABASE_URL`, and Redis db 14 on the
+  root `.env` `REDIS_URL`. CI sets `E2E_DATABASE_URL` and `E2E_REDIS_URL`. The suite refuses a database name not
+  ending in `_e2e` and any other Redis db, so it can't drop or flush someone else's data. `db:prepare` drops and
+  recreates the database, applies migrations and all seeds (dev fixtures included) and checks drift; global setup
+  empties the Redis db at the start of each run.
+- **Servers:** Playwright starts the API on 9041, web on 9042 and admin on 9043 (`E2E_API_PORT`, `E2E_WEB_PORT`,
+  `E2E_ADMIN_PORT`), and reuses ones already running locally. The web bundle compiles the API URL in, so
+  rebuild (`build:apps`) after changing a port or the web code.
+- **The API runs with `NODE_ENV=test`**, so it ignores `.env` files and never sees real provider keys. Its JWT and
+  MFA secrets are random per run (`e2e/support/servers.ts`). Emails fail to send, which no flow depends on.
+- **Sign-ins:** owner and staff use the dev fixture accounts; the password is read from the seed file's header
+  (`fixtureLogin` in `e2e/support/env.ts`), never written into a spec. Global setup creates a new system admin per
+  run with a random password, kept only in the gitignored `e2e/.state/`.
+- **Admin MFA:** the first admin test turns the authenticator on the way a person who can't scan the QR code would:
+  it reads the key shown on the page and computes codes with `otpauth` (same settings as the API's `TotpAdapter`).
+  The next sign-in uses the code of the next 30-second step, because a code is accepted only once.
+- **Fixtures** (`e2e/global-setup.ts`), tagged per run so reruns don't collide: two reported chat messages, an open
+  invoice, an invoice awaiting verification and a membership plan. The seeded plan isn't used because its fixed id
+  fails the API's UUID check.
+
+### Writing tests
+
+- Select by role and label first (`getByRole`, `getByLabel`). If an element has no accessible name, add one in the
+  component (a real `<label htmlFor>`, an `aria-label`); use a `data-testid` only for something with no role, such
+  as the MFA setup key.
+- Owner specs run with the saved owner session. A spec for another person sets
+  `test.use({ storageState: { cookies: [], origins: [] } })` and signs in itself.
+- Create people with `uniquePerson()` so reruns on the same database never collide.
+- Keep sign-ins few: the API allows 10 per minute per address on each sign-in route.
+- Failure screenshots, traces and the HTML report go to `e2e/test-results/` and `e2e/playwright-report/`
+  (gitignored; CI uploads them when the job fails). Traces include typed values, which here are only fixture and
+  per-run passwords.
+

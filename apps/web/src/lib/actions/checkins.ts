@@ -22,13 +22,16 @@ export async function checkInMember(gymId: string, memberId: string): Promise<{ 
     if (e.code === 'ALREADY_CHECKED_IN') return { error: 'This member is already checked in.' };
     if (e.code === 'MEMBER_NOT_ACTIVE') return { error: 'Member account is not active.' };
     if (e.code === 'MEMBERSHIP_EXPIRED') return { error: 'Membership has expired.' };
-    return { error: e.message ?? 'Check-in failed. Please try again.' };
+    return { error: 'Check-in failed. Please try again.' };
   }
 }
 
-export async function loadMembers(gymId: string): Promise<MemberListItem[]> {
-  const data = await api.get<{ data: MemberListItem[] }>(
-    `/gyms/${gymId}/members?page=1&limit=200`,
-  );
+/** Members to check in, searched on the server (the API returns at most 100 a page). */
+const CHECK_IN_PICKER_LIMIT = 50;
+
+export async function loadMembers(gymId: string, search = ''): Promise<MemberListItem[]> {
+  const params = new URLSearchParams({ page: '1', limit: String(CHECK_IN_PICKER_LIMIT) });
+  if (search.trim()) params.set('search', search.trim());
+  const data = await api.get<{ data: MemberListItem[] }>(`/gyms/${gymId}/members?${params}`);
   return data.data;
 }

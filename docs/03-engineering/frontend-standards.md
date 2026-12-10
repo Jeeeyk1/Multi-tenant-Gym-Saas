@@ -235,3 +235,6 @@ Lists with row actions are tables, not cards. Actions go in a ⋮ menu at the en
   action). Tab roots use `ScreenHeader` without `onBack`, or an `h1` title in the scroll view plus `StatusBarFill`
   so content doesn't scroll under the clock.
 - No gradients on main actions: a solid `theme.primary` fill.
+- **Rows:** a tappable row with a leading icon is `ListRow` from `components/ui` (40 pt `IconTile` in the gym's
+  tint, title, subtitle, optional trailing content, chevron). Pass `card` for a standalone card. No fixed colours per
+  row type.

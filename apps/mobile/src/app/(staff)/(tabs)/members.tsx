@@ -245,6 +245,8 @@ export default function MembersScreen() {
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        // Scrolling the results closes the search keyboard, which otherwise covers the tab bar.
+        keyboardDismissMode="on-drag"
         style={styles.list}
       />
     </View>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity, TextInput, Modal, Platform } from 'react-native';
+import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity, TextInput, Modal, Platform, KeyboardAvoidingView } from 'react-native';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -68,7 +68,8 @@ function AwardModal({
 
   return (
     <Modal visible={badge !== null} transparent animationType="slide" onRequestClose={handleClose}>
-      <View style={styles.modalWrap}>
+      {/* Lifts the sheet above the keyboard: a short result list otherwise left it behind the keyboard. */}
+      <KeyboardAvoidingView style={styles.modalWrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <TouchableOpacity style={styles.modalBackdrop} activeOpacity={1} onPress={handleClose} />
         <View style={styles.modalSheet}>
           <View style={styles.handle} />
@@ -154,7 +155,7 @@ function AwardModal({
             </>
           )}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

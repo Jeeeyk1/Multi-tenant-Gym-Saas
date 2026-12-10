@@ -360,6 +360,7 @@ A task is not complete unless all relevant items below are satisfied:
 
 `.claude/agents/qa-workouts.md` runs the mobile Maestro flows for workouts, explores edge cases, and records bugs on
 the private bug board. See `docs/03-engineering/e2e-testing.md`. Other `qa-<area>` agents follow the same template.
+The QA agents are `qa-workouts`, `qa-overload-badges`, `qa-nutrition-calendar`, `qa-auth-onboarding` and `qa-chat-community`.
 
 ---
 

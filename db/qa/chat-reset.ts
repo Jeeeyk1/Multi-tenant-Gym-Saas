@@ -7,9 +7,9 @@
  *
  * - Makes sure two QA channels exist: "QA Open" (anyone can join) and "QA Approval" (staff approve new members).
  * - Takes the fixture member out of both and removes their join requests, so the flows can join and request again.
- * - Removes the fixture member's blocks, so every seeded message shows.
+ * - Removes the fixture member's blocks, so every seeded message shows, and their reports, so reporting is new.
  * - Clears the fixture member's community rules acceptance, so the rules sheet shows before their first post.
- * - Deletes messages starting with "QA " that the fixture member or staff posted in earlier runs, so General's latest 50 messages still include the seeded ones from other members.
+ * - Deletes messages starting with "QA " (and deleted ones) that the fixture member or staff posted in earlier runs, so General's latest 50 messages still include the seeded ones from other members.
  *
  * Writes the database directly; the API doesn't need to be running. Refuses to run against anything that is not a
  * local database.
@@ -89,9 +89,10 @@ async function main() {
       [memberId, channelIds],
     );
     const blocks = await client.query(`DELETE FROM user_blocks WHERE blocker_user_id = $1`, [memberId]);
+    const reports = await client.query(`DELETE FROM message_reports WHERE reporter_user_id = $1`, [memberId]);
     await client.query(`UPDATE users SET community_rules_version = NULL, updated_at = NOW() WHERE id = $1`, [memberId]);
     const qaMessages = `SELECT m.id FROM messages m JOIN conversations c ON c.id = m.conversation_id
-                         WHERE c.gym_id = $1 AND m.sender_id = ANY($2) AND m.content LIKE $3`;
+                         WHERE c.gym_id = $1 AND m.sender_id = ANY($2) AND (m.content LIKE $3 OR m.is_deleted)`;
     const params = [gymId, [memberId, staffId], QA_MESSAGE_PREFIX];
     // Reports, reactions and reads go with the message (ON DELETE CASCADE); replies keep a null reply_to_id.
     const messages = await client.query(`DELETE FROM messages WHERE id IN (${qaMessages})`, params);
@@ -99,7 +100,7 @@ async function main() {
 
     out(
       `  chat reset: QA channels ready, left ${left.rowCount}, ${requests.rowCount} join requests, ` +
-        `${blocks.rowCount} blocks and ${messages.rowCount} QA messages removed, community rules not accepted`,
+        `${blocks.rowCount} blocks, ${reports.rowCount} reports and ${messages.rowCount} QA messages removed, community rules not accepted`,
     );
   } catch (e) {
     await client.query('ROLLBACK').catch(() => undefined);

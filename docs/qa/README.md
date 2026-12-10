@@ -21,3 +21,5 @@ How the tests run: [`docs/03-engineering/e2e-testing.md`](../03-engineering/e2e-
 | Workouts | [workouts.md](./workouts.md) | `qa-workouts` |
 | Overload, deload weeks and badges | [overload-badges.md](./overload-badges.md) | `qa-overload-badges` |
 | Nutrition and progress calendar | [nutrition-calendar.md](./nutrition-calendar.md) | `qa-nutrition-calendar` |
+| Auth and onboarding | [auth-onboarding.md](./auth-onboarding.md) | `qa-auth-onboarding` |
+| Community chat | [chat-community.md](./chat-community.md) | `qa-chat-community` |

@@ -39,3 +39,13 @@ Sign out and back in, or relaunch the app, after seeding so it refetches.
 
 Run `--list` for the current list and what each expects. Each `overload-badges` Maestro flow names the scenario it
 needs in its top comment.
+
+## Other helpers
+
+- `chat-reset.ts` makes sure the "QA Open" and "QA Approval" channels exist and clears the fixture member's blocks,
+  reports, join requests, community rules acceptance and earlier "QA " messages, for the `chat-community` flows.
+  It writes the database directly; the API doesn't need to run.
+- `throwaway-member.ts '<command>'` creates a new DEVGYM member with a random password, runs the command with
+  `QA_NEW_EMAIL` and `QA_NEW_PASSWORD` set, then removes the member (or deactivates its login if it left rows that
+  can't be removed). Used by the `auth-onboarding` flows 06 and 07.
+- `with-fixture-env.sh` also sets `QA_STAFF_EMAIL` and `QA_STAFF_PASSWORD` for the fixture staff login.

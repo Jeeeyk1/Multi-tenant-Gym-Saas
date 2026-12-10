@@ -10,8 +10,9 @@ exploratory testing by `qa-ai-coach`, and **phone** means a manual check on a re
 a run uses at most 8, flow 02 uses 1, and flow 01 none. Limits are tested by setting the member's usage in the local
 database, not by spending requests.
 
-Latest results are from `test/qa-new-areas@4710331` (first run on 2026-12-10, Run 1 in
-`runs/2026-12-10-ai-coach.md`).
+Latest results are from `fix/qa-round-3@8195048` (2026-12-11, Run 1 in `runs/2026-12-11-ai-coach.md`, stopped early
+when the local API went down); rows that run didn't reach keep their result from `test/qa-new-areas@4710331`
+(2026-12-10, `runs/2026-12-10-ai-coach.md`).
 
 ## Getting there
 
@@ -20,7 +21,7 @@ Latest results are from `test/qa-new-areas@4710331` (first run on 2026-12-10, Ru
 | AI-A01 | Home → AI coach opens the screen with the Workout, Meal plan and Food diary tabs | flow 01 | pass |
 | AI-A02 | The Chat button opens Coach chats with "N messages left this month" and the "No chats yet" empty state | flow 01 | pass |
 | AI-A03 | New chat shows the intro, the medical-advice line and the four suggestions | flow 01 | pass |
-| AI-A04 | The Chat button is clearly visible in the header | explore | fail (BUG-0078) |
+| AI-A04 | The Chat button is clearly visible in the header | explore | pass in dark mode; light mode not tested (BUG-0078 open) |
 | AI-A05 | VoiceOver labels on the AI coach screen (generate buttons, icons, wizard close) | explore | fail (BUG-0080) |
 | AI-A06 | VoiceOver labels in coach chat (message bubbles "You: / Coach:", Send, suggestions, chat options) | explore | pass (hierarchy) |
 
@@ -28,9 +29,9 @@ Latest results are from `test/qa-new-areas@4710331` (first run on 2026-12-10, Ru
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| AI-C01 | A short message gets an answer; the message shows at once and the input clears; the chat takes the message as its title | flow 02 | pass |
+| AI-C01 | A short message gets an answer; the message shows at once and the input clears; the chat takes the message as its title | flow 02 | pass (2026-12-11) |
 | AI-C02 | The chat and its messages survive a relaunch | flow 02 | pass |
-| AI-C03 | Rename a chat | flow 02 | pass (with a workaround: BUG-0074) |
+| AI-C03 | Rename a chat | flow 02, explore | pass (BUG-0074 fixed, workaround removed) |
 | AI-C04 | Delete a chat after confirming; the list is empty again | flow 02 | pass |
 | AI-C05 | Empty or blank input can't be sent (Send disabled, API refuses a blank message) | flow 01, explore | pass |
 | AI-C06 | Very long input stops at 1,000 characters; the API refuses 1,001 | explore | pass |
@@ -76,7 +77,7 @@ Latest results are from `test/qa-new-areas@4710331` (first run on 2026-12-10, Ru
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
 | AI-P01 | Workout plan wizard (focus, goal, days, length) generates a plan with the chosen days and length | explore | pass (1 request: 3 days, 30 min → Mon/Wed/Fri, 32 min) |
-| AI-P02 | Workout plan cards read correctly | explore | fail (BUG-0079) |
+| AI-P02 | Workout plan cards read correctly | explore | partial ("5 min" fixed; "sec" and "each side" not re-checked, BUG-0079 open) |
 | AI-P03 | Meal plan "Just this meal" with calories and protein generates a meal near the targets | explore | pass (1 request: 600 kcal / 40 g → 617 kcal / 42 g) |
 | AI-P04 | Meal plan inputs out of range | explore | fail (BUG-0077) |
 | AI-P05 | A failed generate keeps the previous plan and shows a toast | explore | pass |

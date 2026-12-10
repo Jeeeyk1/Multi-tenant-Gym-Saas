@@ -23,13 +23,14 @@ tags: [staff-mobile]
 - extendedWaitUntil:
     notVisible: "Alex Test"
     timeout: 10000
-- assertVisible: "Dev Member"
+# Each row is one element labelled "<initials>, <name>, <membership # · plan>, <status>, <expiry>".
+- assertVisible: ".*Dev Member, MBR-DEV001.*"
 - eraseText: 12
 - inputText: "dev member"
 - extendedWaitUntil:
-    visible: "Dev Member"
+    visible: ".*Dev Member, MBR-DEV001.*"
     timeout: 5000
-- tapOn: "Dev Member"
+- tapOn: ".*Dev Member, MBR-DEV001.*"
 - extendedWaitUntil:
     visible: "MBR-DEV001"
     timeout: 10000

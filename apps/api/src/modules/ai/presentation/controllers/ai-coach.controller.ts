@@ -1,6 +1,7 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards, UseInterceptors } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { MemberSelfGuard } from '../../../../common/guards/member-self.guard';
+import { IdempotencyInterceptor } from '../../../../common/idempotency/idempotency.interceptor';
 import { SendCoachMessageUseCase } from '../../application/use-cases/coach/send-coach-message.use-case';
 import {
   DeleteCoachConversationUseCase,
@@ -34,6 +35,7 @@ export class AiCoachController {
   /** POST .../ai/coach/messages — send a message; starts a chat when `conversationId` is left out. */
   @Post('messages')
   @HttpCode(HttpStatus.OK)
+  @UseInterceptors(IdempotencyInterceptor)
   send(@Param('gymId') gymId: string, @Param('memberId') memberId: string, @Body() dto: SendCoachMessageDto) {
     return this.sendMessage.execute(memberId, gymId, { message: dto.message, conversationId: dto.conversationId });
   }

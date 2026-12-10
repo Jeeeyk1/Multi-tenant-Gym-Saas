@@ -13,6 +13,7 @@ import { useMyMember, useMyProfile } from '../../hooks/members';
 import { AiGeneratingLoader } from '../../components/AiGeneratingLoader';
 import { HealthDataOffNote } from '../../components/ai/HealthDataOffNote';
 import { aiService } from '../../services/ai.service';
+import { useIdempotencyKey } from '../../lib/idempotency';
 import { memberAiErrorMessage } from '../../lib/member-ai-errors';
 import { foodLogErrorMessage, mealLimitError } from '../../lib/food-log-errors';
 import {
@@ -158,6 +159,9 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
   const [swappingKey, setSwappingKey] = useState<string | null>(null);
   const instructionsCache = useRef<Map<string, ExerciseInstructions>>(new Map());
   const mediaCache = useRef<Map<string, ExerciseMedia | null>>(new Map());
+  // Retrying a generation or a swap after a timeout isn't charged twice.
+  const generateIdem = useIdempotencyKey();
+  const swapIdem = useIdempotencyKey();
 
   const generate = useCallback(
     async (params: WorkoutPlanRequest) => {
@@ -165,7 +169,8 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
       setShowModal(false);
       setLoading(true);
       try {
-        const res = await aiService.getWorkoutSuggestion(gymId, memberId, params);
+        const res = await aiService.getWorkoutSuggestion(gymId, memberId, params, generateIdem.keyFor(params));
+        generateIdem.done();
         const plan = parseWorkoutPlan(res.suggestion);
         if (!plan) throw new Error('Could not read the generated plan. Try again.');
         setPickedDay(null);
@@ -176,7 +181,7 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
         setLoading(false);
       }
     },
-    [gymId, memberId, toast, setPlan],
+    [gymId, memberId, toast, setPlan, generateIdem],
   );
 
   const swapExercise = useCallback(
@@ -185,12 +190,14 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
       const key = `${dayName}|${sectionTitle}|${ex.name}`;
       setSwappingKey(key);
       try {
-        const res = await aiService.swapWorkoutExercise(gymId, memberId, {
+        const swapBody = {
           day: dayName,
           sectionTitle,
           exerciseName: ex.name,
           reason: reason?.trim() || undefined,
-        });
+        };
+        const res = await aiService.swapWorkoutExercise(gymId, memberId, swapBody, swapIdem.keyFor(swapBody));
+        swapIdem.done();
         setPlan((saved) => {
           const plan = saved && replaceExercise(saved.plan, dayName, sectionTitle, ex.name, res.exercise);
           return saved && plan ? { ...saved, plan } : saved;
@@ -201,7 +208,7 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
         setSwappingKey(null);
       }
     },
-    [gymId, memberId, toast, setPlan],
+    [gymId, memberId, toast, setPlan, swapIdem],
   );
 
   const profile = profileQ.data;
@@ -1106,13 +1113,15 @@ function NutritionTab({ gymId, memberId, theme }: TabProps) {
       .finally(() => setInitialising(false));
   }, [gymId, memberId]);
 
+  const mealIdem = useIdempotencyKey();
   const generate = useCallback(
     async (params: MealPlanRequest) => {
       if (!gymId || !memberId) return;
       setShowModal(false);
       setLoading(true);
       try {
-        const res = await aiService.getMealSuggestion(gymId, memberId, params);
+        const res = await aiService.getMealSuggestion(gymId, memberId, params, mealIdem.keyFor(params));
+        mealIdem.done();
         setSuggestion(res.suggestion);
         setGeneratedAt(new Date().toISOString());
       } catch (err) {
@@ -1121,7 +1130,7 @@ function NutritionTab({ gymId, memberId, theme }: TabProps) {
         setLoading(false);
       }
     },
-    [gymId, memberId, toast],
+    [gymId, memberId, toast, mealIdem],
   );
 
   const plan = useMemo(() => parseMealPlan(suggestion), [suggestion]);
@@ -1632,6 +1641,7 @@ function LogMealModal({
 
   // ── Upload + analyse ──────────────────────────────────────────────────────
 
+  const photoIdem = useIdempotencyKey();
   const uploadAndAnalyse = async (uri: string) => {
     if (!gymId || !memberId) return;
     setError(null);
@@ -1641,7 +1651,9 @@ function LogMealModal({
       const { url } = await aiService.uploadFoodPhoto(gymId, memberId, uri);
 
       setStep('analysing');
-      const result = await aiService.analyseMeal(gymId, memberId, { photoUrl: url });
+      // Keyed by the photo picked: a retry uploads again (a new URL) but isn't charged twice.
+      const result = await aiService.analyseMeal(gymId, memberId, { photoUrl: url }, photoIdem.keyFor(uri));
+      photoIdem.done();
       setAnalysis({ ...result, photoUrl: url });
       setStep('result');
     } catch (err: unknown) {

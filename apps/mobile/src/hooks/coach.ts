@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { coachService } from '../services/coach.service';
+import { useIdempotencyKey } from '../lib/idempotency';
 import { useMyMember } from './members';
 import { nutritionKeys, useAiUsage } from './nutrition';
 import { AiCoachErrorCode, AiFeatureKey } from '../constants/enums';
@@ -78,10 +79,13 @@ export function useCoachAllowance() {
 export function useSendCoachMessage() {
   const { gymId, memberId } = useIds();
   const queryClient = useQueryClient();
+  // A retried send isn't answered (and charged) twice.
+  const idem = useIdempotencyKey();
   return useMutation({
     mutationFn: (body: { message: string; conversationId?: string }): Promise<SendCoachMessageResult> =>
-      coachService.send(gymId!, memberId!, body),
+      coachService.send(gymId!, memberId!, body, idem.keyFor(body)),
     onSuccess: (result) => {
+      idem.done();
       queryClient.setQueryData<InfiniteData<CoachConversationPage>>(
         coachKeys.conversation(gymId, memberId, result.conversation.id),
         (data) => {

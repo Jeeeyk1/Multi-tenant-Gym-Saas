@@ -24,6 +24,8 @@ export interface RequestOptions {
   /** Send the access token, and refresh it once on a 401. Default true. */
   authenticated?: boolean;
   timeoutMs?: number;
+  /** Makes a POST safe to retry: the API replays the first response for the same key (see lib/idempotency.ts). */
+  idempotencyKey?: string;
 }
 
 interface InternalRequestOptions extends RequestOptions {
@@ -156,6 +158,7 @@ async function request<T>(endpoint: string, init: RequestInit = {}, options: Int
     // An upload's FormData sets its own multipart Content-Type, with the boundary.
     ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     ...(init.headers as Record<string, string>),
+    ...(options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : {}),
   };
 
   if (authenticated) {

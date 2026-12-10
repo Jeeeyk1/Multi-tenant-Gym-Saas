@@ -91,6 +91,22 @@ formats as a local date.
 
 ---
 
+## Safe retries (Idempotency-Key)
+
+Requests that log a meal, call the AI, or run an assistant action accept an optional `Idempotency-Key` header
+(8–128 letters, digits, `-` or `_`):
+
+- `POST .../food-logs`, `.../ai/analyse-meal`, `.../ai/meal-suggestion`, `.../ai/workout-suggestion`,
+  `.../ai/workout-exercise-swap`, `.../ai/coach/messages`
+- `POST /gyms/:gymId/insights/query` and `.../insights/actions/:actionId/confirm`
+
+A retry with the same key, by the same user on the same path, gets the first response replayed (same status and
+body) for 24 hours instead of running again, so a request that timed out on the phone but finished on the server is
+never done twice. A retry while the first request is still running gets `409 IDEMPOTENCY_REQUEST_IN_PROGRESS`.
+A request that failed frees its key, so a retry runs again. A malformed key is `422 IDEMPOTENCY_KEY_INVALID`.
+Without the header the request behaves as before. The mobile app sends one key per member action
+(`apps/mobile/src/lib/idempotency.ts`).
+
 ## Endpoints
 
 ---

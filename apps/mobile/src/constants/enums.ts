@@ -182,6 +182,23 @@ export enum SessionErrorCode {
   SESSION_SAVE_CONFLICT = 'SESSION_SAVE_CONFLICT',
 }
 
+// What POST /auth/resolve-code found (apps/api/src/modules/identity/application/use-cases/resolve-code.use-case.ts)
+export enum ResolvedCodeType {
+  GYM          = 'GYM',
+  /** An organisation's slug: owners sign in on the web, not in the app. */
+  ORGANIZATION = 'ORGANIZATION',
+}
+
+// Sign-in and activation (apps/api/src/modules/identity/domain/errors)
+export enum AuthErrorCode {
+  INVALID_CREDENTIALS  = 'INVALID_CREDENTIALS',
+  MEMBERSHIP_SUSPENDED = 'MEMBERSHIP_SUSPENDED',
+  /** Gym sign-in with a code that isn't a gym's. */
+  GYM_CODE_NOT_FOUND   = 'GYM_CODE_NOT_FOUND',
+  /** An activation link that was already used or has expired. */
+  TOKEN_INVALID        = 'TOKEN_INVALID',
+}
+
 // Error codes the app raises itself (src/services/api.ts), not the API
 export enum ClientErrorCode {
   /** The server didn't answer in time. Retryable, like being offline, but told apart from a failed connection. */

@@ -23,6 +23,7 @@ export class SubmitPrDto {
   notes?: string;
 
   @IsOptional()
-  @IsUUID()
+  // 'loose' (any 8-4-4-4-12 hex id): the dev seed's member ids have no version digit, which @IsUUID() refuses.
+  @IsUUID('loose')
   memberId?: string;
 }

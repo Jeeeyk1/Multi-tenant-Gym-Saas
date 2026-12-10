@@ -92,7 +92,7 @@ export default function MoreScreen() {
 
       {/* Gym */}
       <View style={styles.section}>
-        <Text style={styles.sectionLabel}>Session</Text>
+        <Text style={styles.sectionLabel}>Signed in to</Text>
         <View style={[styles.infoRow, { borderBottomWidth: 0 }]} accessible accessibilityLabel={`Gym, ${gymLabel}`}>
           <Icon name="fitness-outline" size={20} color={COLORS.textMuted} />
           <Text style={styles.infoLabel}>Gym</Text>

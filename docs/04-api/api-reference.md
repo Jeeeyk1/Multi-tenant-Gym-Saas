@@ -609,6 +609,9 @@ Query params:
 - `status` — `ACTIVE` | `EXPIRED` | `SUSPENDED` (deleted members are never listed)
 - `search` — case-insensitive. Matches the member's name. For callers with `members.details`, it also matches
   email and membership number. Trainers see names only, so they can only search by name.
+- `expiringWithinDays` (1–60) — only `ACTIVE` members whose expiry date falls in the next N days, today included,
+  in the gym's timezone (the same window as `members/expiring`), soonest first. Needs `members.details` (trainers
+  get `403`, since filtering by expiry would reveal expiry dates).
 
 Response `200`:
 ```json
@@ -620,14 +623,15 @@ Response `200`:
       "status": "ACTIVE",
       "expiryDate": "2026-05-20",
       "user": { "id": "...", "email": "...", "fullName": "..." },
-      "plan": { "id": "...", "name": "Monthly Plan" }
+      "membershipPlan": { "id": "...", "name": "Monthly Plan", "type": "MONTHLY" }
     }
   ],
-  "total": 42,
-  "page": 1,
-  "limit": 20
+  "meta": { "total": 42, "page": 1, "limit": 20, "totalPages": 3 }
 }
 ```
+
+`meta.total` counts every match, not just this page: for a count alone, ask for `limit=1`. Clients page or search
+on the server; a `limit` over 100 is refused with `400`.
 
 ---
 
@@ -1241,7 +1245,13 @@ Request:
 - `null` or past → status set to `PUBLISHED` immediately
 - Future ISO date → status set to `SCHEDULED`
 
+`expiresAt` must be in the future and after `publishAt`, or members would never see the post.
+
 Response `201`: created announcement object.
+
+Errors:
+- `422 ANNOUNCEMENT_EXPIRY_IN_PAST`
+- `422 ANNOUNCEMENT_EXPIRY_BEFORE_PUBLISH`
 
 ---
 
@@ -1263,8 +1273,11 @@ Request (all fields optional):
 
 Response `200`: updated announcement.
 
+A new `expiresAt` must be in the future, and changing either date must keep `expiresAt` after `publishAt`.
+
 Errors:
 - `409 ANNOUNCEMENT_NOT_EDITABLE`
+- `422 ANNOUNCEMENT_EXPIRY_IN_PAST`, `422 ANNOUNCEMENT_EXPIRY_BEFORE_PUBLISH`
 
 ---
 

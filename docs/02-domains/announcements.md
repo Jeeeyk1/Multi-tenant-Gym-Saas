@@ -105,6 +105,10 @@ Expired announcements:
 are no longer active
 should not appear in default feed
 remain in database for history
+
+An expiry can't be set in the past or at or before the publish time: the API refuses it (`422`,
+`ANNOUNCEMENT_EXPIRY_IN_PAST` / `ANNOUNCEMENT_EXPIRY_BEFORE_PUBLISH`, rule in
+`modules/announcements/domain/announcement-dates.ts`), so staff never see a post as published that members can't.
 Target audience
 MVP behavior
 For MVP:

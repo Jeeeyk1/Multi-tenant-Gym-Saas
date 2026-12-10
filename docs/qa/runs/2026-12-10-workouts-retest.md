@@ -145,3 +145,60 @@ the code before e7e0bb2.
   - Nothing was saved; the member is back on metric.
 - **Flow note:** tapping the visible "Today's weight" label doesn't focus the input; target the input with
   `tapOn: {text: "Today's weight", index: 1}`.
+
+## Run 4: re-test of BUG-0040 to BUG-0043 on fix/qa-round-2 (not merged)
+
+- **Build:** `fix/qa-round-2@e9e1911` (debug build, Metro on port 9005 serving the branch, API on the branch)
+- **Device:** iPhone 17 Pro simulator, iOS 26.4
+- **Who:** `qa-workouts` agent
+
+### Scripted flows
+
+Each flow was run on its own with a 240 s cap, because the 4 together take longer than that.
+
+| Flow | Result |
+|------|--------|
+| 01-create-routine | pass |
+| 02-log-sets-and-finish | pass (the first try stopped silently at sign-in after 25 s; the retry passed) |
+| 03-history | pass (the summary prints a failed first try of the `retry` in `open-train.yaml`, which then passed) |
+| 04-empty-workout-discard | pass |
+
+### Bug re-tests
+
+Each was checked twice. Screen-reader checks used `maestro hierarchy`, not VoiceOver.
+
+| Check | Bug | Result |
+|-------|-----|--------|
+| Submit PR with 61,5 × 5: preview "Est. 1RM: 71.8 kg", saved as 61.50 kg (1RM 71.75), My PRs shows "61.5 kg × 5 reps"; 80,5 × 3 previews 88.6 kg and saves 80.50 kg | BUG-0040 | pass (fixed) |
+| Submit PR inputs are labelled "Weight in kilograms" and "Reps", with the typed values as their values | BUG-0041 | pass (fixed) |
+| With a photo attached, 0.5 kg and 1000 kg show "Enter a weight between 1 and 999 kg.", 61 reps shows "Enter reps between 1 and 60."; nothing uploads and no submission is saved | BUG-0042 | pass (fixed) |
+| Loss plan (goal 76 kg): 84 → 87 kg says "Your plan was updated to 2,360 kcal a day to match your new weight."; 87 → 84 kg says "Nice progress! Your plan was updated to 2,310 kcal a day." | BUG-0043 | pass (fixed) |
+
+### Exploration around Submit PR
+
+| Area | Check | Result |
+|------|-------|--------|
+| Leaderboard | Weight "." shows no preview and the weight message on Submit | pass |
+| Leaderboard | Weight "61," is read as 61 kg (preview 71.2 kg for 5 reps) | pass |
+| Leaderboard | 0 reps shows "Enter reps between 1 and 60." | pass |
+| Leaderboard | No photo shows "A photo is required." and nothing uploads | pass |
+| Leaderboard | Camera button | not tested (simulator has no camera) |
+| Leaderboard | Imperial member | not tested (the field is always kg; member is metric) |
+| Device only | Haptics, lock-screen rest alert, HealthKit, VoiceOver itself | not tested (simulator) |
+
+### Bugs found
+
+None.
+
+### Notes
+- Valid submissions failed once each with "The request timed out…" and "Internal server error" and went through on
+  retry. That's the Cloudinary upload issue on this network noted on BUG-0027 (environment, not filed).
+- The Est. 1RM preview still shows a number for an out-of-range weight (1166.7 kg for 1000 × 5). Cosmetic, noted on
+  BUG-0042, not filed.
+- **Flow note:** the "Reps" caption and the Reps input now share the label "Reps", so a Maestro tap on "Reps" hits the
+  caption. Target the input with `tapOn: {text: "Reps", index: 1}`; "Weight in kilograms" is unique.
+- Maestro's debug output (`commands.json`) keeps typed values in plain text, including the fixture password. This
+  run's copies under `.qa-output/` were deleted.
+- Cleanup: 2 PR submissions, 4 weigh-ins and 4 recalculated plans were deleted and the profile weight set back to
+  84 kg (metric). Scenario `clean` was seeded (it removed flow 02's session). Home shows 84 kg, "Goal 76 kg · 8 kg to
+  go" and 2,310 kcal.

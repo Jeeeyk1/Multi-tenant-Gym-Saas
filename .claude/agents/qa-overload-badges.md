@@ -113,6 +113,9 @@ Never put passwords, tokens or real people's data in a bug. Use the fixture memb
 - Never open, print, grep or cat `.env` files, or anything else that holds secrets (API keys, tokens, `DATABASE_URL`).
 - If you need to know whether something is configured, check that it's set without showing it, for example
   `[ -n "$VAR" ] && echo set`.
+- Maestro saves typed text, including the password, in plain text to `commands.json` in its debug output
+  (`~/.maestro/tests/` and `--test-output-dir`). Never read, grep or print those files; use the screenshots and
+  `maestro hierarchy` instead.
 - If a secret is ever printed, say so in your report so it can be rotated.
 
 ## Documenting the run

@@ -24,6 +24,7 @@ import {
 import { useLogFood } from '../../hooks/nutrition';
 import { Button, EmptyState, useToast } from '../../components/ui';
 import { MemberStatus } from '../../constants/enums';
+import { formatPlanReps, spokenRest } from '../../lib/exercise-format';
 import { useStartWorkout } from '../../components/workout/useStartWorkout';
 import { parseWorkoutPlan, todaysPlanDay, useLatestWorkoutPlan, useSetLatestWorkoutPlan } from '../../hooks/ai-workout-plan';
 import { MuscleMapClip } from '../../components/workout/MuscleMapClip';
@@ -32,6 +33,9 @@ import { SPACING, FONT, RADIUS, type ColorPalette } from '../../constants/theme'
 import type { FoodLog, MealAnalysis, MealPlan, MealPlanMode, MealPlanRequest, WorkoutWeekPlan, WorkoutDay, WorkoutExercise, ExerciseInstructions, ExerciseMedia, WorkoutPlanRequest, WorkoutFocus, WorkoutEmphasis } from '../../types';
 
 type Tab = 'workout' | 'nutrition' | 'diary';
+
+/** Spread on icons that only decorate a labelled element, so VoiceOver doesn't read their glyph. */
+const DECORATIVE = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const;
 
 const WORKOUT_LOADING_MESSAGES = [
   'Warming up…',
@@ -68,7 +72,7 @@ export default function AIScreen() {
         end={{ x: 1, y: 0 }}
         style={styles.header}
       >
-        <Ionicons name="flash" size={22} color={theme.onPrimary} accessible={false} />
+        <Ionicons {...DECORATIVE} name="flash" size={22} color={theme.onPrimary} />
         <Text style={styles.headerTitle} accessibilityRole="header">AI coach</Text>
         {!inactive && (
           // The gradient's far end is any gym colour, so the pill has its own solid primary fill and
@@ -80,7 +84,7 @@ export default function AIScreen() {
             accessibilityLabel="Chat with your coach"
             testID="ai-coach-chat-link"
           >
-            <Ionicons name="chatbubbles-outline" size={18} color={theme.onPrimary} accessible={false} />
+            <Ionicons {...DECORATIVE} name="chatbubbles-outline" size={18} color={theme.onPrimary} />
             <Text style={[styles.chatLinkText, { color: theme.onPrimary }]}>Chat</Text>
           </Pressable>
         )}
@@ -218,12 +222,15 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
         style={[styles.generateBtn, { backgroundColor: theme.primary }, (loading || initialising) && styles.generateBtnDisabled]}
         onPress={() => setShowModal(true)}
         disabled={loading || initialising || !memberId}
+        accessibilityRole="button"
+        accessibilityLabel={weekPlan ? 'Regenerate plan' : 'Generate weekly plan'}
+        accessibilityState={{ disabled: loading || initialising || !memberId, busy: loading }}
       >
         {loading ? (
           <ActivityIndicator color={theme.onPrimary} size="small" />
         ) : (
           <>
-            <Ionicons name="flash-outline" size={16} color={theme.onPrimary} />
+            <Ionicons {...DECORATIVE} name="flash-outline" size={16} color={theme.onPrimary} />
             <Text style={styles.generateBtnText}>{weekPlan ? 'Regenerate plan' : 'Generate weekly plan'}</Text>
           </>
         )}
@@ -259,6 +266,9 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
                     isActive && { backgroundColor: theme.primary, borderColor: theme.primary },
                   ]}
                   onPress={() => setPickedDay(d.day)}
+                  accessibilityRole="tab"
+                  accessibilityLabel={isToday ? `${d.day}, today` : d.day}
+                  accessibilityState={{ selected: isActive }}
                 >
                   <Text style={[styles.dayPillText, isActive && styles.dayPillTextActive]}>
                     {d.day.slice(0, 3)}
@@ -274,17 +284,17 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
             <>
               <View style={[styles.planHeader, { backgroundColor: theme.primary + '18', borderColor: theme.primary + '30' }]}>
                 <View style={styles.planHeaderRow}>
-                  <Ionicons name="barbell-outline" size={20} color={theme.primary} />
+                  <Ionicons {...DECORATIVE} name="barbell-outline" size={20} color={theme.primary} />
                   <Text style={[styles.planFocus, { color: theme.primary }]}>{activeDay.focus}</Text>
                 </View>
                 <View style={styles.planMeta}>
                   <View style={styles.planMetaItem}>
-                    <Ionicons name="time-outline" size={13} color={C.textSecondary} />
+                    <Ionicons {...DECORATIVE} name="time-outline" size={13} color={C.textSecondary} />
                     <Text style={styles.planMetaText}>{activeDay.totalDurationMin} min</Text>
                   </View>
                   {planDate && (
                     <View style={styles.planMetaItem}>
-                      <Ionicons name="calendar-outline" size={13} color={C.textSecondary} />
+                      <Ionicons {...DECORATIVE} name="calendar-outline" size={13} color={C.textSecondary} />
                       <Text style={styles.planMetaText}>Generated {planDate}</Text>
                     </View>
                   )}
@@ -310,6 +320,15 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
                         key={i}
                         style={[styles.exerciseCard, { borderColor: theme.primary + '30' }]}
                         onPress={() => setSelectedExercise(ex)}
+                        accessibilityRole="button"
+                        accessibilityLabel={exerciseCardLabel(ex)}
+                        accessibilityHint="Shows how to do it"
+                        accessibilityActions={swappingKey === null ? [{ name: 'swap', label: 'Swap exercise' }] : []}
+                        onAccessibilityAction={(e) => {
+                          if (e.nativeEvent.actionName === 'swap') {
+                            setSwapTarget({ day: activeDay.day, sectionTitle: section.title, ex });
+                          }
+                        }}
                       >
                         <Text style={styles.exerciseName}>{ex.name}</Text>
                         <View style={styles.exerciseStats}>
@@ -321,13 +340,15 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
                           )}
                           {ex.reps != null && (
                             <View style={[styles.statPill, { backgroundColor: theme.primary + '15' }]}>
-                              <Text style={[styles.statValue, { color: theme.primary }]}>{ex.reps}</Text>
-                              <Text style={styles.statLabel}>reps</Text>
+                              <Text style={[styles.statValue, { color: theme.primary }]}>{formatPlanReps(ex.reps).value}</Text>
+                              {formatPlanReps(ex.reps).unit && (
+                                <Text style={styles.statLabel}>{formatPlanReps(ex.reps).unit}</Text>
+                              )}
                             </View>
                           )}
                           {ex.restSec != null && (
                             <View style={styles.statPill}>
-                              <Ionicons name="timer-outline" size={11} color={C.textMuted} />
+                              <Ionicons {...DECORATIVE} name="timer-outline" size={11} color={C.textMuted} />
                               <Text style={[styles.statValue, { color: C.textSecondary }]}>{ex.restSec}s</Text>
                               <Text style={styles.statLabel}>rest</Text>
                             </View>
@@ -335,13 +356,13 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
                         </View>
                         {ex.tip && (
                           <View style={styles.tipRow}>
-                            <Ionicons name="information-circle-outline" size={13} color={C.textMuted} />
+                            <Ionicons {...DECORATIVE} name="information-circle-outline" size={13} color={C.textMuted} />
                             <Text style={styles.tipText}>{ex.tip}</Text>
                           </View>
                         )}
                         <View style={styles.cardFooter}>
                           <View style={styles.cardTapHint}>
-                            <Ionicons name="chevron-forward" size={12} color={C.textMuted} />
+                            <Ionicons {...DECORATIVE} name="chevron-forward" size={12} color={C.textMuted} />
                             <Text style={styles.cardTapHintText}>How to do it</Text>
                           </View>
                           <Pressable
@@ -349,12 +370,14 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
                             disabled={swappingKey !== null}
                             hitSlop={8}
                             style={[styles.swapBtn, { backgroundColor: theme.primary + '15' }]}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Swap ${ex.name}`}
                           >
                             {swappingKey === `${activeDay.day}|${section.title}|${ex.name}` ? (
                               <ActivityIndicator size="small" color={theme.primary} />
                             ) : (
                               <>
-                                <Ionicons name="swap-horizontal" size={13} color={theme.primary} />
+                                <Ionicons {...DECORATIVE} name="swap-horizontal" size={13} color={theme.primary} />
                                 <Text style={[styles.swapBtnText, { color: theme.primary }]}>Swap</Text>
                               </>
                             )}
@@ -374,7 +397,7 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
       {!weekPlan && !initialising && !loading && (
         <View style={styles.workoutEmpty}>
           <View style={[styles.iconCircle, { backgroundColor: theme.primary + '18' }]}>
-            <Ionicons name="barbell-outline" size={32} color={theme.primary} />
+            <Ionicons {...DECORATIVE} name="barbell-outline" size={32} color={theme.primary} />
           </View>
           <Text style={styles.heroTitle}>Weekly workout plan</Text>
           <Text style={styles.heroSub}>
@@ -447,15 +470,15 @@ function SwapExerciseModal({
       <KeyboardAvoidingView style={styles.modalContainer} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.modalHeader}>
           <Text style={styles.modalTitle}>Swap exercise</Text>
-          <Pressable onPress={onClose}>
-            <Ionicons name="close" size={24} color={C.text} />
+          <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+            <Ionicons {...DECORATIVE} name="close" size={24} color={C.text} />
           </Pressable>
         </View>
 
         <ScrollView style={styles.modalBody} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: SPACING.md }}>
           {target && (
             <View style={[styles.swapCurrentCard, { borderColor: theme.primary + '30' }]}>
-              <Ionicons name="barbell-outline" size={18} color={theme.primary} />
+              <Ionicons {...DECORATIVE} name="barbell-outline" size={18} color={theme.primary} />
               <Text style={styles.swapCurrentName}>{target.ex.name}</Text>
             </View>
           )}
@@ -474,6 +497,8 @@ function SwapExerciseModal({
                 <Pressable
                   key={r}
                   onPress={() => setReason(active ? '' : r)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
                   style={[
                     styles.swapChip,
                     { borderColor: active ? theme.primary : C.border, backgroundColor: active ? theme.primary + '18' : 'transparent' },
@@ -497,8 +522,10 @@ function SwapExerciseModal({
           <Pressable
             style={[styles.generateBtn, styles.mealGenerateBtn, { backgroundColor: theme.primary }]}
             onPress={() => onConfirm(reason)}
+            accessibilityRole="button"
+            accessibilityLabel="Find alternative"
           >
-            <Ionicons name="swap-horizontal" size={16} color={theme.onPrimary} />
+            <Ionicons {...DECORATIVE} name="swap-horizontal" size={16} color={theme.onPrimary} />
             <Text style={styles.generateBtnText}>Find alternative</Text>
           </Pressable>
         </ScrollView>
@@ -508,6 +535,18 @@ function SwapExerciseModal({
 }
 
 /** Immutably swap a single exercise (matched by day + section + name) in the week plan. */
+/** What VoiceOver reads for an exercise card: "Air Bike, 3 sets, 30 sec, 1 minute rest. Keep a steady pace". */
+function exerciseCardLabel(ex: WorkoutExercise): string {
+  const parts = [ex.name];
+  if (ex.sets != null) parts.push(`${ex.sets} ${ex.sets === 1 ? 'set' : 'sets'}`);
+  if (ex.reps != null) {
+    const { value, unit } = formatPlanReps(ex.reps);
+    parts.push(unit ? `${value} ${unit}` : value);
+  }
+  if (ex.restSec != null) parts.push(`${spokenRest(ex.restSec)} rest`);
+  return parts.join(', ') + (ex.tip ? `. ${ex.tip}` : '');
+}
+
 function replaceExercise(
   plan: WorkoutWeekPlan | null,
   dayName: string,
@@ -646,8 +685,8 @@ function WorkoutPlanModal({
       <View style={styles.modalContainer}>
         <View style={styles.modalHeader}>
           <Text style={styles.modalTitle}>Build my plan</Text>
-          <Pressable onPress={onClose}>
-            <Ionicons name="close" size={24} color={C.text} />
+          <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+            <Ionicons {...DECORATIVE} name="close" size={24} color={C.text} />
           </Pressable>
         </View>
 
@@ -706,6 +745,9 @@ function WorkoutPlanModal({
                     key={n}
                     style={[styles.segment, days === n && { backgroundColor: theme.primary, borderColor: theme.primary }]}
                     onPress={() => pick(() => setDays(n))}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${n} days`}
+                    accessibilityState={{ selected: days === n }}
                   >
                     <Text style={[styles.segmentText, days === n && { color: theme.onPrimary }]}>{n}</Text>
                   </Pressable>
@@ -722,6 +764,9 @@ function WorkoutPlanModal({
                     key={n}
                     style={[styles.segment, length === n && { backgroundColor: theme.primary, borderColor: theme.primary }]}
                     onPress={() => pick(() => setLength(n))}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${n} minutes`}
+                    accessibilityState={{ selected: length === n }}
                   >
                     <Text style={[styles.segmentText, length === n && { color: theme.onPrimary }]}>{n}m</Text>
                   </Pressable>
@@ -738,8 +783,13 @@ function WorkoutPlanModal({
                 <ReviewRow styles={styles} C={C} icon="calendar-outline" label="Days / week" value={String(days)} />
                 <ReviewRow styles={styles} C={C} icon="time-outline" label="Session" value={`${length} min`} />
               </View>
-              <Pressable style={[styles.generateBtn, styles.mealGenerateBtn, { backgroundColor: theme.primary }]} onPress={submit}>
-                <Ionicons name="flash-outline" size={16} color={theme.onPrimary} />
+              <Pressable
+                style={[styles.generateBtn, styles.mealGenerateBtn, { backgroundColor: theme.primary }]}
+                onPress={submit}
+                accessibilityRole="button"
+                accessibilityLabel="Generate my plan"
+              >
+                <Ionicons {...DECORATIVE} name="flash-outline" size={16} color={theme.onPrimary} />
                 <Text style={styles.generateBtnText}>Generate my plan</Text>
               </Pressable>
             </WizardQuestion>
@@ -747,8 +797,8 @@ function WorkoutPlanModal({
         </Animated.View>
 
         {stepIndex > 0 && (
-          <Pressable style={styles.retakeBtn} onPress={goBack}>
-            <Ionicons name="arrow-back" size={15} color={C.textMuted} />
+          <Pressable style={styles.retakeBtn} onPress={goBack} accessibilityRole="button" accessibilityLabel="Back">
+            <Ionicons {...DECORATIVE} name="arrow-back" size={15} color={C.textMuted} />
             <Text style={styles.retakeBtnText}>Back</Text>
           </Pressable>
         )}
@@ -801,15 +851,19 @@ function OptionCard({
         { borderColor: selected ? theme.primary : C.border, backgroundColor: selected ? theme.primary + '14' : 'transparent' },
       ]}
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${sub}`}
+      accessibilityState={{ selected }}
     >
       <View style={[styles.optionIcon, { backgroundColor: theme.primary + '18' }]}>
-        <Ionicons name={icon} size={20} color={theme.primary} />
+        <Ionicons {...DECORATIVE} name={icon} size={20} color={theme.primary} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.optionTitle}>{title}</Text>
         <Text style={styles.optionSub}>{sub}</Text>
       </View>
       <Ionicons
+        {...DECORATIVE}
         name={selected ? 'checkmark-circle' : 'chevron-forward'}
         size={selected ? 22 : 18}
         color={selected ? theme.primary : C.textMuted}
@@ -833,7 +887,7 @@ function ReviewRow({
 }) {
   return (
     <View style={styles.reviewRow}>
-      <Ionicons name={icon} size={16} color={C.textSecondary} />
+      <Ionicons {...DECORATIVE} name={icon} size={16} color={C.textSecondary} />
       <Text style={styles.reviewLabel}>{label}</Text>
       <Text style={styles.reviewValue}>{value}</Text>
     </View>
@@ -903,15 +957,17 @@ function ExerciseDetailModal({
                 <Text style={[styles.exModalStat, { color: theme.primary }]}>{exercise.sets} sets</Text>
               )}
               {exercise.reps != null && (
-                <Text style={[styles.exModalStat, { color: theme.primary }]}>{exercise.reps} reps</Text>
+                <Text style={[styles.exModalStat, { color: theme.primary }]}>
+                  {[formatPlanReps(exercise.reps).value, formatPlanReps(exercise.reps).unit].filter(Boolean).join(' ')}
+                </Text>
               )}
               {exercise.restSec != null && (
                 <Text style={styles.exModalStat}>{exercise.restSec}s rest</Text>
               )}
             </View>
           </View>
-          <Pressable onPress={onClose} style={styles.exModalClose}>
-            <Ionicons name="close" size={22} color={C.textMuted} />
+          <Pressable onPress={onClose} style={styles.exModalClose} accessibilityRole="button" accessibilityLabel="Close">
+            <Ionicons {...DECORATIVE} name="close" size={22} color={C.textMuted} />
           </Pressable>
         </View>
 
@@ -922,7 +978,7 @@ function ExerciseDetailModal({
           </View>
         ) : !instructions ? (
           <View style={styles.exModalLoading}>
-            <Ionicons name="alert-circle-outline" size={36} color={C.textMuted} />
+            <Ionicons {...DECORATIVE} name="alert-circle-outline" size={36} color={C.textMuted} />
             <Text style={styles.exModalLoadingText}>Could not load instructions</Text>
           </View>
         ) : (
@@ -969,7 +1025,7 @@ function ExerciseDetailModal({
               <Text style={styles.exSectionLabel}>Common mistakes</Text>
               {instructions.commonMistakes.map((m, i) => (
                 <View key={i} style={styles.mistakeRow}>
-                  <Ionicons name="close-circle-outline" size={16} color={C.error} />
+                  <Ionicons {...DECORATIVE} name="close-circle-outline" size={16} color={C.error} />
                   <Text style={styles.mistakeText}>{m}</Text>
                 </View>
               ))}
@@ -980,14 +1036,14 @@ function ExerciseDetailModal({
               <Text style={styles.exSectionLabel}>Modifications</Text>
               <View style={styles.modCard}>
                 <View style={styles.modRow}>
-                  <Ionicons name="arrow-down-circle-outline" size={16} color={C.textMuted} />
+                  <Ionicons {...DECORATIVE} name="arrow-down-circle-outline" size={16} color={C.textMuted} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.modLabel}>Easier</Text>
                     <Text style={styles.modText}>{instructions.easier}</Text>
                   </View>
                 </View>
                 <View style={[styles.modRow, { marginTop: SPACING.sm }]}>
-                  <Ionicons name="arrow-up-circle-outline" size={16} color={theme.primary} />
+                  <Ionicons {...DECORATIVE} name="arrow-up-circle-outline" size={16} color={theme.primary} />
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.modLabel, { color: theme.primary }]}>Harder</Text>
                     <Text style={styles.modText}>{instructions.harder}</Text>
@@ -999,7 +1055,7 @@ function ExerciseDetailModal({
             {/* Form tip from plan */}
             {exercise.tip && (
               <View style={[styles.exSection, styles.tipCard]}>
-                <Ionicons name="bulb-outline" size={15} color={theme.primary} />
+                <Ionicons {...DECORATIVE} name="bulb-outline" size={15} color={theme.primary} />
                 <Text style={styles.tipCardText}>{exercise.tip}</Text>
               </View>
             )}
@@ -1074,7 +1130,7 @@ function NutritionTab({ gymId, memberId, theme }: TabProps) {
     <ScrollView style={styles.tabContent} contentContainerStyle={styles.tabContentInner}>
       <View style={styles.heroCard}>
         <View style={[styles.iconCircle, { backgroundColor: theme.primary + '18' }]}>
-          <Ionicons name="nutrition-outline" size={32} color={theme.primary} />
+          <Ionicons {...DECORATIVE} name="nutrition-outline" size={32} color={theme.primary} />
         </View>
         <Text style={styles.heroTitle}>Meal plan</Text>
         <Text style={styles.heroSub}>
@@ -1084,12 +1140,15 @@ function NutritionTab({ gymId, memberId, theme }: TabProps) {
           style={[styles.generateBtn, { backgroundColor: theme.primary }, (loading || initialising) && styles.generateBtnDisabled]}
           onPress={() => setShowModal(true)}
           disabled={loading || initialising || !memberId}
+          accessibilityRole="button"
+          accessibilityLabel={suggestion ? 'New meal plan' : 'Create meal plan'}
+          accessibilityState={{ disabled: loading || initialising || !memberId, busy: loading }}
         >
           {loading ? (
             <ActivityIndicator color={theme.onPrimary} size="small" />
           ) : (
             <>
-              <Ionicons name="flash-outline" size={16} color={theme.onPrimary} />
+              <Ionicons {...DECORATIVE} name="flash-outline" size={16} color={theme.onPrimary} />
               <Text style={styles.generateBtnText}>{suggestion ? 'New meal plan' : 'Create meal plan'}</Text>
             </>
           )}
@@ -1188,8 +1247,8 @@ function MealPlanModal({
       <KeyboardAvoidingView style={styles.modalContainer} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.modalHeader}>
           <Text style={styles.modalTitle}>{mode ? 'Plan details' : 'What do you need?'}</Text>
-          <Pressable onPress={close}>
-            <Ionicons name="close" size={24} color={C.text} />
+          <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+            <Ionicons {...DECORATIVE} name="close" size={24} color={C.text} />
           </Pressable>
         </View>
 
@@ -1245,6 +1304,9 @@ function MealPlanModal({
                           mealCount === n && { backgroundColor: theme.primary, borderColor: theme.primary },
                         ]}
                         onPress={() => setMealCount(n)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${n} meals`}
+                        accessibilityState={{ selected: mealCount === n }}
                       >
                         <Text style={[styles.segmentText, mealCount === n && { color: theme.onPrimary }]}>{n}</Text>
                       </Pressable>
@@ -1279,12 +1341,12 @@ function MealPlanModal({
                 accessibilityLabel="Generate plan"
                 accessibilityState={{ disabled: invalid }}
               >
-                <Ionicons name="flash-outline" size={16} color={theme.onPrimary} accessible={false} />
+                <Ionicons {...DECORATIVE} name="flash-outline" size={16} color={theme.onPrimary} />
                 <Text style={styles.generateBtnText}>Generate plan</Text>
               </Pressable>
 
-              <Pressable style={styles.retakeBtn} onPress={() => setMode(null)}>
-                <Ionicons name="arrow-back" size={15} color={C.textMuted} />
+              <Pressable style={styles.retakeBtn} onPress={() => setMode(null)} accessibilityRole="button" accessibilityLabel="Back">
+                <Ionicons {...DECORATIVE} name="arrow-back" size={15} color={C.textMuted} />
                 <Text style={styles.retakeBtnText}>Back</Text>
               </Pressable>
             </>
@@ -1311,15 +1373,20 @@ function ModeCard({
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(C, theme.onPrimary), [C, theme.onPrimary]);
   return (
-    <Pressable style={[styles.modeCard, { borderColor: theme.primary + '30' }]} onPress={onPress}>
+    <Pressable
+      style={[styles.modeCard, { borderColor: theme.primary + '30' }]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${sub}`}
+    >
       <View style={[styles.iconCircle, { backgroundColor: theme.primary + '18', width: 48, height: 48, borderRadius: 24, marginBottom: 0 }]}>
-        <Ionicons name={icon} size={24} color={theme.primary} />
+        <Ionicons {...DECORATIVE} name={icon} size={24} color={theme.primary} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.modeCardTitle}>{title}</Text>
         <Text style={styles.modeCardSub}>{sub}</Text>
       </View>
-      <Ionicons name="chevron-forward" size={20} color={C.textMuted} />
+      <Ionicons {...DECORATIVE} name="chevron-forward" size={20} color={C.textMuted} />
     </Pressable>
   );
 }
@@ -1346,21 +1413,21 @@ function MealPlanView({
       {/* Summary header */}
       <View style={[styles.planHeader, { backgroundColor: theme.primary + '18', borderColor: theme.primary + '30' }]}>
         <View style={styles.planHeaderRow}>
-          <Ionicons name="nutrition-outline" size={20} color={theme.primary} />
+          <Ionicons {...DECORATIVE} name="nutrition-outline" size={20} color={theme.primary} />
           <Text style={[styles.planFocus, { color: theme.primary }]}>{plan.title}</Text>
         </View>
         <View style={styles.planMeta}>
           <View style={styles.planMetaItem}>
-            <Ionicons name="flame-outline" size={13} color={C.textSecondary} />
+            <Ionicons {...DECORATIVE} name="flame-outline" size={13} color={C.textSecondary} />
             <Text style={styles.planMetaText}>{plan.totalCalories} kcal</Text>
           </View>
           <View style={styles.planMetaItem}>
-            <Ionicons name="barbell-outline" size={13} color={C.textSecondary} />
+            <Ionicons {...DECORATIVE} name="barbell-outline" size={13} color={C.textSecondary} />
             <Text style={styles.planMetaText}>{plan.totalProteinG}g protein</Text>
           </View>
           {dateLabel && (
             <View style={styles.planMetaItem}>
-              <Ionicons name="calendar-outline" size={13} color={C.textSecondary} />
+              <Ionicons {...DECORATIVE} name="calendar-outline" size={13} color={C.textSecondary} />
               <Text style={styles.planMetaText}>{dateLabel}</Text>
             </View>
           )}
@@ -1394,12 +1461,12 @@ function MealPlanView({
       {plan.tips.length > 0 && (
         <View style={styles.suggestionCard}>
           <View style={styles.suggestionCardHeader}>
-            <Ionicons name="bulb-outline" size={16} color={theme.primary} />
+            <Ionicons {...DECORATIVE} name="bulb-outline" size={16} color={theme.primary} />
             <Text style={[styles.suggestionCardLabel, { color: theme.primary }]}>Tips</Text>
           </View>
           {plan.tips.map((tip, i) => (
             <View key={i} style={styles.mistakeRow}>
-              <Ionicons name="checkmark-circle-outline" size={16} color={theme.primary} />
+              <Ionicons {...DECORATIVE} name="checkmark-circle-outline" size={16} color={theme.primary} />
               <Text style={styles.mistakeText}>{tip}</Text>
             </View>
           ))}

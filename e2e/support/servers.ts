@@ -20,6 +20,11 @@ export function apiEnv(): Record<string, string> {
     MFA_ISSUER: 'FitOps e2e',
     // Required to boot. Not a key: emails fail to send, which the flows don't depend on.
     RESEND_API_KEY: 'e2e-no-email',
+    // The AI clients refuse to construct without a key. Placeholders, and the text provider points at a closed
+    // local port, so a stray AI call fails fast instead of leaving the machine. No flow uses AI.
+    AI_API_KEY: 'e2e-no-ai',
+    AI_BASE_URL: 'http://127.0.0.1:9/v1',
+    ANTHROPIC_API_KEY: 'e2e-no-ai',
     WEB_URL: URLS.web,
   };
 }

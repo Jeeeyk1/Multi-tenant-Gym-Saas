@@ -44,6 +44,10 @@ Launch plan E5: Playwright smoke tests for the web staff portal and the admin co
   once). The admin specs are serial with no retries, because a retry would find the authenticator already on.
 - **Own membership plan in global setup**: the seeded plan's fixed id fails `@IsUUID()` (E2E-2). Not changing the
   seeds or DTOs here; reported instead.
+- **Placeholder AI keys for the API** (`AI_API_KEY`, `ANTHROPIC_API_KEY`, `AI_BASE_URL` on a closed local port):
+  the first CI run failed because the API doesn't boot without `AI_API_KEY` (the OpenAI client throws "Missing
+  credentials" when the key is empty), although config validation marks it optional. It booted locally without
+  one, so the local run didn't catch it.
 - **Redis flushed in global setup**, not only in `db:prepare`: the API caches membership plans, and a rerun on the
   same database otherwise didn't see the new plan.
 

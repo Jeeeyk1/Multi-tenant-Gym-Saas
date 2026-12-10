@@ -84,8 +84,11 @@ default to DRAFT or PUBLISHED
 2. Publishing
 If:
 
-publish_at is null → publish immediately
-publish_at is set → set status = SCHEDULED
+publish_at is null → publish immediately, storing now as publish_at
+publish_at is in the future → set status = SCHEDULED
+
+publish_at is therefore when an announcement went (or goes) live; the apps show and order by it.
+Migration 0074 set it to created_at on announcements published before this rule.
 3. Scheduling
 A background job must:
 
@@ -145,6 +148,9 @@ When member views announcement:
 create record in announcement_reads
 prevents duplicate reads
 enables unread count
+
+The list returns the caller's own readAt on each announcement (null when unread). The published list is cached
+per gym, so read times are looked up per caller after the cache.
 Query behavior
 Fetch announcements
 text

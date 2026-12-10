@@ -26,6 +26,8 @@ export class CreateAnnouncementUseCase {
     assertPermission(caller, Permission.ANNOUNCEMENTS_MANAGE);
 
     const status = resolveStatus(input.publishAt);
+    // publish_at is when it goes live, so "publish now" stores now: the apps date and order by it.
+    const publishAt = input.publishAt ?? new Date();
 
     const created = await this.repo.create({
       gymId,
@@ -34,7 +36,7 @@ export class CreateAnnouncementUseCase {
       content: input.content,
       status,
       isPinned: input.isPinned ?? false,
-      publishAt: input.publishAt,
+      publishAt,
       expiresAt: input.expiresAt,
     });
     await this.cache.del(publishedAnnouncementsCacheKey(gymId));

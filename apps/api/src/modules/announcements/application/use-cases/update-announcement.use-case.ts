@@ -45,15 +45,16 @@ export class UpdateAnnouncementUseCase {
       );
     }
 
-    // Re-evaluate status only when publishAt is explicitly provided in the update
-    const status =
-      'publishAt' in input ? resolveStatus(input.publishAt ?? undefined) : undefined;
+    // Re-evaluate status only when publishAt is explicitly provided in the update.
+    // A cleared publishAt means "publish now", which stores now as the publish time.
+    const publishAt = 'publishAt' in input ? (input.publishAt ?? new Date()) : undefined;
+    const status = publishAt ? resolveStatus(publishAt) : undefined;
 
     const updated = await this.repo.update(announcementId, {
       title: input.title,
       content: input.content,
       isPinned: input.isPinned,
-      publishAt: input.publishAt,
+      publishAt,
       expiresAt: input.expiresAt,
       ...(status ? { status } : {}),
     });
@@ -62,7 +63,7 @@ export class UpdateAnnouncementUseCase {
   }
 }
 
-function resolveStatus(publishAt?: Date): string {
-  if (!publishAt || publishAt <= new Date()) return 'PUBLISHED';
+function resolveStatus(publishAt: Date): string {
+  if (publishAt <= new Date()) return 'PUBLISHED';
   return 'SCHEDULED';
 }

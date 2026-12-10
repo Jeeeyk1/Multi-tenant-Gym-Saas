@@ -121,7 +121,7 @@ export interface Announcement {
   title: string;
   content: string;
   isPinned: boolean;
-  /** Null when published straight away; then createdAt is when it went out. */
+  /** Null only on announcements published before the API stored the publish time. */
   publishAt: string | null;
   createdAt: string;
   expiresAt: string | null;

@@ -1237,12 +1237,16 @@ Response `200`:
     "publishAt": "2026-04-20T08:00:00Z",
     "expiresAt": null,
     "createdByUser": { "id": "...", "fullName": "Dev Manager" },
-    "createdAt": "2026-04-19T10:00:00Z"
+    "createdAt": "2026-04-19T10:00:00Z",
+    "readAt": "2026-04-20T09:12:00Z"
   }
 ]
 ```
 
 Pinned announcements always appear first.
+
+`readAt` is when the caller read the announcement (`POST …/:id/read`), or `null` if they haven't.
+`publishAt` is when it went (or goes) live; it is set for every published or scheduled announcement.
 
 ---
 
@@ -1263,8 +1267,11 @@ Request:
 ```
 
 `publishAt` rules:
-- `null` or past → status set to `PUBLISHED` immediately
+- `null` → status set to `PUBLISHED` immediately, and `publishAt` stored as now
+- Past → status set to `PUBLISHED` immediately
 - Future ISO date → status set to `SCHEDULED`
+
+The same rules apply when a PATCH includes `publishAt` (`null` publishes now).
 
 Response `201`: created announcement object.
 
@@ -1399,7 +1406,8 @@ Load message history (paginated, newest first).
 
 Query params:
 - `limit` — number of messages to return (default 50, max 100)
-- `before` — ISO-8601 timestamp; returns messages sent before this point (cursor)
+- `before` — ISO-8601 timestamp; returns messages sent before this point (cursor). The cursor's whole
+  millisecond is included, because `sent_at` is stored to the microsecond and returned to the millisecond
 
 Response `200`:
 ```json
@@ -1427,6 +1435,8 @@ Deleted messages still appear in history with `content: null` and `isDeleted: tr
 Render them as _"This message was deleted"_.
 
 Pagination: to load older messages, pass the `sentAt` of the oldest message in the current batch as `before`.
+The next page starts with that message (and any sent in the same millisecond) again, so drop messages you already
+have by `id`. A page shorter than `limit` is the last one.
 
 ---
 

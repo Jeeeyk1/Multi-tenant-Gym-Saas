@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, StyleSheet } from 'react-native';
+import { Alert, Keyboard, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme } from '../../../context/ThemeContext';
@@ -47,7 +47,11 @@ export default function ChannelScreen() {
   const optionsButton =
     channel && !channel.isDefault ? (
       <PressableScale
-        onPress={() => setOptionsFor(channel)}
+        onPress={() => {
+          // The sheet would open behind the keyboard.
+          Keyboard.dismiss();
+          setOptionsFor(channel);
+        }}
         style={styles.headerAction}
         accessibilityRole="button"
         accessibilityLabel="Channel options"

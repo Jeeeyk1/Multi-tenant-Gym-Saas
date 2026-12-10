@@ -81,6 +81,16 @@ export class AnnouncementsRepository {
     });
   }
 
+  /** When the user read each of these announcements; unread ones aren't in the map. */
+  async readTimes(userId: string, announcementIds: string[]): Promise<Map<string, Date>> {
+    if (announcementIds.length === 0) return new Map();
+    const reads = await this.prisma.announcementRead.findMany({
+      where: { userId, announcementId: { in: announcementIds } },
+      select: { announcementId: true, readAt: true },
+    });
+    return new Map(reads.map((r) => [r.announcementId, r.readAt]));
+  }
+
   /**
    * Upserts an announcement_read record.
    * Silently ignores the unique constraint if the user already read it.

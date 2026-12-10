@@ -2,17 +2,22 @@ import React, { useMemo, useState } from 'react';
 import { View, ScrollView, TouchableOpacity, StyleSheet, RefreshControl, Modal } from 'react-native';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { AppLoader } from '../../components/AppLoader';
+import { ScreenHeader } from '../../components/ui';
 import { useAnnouncements, useMarkAnnouncementRead } from '../../hooks/announcements';
 import { SPACING, RADIUS, FONT } from '../../constants/theme';
 import type { Announcement } from '../../types';
 
+/** When it went live. Announcements published before the API stored publishAt fall back to createdAt. */
+function postedAt(item: Announcement): string {
+  return item.publishAt ?? item.createdAt;
+}
+
 function timeAgo(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
-  const minutes = Math.floor(diff / 60000);
+  const minutes = Math.max(0, Math.floor(diff / 60000));
   if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h ago`;
@@ -24,8 +29,6 @@ export default function AnnouncementsScreen() {
   const { theme } = useTheme();
   const C = theme.colors;
   const router = useRouter();
-  // No header on this screen, so keep content clear of the notch / status bar.
-  const insets = useSafeAreaInsets();
   const announcementsQ = useAnnouncements();
   const markRead = useMarkAnnouncementRead();
   const [selected, setSelected] = useState<Announcement | null>(null);
@@ -35,8 +38,7 @@ export default function AnnouncementsScreen() {
       StyleSheet.create({
         container: { flex: 1, backgroundColor: C.background },
         centered: { flex: 1, backgroundColor: C.background, alignItems: 'center', justifyContent: 'center' },
-        content: { padding: SPACING.lg, paddingBottom: SPACING.xxl },
-        pageTitle: { fontSize: 24, ...FONT.bold, color: C.text, marginBottom: SPACING.lg },
+        content: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.xxl },
         sectionLabel: { fontSize: 12, ...FONT.semibold, color: C.textMuted, marginBottom: SPACING.sm, marginTop: SPACING.sm },
         sectionLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: SPACING.sm, marginTop: SPACING.sm },
         chatBanner: {
@@ -76,10 +78,15 @@ export default function AnnouncementsScreen() {
     }
   };
 
+  const header = <ScreenHeader title="Announcements" onBack={() => router.back()} />;
+
   if (isLoading) {
     return (
-      <View style={styles.centered}>
-        <AppLoader />
+      <View style={styles.container}>
+        {header}
+        <View style={styles.centered}>
+          <AppLoader />
+        </View>
       </View>
     );
   }
@@ -89,17 +96,18 @@ export default function AnnouncementsScreen() {
 
   return (
     <View style={styles.container}>
+      {header}
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + SPACING.sm }]}
+        contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => announcementsQ.refetch()} tintColor={theme.primary} />}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.pageTitle}>News</Text>
-
         <TouchableOpacity
           style={[styles.chatBanner, { borderColor: theme.primary + '40' }]}
           onPress={() => router.push('/(member)/(tabs)/chat')}
           activeOpacity={0.75}
+          accessibilityRole="button"
+          accessibilityLabel="Community chat. Talk with your gym community"
         >
           <Ionicons name="chatbubbles" size={20} color={theme.primary} />
           <View style={{ flex: 1 }}>
@@ -118,7 +126,7 @@ export default function AnnouncementsScreen() {
         {pinned.length > 0 && (
           <>
             <View style={styles.sectionLabelRow}>
-              <Ionicons name="pin" size={12} color={C.textMuted} />
+              <Ionicons name="pin" size={12} color={C.textMuted} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
               <Text style={[styles.sectionLabel, { marginTop: 0, marginBottom: 0 }]}>Pinned</Text>
             </View>
             {pinned.map((a) => <AnnouncementRow key={a.id} item={a} onPress={openAnnouncement} />)}
@@ -144,12 +152,18 @@ export default function AnnouncementsScreen() {
           <View style={styles.modal}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle} numberOfLines={2}>{selected.title}</Text>
-              <TouchableOpacity onPress={() => setSelected(null)} style={styles.closeBtn}>
-                <Text style={styles.closeText}>✕</Text>
+              <TouchableOpacity
+                onPress={() => setSelected(null)}
+                style={styles.closeBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+                testID="announcement-close"
+              >
+                <Text style={styles.closeText} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">✕</Text>
               </TouchableOpacity>
             </View>
             <Text style={styles.modalMeta}>
-              By {selected.createdByUser.fullName} · {timeAgo(selected.publishAt ?? selected.createdAt)}
+              By {selected.createdByUser.fullName} · {timeAgo(postedAt(selected))}
             </Text>
             <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
               <Text style={styles.modalContent}>{selected.content}</Text>
@@ -197,6 +211,8 @@ function AnnouncementRow({ item, onPress }: { item: Announcement; onPress: (a: A
       style={[styles.row, isUnread && styles.rowUnread]}
       onPress={() => onPress(item)}
       activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={`${isUnread ? 'Unread. ' : ''}${item.title}. ${timeAgo(postedAt(item))}`}
     >
       <View style={styles.rowLeft}>
         {isUnread && <View style={styles.unreadDot} />}
@@ -207,7 +223,7 @@ function AnnouncementRow({ item, onPress }: { item: Announcement; onPress: (a: A
           <Text style={styles.rowPreview} numberOfLines={2}>{item.content}</Text>
         </View>
       </View>
-      <Text style={styles.rowTime}>{timeAgo(item.publishAt ?? item.createdAt)}</Text>
+      <Text style={styles.rowTime}>{timeAgo(postedAt(item))}</Text>
     </TouchableOpacity>
   );
 }

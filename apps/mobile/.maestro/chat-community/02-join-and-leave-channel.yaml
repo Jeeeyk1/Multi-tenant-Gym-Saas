@@ -28,7 +28,8 @@ onFlowComplete:
     timeout: 10000
 - tapOn: "Message QA Flow channel…"
 - inputText: "QA flow in a channel"
-- tapOn: "↑"
+- tapOn:
+    id: "chat-send"
 - runFlow:
     when:
       visible: "Community rules"

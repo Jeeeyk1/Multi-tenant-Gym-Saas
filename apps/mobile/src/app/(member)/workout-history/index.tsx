@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { View, ScrollView, Pressable, StyleSheet, RefreshControl, ActivityIndicator } from 'react-native';
 import { Text } from '../../../components/Text';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
 import { AppLoader } from '../../../components/AppLoader';
 import { useWorkoutSessions } from '../../../hooks/workouts';
@@ -11,7 +10,7 @@ import { SPACING, RADIUS, FONT } from '../../../constants/theme';
 import { workoutTypeIcon, workoutTypeColor } from '../../../constants/workout-types';
 import { formatSessionDay, formatSessionTime, spokenMinutes } from '../../../lib/session-dates';
 import { usePullToRefresh } from '../../../lib/use-pull-to-refresh';
-import { Icon, PressableScale } from '../../../components/ui';
+import { Icon, PressableScale, ScreenHeader } from '../../../components/ui';
 import type { WorkoutSession } from '../../../types';
 
 function groupByDay(sessions: WorkoutSession[]): { label: string; items: WorkoutSession[] }[] {
@@ -30,7 +29,6 @@ function groupByDay(sessions: WorkoutSession[]): { label: string; items: Workout
 export default function WorkoutHistoryScreen() {
   const [startOpen, setStartOpen] = useState(false);
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const C = theme.colors;
 
@@ -39,18 +37,6 @@ export default function WorkoutHistoryScreen() {
       StyleSheet.create({
         container: { flex: 1, backgroundColor: C.background },
         centered: { flex: 1, backgroundColor: C.background, alignItems: 'center', justifyContent: 'center' },
-
-        header: {
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: SPACING.lg,
-          paddingBottom: SPACING.md,
-        },
-        headerTitle: { fontSize: 17, color: C.text, ...FONT.semibold },
-        headerSpacer: { width: 34 },
-        // 44pt tap target; pulled left so the chevron lines up with the content edge.
-  backBtn: { width: 44, height: 44, justifyContent: 'center', marginLeft: -10 },
 
         content: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.xxl, paddingTop: SPACING.xs },
 
@@ -165,19 +151,7 @@ export default function WorkoutHistoryScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: insets.top + SPACING.sm }]}>
-        <Pressable
-          onPress={() => router.back()}
-          hitSlop={12}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-        >
-          <Icon name="chevron-back" size={24} color={C.text} />
-        </Pressable>
-        <Text style={styles.headerTitle}>Workout history</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <ScreenHeader title="Workout history" onBack={() => router.back()} />
 
       <ScrollView
         contentContainerStyle={styles.content}

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/Text';
-import { Stack } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useMyMember, useMyRenewals } from '../../hooks/members';
 import { useTheme } from '../../context/ThemeContext';
 import { AppLoader } from '../../components/AppLoader';
@@ -9,7 +9,7 @@ import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import type { ColorPalette } from '../../constants/theme';
 import type { GymMember, MembershipRenewal } from '../../types';
 import { formatMoney, paymentMethodLabel } from '../../lib/money';
-import { Icon } from '../../components/ui';
+import { Icon, ScreenHeader } from '../../components/ui';
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', {
@@ -41,6 +41,7 @@ function expiryCopy(member: GymMember, C: ColorPalette): { text: string; color: 
 }
 
 export default function MembershipScreen() {
+  const router = useRouter();
   const { theme } = useTheme();
   const C = theme.colors;
   const memberQ = useMyMember();
@@ -139,15 +140,7 @@ export default function MembershipScreen() {
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          headerShown: true,
-          title: 'Membership',
-          headerStyle: { backgroundColor: C.background },
-          headerTintColor: C.text,
-          headerTitleStyle: { color: C.text, ...FONT.semibold },
-        }}
-      />
+      <ScreenHeader title="Membership" onBack={() => router.back()} />
       <ScrollView style={styles.root} contentContainerStyle={styles.content}>
         {isLoading ? (
           <View style={styles.centered}>

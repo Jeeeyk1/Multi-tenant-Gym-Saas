@@ -33,7 +33,7 @@ import { PoweredByFitOps } from '../../../components/Logo';
 import { APP_VERSION, PRIVACY_URL, TERMS_URL, VERSOLUTIONS_URL } from '../../../constants/brand';
 import type { ColorPalette } from '../../../constants/theme';
 import { setPreferredView } from '../../../lib/preferred-view';
-import { Icon } from '../../../components/ui';
+import { Icon, StatusBarFill } from '../../../components/ui';
 
 // ─── Display label maps ───────────────────────────────────────────────────────
 
@@ -845,6 +845,7 @@ export default function ProfileScreen() {
           </Text>
         </View>
       </ScrollView>
+      <StatusBarFill />
 
       {user && (
         <EditProfileModal

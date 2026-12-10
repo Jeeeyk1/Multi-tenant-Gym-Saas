@@ -8,7 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useWorkout } from '../../context/WorkoutContext';
 import { useLogWorkoutSession } from '../../hooks/workouts';
-import { Button, Icon } from '../../components/ui';
+import { Button, Icon, ScreenHeader } from '../../components/ui';
 import { healthKitService } from '../../services/healthkit.service';
 import { SPACING, RADIUS, FONT, SHADOW_1, type ColorPalette } from '../../constants/theme';
 import { onAccent } from '../../theme/accent';
@@ -130,13 +130,7 @@ export default function WorkoutScreen() {
   if (stage === 'select') {
     return (
       <View style={styles.container}>
-        <View style={[styles.header, { paddingTop: insets.top + SPACING.sm }]}>
-          <Pressable onPress={() => router.back()} hitSlop={12} style={styles.backBtn}>
-            <Icon name="chevron-back" size={24} color={C.text} />
-          </Pressable>
-          <Text style={styles.headerTitle}>Start workout</Text>
-          <View style={styles.headerSpacer} />
-        </View>
+        <ScreenHeader title="Start workout" onBack={() => router.back()} />
 
         <ScrollView contentContainerStyle={styles.selectContent} showsVerticalScrollIndicator={false}>
           <Text style={styles.selectHeading}>What are you training today?</Text>
@@ -192,11 +186,7 @@ export default function WorkoutScreen() {
         </Modal>
 
         <View style={styles.activeWrapper}>
-          <View style={[styles.header, { paddingTop: insets.top + SPACING.sm }]}>
-            <View style={styles.headerSpacer} />
-            <Text style={styles.headerTitle}>In progress</Text>
-            <View style={styles.headerSpacer} />
-          </View>
+          <ScreenHeader title="In progress" onBack={() => router.back()} />
 
           {/* Type badge */}
           <View style={styles.typeBadge}>
@@ -376,18 +366,6 @@ export default function WorkoutScreen() {
 
 const makeStyles = (C: ColorPalette, onPrimary: string) => StyleSheet.create({
   container: { flex: 1, backgroundColor: C.background },
-
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: SPACING.lg,
-    paddingBottom: SPACING.md,
-  },
-  headerTitle: { fontSize: 17, color: C.text, ...FONT.semibold },
-  headerSpacer: { width: 34 },
-  // 44pt tap target; pulled left so the chevron lines up with the content edge.
-  backBtn: { width: 44, height: 44, justifyContent: 'center', marginLeft: -10 },
 
   // SELECT
   selectContent: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.xxl, paddingTop: SPACING.sm },

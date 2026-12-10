@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Text } from '../../components/Text';
 import { useTheme } from '../../context/ThemeContext';
@@ -11,7 +10,7 @@ import { CATEGORY_HINT, CATEGORY_LABEL, progressLabel } from '../../components/b
 import { Notice, TextButton } from '../../components/onboarding/controls';
 import { formatApiError } from '../../lib/format-error';
 import type { CollectionBadge } from '../../types';
-import { Icon } from '../../components/ui';
+import { Icon, ScreenHeader } from '../../components/ui';
 
 const SLOT_MEDAL_SIZE = 46;
 
@@ -62,20 +61,18 @@ export default function BadgesScreen() {
     : selected;
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: C.background }]} edges={['top']}>
-      <View style={styles.topBar}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" hitSlop={10}>
-          <Icon name="chevron-back" size={24} color={C.text} />
-        </Pressable>
-        <Text variant="h2" style={{ color: C.text, flex: 1 }}>
-          Badges
-        </Text>
-        {data && (
-          <Text variant="label" style={{ color: C.textSecondary }}>
-            {data.earnedCount} of {data.totalCount}
-          </Text>
-        )}
-      </View>
+    <View style={[styles.root, { backgroundColor: C.background }]}>
+      <ScreenHeader
+        title="Badges"
+        onBack={() => router.back()}
+        right={
+          data ? (
+            <Text variant="label" style={{ color: C.textSecondary }}>
+              {data.earnedCount} of {data.totalCount}
+            </Text>
+          ) : undefined
+        }
+      />
 
       {collectionQ.isLoading ? (
         <ActivityIndicator style={{ marginTop: 48 }} color={theme.primary} />
@@ -153,13 +150,12 @@ export default function BadgesScreen() {
       )}
 
       <BadgeDetailSheet badge={selectedNow} onClose={() => setSelected(null)} />
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  topBar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8 },
   content: { padding: 16, paddingBottom: 40, gap: 14 },
   slots: { flexDirection: 'row', gap: 8 },
   slot: { flex: 1, borderWidth: 1.5, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 6, alignItems: 'center', gap: 6 },

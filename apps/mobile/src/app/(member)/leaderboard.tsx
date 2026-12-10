@@ -3,7 +3,6 @@ import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Linking, Modal, 
 import { Text } from '../../components/Text';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import {
   useExercises,
@@ -20,7 +19,7 @@ import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { enumLabel } from '../../lib/enum-label';
 import { parseWeight } from '../../lib/units';
 import { PR_LIMITS } from '../../constants/workout-limits';
-import { Icon } from '../../components/ui';
+import { Icon, ScreenHeader } from '../../components/ui';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -374,7 +373,6 @@ export default function LeaderboardScreen() {
   const { theme } = useTheme();
   const C = theme.colors;
   const router = useRouter();
-  const insets = useSafeAreaInsets();
 
   const leaderboardQ = useLeaderboard();
   const exercisesQ = useExercises();
@@ -403,14 +401,6 @@ export default function LeaderboardScreen() {
         header: {
           paddingHorizontal: SPACING.md,
           paddingBottom: 0,
-        },
-        titleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: SPACING.md },
-        // 44pt tap area, pulled left so the chevron lines up with the content edge.
-        backBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 },
-        pageTitle: {
-          fontSize: 24,
-          ...FONT.bold,
-          color: C.text,
         },
         tabRow: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: C.border },
         tab: {
@@ -529,24 +519,20 @@ export default function LeaderboardScreen() {
 
   return (
     <View style={styles.root}>
+      <ScreenHeader title="Leaderboard" onBack={() => router.back()} />
       <ScrollView
         style={{ flex: 1 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.primary} />}
       >
-        {/* Header */}
-        <View style={[styles.header, { paddingTop: insets.top + SPACING.sm }]}>
-          <View style={styles.titleRow}>
-            <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Back" hitSlop={4}>
-              <Icon name="chevron-back" size={24} color={C.text} />
-            </Pressable>
-            <Text style={styles.pageTitle}>Leaderboard</Text>
-          </View>
+        <View style={styles.header}>
           <View style={styles.tabRow}>
             {(['board', 'mine'] as const).map((t) => (
               <Pressable
                 key={t}
                 onPress={() => setTab(t)}
                 style={[styles.tab, tab === t && { borderBottomColor: theme.primary }]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: tab === t }}
               >
                 <Text style={[styles.tabText, tab === t && { color: theme.primary, ...FONT.semibold }]}>
                   {t === 'board' ? 'Rankings' : 'My PRs'}

@@ -14,7 +14,7 @@ import { MemberStatus, UnitSystem } from '../../../constants/enums';
 import { GreetingBanner } from '../../../components/GreetingBanner';
 import { MembershipCard } from '../../../components/MembershipCard';
 import { ElapsedTime } from '../../../components/checkin/ElapsedTime';
-import { Button, EmptyState, Icon, type IconName, PressableScale, Skeleton } from '../../../components/ui';
+import { Button, EmptyState, Icon, type IconName, PressableScale, Skeleton, StatusBarFill } from '../../../components/ui';
 import { useWorkout } from '../../../context/WorkoutContext';
 import { useActiveWorkoutSummary } from '../../../context/ActiveWorkoutContext';
 import { SPACING, RADIUS, FONT } from '../../../constants/theme';
@@ -83,116 +83,119 @@ export default function DashboardScreen() {
   const hereCount = whosHereQ.data?.totalCount;
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: C.background }}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + SPACING.sm }]}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.primary} />}
-      showsVerticalScrollIndicator={false}
-    >
-      <GreetingBanner name={firstName} streak={streak} lastCheckInToday={lastCheckInToday} kcalLeft={dailyQ.data?.remaining?.kcal ?? null} />
+    <>
+      <ScrollView
+        style={{ flex: 1, backgroundColor: C.background }}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + SPACING.sm }]}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.primary} />}
+        showsVerticalScrollIndicator={false}
+      >
+        <GreetingBanner name={firstName} streak={streak} lastCheckInToday={lastCheckInToday} kcalLeft={dailyQ.data?.remaining?.kcal ?? null} />
 
-      {isLoading ? (
-        <View style={styles.stack}>
-          <Skeleton height={64} />
-          <Skeleton height={168} />
-          <Skeleton height={64} />
-        </View>
-      ) : loadFailed ? (
-        <EmptyState
-          icon="cloud-offline-outline"
-          tone="error"
-          title="Couldn't load your home screen"
-          message="Check your connection and try again."
-          action={{ label: 'Try again', onPress: handleRefresh }}
-        />
-      ) : (
-        <>
-          {/* What's happening right now: only shown when something is */}
-          {activeSession && (
-            <StatusRow
-              icon="barbell"
-              title="Workout in progress"
-              subtitle={`${activeSession.workoutType} · Tap to resume`}
-              onPress={() => router.push('/(member)/workout')}
-            />
-          )}
-          {!activeSession && activeWorkout.isActive && (
-            <StatusRow
-              icon="barbell"
-              title={activeWorkout.isUnsaved ? 'Workout not saved yet' : 'Workout in progress'}
-              subtitle={`${activeWorkout.title} · ${activeWorkout.isUnsaved ? 'Tap to retry' : 'Tap to resume'}`}
-              onPress={() => router.navigate('/(member)/active-workout')}
-            />
-          )}
-          {activeCheckIn && (
-            <StatusRow
-              icon="qr-code"
-              title="Checked in"
-              subtitleNode={
-                <View style={styles.inline}>
-                  <Text style={[styles.rowSubInline, { color: C.textSecondary }]}>In the gym · </Text>
-                  <ElapsedTime since={activeCheckIn.checkedInAt} style={[styles.rowSubInline, { color: C.textSecondary }]} />
-                </View>
-              }
-              onPress={() => router.push('/(member)/(tabs)/checkin')}
-            />
-          )}
+        {isLoading ? (
+          <View style={styles.stack}>
+            <Skeleton height={64} />
+            <Skeleton height={168} />
+            <Skeleton height={64} />
+          </View>
+        ) : loadFailed ? (
+          <EmptyState
+            icon="cloud-offline-outline"
+            tone="error"
+            title="Couldn't load your home screen"
+            message="Check your connection and try again."
+            action={{ label: 'Try again', onPress: handleRefresh }}
+          />
+        ) : (
+          <>
+            {/* What's happening right now: only shown when something is */}
+            {activeSession && (
+              <StatusRow
+                icon="barbell"
+                title="Workout in progress"
+                subtitle={`${activeSession.workoutType} · Tap to resume`}
+                onPress={() => router.push('/(member)/workout')}
+              />
+            )}
+            {!activeSession && activeWorkout.isActive && (
+              <StatusRow
+                icon="barbell"
+                title={activeWorkout.isUnsaved ? 'Workout not saved yet' : 'Workout in progress'}
+                subtitle={`${activeWorkout.title} · ${activeWorkout.isUnsaved ? 'Tap to retry' : 'Tap to resume'}`}
+                onPress={() => router.navigate('/(member)/active-workout')}
+              />
+            )}
+            {activeCheckIn && (
+              <StatusRow
+                icon="qr-code"
+                title="Checked in"
+                subtitleNode={
+                  <View style={styles.inline}>
+                    <Text style={[styles.rowSubInline, { color: C.textSecondary }]}>In the gym · </Text>
+                    <ElapsedTime since={activeCheckIn.checkedInAt} style={[styles.rowSubInline, { color: C.textSecondary }]} />
+                  </View>
+                }
+                onPress={() => router.push('/(member)/(tabs)/checkin')}
+              />
+            )}
 
-          {/* Today: set up a plan, or track against it */}
-          {planQ.data === null && (
-            <SetupPlanCard
-              title="Set up your plan"
-              subtitle="One minute to get your daily calorie and protein targets."
-              onPress={() => router.push('/onboarding')}
-            />
-          )}
-          {dailyQ.data?.targets && (
-            <TodayCard
-              data={dailyQ.data}
-              onPress={() => router.push('/(member)/nutrition')}
-              action={
-                <Button
-                  label="Log a meal"
-                  icon="add"
-                  variant="secondary"
-                  size="compact"
-                  onPress={() => router.push({ pathname: '/(member)/nutrition', params: { add: '1' } })}
-                />
-              }
-            />
-          )}
-          {planQ.data && (
-            <WeightCard
-              plan={planQ.data}
-              imperial={profileQ.data?.unitSystem === UnitSystem.IMPERIAL}
-              onGoalReached={() => router.push('/onboarding')}
-            />
-          )}
+            {/* Today: set up a plan, or track against it */}
+            {planQ.data === null && (
+              <SetupPlanCard
+                title="Set up your plan"
+                subtitle="One minute to get your daily calorie and protein targets."
+                onPress={() => router.push('/onboarding')}
+              />
+            )}
+            {dailyQ.data?.targets && (
+              <TodayCard
+                data={dailyQ.data}
+                onPress={() => router.push('/(member)/nutrition')}
+                action={
+                  <Button
+                    label="Log a meal"
+                    icon="add"
+                    variant="secondary"
+                    size="compact"
+                    onPress={() => router.push({ pathname: '/(member)/nutrition', params: { add: '1' } })}
+                  />
+                }
+              />
+            )}
+            {planQ.data && (
+              <WeightCard
+                plan={planQ.data}
+                imperial={profileQ.data?.unitSystem === UnitSystem.IMPERIAL}
+                onGoalReached={() => router.push('/onboarding')}
+              />
+            )}
 
-          {member && membershipNeedsAttention(member) && <MembershipCard member={member} />}
+            {member && membershipNeedsAttention(member) && <MembershipCard member={member} />}
 
-          {/* AI is for active memberships only (the API refuses it otherwise); the card above says why. */}
-          {member?.status === MemberStatus.ACTIVE && (
-            <LinkRow
-              icon="sparkles"
-              title="AI coach"
-              subtitle="Chat, workouts, meal ideas and form tips"
-              onPress={() => router.push('/(member)/ai')}
-              accent
-            />
-          )}
+            {/* AI is for active memberships only (the API refuses it otherwise); the card above says why. */}
+            {member?.status === MemberStatus.ACTIVE && (
+              <LinkRow
+                icon="sparkles"
+                title="AI coach"
+                subtitle="Chat, workouts, meal ideas and form tips"
+                onPress={() => router.push('/(member)/ai')}
+                accent
+              />
+            )}
 
-          {hereCount !== undefined && (
-            <LinkRow
-              dot
-              title={hereCount === 0 ? 'No one is here right now' : `${hereCount} ${hereCount === 1 ? 'member is' : 'members are'} here now`}
-              subtitle="See who's in and set your visibility"
-              onPress={() => router.push('/(member)/whos-here')}
-            />
-          )}
-        </>
-      )}
-    </ScrollView>
+            {hereCount !== undefined && (
+              <LinkRow
+                dot
+                title={hereCount === 0 ? 'No one is here right now' : `${hereCount} ${hereCount === 1 ? 'member is' : 'members are'} here now`}
+                subtitle="See who's in and set your visibility"
+                onPress={() => router.push('/(member)/whos-here')}
+              />
+            )}
+          </>
+        )}
+      </ScrollView>
+      <StatusBarFill />
+    </>
   );
 }
 

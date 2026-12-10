@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Text } from '../../components/Text';
 import { useTheme } from '../../context/ThemeContext';
@@ -17,7 +16,7 @@ import type { FoodLog } from '../../types';
 import { formatApiError } from '../../lib/format-error';
 import { dayLabel, isIsoDate, shiftDate } from '../../lib/calendar-dates';
 import { useReduceMotion } from '../../components/onboarding/use-reduce-motion';
-import { Icon } from '../../components/ui';
+import { Icon, ScreenHeader } from '../../components/ui';
 
 /** A short confirmation that slides in after logging, then fades away. */
 function useToast() {
@@ -103,28 +102,26 @@ export default function NutritionScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: C.background }]} edges={['top']}>
-        <View style={styles.topBar}>
-          <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" hitSlop={10}>
-            <Icon name="chevron-back" size={24} color={C.text} />
-          </Pressable>
-          <Text variant="h2" style={{ color: C.text, flex: 1 }}>
-            Nutrition
-          </Text>
-          <Pressable
-            // Opened from the calendar: go back to it rather than stacking another calendar.
-            onPress={() =>
-              params.from === 'calendar'
-                ? router.back()
-                : router.push({ pathname: '/(member)/calendar', params: { tab: 'nutrition', from: 'nutrition' } })
-            }
-            accessibilityRole="button"
-            accessibilityLabel="Progress calendar"
-            hitSlop={10}
-          >
-            <Icon name="calendar-outline" size={24} color={C.text} />
-          </Pressable>
-        </View>
+    <View style={[styles.root, { backgroundColor: C.background }]}>
+        <ScreenHeader
+          title="Nutrition"
+          onBack={() => router.back()}
+          right={
+            <Pressable
+              // Opened from the calendar: go back to it rather than stacking another calendar.
+              onPress={() =>
+                params.from === 'calendar'
+                  ? router.back()
+                  : router.push({ pathname: '/(member)/calendar', params: { tab: 'nutrition', from: 'nutrition' } })
+              }
+              style={styles.headerAction}
+              accessibilityRole="button"
+              accessibilityLabel="Progress calendar"
+            >
+              <Icon name="calendar-outline" size={24} color={C.text} />
+            </Pressable>
+          }
+        />
 
         {shownDate && todayDate && (
           <View style={styles.dateRow}>
@@ -332,13 +329,13 @@ export default function NutritionScreen() {
           onLogged={toast.show}
         />
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  topBar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8 },
+  headerAction: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   dateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, paddingBottom: 8 },
   content: { padding: 16, paddingBottom: 40 },
   card: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 12, marginBottom: 16 },

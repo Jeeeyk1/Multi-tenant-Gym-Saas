@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Text } from '../../components/Text';
-import { Stack } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useActivePublicCheckins, useMyMember, useUpdateMyPrivacy } from '../../hooks/members';
 import { useEquippedBadgesMap } from '../../hooks/badges';
 import { BadgeStack } from '../../components/badges/BadgeStack';
@@ -10,7 +10,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { AppLoader } from '../../components/AppLoader';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import type { EquippedBadge, PublicActiveCheckin } from '../../types';
-import { Icon } from '../../components/ui';
+import { Icon, ScreenHeader } from '../../components/ui';
 
 function relativeFromNow(iso: string): string {
   const minutes = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60_000));
@@ -23,6 +23,7 @@ function relativeFromNow(iso: string): string {
 }
 
 export default function WhosHereScreen() {
+  const router = useRouter();
   const { theme } = useTheme();
   const C = theme.colors;
 
@@ -120,15 +121,7 @@ export default function WhosHereScreen() {
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          headerShown: true,
-          title: 'Who\'s here',
-          headerStyle: { backgroundColor: C.background },
-          headerTintColor: C.text,
-          headerTitleStyle: { color: C.text, ...FONT.semibold },
-        }}
-      />
+      <ScreenHeader title="Who's here" onBack={() => router.back()} />
       <ScrollView
         style={styles.root}
         contentContainerStyle={styles.content}

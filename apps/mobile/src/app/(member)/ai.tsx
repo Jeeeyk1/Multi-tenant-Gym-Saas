@@ -1,7 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { View, StyleSheet, ScrollView, Pressable, ActivityIndicator, TextInput, Modal, KeyboardAvoidingView, Platform, Alert, Image, TouchableOpacity, Linking } from 'react-native';
 import { Text } from '../../components/Text';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { Animated } from 'react-native';
@@ -22,7 +21,7 @@ import {
   MEAL_PLAN_MIN_FULL_DAY_CALORIES,
 } from '../../constants/nutrition-limits';
 import { useLogFood } from '../../hooks/nutrition';
-import { Button, EmptyState, Icon, type IconName, useToast } from '../../components/ui';
+import { Button, EmptyState, Icon, type IconName, ScreenHeader, useToast } from '../../components/ui';
 import { MemberStatus } from '../../constants/enums';
 import { formatPlanReps, spokenRest } from '../../lib/exercise-format';
 import { useStartWorkout } from '../../components/workout/useStartWorkout';
@@ -63,29 +62,24 @@ export default function AIScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient
-        colors={theme.gradient}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={styles.header}
-      >
-        <Icon name="sparkles" size={24} color={theme.onPrimary} />
-        <Text style={styles.headerTitle} accessibilityRole="header">AI coach</Text>
-        {!inactive && (
-          // The gradient's far end is any gym colour, so the pill has its own solid primary fill and
-          // onPrimary text: that pair always contrasts, whatever it sits on.
-          <Pressable
-            onPress={() => router.push('/(member)/coach')}
-            style={[styles.chatLink, { backgroundColor: theme.primary, borderColor: theme.onPrimary + '40' }]}
-            accessibilityRole="button"
-            accessibilityLabel="Chat with your coach"
-            testID="ai-coach-chat-link"
-          >
-            <Icon name="chatbubbles-outline" size={20} color={theme.onPrimary} />
-            <Text style={[styles.chatLinkText, { color: theme.onPrimary }]}>Chat</Text>
-          </Pressable>
-        )}
-      </LinearGradient>
+      <ScreenHeader
+        title="AI coach"
+        onBack={() => router.back()}
+        right={
+          inactive ? undefined : (
+            <Pressable
+              onPress={() => router.push('/(member)/coach')}
+              style={[styles.chatLink, { backgroundColor: theme.primary }]}
+              accessibilityRole="button"
+              accessibilityLabel="Chat with your coach"
+              testID="ai-coach-chat-link"
+            >
+              <Icon name="chatbubbles-outline" size={20} color={theme.onPrimary} />
+              <Text style={[styles.chatLinkText, { color: theme.onPrimary }]}>Chat</Text>
+            </Pressable>
+          )
+        }
+      />
 
       {inactive ? (
         <EmptyState
@@ -1906,20 +1900,6 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     flex: 1,
     backgroundColor: C.background,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.xl + SPACING.lg,
-    paddingBottom: SPACING.md,
-  },
-  headerTitle: {
-    flex: 1,
-    fontSize: 20,
-    ...FONT.bold,
-    color: onAccent,
-  },
   chatLink: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1927,7 +1907,6 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: SPACING.md,
     borderRadius: RADIUS.full,
-    borderWidth: 1,
   },
   chatLinkText: {
     fontSize: 14,

@@ -6,5 +6,6 @@ export { PressableScale } from './PressableScale';
 export { ScreenHeader } from './ScreenHeader';
 export { Sheet } from './Sheet';
 export { Skeleton } from './Skeleton';
+export { StatusBarFill } from './StatusBarFill';
 export { SlideToConfirm } from './SlideToConfirm';
 export { ToastProvider, useToast, type ToastTone } from './Toast';

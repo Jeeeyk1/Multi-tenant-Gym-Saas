@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { Text } from '../../../components/Text';
-import QRCode from 'react-native-qrcode-svg';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../../context/AuthContext';
 import { useTheme } from '../../../context/ThemeContext';
@@ -27,13 +26,14 @@ import {
   UnitSystem,
 } from '../../../constants/enums';
 import { cmToFeetInches, feetInchesToCm, formatWeight, parseWeight, toNumber } from '../../../lib/units';
-import { FONT, RADIUS, SPACING } from '../../../constants/theme';
+import { FONT, RADIUS, SIZE, SPACING } from '../../../constants/theme';
 import { onAccent } from '../../../theme/accent';
 import { PoweredByFitOps } from '../../../components/Logo';
+import { GymLogo } from '../../../components/GymLogo';
 import { APP_VERSION, PRIVACY_URL, TERMS_URL, VERSOLUTIONS_URL } from '../../../constants/brand';
 import type { ColorPalette } from '../../../constants/theme';
 import { setPreferredView } from '../../../lib/preferred-view';
-import { Icon, StatusBarFill } from '../../../components/ui';
+import { Icon, type IconName, StatusBarFill } from '../../../components/ui';
 
 // ─── Display label maps ───────────────────────────────────────────────────────
 
@@ -147,35 +147,59 @@ const aboutLinkStyles = StyleSheet.create({
   text: { fontSize: 12, ...FONT.regular, textDecorationLine: 'underline' },
 });
 
-function NavRow({ icon, label, onPress, C }: { icon: string; label: string; onPress: () => void; C: ColorPalette }) {
+function SectionLabel({ title, C }: { title: string; C: ColorPalette }) {
+  return (
+    <Text variant="label" style={[settingsStyles.sectionLabel, { color: C.textSecondary }]} accessibilityRole="header">
+      {title}
+    </Text>
+  );
+}
+
+/** One card of settings rows, divided by hairlines. */
+function SettingsGroup({ children, C }: { children: React.ReactNode; C: ColorPalette }) {
+  const rows = React.Children.toArray(children);
+  return (
+    <View style={[settingsStyles.group, { backgroundColor: C.surface, borderColor: C.border }]}>
+      {rows.map((row, i) => (
+        <View key={i} style={i > 0 && [settingsStyles.divider, { borderTopColor: C.border }]}>
+          {row}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+type RowTone = 'default' | 'danger' | 'quiet';
+
+/** A settings row: opens a screen (with a chevron) or runs an action (`chevron={false}`). */
+function SettingsRow({ icon, label, onPress, tone = 'default', chevron = true, disabled, C }: {
+  icon: IconName; label: string; onPress: () => void; tone?: RowTone; chevron?: boolean; disabled?: boolean;
+  C: ColorPalette;
+}) {
+  const textColor = tone === 'danger' ? C.error : tone === 'quiet' ? C.textSecondary : C.text;
+  const iconColor = tone === 'danger' ? C.error : C.textSecondary;
   return (
     <Pressable
-      style={({ pressed }) => [
-        {
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          backgroundColor: C.surface,
-          borderRadius: RADIUS.xl,
-          borderWidth: 1,
-          borderColor: C.border,
-          paddingHorizontal: SPACING.md,
-          paddingVertical: 15,
-        },
-        pressed && { opacity: 0.75 },
-      ]}
-      onPress={onPress}
+      style={({ pressed }) => [settingsStyles.row, (pressed || disabled) && { opacity: 0.6 }]}
+      onPress={disabled ? undefined : onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }}>
-        <Icon name={icon as never} size={20} color={C.textSecondary} />
-        <Text style={{ fontSize: 15, color: C.text, ...FONT.medium }}>{label}</Text>
-      </View>
-      <Icon name="chevron-forward" size={16} color={C.textMuted} />
+      <Icon name={icon} size={20} color={iconColor} />
+      <Text style={[settingsStyles.rowLabel, { color: textColor }]}>{label}</Text>
+      {chevron && <Icon name="chevron-forward" size={16} color={C.textMuted} />}
     </Pressable>
   );
 }
+
+const settingsStyles = StyleSheet.create({
+  sectionLabel: { marginTop: SPACING.sm, marginBottom: -SPACING.xs, paddingHorizontal: SPACING.xs },
+  group: { borderRadius: RADIUS.xl, borderWidth: 1, overflow: 'hidden' },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 52, paddingHorizontal: SPACING.md },
+  rowLabel: { flex: 1, fontSize: 15, ...FONT.medium },
+});
 
 // ─── Badges ───────────────────────────────────────────────────────────────────
 
@@ -631,9 +655,8 @@ export default function ProfileScreen() {
     root: { flex: 1, backgroundColor: C.background },
     content: { paddingBottom: SPACING.xxl, paddingHorizontal: SPACING.md, gap: SPACING.md },
     centered: { flex: 1, backgroundColor: C.background, alignItems: 'center', justifyContent: 'center' },
-    avatarWrap: { alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.lg },
+    avatarWrap: { alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.md },
     avatar: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', marginBottom: SPACING.xs },
-    // Its own line height: Text's default 24 pt clips 28 pt type at the top.
     avatarInitials: { color: theme.onPrimary, fontSize: 28, ...FONT.bold },
     fullNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     fullName: { color: C.text, fontSize: 22, ...FONT.bold },
@@ -644,43 +667,21 @@ export default function ProfileScreen() {
     },
     cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     sectionTitle: { color: C.text, fontSize: 16, ...FONT.semibold },
+    editButton: { minHeight: 44, minWidth: 44, paddingHorizontal: SPACING.sm, marginVertical: -SPACING.sm, marginRight: -SPACING.sm, alignItems: 'flex-end', justifyContent: 'center' },
     emptyText: { color: C.textMuted, fontSize: 14, textAlign: 'center', paddingVertical: SPACING.sm },
-    qrHint: { color: C.textMuted, fontSize: 13 },
-    qrWrap: { alignItems: 'center', padding: SPACING.md, backgroundColor: '#ffffff', borderRadius: RADIUS.md },
-    qrToken: { color: C.textMuted, fontSize: 12, textAlign: 'center', fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace' },
-    appearanceRow: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-      backgroundColor: C.surface, borderRadius: RADIUS.xl,
-      borderWidth: 1, borderColor: C.border,
-      paddingHorizontal: SPACING.md, paddingVertical: 14,
+    switchRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 52, paddingHorizontal: SPACING.md },
+    switchLabel: { flex: 1, fontSize: 15, color: C.text, ...FONT.medium },
+    gymRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+    gymInitial: {
+      width: SIZE.tile, height: SIZE.tile, borderRadius: RADIUS.md, backgroundColor: theme.primary,
+      alignItems: 'center', justifyContent: 'center',
     },
-    appearanceLeft: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-    appearanceLabel: { fontSize: 15, color: C.text, ...FONT.medium },
-    appearanceValue: { fontSize: 13, color: C.textSecondary, marginTop: 1 },
-    signOutBtn: {
-      backgroundColor: C.error, borderRadius: RADIUS.button,
-      borderWidth: 1, borderColor: C.error,
-      paddingVertical: SPACING.md, alignItems: 'center', marginTop: SPACING.sm,
-    },
-    signOutText: { color: onAccent(C.error), fontSize: 16, ...FONT.semibold },
-    switchViewBtn: {
-      borderRadius: RADIUS.button, borderWidth: 1, borderColor: C.border,
-      paddingVertical: SPACING.md, alignItems: 'center', marginTop: SPACING.sm,
-    },
-    switchViewText: { color: C.text, fontSize: 16, ...FONT.semibold },
-    gymCard: {
-      flexDirection: 'row', alignItems: 'center', gap: SPACING.sm,
-      backgroundColor: C.surface, borderRadius: RADIUS.xl,
-      borderWidth: 1, borderColor: C.border,
-      padding: SPACING.md,
-    },
-    gymLogo: { width: 40, height: 40, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-    gymInitial: { fontSize: 18, ...FONT.bold },
+    gymInitialText: { fontSize: 20, color: theme.onPrimary, ...FONT.bold },
     gymName: { flex: 1, fontSize: 16, color: C.text, ...FONT.semibold },
     about: { alignItems: 'center', gap: SPACING.xs, marginTop: SPACING.lg },
     aboutText: { fontSize: 12, color: C.textMuted, ...FONT.regular, textAlign: 'center' },
     aboutLinks: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
-  }), [C, theme.onPrimary]);
+  }), [C, theme.onPrimary, theme.primary]);
 
   if (loading) {
     return <View style={s.centered}><ActivityIndicator color={theme.accentText} /></View>;
@@ -703,21 +704,19 @@ export default function ProfileScreen() {
   return (
     <>
       <ScrollView style={s.root} contentContainerStyle={[s.content, { paddingTop: insets.top + SPACING.md }]}>
-        {/* Gym */}
         {gymInfo?.gymName ? (
-          <View style={s.gymCard}>
+          <View style={s.gymRow}>
             {theme.logoUrl ? (
-              <Image source={{ uri: theme.logoUrl }} style={s.gymLogo} resizeMode="contain" />
+              <GymLogo uri={theme.logoUrl} height={SIZE.tile} />
             ) : (
-              <View style={[s.gymLogo, { backgroundColor: theme.primary }]}>
-                <Text style={[s.gymInitial, { color: theme.onPrimary }]}>{gymInfo.gymName[0].toUpperCase()}</Text>
+              <View style={s.gymInitial}>
+                <Text style={s.gymInitialText}>{gymInfo.gymName[0].toUpperCase()}</Text>
               </View>
             )}
             <Text style={s.gymName} numberOfLines={1}>{gymInfo.gymName}</Text>
           </View>
         ) : null}
 
-        {/* Avatar */}
         <View style={s.avatarWrap}>
           <View style={[s.avatar, { backgroundColor: theme.primary }]}>
             <Text style={s.avatarInitials}>{getInitials(member.user.fullName)}</Text>
@@ -730,7 +729,11 @@ export default function ProfileScreen() {
           <StatusBadge status={member.status} />
         </View>
 
-        {/* Membership */}
+        <View style={s.card}>
+          <Text style={s.sectionTitle}>Badges</Text>
+          <EquippedSlots equipped={equipped} hasBadges={badges.length > 0} onPress={() => router.push('/(member)/badges')} />
+        </View>
+
         <Pressable
           onPress={() => router.push('/(member)/membership')}
           style={({ pressed }) => [s.card, pressed && { opacity: 0.85 }]}
@@ -747,11 +750,15 @@ export default function ProfileScreen() {
           <Row label="Expires" value={expiryDate} C={C} />
         </Pressable>
 
-        {/* Fitness Profile */}
         <View style={s.card}>
           <View style={s.cardHeader}>
             <Text style={s.sectionTitle}>Fitness profile</Text>
-            <Pressable onPress={() => setEditVisible(true)} style={{ paddingVertical: 4, paddingHorizontal: SPACING.sm }}>
+            <Pressable
+              onPress={() => setEditVisible(true)}
+              style={s.editButton}
+              accessibilityRole="button"
+              accessibilityLabel="Edit fitness profile"
+            >
               <Text style={{ color: theme.accentText, fontSize: 14, ...FONT.medium }}>Edit</Text>
             </Pressable>
           </View>
@@ -775,79 +782,52 @@ export default function ProfileScreen() {
           )}
         </View>
 
-        {/* Badges */}
-        <View style={s.card}>
-          <Text style={s.sectionTitle}>Badges</Text>
-          <EquippedSlots equipped={equipped} hasBadges={badges.length > 0} onPress={() => router.push('/(member)/badges')} />
-        </View>
-
-        {/* QR Code */}
-        <View style={s.card}>
-          <Text style={s.sectionTitle}>Check-in QR</Text>
-          <Text style={s.qrHint}>Show this at the gym to check in</Text>
-          <View style={s.qrWrap}>
-            <QRCode value={member.qrCodeToken} size={200} backgroundColor="#ffffff" color="#000000" />
-          </View>
-          <Text style={s.qrToken}>{member.qrCodeToken.slice(0, 8).toUpperCase()}…</Text>
-        </View>
-
-        {/* Nav rows */}
-        <NavRow icon="sparkles" label="AI coach" onPress={() => router.push('/(member)/ai')} C={C} />
-        <NavRow icon="ban-outline" label="Blocked people" onPress={() => router.push('/(member)/blocked-users')} C={C} />
-
-        {/* Appearance toggle */}
-        <Pressable
-          style={s.appearanceRow}
-          onPress={toggleColorScheme}
-          accessibilityRole="button"
-          accessibilityLabel={`Appearance, ${theme.colorScheme === 'dark' ? 'Dark mode' : 'Light mode'}`}
-          accessibilityHint="Switches between dark and light mode"
-        >
-          <View style={s.appearanceLeft}>
-            <Icon
-              name={theme.colorScheme === 'dark' ? 'moon-outline' : 'sunny-outline'}
-              size={20}
-              color={C.textSecondary}
+        <SectionLabel title="Preferences" C={C} />
+        <SettingsGroup C={C}>
+          <View style={s.switchRow}>
+            <Icon name="moon" size={20} color={C.textSecondary} />
+            <Text style={s.switchLabel}>Dark mode</Text>
+            <Switch
+              value={theme.colorScheme === 'dark'}
+              onValueChange={toggleColorScheme}
+              trackColor={{ false: C.border, true: theme.primary }}
+              accessibilityLabel="Dark mode"
             />
-            <View>
-              <Text style={s.appearanceLabel}>Appearance</Text>
-              <Text style={s.appearanceValue}>
-                {theme.colorScheme === 'dark' ? 'Dark mode' : 'Light mode'}
-              </Text>
-            </View>
           </View>
-          <Switch
-            value={theme.colorScheme === 'light'}
-            onValueChange={toggleColorScheme}
-            trackColor={{ false: C.border, true: theme.primary }}
-            thumbColor="#fff"
+          <SettingsRow icon="ban" label="Blocked people" onPress={() => router.push('/(member)/blocked-users')} C={C} />
+        </SettingsGroup>
+
+        <SectionLabel title="Account" C={C} />
+        <SettingsGroup C={C}>
+          {isStaff && (
+            <SettingsRow
+              icon="swap-horizontal"
+              label="Switch to staff view"
+              onPress={async () => {
+                await setPreferredView('staff');
+                router.replace('/(staff)/(tabs)/dashboard');
+              }}
+              C={C}
+            />
+          )}
+          <SettingsRow
+            icon="log-out"
+            label={signingOut ? 'Signing out…' : 'Sign out'}
+            onPress={handleSignOut}
+            tone="danger"
+            chevron={false}
+            disabled={signingOut}
+            C={C}
           />
-        </Pressable>
+          <SettingsRow
+            icon="trash"
+            label="Delete account"
+            onPress={() => router.push('/(member)/delete-account')}
+            tone="quiet"
+            C={C}
+          />
+        </SettingsGroup>
 
-        {isStaff && (
-          <Pressable
-            style={({ pressed }) => [s.switchViewBtn, pressed && { opacity: 0.85 }]}
-            onPress={async () => {
-              await setPreferredView('staff');
-              router.replace('/(staff)/(tabs)/dashboard');
-            }}
-            accessibilityRole="button"
-          >
-            <Text style={s.switchViewText}>Switch to staff view</Text>
-          </Pressable>
-        )}
-
-        {/* Sign out */}
-        <Pressable
-          style={[s.signOutBtn, signingOut && { opacity: 0.6 }]}
-          onPress={signingOut ? undefined : handleSignOut}
-        >
-          <Text style={s.signOutText}>{signingOut ? 'Signing out…' : 'Sign out'}</Text>
-        </Pressable>
-
-        <NavRow icon="trash-outline" label="Delete account" onPress={() => router.push('/(member)/delete-account')} C={C} />
-
-        {/* About */}
         <View style={s.about}>
           <PoweredByFitOps />
           <Text style={s.aboutText}>Version {APP_VERSION}</Text>

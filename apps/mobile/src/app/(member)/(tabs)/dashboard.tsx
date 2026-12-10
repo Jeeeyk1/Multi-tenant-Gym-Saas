@@ -161,7 +161,6 @@ export default function DashboardScreen() {
                   <Button
                     label="Log a meal"
                     icon="add"
-                    variant="secondary"
                     size="compact"
                     onPress={() => router.push({ pathname: '/(member)/nutrition', params: { add: '1' } })}
                   />

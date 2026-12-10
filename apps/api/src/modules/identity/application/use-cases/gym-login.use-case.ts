@@ -9,6 +9,7 @@ import { LoginType, MemberStatus } from '../../../../common/enums';
 import type { GymAuthUser } from '../../../../common/types/auth.types';
 import { gymClaims, memberHasAccess } from '../../domain/gym-claims';
 import { MembershipSuspendedError } from '../../domain/errors/membership-suspended.error';
+import { GymCodeNotFoundError } from '../../domain/errors/gym-code-not-found.error';
 
 export interface GymLoginResult {
   accessToken: string;
@@ -35,7 +36,7 @@ export class GymLoginUseCase {
 
   private async attempt(gymCode: string, email: string, password: string): Promise<GymLoginResult> {
     const gym = await this.repo.findGymByCode(gymCode);
-    if (!gym) throw new InvalidCredentialsError();
+    if (!gym) throw new GymCodeNotFoundError();
 
     const user = await this.repo.findUserByEmail(email);
     if (!user || !user.isActive || !user.emailVerifiedAt || !user.passwordHash) {

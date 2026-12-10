@@ -1,5 +1,5 @@
-import type { ComponentProps, ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useId, type ComponentProps, type ReactNode } from 'react';
+import { ActivityIndicator, InputAccessoryView, Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Text } from '../Text';
@@ -135,6 +135,8 @@ export function NumberField({
   error?: string | null;
 }) {
   const { theme } = useTheme();
+  // The iOS number pad has no return key, so a Done bar above it closes the keyboard.
+  const accessoryId = `number-field-${useId()}`;
   return (
     <View style={styles.field}>
       <Text variant="label" style={{ color: theme.colors.textSecondary }}>
@@ -154,6 +156,7 @@ export function NumberField({
           style={[styles.input, { color: theme.colors.text }]}
           placeholderTextColor={theme.colors.textMuted}
           accessibilityLabel={accessibilityLabel ?? label}
+          inputAccessoryViewID={Platform.OS === 'ios' ? accessoryId : undefined}
         />
         {suffix && (
           <Text variant="bodyMed" style={{ color: theme.colors.textMuted }}>
@@ -165,6 +168,17 @@ export function NumberField({
         <Text variant="caption" style={{ color: theme.colors.error }}>
           {error}
         </Text>
+      )}
+      {Platform.OS === 'ios' && (
+        <InputAccessoryView nativeID={accessoryId}>
+          <View style={[styles.accessory, { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border }]}>
+            <Pressable onPress={Keyboard.dismiss} accessibilityRole="button" hitSlop={8}>
+              <Text variant="bodyMed" style={{ color: theme.primary }}>
+                Done
+              </Text>
+            </Pressable>
+          </View>
+        </InputAccessoryView>
       )}
     </View>
   );
@@ -273,6 +287,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   input: { flex: 1, paddingVertical: 12, fontSize: 18, fontFamily: 'Inter_600SemiBold' },
+  accessory: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   primary: { height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   textButton: { alignSelf: 'center', paddingVertical: 10 },
   notice: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: 12, alignItems: 'flex-start' },

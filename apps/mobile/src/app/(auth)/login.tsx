@@ -6,6 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { Logo, PoweredByFitOps } from '../../components/Logo';
+import { Icon } from '../../components/ui';
 import { signInErrorMessage } from '../../lib/auth-errors';
 import { COLORS, SPACING, RADIUS, FONT } from '../../constants/theme';
 
@@ -66,8 +67,9 @@ export default function LoginScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <TouchableOpacity style={styles.backButton} onPress={changeCode} accessibilityRole="button">
-          <Text style={[styles.backText, { color: theme.accentText }]}>← Change code</Text>
+        <TouchableOpacity style={styles.backButton} onPress={changeCode} accessibilityRole="button" accessibilityLabel="Change code">
+          <Icon name="chevron-back" size={16} color={theme.accentText} />
+          <Text style={[styles.backText, { color: theme.accentText }]}>Change code</Text>
         </TouchableOpacity>
 
         {/* Gym identity header */}
@@ -178,6 +180,11 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.xxl,
   },
   backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    alignSelf: 'flex-start',
+    minHeight: 44,
     marginBottom: SPACING.xl,
   },
   powered: {

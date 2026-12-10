@@ -49,8 +49,9 @@ export default function ForgotPasswordScreen() {
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()} accessibilityRole="button">
-          <Text style={[styles.backText, { color: theme.accentText }]}>← Back to sign in</Text>
+        <TouchableOpacity style={styles.backButton} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back to sign in">
+          <Icon name="chevron-back" size={16} color={theme.accentText} />
+          <Text style={[styles.backText, { color: theme.accentText }]}>Back to sign in</Text>
         </TouchableOpacity>
 
         {sentTo ? (
@@ -123,6 +124,11 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.xxl,
   },
   backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    alignSelf: 'flex-start',
+    minHeight: 44,
     marginBottom: SPACING.xl,
   },
   backText: {

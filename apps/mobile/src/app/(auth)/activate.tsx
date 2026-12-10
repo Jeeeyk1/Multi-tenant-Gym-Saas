@@ -7,6 +7,7 @@ import { authService } from '../../services/auth.service';
 import { activationErrorMessage } from '../../lib/auth-errors';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../constants/password-rules';
 import { useTheme } from '../../context/ThemeContext';
+import { Icon } from '../../components/ui';
 import { COLORS, SPACING, RADIUS, FONT } from '../../constants/theme';
 
 export default function ActivateScreen() {
@@ -57,7 +58,7 @@ export default function ActivateScreen() {
   if (done) {
     return (
       <View style={styles.doneContainer}>
-        <Text style={styles.doneIcon}>✓</Text>
+        <Icon name="checkmark-circle" size={48} color={COLORS.success} />
         <Text style={styles.doneTitle}>Account activated!</Text>
         <Text style={styles.doneText}>You can now sign in with your new password.</Text>
         <TouchableOpacity
@@ -205,7 +206,6 @@ const styles = StyleSheet.create({
     padding: SPACING.xl,
     gap: SPACING.md,
   },
-  doneIcon: { fontSize: 64, lineHeight: 76, color: COLORS.success },
   doneTitle: { fontSize: 24, ...FONT.bold, color: COLORS.text },
   doneText: { fontSize: 14, color: COLORS.textSecondary, textAlign: 'center' },
 });

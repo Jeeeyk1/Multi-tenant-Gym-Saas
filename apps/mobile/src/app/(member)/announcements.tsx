@@ -58,7 +58,6 @@ export default function AnnouncementsScreen() {
         modalHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginTop: SPACING.lg, marginBottom: SPACING.sm, gap: SPACING.md },
         modalTitle: { flex: 1, fontSize: 22, ...FONT.bold, color: C.text },
         closeBtn: { padding: SPACING.xs },
-        closeText: { fontSize: 18, color: C.textSecondary },
         modalMeta: { fontSize: 12, color: C.textMuted, marginBottom: SPACING.lg },
         modalBody: { flex: 1 },
         modalContent: { fontSize: 15, color: C.text, lineHeight: 24, ...FONT.regular },
@@ -158,7 +157,7 @@ export default function AnnouncementsScreen() {
                 accessibilityLabel="Close"
                 testID="announcement-close"
               >
-                <Text style={styles.closeText} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">✕</Text>
+                <Icon name="close" size={24} color={C.textSecondary} />
               </TouchableOpacity>
             </View>
             <Text style={styles.modalMeta}>

@@ -303,8 +303,14 @@ export default function StaffDashboardScreen() {
         <View style={styles.sectionRow}>
           <Text style={styles.sectionTitle}>Currently active</Text>
           {activeCheckIns.length > 5 && (
-            <TouchableOpacity onPress={() => router.navigate('/(staff)/(tabs)/checkins')}>
-              <Text style={[styles.seeAll, { color: COLORS.primary }]}>See all →</Text>
+            <TouchableOpacity
+              onPress={() => router.navigate('/(staff)/(tabs)/checkins')}
+              style={styles.seeAllButton}
+              accessibilityRole="button"
+              accessibilityLabel="See all"
+            >
+              <Text style={[styles.seeAll, { color: COLORS.primary }]}>See all</Text>
+              <Icon name="chevron-forward" size={16} color={COLORS.primary} />
             </TouchableOpacity>
           )}
         </View>
@@ -447,6 +453,7 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
     ...FONT.semibold,
   },
+  seeAllButton: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 44 },
   seeAll: { fontSize: 13, color: COLORS.primary, ...FONT.medium },
 
   // Active list

@@ -52,6 +52,8 @@ export function WeightCard({
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState('');
   const [result, setResult] = useState<WeighInResult | null>(null);
+  // Praise only a weigh-in that moved toward the goal; the plan is also recalculated after moving away from it.
+  const [towardGoal, setTowardGoal] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const unit = imperial ? 'lb' : 'kg';
@@ -85,6 +87,7 @@ export function WeightCard({
     try {
       const res = await weighIn.mutateAsync(kg);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setTowardGoal(target !== null && current !== null && Math.abs(kg - target) < Math.abs(current - target));
       setResult(res);
       setOpen(false);
       setValue('');
@@ -125,7 +128,9 @@ export function WeightCard({
         </Pressable>
       ) : result?.planUpdated && result.plan ? (
         <Notice tone="info">
-          Nice progress! Your plan was updated to {result.plan.targetKcal.toLocaleString()} kcal a day.
+          {towardGoal
+            ? `Nice progress! Your plan was updated to ${result.plan.targetKcal.toLocaleString()} kcal a day.`
+            : `Your plan was updated to ${result.plan.targetKcal.toLocaleString()} kcal a day to match your new weight.`}
         </Notice>
       ) : null}
 

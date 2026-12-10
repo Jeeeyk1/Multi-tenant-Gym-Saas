@@ -9,6 +9,15 @@ export const WORKOUT_LIMITS = {
   maxDurationMinutes: 480,
 } as const;
 
+// Bounds from the API's SubmitPrDto (apps/api/src/modules/leaderboard/presentation/dto/submit-pr.dto.ts), checked
+// before the photo uploads so a bad number doesn't cost an upload. The API enforces them.
+export const PR_LIMITS = {
+  minWeightKg: 1,
+  maxWeightKg: 999,
+  minReps: 1,
+  maxReps: 60,
+} as const;
+
 /** Sets a new exercise starts with when nothing says otherwise (no target sets in the routine or plan). */
 export const DEFAULT_SET_COUNT = 3;
 

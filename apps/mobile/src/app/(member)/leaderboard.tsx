@@ -19,6 +19,8 @@ import { EquippedBadgesSheet } from '../../components/badges/EquippedBadgesSheet
 import type { EquippedBadge, Exercise, LeaderboardEntry, PrSubmission } from '../../types';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { enumLabel } from '../../lib/enum-label';
+import { parseWeight } from '../../lib/units';
+import { PR_LIMITS } from '../../constants/workout-limits';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -180,12 +182,20 @@ function SubmitPrModal({
     }
   }
 
+  // "61,5" is 61.5 kg: parseWeight accepts a comma, which parseFloat would cut off.
+  const w = parseWeight(weightKg, 'kg');
+  const r = /^\d+$/.test(reps.trim()) ? Number(reps.trim()) : null;
+
   async function handleSubmit() {
     if (!exerciseId) { setError('Please select an exercise.'); return; }
-    const w = parseFloat(weightKg);
-    const r = parseInt(reps, 10);
-    if (!weightKg || isNaN(w) || w <= 0) { setError('Enter a valid weight.'); return; }
-    if (!reps || isNaN(r) || r < 1 || r > 60) { setError('Enter reps between 1 and 60.'); return; }
+    if (w === null || w < PR_LIMITS.minWeightKg || w > PR_LIMITS.maxWeightKg) {
+      setError(`Enter a weight between ${PR_LIMITS.minWeightKg} and ${PR_LIMITS.maxWeightKg} kg.`);
+      return;
+    }
+    if (r === null || r < PR_LIMITS.minReps || r > PR_LIMITS.maxReps) {
+      setError(`Enter reps between ${PR_LIMITS.minReps} and ${PR_LIMITS.maxReps}.`);
+      return;
+    }
     if (!photoUri) { setError('A photo is required.'); return; }
 
     setError(null);
@@ -276,9 +286,10 @@ function SubmitPrModal({
                 style={styles.input}
                 value={weightKg}
                 onChangeText={setWeightKg}
-                keyboardType="numeric"
+                keyboardType="decimal-pad"
                 placeholder="e.g. 100"
                 placeholderTextColor={C.textMuted}
+                accessibilityLabel="Weight in kilograms"
               />
             </View>
             <View style={{ flex: 1 }}>
@@ -287,18 +298,19 @@ function SubmitPrModal({
                 style={styles.input}
                 value={reps}
                 onChangeText={setReps}
-                keyboardType="numeric"
+                keyboardType="number-pad"
                 placeholder="e.g. 5"
                 placeholderTextColor={C.textMuted}
+                accessibilityLabel="Reps"
               />
             </View>
           </View>
 
           {/* 1RM Preview */}
-          {weightKg && reps && !isNaN(parseFloat(weightKg)) && !isNaN(parseInt(reps, 10)) && (
+          {w !== null && r !== null && (
             <View style={[styles.est1rmBadge, { backgroundColor: theme.primary + '15', borderColor: theme.primary + '40' }]}>
               <Text style={[styles.est1rmText, { color: theme.primary }]}>
-                Est. 1RM: {(parseFloat(weightKg) * (1 + parseInt(reps, 10) / 30)).toFixed(1)} kg
+                Est. 1RM: {(w * (1 + r / 30)).toFixed(1)} kg
               </Text>
             </View>
           )}

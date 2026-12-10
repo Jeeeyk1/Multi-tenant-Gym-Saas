@@ -133,3 +133,15 @@ the code before e7e0bb2.
 - Cleanup: all 6 weigh-ins, 3 recalculated plans and 1 PR submission were deleted, and the profile weight was set
   back to 84 kg (metric). Scenario `clean` was seeded (it removed flow 02's session). Home shows 84 kg, "Goal 76 kg ·
   8 kg to go" and 2,310 kcal.
+
+## Run 3 (integrator, ad-hoc flows)
+
+- **Build:** `fix/qa-round-2@13e0496`, iPhone 17 Pro simulator (iOS 26.4). Run by the integrator session with two
+  ad-hoc Maestro flows, after three qa-workouts attempts stalled (the simulator had shut down during a reboot and
+  the Maestro driver couldn't start).
+- **BUG-0039:** pass.
+  - lb: 66.1 and 661.4 lb show "Enter a weight between 66.2 and 661.3 lb."; 66.2 and 661.3 lb clear it.
+  - kg: 29.99 kg shows "Enter a weight between 30 and 300 kg."; 30 kg clears it.
+  - Nothing was saved; the member is back on metric.
+- **Flow note:** tapping the visible "Today's weight" label doesn't focus the input; target the input with
+  `tapOn: {text: "Today's weight", index: 1}`.

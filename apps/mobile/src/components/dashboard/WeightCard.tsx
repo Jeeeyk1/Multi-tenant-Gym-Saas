@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
-import Svg, { Line, Polyline } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { Text } from '../Text';
 import { useTheme } from '../../context/ThemeContext';
@@ -11,31 +10,12 @@ import { formatApiError } from '../../lib/format-error';
 import { BODY_LIMITS } from '../../constants/body-limits';
 import { FitnessDirection } from '../../constants/enums';
 import type { FitnessPlan, WeighInResult } from '../../types';
+import { SPACING } from '../../constants/theme';
 import { Icon } from '../ui';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-const CHART_W = 120;
-const CHART_H = 44;
 
-function Sparkline({ values, target, color, targetColor }: { values: number[]; target: number | null; color: string; targetColor: string }) {
-  if (values.length < 2) return null;
-  const all = target !== null ? [...values, target] : values;
-  const min = Math.min(...all);
-  const max = Math.max(...all);
-  const span = max - min || 1;
-  const y = (v: number) => CHART_H - 4 - ((v - min) / span) * (CHART_H - 8);
-  const points = values.map((v, i) => `${(i / (values.length - 1)) * CHART_W},${y(v)}`).join(' ');
-  return (
-    <Svg width={CHART_W} height={CHART_H} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {target !== null && (
-        <Line x1={0} x2={CHART_W} y1={y(target)} y2={y(target)} stroke={targetColor} strokeWidth={1} strokeDasharray="4 4" />
-      )}
-      <Polyline points={points} fill="none" stroke={color} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
-    </Svg>
-  );
-}
-
-/** Current weight, trend toward the goal, and the weekly weigh-in. */
+/** One row on Home: current weight, progress to the goal, and the weekly weigh-in. */
 export function WeightCard({
   plan,
   imperial,
@@ -66,13 +46,19 @@ export function WeightCard({
   const current = latest?.kg ?? plan?.weightKg ?? null;
   const target = plan?.targetWeightKg ?? null;
   const due = !latest || Date.now() - latest.at > WEEK_MS;
-  const trend = logs.slice(0, 12).reverse().map((l) => l.kg);
   // Past the goal in the plan's direction there's nothing left "to go".
   const pastGoal =
     target !== null &&
     current !== null &&
     ((plan?.direction === FitnessDirection.LOSS && current <= target) ||
       (plan?.direction === FitnessDirection.GAIN && current >= target));
+  const weightText = current !== null ? `${show(current)} ${unit}` : 'No weight logged';
+  const goalText =
+    target === null || current === null
+      ? null
+      : pastGoal
+        ? `Goal ${show(target)} ${unit} · reached`
+        : `Goal ${show(target)} ${unit} · ${show(Math.abs(current - target))} ${unit} to go`;
   const typedKg = parseWeight(value, unit);
   const [minKg, maxKg] = BODY_LIMITS.weightKg;
   const rangeError =
@@ -99,22 +85,28 @@ export function WeightCard({
   return (
     <View style={[styles.card, { backgroundColor: C.surface, borderColor: C.border }]}>
       <View style={styles.row}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text variant="caption" style={{ color: C.textSecondary }}>
-            WEIGHT
+        <View style={styles.summary} accessible accessibilityLabel={`Weight, ${weightText}${goalText ? `. ${goalText}` : ''}`}>
+          <Text variant="bodyMed" style={{ color: C.text, fontFamily: 'Inter_600SemiBold' }}>
+            {weightText}
           </Text>
-          <Text variant="metric" style={{ color: C.text }}>
-            {current !== null ? `${show(current)} ${unit}` : '—'}
-          </Text>
-          {target !== null && current !== null && (
+          {goalText && (
             <Text variant="caption" style={{ color: C.textSecondary }}>
-              {pastGoal
-                ? `Goal ${show(target)} ${unit} · reached`
-                : `Goal ${show(target)} ${unit} · ${show(Math.abs(current - target))} ${unit} to go`}
+              {goalText}
             </Text>
           )}
         </View>
-        <Sparkline values={trend} target={target} color={theme.accentText} targetColor={C.textMuted} />
+        <Pressable
+          onPress={() => setOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={due ? 'Time for your weekly weigh-in' : 'Log weight'}
+          style={({ pressed }) => [styles.action, pressed && { opacity: 0.6 }]}
+        >
+          {due && <View style={[styles.dueDot, { backgroundColor: theme.primary }]} />}
+          <Text variant="label" style={{ color: C.textSecondary }}>
+            {due ? 'Weekly weigh-in due' : 'Log weight'}
+          </Text>
+          <Icon name="chevron-forward" size={16} color={C.textMuted} />
+        </Pressable>
       </View>
 
       {result?.goalReached ? (
@@ -133,22 +125,6 @@ export function WeightCard({
             : `Your plan was updated to ${result.plan.targetKcal.toLocaleString()} kcal a day to match your new weight.`}
         </Notice>
       ) : null}
-
-      <Pressable
-        onPress={() => setOpen(true)}
-        accessibilityRole="button"
-        accessibilityLabel={due ? 'Time for your weekly weigh-in' : 'Log weight'}
-        style={({ pressed }) => [
-          styles.weighBtn,
-          { borderColor: due ? theme.primary : C.border, backgroundColor: due ? theme.primaryMuted : 'transparent' },
-          pressed && { opacity: 0.85 },
-        ]}
-      >
-        <Icon name="scale-outline" size={20} color={due ? theme.accentText : C.textSecondary} />
-        <Text variant="label" style={{ color: due ? theme.accentText : C.textSecondary, fontFamily: 'Inter_600SemiBold' }}>
-          {due ? 'Time for your weekly weigh-in' : 'Log weight'}
-        </Text>
-      </Pressable>
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -182,18 +158,12 @@ function limitLabel(kg: number, unit: 'kg' | 'lb', round: 'up' | 'down'): string
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 12, marginBottom: 16 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  card: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 16, paddingVertical: SPACING.sm, gap: SPACING.sm, marginBottom: 16 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  summary: { flex: 1, minWidth: 0 },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, flexShrink: 0 },
+  dueDot: { width: 8, height: 8, borderRadius: 4 },
   fieldRow: { flexDirection: 'row' },
-  weighBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderWidth: 1.5,
-    borderRadius: 12,
-    paddingVertical: 10,
-  },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
   sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 36, gap: 12 },
 });

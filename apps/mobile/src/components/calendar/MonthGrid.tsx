@@ -12,6 +12,8 @@ interface MonthGridProps {
   /** Today in the gym's timezone (YYYY-MM-DD); highlighted, and later days can't be opened. */
   today: string | undefined;
   marks: Map<string, DayMark>;
+  /** A day to point out, e.g. the one tapped on Home's week card. */
+  selected?: string;
   /** Called for a day that has something on it. */
   onPressDay: (date: string) => void;
   /** Weeks (by Monday) drawn as a shaded band, e.g. deload weeks; `label` is read with each of their days. */
@@ -19,7 +21,7 @@ interface MonthGridProps {
 }
 
 /** A month as Monday-first weeks. Days with nothing logged stay plain, never "missed". */
-export function MonthGrid({ month, today, marks, onPressDay, bandedWeeks }: MonthGridProps) {
+export function MonthGrid({ month, today, marks, selected, onPressDay, bandedWeeks }: MonthGridProps) {
   const { theme } = useTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const weeks = useMemo(() => monthWeeks(month), [month]);
@@ -39,6 +41,7 @@ export function MonthGrid({ month, today, marks, onPressDay, bandedWeeks }: Mont
                   date={date}
                   mark={marks.get(date)}
                   isToday={date === today}
+                  isSelected={date === selected}
                   isFuture={today !== undefined && date > today}
                   weekLabel={banded ? bandedWeeks?.label : undefined}
                   onPress={onPressDay}
@@ -91,6 +94,7 @@ interface DayCellProps {
   date: string;
   mark: DayMark | undefined;
   isToday: boolean;
+  isSelected: boolean;
   isFuture: boolean;
   /** Said after the day's own label, e.g. "deload week". */
   weekLabel?: string;
@@ -98,7 +102,7 @@ interface DayCellProps {
   styles: ReturnType<typeof makeStyles>;
 }
 
-function DayCell({ date, mark, isToday, isFuture, weekLabel, onPress, styles }: DayCellProps) {
+function DayCell({ date, mark, isToday, isSelected, isFuture, weekLabel, onPress, styles }: DayCellProps) {
   const { theme } = useTheme();
   const C = theme.colors;
   // Toned days get a 1 pt edge in their colour, so the tint still reads on dark mode and for pale gym colours.
@@ -119,6 +123,8 @@ function DayCell({ date, mark, isToday, isFuture, weekLabel, onPress, styles }: 
       style={[
         styles.day,
         tone && { backgroundColor: tone.bg, borderColor: tone.edge ?? undefined, borderWidth: tone.edge ? 1 : 0 },
+        // The day opened from Home's This week card; after the tone so its outline wins.
+        isSelected && { borderColor: C.textSecondary, borderWidth: 2 },
         isToday && { borderColor: theme.primary, borderWidth: 2 },
         isFuture && styles.future,
       ]}
@@ -131,7 +137,7 @@ function DayCell({ date, mark, isToday, isFuture, weekLabel, onPress, styles }: 
 
   if (!mark || isFuture) {
     return (
-      <View style={styles.cell} accessible accessibilityLabel={label}>
+      <View style={styles.cell} accessible accessibilityLabel={label} accessibilityState={{ selected: isSelected }}>
         {body}
       </View>
     );
@@ -142,6 +148,7 @@ function DayCell({ date, mark, isToday, isFuture, weekLabel, onPress, styles }: 
       onPress={() => onPress(date)}
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ selected: isSelected }}
     >
       {body}
     </PressableScale>

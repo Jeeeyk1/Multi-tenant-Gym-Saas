@@ -21,7 +21,26 @@ const SEARCH_DEBOUNCE_MS = 300;
 const SEARCH_MAX_LENGTH = 80;
 const SKELETON_ROWS = 7;
 const THUMBNAIL_WIDTH = 66;
-const MUSCLES = Object.values(LibraryMuscle);
+/** Muscle chips in the order people train them most: chest, back, shoulders, legs, arms, core, then the rest. */
+const MUSCLES: LibraryMuscle[] = [
+  LibraryMuscle.CHEST,
+  LibraryMuscle.LATS,
+  LibraryMuscle.MIDDLE_BACK,
+  LibraryMuscle.LOWER_BACK,
+  LibraryMuscle.SHOULDERS,
+  LibraryMuscle.TRAPS,
+  LibraryMuscle.QUADRICEPS,
+  LibraryMuscle.HAMSTRINGS,
+  LibraryMuscle.GLUTES,
+  LibraryMuscle.CALVES,
+  LibraryMuscle.BICEPS,
+  LibraryMuscle.TRICEPS,
+  LibraryMuscle.FOREARMS,
+  LibraryMuscle.ABDOMINALS,
+  LibraryMuscle.ABDUCTORS,
+  LibraryMuscle.ADDUCTORS,
+  LibraryMuscle.NECK,
+];
 
 interface ExercisePickerProps {
   visible: boolean;
@@ -294,7 +313,7 @@ function MuscleChip({ label, selected, onPress }: { label: string; selected: boo
 
 const chipStyles = StyleSheet.create({
   chip: {
-    height: 36,
+    height: SIZE.input,
     paddingHorizontal: SPACING.md - 2,
     borderRadius: RADIUS.pill,
     borderWidth: 1,

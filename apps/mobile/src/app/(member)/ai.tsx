@@ -208,24 +208,15 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
 
   return (
     <ScrollView style={styles.tabContent} contentContainerStyle={styles.tabContentInner}>
-      {/* Generate button */}
-      <Pressable
-        style={[styles.generateBtn, { backgroundColor: theme.primary }, (loading || initialising) && styles.generateBtnDisabled]}
+      {/* Once there is a plan, starting the day is the main action; regenerating replaces the plan and uses AI. */}
+      <Button
+        label={weekPlan ? 'Regenerate plan' : 'Generate weekly plan'}
+        icon="sparkles"
+        variant={weekPlan ? 'secondary' : 'primary'}
+        status={loading ? 'loading' : 'idle'}
+        disabled={initialising || !memberId}
         onPress={() => setShowModal(true)}
-        disabled={loading || initialising || !memberId}
-        accessibilityRole="button"
-        accessibilityLabel={weekPlan ? 'Regenerate plan' : 'Generate weekly plan'}
-        accessibilityState={{ disabled: loading || initialising || !memberId, busy: loading }}
-      >
-        {loading ? (
-          <ActivityIndicator color={theme.onPrimary} size="small" />
-        ) : (
-          <>
-            <Icon name="sparkles" size={16} color={theme.onPrimary} />
-            <Text style={styles.generateBtnText}>{weekPlan ? 'Regenerate plan' : 'Generate weekly plan'}</Text>
-          </>
-        )}
-      </Pressable>
+      />
       <HealthDataOffNote what="workout plans don't" style={styles.healthNote} testID="workout-health-data-note" />
 
       {initialising && (
@@ -305,7 +296,12 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
               {activeDay.sections.map((section) => (
                 <View key={section.title} style={styles.sectionBlock}>
                   <Text style={styles.sectionTitle}>{section.title}</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.exerciseRow}>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={styles.exerciseCarousel}
+                    contentContainerStyle={styles.exerciseRow}
+                  >
                     {section.exercises.map((ex, i) => (
                       <Pressable
                         key={i}
@@ -2069,8 +2065,13 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     color: C.textSecondary,
     paddingHorizontal: 2,
   },
+  // Runs to the screen edges so the last card scrolls fully into view with the same inset as the first.
+  exerciseCarousel: {
+    marginHorizontal: -SPACING.md,
+  },
   exerciseRow: {
     gap: SPACING.sm,
+    paddingHorizontal: SPACING.md,
     paddingBottom: 4,
   },
   exerciseCard: {

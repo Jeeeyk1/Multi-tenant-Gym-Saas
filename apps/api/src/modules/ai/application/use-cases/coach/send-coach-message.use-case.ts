@@ -42,6 +42,8 @@ export class SendCoachMessageUseCase {
     const sentAt = new Date();
     const ctx = await this.aiRepository.findMemberContext(memberId, gymId);
     if (!ctx) throw new NotFoundError('Member not found', 'MEMBER_NOT_FOUND');
+    // Before the burst limit, so an inactive member is always told why, not to slow down.
+    this.limits.assertMemberActive(ctx, AiFeature.COACH_CHAT);
 
     const withinBurst = await this.rateLimiter.hit(
       `ai:coach:rate:${ctx.userId}`,

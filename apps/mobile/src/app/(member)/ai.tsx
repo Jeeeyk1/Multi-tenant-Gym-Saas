@@ -342,7 +342,7 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
                           {ex.sets != null && (
                             <View style={[styles.statPill, { backgroundColor: theme.primary + '15' }]}>
                               <Text style={[styles.statValue, { color: theme.primary }]}>{ex.sets}</Text>
-                              <Text style={styles.statLabel}>sets</Text>
+                              <Text style={styles.statLabel}>{ex.sets === 1 ? 'set' : 'sets'}</Text>
                             </View>
                           )}
                           {ex.reps != null && (
@@ -961,7 +961,9 @@ function ExerciseDetailModal({
             {/* Sets / reps / rest summary */}
             <View style={styles.exModalStats}>
               {exercise.sets != null && (
-                <Text style={[styles.exModalStat, { color: theme.primary }]}>{exercise.sets} sets</Text>
+                <Text style={[styles.exModalStat, { color: theme.primary }]}>
+                  {exercise.sets} {exercise.sets === 1 ? 'set' : 'sets'}
+                </Text>
               )}
               {exercise.reps != null && (
                 <Text style={[styles.exModalStat, { color: theme.primary }]}>
@@ -1261,7 +1263,8 @@ function MealPlanModal({
           </Pressable>
         </View>
 
-        <ScrollView style={styles.modalBody} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: SPACING.md }}>
+        {/* "always": with the number pad open, the first tap on Generate plan or Back acts instead of only closing the keyboard. */}
+        <ScrollView style={styles.modalBody} keyboardShouldPersistTaps="always" contentContainerStyle={{ gap: SPACING.md }}>
           {!mode ? (
             <>
               <ModeCard

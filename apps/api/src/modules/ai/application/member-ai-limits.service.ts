@@ -55,18 +55,22 @@ export class MemberAiLimitsService {
    * - 429 MEMBER_AI_LIMIT_REACHED when the member's limit is used up.
    * The 429s carry `details.resetsAt` (ISO) so clients write the reset date in their own words.
    */
+  /** Member AI is for active memberships only. Callers with their own checks (e.g. a burst limit) call this first. */
+  assertMemberActive(ctx: Pick<MemberContext, 'userId' | 'gymId' | 'memberStatus'>, feature: AiFeature): void {
+    if (ctx.memberStatus === MemberStatus.ACTIVE) return;
+    this.logger.warn(`member AI refused gym=${ctx.gymId} user=${ctx.userId} feature=${feature} status=${ctx.memberStatus}`);
+    throw new ForbiddenError(
+      'Your membership is not active, so AI features are paused. Renew it to use them again.',
+      MemberAiErrorCode.MEMBERSHIP_NOT_ACTIVE,
+    );
+  }
+
   async run<T extends Pick<AiResponse, 'inputTokens' | 'outputTokens' | 'model'>>(
     ctx: Pick<MemberContext, 'organizationId' | 'userId' | 'gymId' | 'timezone' | 'memberStatus'>,
     feature: AiFeature,
     call: () => Promise<T>,
   ): Promise<T> {
-    if (ctx.memberStatus !== MemberStatus.ACTIVE) {
-      this.logger.warn(`member AI refused gym=${ctx.gymId} user=${ctx.userId} feature=${feature} status=${ctx.memberStatus}`);
-      throw new ForbiddenError(
-        'Your membership is not active, so AI features are paused. Renew it to use them again.',
-        MemberAiErrorCode.MEMBERSHIP_NOT_ACTIVE,
-      );
-    }
+    this.assertMemberActive(ctx, feature);
     // The gym's pool is checked first and not locked: at worst one call in flight goes slightly over.
     await this.allowance.assertMemberPoolAvailable(ctx.gymId);
     const month = await this.aiRepository.monthBounds(ctx.timezone);

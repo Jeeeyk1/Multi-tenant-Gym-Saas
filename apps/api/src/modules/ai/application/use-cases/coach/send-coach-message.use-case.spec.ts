@@ -165,6 +165,13 @@ describe('SendCoachMessageUseCase', () => {
     expect(coachRepo.saveExchange).not.toHaveBeenCalled();
   });
 
+  it('tells an expired member their membership is the reason even past the burst limit (BUG-0104)', async () => {
+    aiRepo.findMemberContext.mockResolvedValue({ ...member, memberStatus: 'EXPIRED' } as never);
+    rateLimiter.hit.mockResolvedValue(false);
+    await expect(useCase().execute('m-1', 'gym-1', { message: 'hi' })).rejects.toMatchObject({ code: 'MEMBERSHIP_NOT_ACTIVE' });
+    expect(rateLimiter.hit).not.toHaveBeenCalled();
+  });
+
   it("refuses when the gym's member AI pool is used up", async () => {
     allowance.assertMemberPoolAvailable.mockRejectedValue(Object.assign(new Error('paused'), { code: 'GYM_AI_ALLOWANCE_EXCEEDED' }));
     await expect(useCase().execute('m-1', 'gym-1', { message: 'hi' })).rejects.toMatchObject({ code: 'GYM_AI_ALLOWANCE_EXCEEDED' });

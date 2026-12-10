@@ -39,7 +39,7 @@ tags: [auth-onboarding]
 - extendedWaitUntil:
     visible: "Delete your account\\?"
     timeout: 5000
-- runFlow: confirm-delete-alert.yaml
+- runFlow: ../subflows/confirm-delete-account-alert.yaml
 - extendedWaitUntil:
     visible: "That password isn.t right."
     timeout: 15000
@@ -54,7 +54,7 @@ tags: [auth-onboarding]
 - extendedWaitUntil:
     visible: "Delete your account\\?"
     timeout: 5000
-- runFlow: cancel-delete-alert.yaml
+- runFlow: ../subflows/cancel-delete-account-alert.yaml
 - assertVisible: "What gets deleted"
 # Delete for real.
 - tapOn:
@@ -62,7 +62,7 @@ tags: [auth-onboarding]
 - extendedWaitUntil:
     visible: "Delete your account\\?"
     timeout: 5000
-- runFlow: confirm-delete-alert.yaml
+- runFlow: ../subflows/confirm-delete-account-alert.yaml
 # Back on the gym code screen with a toast. (The API answers after cleaning up stored photos; the app gives up after
 # 20 s, so a slow storage service shows "Could not delete your account" although it was deleted.)
 - extendedWaitUntil:

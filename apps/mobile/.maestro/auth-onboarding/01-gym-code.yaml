@@ -21,7 +21,12 @@ tags: [auth-onboarding, smoke]
     timeout: 15000
 - assertVisible: "Forgot password?"
 - takeScreenshot: auth-01-sign-in
-- tapOn: "← Change code"
-- extendedWaitUntil:
-    visible: "Join your gym"
-    timeout: 10000
+# A tap during the screen's entry animation can be lost, so try again.
+- retry:
+    maxRetries: 2
+    commands:
+      - waitForAnimationToEnd
+      - tapOn: "← Change code"
+      - extendedWaitUntil:
+          visible: "Join your gym"
+          timeout: 8000

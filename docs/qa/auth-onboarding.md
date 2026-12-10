@@ -55,5 +55,5 @@ Latest results are from `test/qa-auth-chat` (2026-12-10, `runs/2026-12-10-auth-o
 | AO-D01 | No password: "Enter your password to continue." | flow 07 | pass |
 | AO-D02 | Wrong password, after confirming: "That password isn't right." | flow 07 | pass |
 | AO-D03 | Cancel in the confirmation keeps the account | flow 07 | pass |
-| AO-D04 | Deleting signs out to Join your gym with a toast | flow 07 | fail (the API deleted the account but answered after 20 s; the app showed "Could not delete your account", see the run log) |
-| AO-D05 | The deleted login can't sign in again | flow 07 | blocked (AO-D04) |
+| AO-D04 | Deleting signs out to Join your gym with a toast | flow 07 | pass in 1 of 2 runs; once the API answered after 20 s and the app said "Could not delete your account" although it was deleted (run log, bug 1) |
+| AO-D05 | The deleted login can't sign in again | flow 07 | pass |

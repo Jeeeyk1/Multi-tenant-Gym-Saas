@@ -1,4 +1,4 @@
-# Taps Cancel in the "Delete your account?" alert (its second button). See confirm-delete-alert.yaml.
+# Taps Cancel in the "Delete your account?" alert (its second button). See confirm-delete-account-alert.yaml.
 appId: com.gymSaas.mobile
 ---
 - waitForAnimationToEnd

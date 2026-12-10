@@ -16,10 +16,10 @@ Latest results are from `test/qa-auth-chat` (2026-12-10, `runs/2026-12-10-chat-c
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
 | CC-M01 | General shows the seeded messages from other members | flow 01 | pass |
-| CC-M02 | The first post asks for the community rules; Accept and continue sends what was typed | flow 01 | pass (with the API fix in this branch; see the run log) |
-| CC-M03 | The rules sheet's button is reachable while the keyboard is up | explore | fail (found in Run 1, see the run log) |
+| CC-M02 | The first post asks for the community rules; Accept and continue sends what was typed | flow 01 | pass (with the API fix in this branch; run log, bug 1) |
+| CC-M03 | The rules sheet's button is reachable while the keyboard is up | explore | fail (run log, bug 2) |
 | CC-M04 | The next post goes straight through | flow 01 | pass |
-| CC-M05 | A message the server refuses shows an error | explore | fail (found in Run 1: the text comes back with no message) |
+| CC-M05 | A message the server refuses shows an error | explore | fail (run log, bug 3) |
 | CC-M06 | Empty, 1,000 characters, emoji, API stopped, live delivery to a second device | explore | not tested (not run yet) |
 
 ## Report and block
@@ -27,7 +27,7 @@ Latest results are from `test/qa-auth-chat` (2026-12-10, `runs/2026-12-10-chat-c
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
 | CC-R01 | Long press on another member's message offers Report message and Block | flow 02 | pass |
-| CC-R02 | Report with a reason shows "Thanks for reporting. Gym staff will review it." | flow 02 | pass (the toast was missed once in 4 runs, see the run log) |
+| CC-R02 | Report with a reason shows "Thanks for reporting. Gym staff will review it." | flow 02 | pass (the toast was missed in 2 of 6 runs; the report was saved each time) |
 | CC-R03 | Your own messages have no report or block menu | flow 02 | pass |
 | CC-B01 | Block asks to confirm, hides their messages and shows "Blocked <name>" | flow 03 | pass |
 | CC-B02 | Me → Blocked people lists them; Unblock empties the list | flow 03 | pass |
@@ -48,4 +48,4 @@ Latest results are from `test/qa-auth-chat` (2026-12-10, `runs/2026-12-10-chat-c
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
 | CC-S01 | More → Chat shows Community chat with every channel as a chip | flow 05 | pass |
-| CC-S02 | Staff post, then delete a message: "Message deleted", and the bubble reads "This message was deleted" | flow 05 | pass |
+| CC-S02 | Staff post, then delete a message: "Message deleted", and the bubble reads "This message was deleted" | flow 05 | pass after reopening; the live update was missed once in 2 runs (run log, bug 4) |

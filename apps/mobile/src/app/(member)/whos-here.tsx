@@ -56,7 +56,7 @@ export default function WhosHereScreen() {
           gap: SPACING.md,
         },
         privacyTitle: { fontSize: 14, color: C.text, ...FONT.semibold },
-        privacySub: { fontSize: 12, color: C.textSecondary, marginTop: 2, lineHeight: 17 },
+        privacySub: { fontSize: 12, color: C.textSecondary, marginTop: 2 },
 
         list: {
           backgroundColor: C.surface,
@@ -89,7 +89,7 @@ export default function WhosHereScreen() {
           gap: SPACING.xs,
         },
         emptyTitle: { fontSize: 14, color: C.text, ...FONT.semibold },
-        emptySub: { fontSize: 12, color: C.textSecondary, textAlign: 'center', lineHeight: 17 },
+        emptySub: { fontSize: 12, color: C.textSecondary, textAlign: 'center' },
       }),
     [C],
   );

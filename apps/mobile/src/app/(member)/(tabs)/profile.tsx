@@ -620,7 +620,7 @@ export default function ProfileScreen() {
     avatarWrap: { alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.lg },
     avatar: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', marginBottom: SPACING.xs },
     // Its own line height: Text's default 24 pt clips 28 pt type at the top.
-    avatarInitials: { color: theme.onPrimary, fontSize: 28, lineHeight: 34, ...FONT.bold },
+    avatarInitials: { color: theme.onPrimary, fontSize: 28, ...FONT.bold },
     fullNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     fullName: { color: C.text, fontSize: 22, ...FONT.bold },
     email: { color: C.textSecondary, fontSize: 14 },

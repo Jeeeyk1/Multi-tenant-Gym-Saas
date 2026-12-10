@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
   backRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   greeting: { fontSize: 13, ...FONT.medium, marginBottom: 4 },
   // Text's default variant sets a 24 pt line height, which clipped the tops of 26 pt letters.
-  title: { fontSize: 26, lineHeight: 32, color: COLORS.text, ...FONT.bold },
+  title: { fontSize: 26, color: COLORS.text, ...FONT.bold },
   subtitle: { fontSize: 13, color: COLORS.textMuted, ...FONT.regular, marginTop: 2 },
   right: { flexShrink: 0, marginTop: 2 },
 });

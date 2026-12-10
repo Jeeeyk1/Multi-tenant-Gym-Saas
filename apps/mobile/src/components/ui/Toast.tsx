@@ -161,6 +161,6 @@ const styles = StyleSheet.create({
     minHeight: 52,
   },
   body: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm + 2 },
-  message: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 19 },
+  message: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 14 },
   action: { fontFamily: fonts.headingBold, fontSize: 14 },
 });

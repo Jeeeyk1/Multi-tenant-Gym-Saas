@@ -434,7 +434,7 @@ function makeStyles(theme: GymTheme) {
       backgroundColor: C.surface,
     },
     rowBody: { flex: 1, minWidth: 0, gap: 2 },
-    rowName: { fontSize: 15, lineHeight: 20, color: C.text, ...FONT.semibold },
+    rowName: { fontSize: 15, color: C.text, ...FONT.semibold },
     rowMetaLine: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
     addedTag: { paddingHorizontal: SPACING.sm - 2, paddingVertical: 1, borderRadius: RADIUS.pill, backgroundColor: theme.primaryMuted },
     addedText: { fontSize: 11, color: C.text, ...FONT.semibold },

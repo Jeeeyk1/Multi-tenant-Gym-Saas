@@ -200,7 +200,7 @@ function AnnouncementRow({ item, onPress }: { item: Announcement; onPress: (a: A
         unreadDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: theme.primary, marginTop: 5 },
         rowTitle: { fontSize: 14, color: C.text, ...FONT.regular, marginBottom: 3 },
         rowTitleBold: { ...FONT.semibold },
-        rowPreview: { fontSize: 12, color: C.textSecondary, lineHeight: 17 },
+        rowPreview: { fontSize: 12, color: C.textSecondary },
         rowTime: { fontSize: 11, color: C.textMuted, flexShrink: 0 },
       }),
     [C, theme.primary],

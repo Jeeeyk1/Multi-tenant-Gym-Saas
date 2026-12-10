@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.xxl,
   },
   // The Text component's default line height (24) clips larger sizes, so each sets its own.
-  title: { fontSize: 28, lineHeight: 34, ...FONT.bold, color: COLORS.text, marginBottom: 6 },
+  title: { fontSize: 28, ...FONT.bold, color: COLORS.text, marginBottom: 6 },
   subtitle: { fontSize: 14, color: COLORS.textSecondary, marginBottom: SPACING.xl },
   errorBox: {
     backgroundColor: COLORS.errorBg,
@@ -217,6 +217,6 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
   },
   doneIcon: { fontSize: 64, lineHeight: 76, color: COLORS.success },
-  doneTitle: { fontSize: 24, lineHeight: 30, ...FONT.bold, color: COLORS.text },
+  doneTitle: { fontSize: 24, ...FONT.bold, color: COLORS.text },
   doneText: { fontSize: 14, color: COLORS.textSecondary, textAlign: 'center' },
 });

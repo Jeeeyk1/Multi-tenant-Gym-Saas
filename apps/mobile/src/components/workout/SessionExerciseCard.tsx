@@ -84,7 +84,7 @@ function makeStyles(theme: GymTheme) {
     },
     header: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm + 4 },
     titles: { flex: 1, minWidth: 0, gap: 2 },
-    name: { fontSize: 15, lineHeight: 20, color: C.text, ...FONT.semibold },
+    name: { fontSize: 15, color: C.text, ...FONT.semibold },
     sets: { gap: 2 },
     setRow: {
       flexDirection: 'row',

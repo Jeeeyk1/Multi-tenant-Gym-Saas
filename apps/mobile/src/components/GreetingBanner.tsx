@@ -110,8 +110,8 @@ export function GreetingBanner({ name, streak = 0, lastCheckInToday = false, kca
     textSide: { flex: 1, paddingRight: SPACING.sm, gap: 4 },
     dayPart: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     dayPartLabel: { fontSize: 11, color: C.textSecondary, ...FONT.semibold },
-    name: { fontSize: 28, ...FONT.display, color: C.text, lineHeight: 34 },
-    subtitle: { fontSize: 13, color: C.textSecondary, ...FONT.regular, lineHeight: 18 },
+    name: { fontSize: 28, ...FONT.display, color: C.text },
+    subtitle: { fontSize: 13, color: C.textSecondary, ...FONT.regular },
     streakChip: {
       flexDirection: 'row',
       alignItems: 'center',

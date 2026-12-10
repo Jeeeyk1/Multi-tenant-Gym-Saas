@@ -133,7 +133,7 @@ function makeStyles(theme: GymTheme) {
     },
     handle: { marginLeft: SPACING.xs },
     body: { flex: 1, minWidth: 0, gap: 2 },
-    name: { fontSize: 15, lineHeight: 20, color: C.text, ...FONT.semibold },
+    name: { fontSize: 15, color: C.text, ...FONT.semibold },
     chips: { flexDirection: 'row', gap: SPACING.xs + 2, marginTop: SPACING.xs },
     chip: {
       flexDirection: 'row',

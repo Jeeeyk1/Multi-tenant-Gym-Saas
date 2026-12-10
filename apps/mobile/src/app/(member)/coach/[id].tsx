@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -169,8 +169,15 @@ export default function CoachChatScreen() {
     return <CoachMessageBubble fromCoach={item.message.role === AiCoachRole.ASSISTANT} content={item.message.content} />;
   };
 
+  // Scrolls when the keyboard leaves too little room, and a tap or drag outside the input closes the keyboard.
   const intro = (
-    <View style={styles.intro}>
+    <ScrollView
+      contentContainerStyle={styles.intro}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      showsVerticalScrollIndicator={false}
+      testID="coach-intro"
+    >
       <View style={[styles.introIcon, { backgroundColor: theme.primary + '1F' }]}>
         <Ionicons name="sparkles" size={26} color={theme.primary} />
       </View>
@@ -198,7 +205,7 @@ export default function CoachChatScreen() {
           </PressableScale>
         ))}
       </View>
-    </View>
+    </ScrollView>
   );
 
   const renderBody = () => {
@@ -241,6 +248,7 @@ export default function CoachChatScreen() {
         renderItem={renderRow}
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
         ListHeaderComponent={
           messagesQ.hasNextPage ? (
@@ -338,7 +346,14 @@ function makeStyles(C: ColorPalette) {
     body: { flex: 1 },
     list: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.md, gap: SPACING.md },
     headerAction: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-    intro: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: SPACING.lg, gap: SPACING.sm },
+    intro: {
+      flexGrow: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: SPACING.lg,
+      paddingVertical: SPACING.md,
+      gap: SPACING.sm,
+    },
     introIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
     introText: { color: C.textMuted, textAlign: 'center' },
     suggestions: { alignSelf: 'stretch', gap: SPACING.sm, marginTop: SPACING.md },

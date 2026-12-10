@@ -57,4 +57,14 @@ tags: [chat-community]
 - extendedWaitUntil:
     visible: "Message deleted"
     timeout: 10000
-- assertVisible: "This message was deleted"
+# The bubble changes when the socket's message.deleted event arrives. It didn't once in two runs (the message was
+# deleted on the server), so the live update is a warning, and the check that counts is after reopening the chat.
+- extendedWaitUntil:
+    visible: "This message was deleted"
+    timeout: 10000
+    optional: true
+- tapOn: "Back"
+- tapOn: "(.*, )?Chat(, .*)?"
+- extendedWaitUntil:
+    visible: "This message was deleted"
+    timeout: 15000

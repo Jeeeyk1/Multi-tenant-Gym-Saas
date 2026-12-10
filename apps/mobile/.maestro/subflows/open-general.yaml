@@ -1,14 +1,7 @@
 # Opens the Chat tab, then the General channel, and waits for it to connect.
 appId: com.gymSaas.mobile
 ---
-- runFlow: dismiss-badge-popup.yaml
-- retry:
-    maxRetries: 2
-    commands:
-      - tapOn: "Chat"
-      - extendedWaitUntil:
-          visible: "Browse channels"
-          timeout: 8000
+- runFlow: open-chat.yaml
 - tapOn: "General, .*"
 - extendedWaitUntil:
     visible: "Online"

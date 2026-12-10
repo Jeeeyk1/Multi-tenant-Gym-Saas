@@ -5,7 +5,7 @@ name: 04-channels
 tags: [chat-community]
 ---
 - runFlow: ../subflows/sign-in.yaml
-- tapOn: "Chat"
+- runFlow: ../subflows/open-chat.yaml
 - tapOn: "Browse channels"
 - extendedWaitUntil:
     visible: "QA Open"

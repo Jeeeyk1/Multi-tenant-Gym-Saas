@@ -1,0 +1,46 @@
+# Who's here: a hidden member counts but isn't named; turning "Show me in this list" on lists them by name,
+# and turning it off hides them again (checked through the API too).
+# Data: the fixture member (hidden by default) and staff, who check the member in. The member ends checked out
+# and hidden.
+appId: com.gymSaas.mobile
+name: 04-whos-here-visibility
+tags: [checkin-home]
+onFlowComplete:
+  - runScript:
+      file: scripts/checkin-qa.js
+      env:
+        ACTION: hide-presence,check-out
+---
+- runScript:
+    file: scripts/checkin-qa.js
+    env:
+      ACTION: check-out,hide-presence,staff-check-in
+- runFlow: ../subflows/sign-in.yaml
+# The Who's here row is last on Home and starts under the tab bar, so scroll first.
+- scroll
+- tapOn: ".*members? (is|are) here now.*"
+- extendedWaitUntil:
+    visible: "Show me in this list"
+    timeout: 10000
+- assertVisible: "You're hidden.*"
+- assertVisible: "[0-9]+ members? (is|are) here privately\\."
+- assertNotVisible: "Dev Member"
+# The switch has no label; its accessibility value (0 or 1) is the only text it exposes.
+- tapOn:
+    text: "[01]"
+    rightOf: "Show me in this list"
+- extendedWaitUntil:
+    visible: "You're visible.*"
+    timeout: 10000
+- assertVisible: "Dev Member"
+- tapOn:
+    text: "[01]"
+    rightOf: "Show me in this list"
+- extendedWaitUntil:
+    visible: "You're hidden.*"
+    timeout: 10000
+- assertNotVisible: "Dev Member"
+- runScript:
+    file: scripts/checkin-qa.js
+    env:
+      ACTION: assert-hidden

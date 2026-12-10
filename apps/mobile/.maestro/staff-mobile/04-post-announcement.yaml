@@ -1,0 +1,56 @@
+# Staff post an announcement from the Announce tab, see it under Published, then archive it and see it under
+# Archived (core-flows §10).
+# Data: the fixture staff account. The announcement is "QA Flow staff notice"; the script archives any left over
+# (the API can't delete announcements, so the run's clean-up purges archived "QA " rows from the database).
+appId: com.gymSaas.mobile
+name: 04-post-announcement
+tags: [staff-mobile]
+onFlowComplete:
+  - runScript:
+      file: scripts/staff-qa.js
+      env:
+        ACTION: archive-qa-notices
+---
+- runFlow: ../subflows/sign-in-staff.yaml
+# A tab tap right after sign-in is sometimes swallowed, so try again.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Announce"
+      - extendedWaitUntil:
+          visible: "Announcements"
+          timeout: 8000
+- tapOn: ".*New"
+- extendedWaitUntil:
+    visible: "New announcement"
+    timeout: 5000
+- tapOn: "e.g. Gym closed this Saturday"
+- inputText: "QA Flow staff notice"
+- tapOn: "Write your announcement here…"
+- inputText: "QA flow body: the sauna is closed on Sunday."
+- tapOn: "New announcement"
+- tapOn: "Publish now"
+- extendedWaitUntil:
+    visible: "Announcement posted"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "QA Flow staff notice"
+    timeout: 10000
+- assertVisible: "By Dev Staff"
+- tapOn:
+    text: ".*Archive"
+    below: "QA Flow staff notice"
+    index: 0
+- extendedWaitUntil:
+    visible: "Archive announcement"
+    timeout: 5000
+- tapOn:
+    text: "Archive"
+    below: "Archive announcement"
+- extendedWaitUntil:
+    visible: "Announcement archived"
+    timeout: 10000
+- tapOn: "Archived"
+- extendedWaitUntil:
+    visible: "QA Flow staff notice"
+    timeout: 10000

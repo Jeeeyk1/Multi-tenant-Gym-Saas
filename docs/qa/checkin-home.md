@@ -1,0 +1,85 @@
+# Check-in, presence and Home — test catalogue
+
+The member's Check in tab (slide to check in, hold to check out, the QR), staff check-ins as the member sees them,
+Who's here and presence visibility, the Home dashboard (greeting and cards), the Membership screen, and how expired
+or suspended memberships behave. Specs: `docs/00-product/core-flows.md` §7, §8, §9 and §13,
+`docs/02-domains/check-ins.md`, and `docs/00-product/member-features.md` Features 3 and 4.
+
+How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro/checkin-home/`, **explore** means
+exploratory testing by `qa-checkin-home` (in the app, or against the API where noted), and **phone** means a manual
+check on a real device.
+
+Latest results are from `test/qa-new-areas@4710331` (first run on 2026-12-10, Run 1 in
+`runs/2026-12-10-checkin-home.md`).
+
+## Check-in
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| CH-C01 | Check in tab shows "Not checked in", the here-now count and Slide to check in | flow 01 | pass |
+| CH-C02 | Show my QR opens the member's QR with their membership number; Done closes it | flow 01 | pass |
+| CH-C03 | A tap on the slider only nudges it; a full slide checks in | flow 02 | pass |
+| CH-C04 | Checked-in card: time, elapsed timer, streak, Hold to check out, tab label "checked in now" | flow 02 | pass |
+| CH-C05 | Hold to check out returns to "Not checked in" | flow 02 | pass |
+| CH-C06 | Staff scan the member's QR; the Check in tab shows the member checked in | flow 03 | pass |
+| CH-C07 | Staff check the member out; the Check in tab shows "Not checked in" when opened | flow 03 | pass |
+| CH-C08 | Only one active check-in: a second self, staff QR or staff manual check-in is refused (409) | explore (API) | pass |
+| CH-C09 | Five check-ins sent at once create one check-in | explore (API) | pass (1 × 201, 4 × 409) |
+| CH-C10 | A check-in made by staff while the Check in screen is open | explore | pass for the check-in (the screen updates on the next slide or visit, with "You're already checked in"); fail for the count (BUG-0068) |
+| CH-C11 | Here now on the checked-in card counts the member | explore | fail (BUG-0068, after a check-in made elsewhere) |
+| CH-C12 | Unknown QR token, another gym's member's QR, and a member using another gym's id are refused | explore (API) | pass (404 MEMBER_NOT_FOUND, 404, 403 GYM_ACCESS_DENIED) |
+| CH-C13 | A member can't use staff methods, list active check-ins or check out someone else | explore (API) | pass (403) |
+| CH-C14 | Slide and hold controls have labels and hints for VoiceOver | explore | pass (hierarchy, not VoiceOver itself) |
+| CH-C15 | Decorative icons on Check in are hidden from VoiceOver | explore | fail (BUG-0070) |
+| CH-C16 | Recent visits: durations and auto check-outs read clearly | explore | fail (BUG-0073) |
+| CH-C17 | QR refresh or expiry | explore | not tested (the QR token is fixed per member; nothing in the spec says it should rotate) |
+| CH-C18 | Scanning a real QR with a camera; haptics on check-in | phone | not tested (simulator) |
+
+## Membership states (§13)
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| CH-M01 | Expired member: self and staff check-in refused with MEMBERSHIP_EXPIRED | explore (API) | pass |
+| CH-M02 | Suspended member: staff check-in refused (MEMBER_NOT_ACTIVE); sign-in refused (MEMBERSHIP_SUSPENDED) | explore (API) | pass |
+| CH-M03 | Expired member: Check in shows "Can't check in · Your membership has ended" and View membership | explore | pass (member with a plan) |
+| CH-M04 | Member suspended while signed in: sliding shows "Your membership isn't active" | explore | pass |
+| CH-M05 | Expired member: Home opens and shows the Expired membership card | explore | fail (BUG-0046: blank screen when the member has no plan; works with a plan) |
+| CH-M06 | Active member with no plan and 7 days or less left: Home opens | explore | fail (BUG-0046, same crash) |
+| CH-M07 | Expired member: chat blocked | explore (API) | pass (MEMBERSHIP_NOT_ACTIVE) |
+| CH-M08 | Expired member: AI blocked | explore (API) | fail (BUG-0065) |
+| CH-M09 | Not-yet-started membership | explore | not tested (memberships have no start date; nothing to set up) |
+
+## Presence (Who's here)
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| CH-P01 | A hidden member counts but isn't named ("1 member is here privately") | flow 04 | pass |
+| CH-P02 | Show me in this list on lists the member by name; off hides them again (app and API) | flow 04 | pass |
+| CH-P03 | Another member who hides presence isn't listed to members; staff still see them | explore (API) | pass |
+| CH-P04 | The count at the top of Who's here is readable | explore | fail (BUG-0067) |
+| CH-P05 | Back button and switch label | explore | fail (BUG-0069, BUG-0070) |
+
+## Home
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| CH-H01 | Home loads with the greeting, the member's name, Today, AI coach and Who's here | flow 01 | pass |
+| CH-H02 | Greeting by time of day (morning, afternoon, evening, after 9 pm) | explore | pass for evening; fail after 9 pm (BUG-0071); morning and afternoon not tested (time of day) |
+| CH-H03 | Checked-in row on Home after checking in; tapping it opens Check in | flow 02, 03 | pass |
+| CH-H04 | Home after staff check the member out (or auto check-out) | explore | fail (BUG-0066) |
+| CH-H05 | Pull to refresh on Home picks up a staff check-in | explore | pass |
+| CH-H06 | Today card's numbers match Nutrition | explore | pass (2,310 kcal left on both) |
+| CH-H07 | Weight card shows weight, goal and weigh-in prompt | explore | pass |
+| CH-H08 | AI coach row opens the AI coach | explore | pass |
+| CH-H09 | Membership card on Home only when it needs attention (7 days or less, or not active) | explore | pass with a plan (3 days left in amber); fails without one (BUG-0046) |
+| CH-H10 | Each card's loading and error state, and a slow API | explore | not tested (the API is shared with other runs and can't be slowed or stopped) |
+| CH-H11 | Attendance reminder push | phone | not tested (simulator) |
+
+## Membership screen
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| CH-S01 | Plan, number, expiry date and days left | explore | pass |
+| CH-S02 | Expired: "Expired N days ago" and the renew-at-the-desk note | explore | pass |
+| CH-S03 | Renewal history amounts and methods | explore | fail (BUG-0072) |
+| CH-S04 | Back button reads the previous screen | explore | fail (BUG-0069) |

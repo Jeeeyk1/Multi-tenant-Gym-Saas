@@ -1,0 +1,34 @@
+# Staff sign in and land on the staff dashboard with its four tiles, the check-in shortcut and the active list.
+# More shows the staff profile and every tool the Staff role has (renewals, chat, badges, plans, leaderboard and
+# the AI assistant).
+# Data: the fixture staff account. Nothing is changed.
+appId: com.gymSaas.mobile
+name: 01-dashboard-and-tools
+tags: [staff-mobile]
+---
+- runFlow: ../subflows/sign-in-staff.yaml
+- assertVisible: "Good (morning|afternoon|evening), Dev"
+- assertVisible: "Staff"
+# Each tile is one element whose label is "<icon>, <value>, <label>".
+- assertVisible: ".*[0-9]+, Active right now"
+- assertVisible: ".*[0-9]+, Total members"
+- assertVisible: ".*[0-9]+, Expiring soon"
+- assertVisible: ".*[0-9]+, Expired"
+- assertVisible: ".*Check in a member.*"
+- assertVisible: "Currently active"
+# The fixture gym has 26 members, so the tile must not say 0.
+- assertNotVisible: ".*, 0, Total members"
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Tools"
+    timeout: 10000
+- assertVisible: "Dev Staff"
+- assertVisible: ".*Renewals.*"
+- assertVisible: ".*Chat.*"
+- assertVisible: ".*Badges.*"
+- assertVisible: ".*Plans.*"
+- assertVisible: ".*Leaderboard.*"
+- assertVisible: ".*AI assistant.*"
+# Sign out sits under the dock until the list is scrolled.
+- scroll
+- assertVisible: ".*Sign out"

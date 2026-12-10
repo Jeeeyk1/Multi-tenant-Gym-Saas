@@ -113,6 +113,8 @@ export function AddMealSheet({
   const [description, setDescription] = useState('');
   const [kcal, setKcal] = useState('');
   const [protein, setProtein] = useState('');
+  const [carbs, setCarbs] = useState('');
+  const [fat, setFat] = useState('');
   const [estimate, setEstimate] = useState<Estimate | null>(null);
   const [toLog, setToLog] = useState<MealNumbers | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -122,6 +124,8 @@ export function AddMealSheet({
     setDescription('');
     setKcal('');
     setProtein('');
+    setCarbs('');
+    setFat('');
     setEstimate(null);
     setToLog(null);
     setError(null);
@@ -232,6 +236,8 @@ export function AddMealSheet({
 
   const kcalError = caloriesLimitError(toNumber(kcal));
   const proteinError = macroLimitError(toNumber(protein));
+  const carbsError = macroLimitError(toNumber(carbs));
+  const fatError = macroLimitError(toNumber(fat));
   const textLeft = left(FEATURE_MEAL_TEXT);
   const photoLeft = left(FEATURE_MEAL_PHOTO);
   const title =
@@ -382,18 +388,27 @@ export function AddMealSheet({
               error={proteinError}
             />
           </View>
+          <View style={styles.row}>
+            <NumberField label="Carbs" value={carbs} onChange={setCarbs} suffix="g" decimal error={carbsError} />
+            <NumberField label="Fat" value={fat} onChange={setFat} suffix="g" decimal error={fatError} />
+          </View>
+          <Text variant="caption" style={{ color: C.textMuted }}>
+            Only calories are needed. Add the others if you know them.
+          </Text>
           {error && <Notice tone="error">{error}</Notice>}
           <PrimaryButton
             label="Log it"
             loading={logFood.isPending}
-            disabled={!description.trim() || toNumber(kcal) === null || Boolean(kcalError || proteinError)}
+            disabled={
+              !description.trim() || toNumber(kcal) === null || Boolean(kcalError || proteinError || carbsError || fatError)
+            }
             onPress={() =>
               save({
                 description: description.trim(),
                 calories: toNumber(kcal) ?? 0,
                 proteinG: toNumber(protein),
-                carbsG: null,
-                fatG: null,
+                carbsG: toNumber(carbs),
+                fatG: toNumber(fat),
               })
             }
           />

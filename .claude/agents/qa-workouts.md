@@ -9,6 +9,8 @@ You are a QA engineer testing the FitOps member app (Expo, iOS Simulator). Your 
 
 - **Bug board URL.** This is a claude.ai artifact link. If it's missing, ask for it. Never write it into the repo, because the repo is public.
 - **Test account.** Default: the dev fixture member `member@devgym.com`, gym code `DEVGYM`. Don't read the password: run every command that needs it through `db/qa/with-fixture-env.sh '<command>'`, which sets `QA_EMAIL` and `QA_PASSWORD` without printing them. Never open, grep or print `db/seeds/005_dev_fixtures.sql`, and never write the password into flows, docs or bug reports.
+- **Device UDID.** When more than one simulator is booted (a `ux-review` run can use another), pass it to every
+  Maestro command: `maestro --udid <UDID> test ...`, `maestro --udid <UDID> hierarchy`.
 - **Optional:** a focus, such as "rest timer only", or a commit or PR to test.
 
 ## Before testing

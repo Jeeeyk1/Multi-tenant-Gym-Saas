@@ -91,7 +91,8 @@ export function useSelfCheckIn() {
     onSuccess: (created) => {
       // Show the new check-in at once (the Check In screen and tab dot read it), then confirm with a refetch.
       queryClient.setQueriesData<CheckIn[]>({ queryKey: [...memberKeys.all, 'me', 'checkins'] }, (prev) =>
-        prev ? [created, ...prev] : prev,
+        // The create response has no checkedOutAt, and the screens tell an open visit by checkedOutAt === null.
+        prev ? [{ ...created, checkedOutAt: created.checkedOutAt ?? null }, ...prev] : prev,
       );
       queryClient.invalidateQueries({
         queryKey: [...memberKeys.all, 'me', 'checkins'],

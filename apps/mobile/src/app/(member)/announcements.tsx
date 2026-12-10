@@ -149,7 +149,7 @@ export default function AnnouncementsScreen() {
               </TouchableOpacity>
             </View>
             <Text style={styles.modalMeta}>
-              By {selected.createdByUser.fullName} · {timeAgo(selected.publishAt)}
+              By {selected.createdByUser.fullName} · {timeAgo(selected.publishAt ?? selected.createdAt)}
             </Text>
             <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
               <Text style={styles.modalContent}>{selected.content}</Text>
@@ -207,7 +207,7 @@ function AnnouncementRow({ item, onPress }: { item: Announcement; onPress: (a: A
           <Text style={styles.rowPreview} numberOfLines={2}>{item.content}</Text>
         </View>
       </View>
-      <Text style={styles.rowTime}>{timeAgo(item.publishAt)}</Text>
+      <Text style={styles.rowTime}>{timeAgo(item.publishAt ?? item.createdAt)}</Text>
     </TouchableOpacity>
   );
 }

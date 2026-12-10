@@ -119,7 +119,9 @@ export interface Announcement {
   title: string;
   content: string;
   isPinned: boolean;
-  publishAt: string;
+  /** Null when published straight away; then createdAt is when it went out. */
+  publishAt: string | null;
+  createdAt: string;
   expiresAt: string | null;
   status: 'PUBLISHED' | 'SCHEDULED' | 'EXPIRED' | 'ARCHIVED';
   createdByUser: {

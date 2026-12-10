@@ -18,8 +18,9 @@ function formatDate(iso: string): string {
   });
 }
 
-function formatCurrency(amount: number): string {
-  return `₱${amount.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** Takes a string too: the API sends Decimal amounts as strings ("1500.00"), which toLocaleString won't format. */
+function formatCurrency(amount: number | string): string {
+  return `₱${Number(amount).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 function daysUntil(iso: string): number {

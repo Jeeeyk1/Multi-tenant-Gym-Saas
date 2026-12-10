@@ -1,14 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { View, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView, Image } from 'react-native';
+import { View, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView } from 'react-native';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { Logo, PoweredByFitOps } from '../../components/Logo';
+import { GymLogo } from '../../components/GymLogo';
 import { Icon } from '../../components/ui';
 import { signInErrorMessage } from '../../lib/auth-errors';
 import { COLORS, SPACING, RADIUS, FONT } from '../../constants/theme';
+
+const GYM_LOGO_HEIGHT = 64;
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -75,9 +78,9 @@ export default function LoginScreen() {
         {/* Gym identity header */}
         <View style={styles.header}>
           {gymLogo ? (
-            <Image source={{ uri: gymLogo }} style={styles.gymLogoImg} resizeMode="contain" />
+            <GymLogo uri={gymLogo} height={GYM_LOGO_HEIGHT} />
           ) : (
-            <Logo size={64} showText={false} />
+            <Logo size={GYM_LOGO_HEIGHT} showText={false} />
           )}
           {gymName ? (
             <Text style={styles.gymNameTitle}>{gymName}</Text>
@@ -199,12 +202,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: SPACING.xl,
     gap: SPACING.sm,
-  },
-  gymLogoImg: {
-    width: 72,
-    height: 72,
-    borderRadius: 16,
-    marginBottom: SPACING.xs,
   },
   gymNameTitle: {
     fontSize: 24,

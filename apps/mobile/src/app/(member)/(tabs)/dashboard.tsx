@@ -277,7 +277,7 @@ function LinkRow({
 }
 
 const styles = StyleSheet.create({
-  content: { padding: SPACING.lg, paddingBottom: SPACING.xxl },
+  content: { paddingHorizontal: SPACING.md, paddingBottom: SPACING.xxl },
   stack: { gap: SPACING.md },
   flex: { flex: 1, minWidth: 0 },
   inline: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },

@@ -7,7 +7,7 @@ import { useTheme, type GymTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { useNutritionCalendar } from '../../hooks/fitness-plan';
 import { useWorkoutCalendar } from '../../hooks/workouts';
-import { monthLabel, monthOf, shiftMonth } from '../../lib/calendar-dates';
+import { isIsoDate, monthLabel, monthOf, shiftMonth } from '../../lib/calendar-dates';
 import { nutritionMarks, nutritionSummary, workoutMarks, workoutSummary } from '../../lib/progress-calendar';
 import { usePullToRefresh } from '../../lib/use-pull-to-refresh';
 import { dayKey } from '../../lib/day-streak';
@@ -26,7 +26,8 @@ const TABS: { id: Tab; label: string }[] = [
 
 /**
  * Progress calendar: logged nutrition days coloured by how they went, and training days. Days with nothing logged
- * stay plain. Opened from Train (?tab=workouts) and the nutrition screen (?tab=nutrition&from=nutrition).
+ * stay plain. Opened from Train (?tab=workouts), the nutrition screen (?tab=nutrition&from=nutrition) and Home's
+ * week card (?tab=…&date=YYYY-MM-DD, which opens on that day's month with the day outlined).
  */
 export default function CalendarScreen() {
   const router = useRouter();
@@ -34,7 +35,8 @@ export default function CalendarScreen() {
   const { theme } = useTheme();
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(theme), [theme]);
-  const params = useLocalSearchParams<{ tab?: string; from?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; from?: string; date?: string }>();
+  const selectedDate = isIsoDate(params.date) ? params.date : undefined;
   const [tab, setTab] = useState<Tab>(params.tab === 'workouts' ? 'workouts' : 'nutrition');
 
   // Today in the gym's timezone comes with each calendar response. The first request uses this device's month;
@@ -42,7 +44,7 @@ export default function CalendarScreen() {
   const [deviceMonth] = useState(() => monthOf(dayKey(new Date())));
   const [today, setToday] = useState<string | undefined>(undefined);
   const currentMonth = today ? monthOf(today) : deviceMonth;
-  const [pickedMonth, setPickedMonth] = useState<string | null>(null);
+  const [pickedMonth, setPickedMonth] = useState<string | null>(selectedDate ? monthOf(selectedDate) : null);
   const month = pickedMonth ?? currentMonth;
   const isCurrentMonth = !today || month >= currentMonth;
   const [dayOpen, setDayOpen] = useState<string | null>(null);
@@ -154,6 +156,7 @@ export default function CalendarScreen() {
                 month={month}
                 today={today}
                 marks={marks}
+                selected={selectedDate}
                 onPressDay={openDay}
                 bandedWeeks={tab === 'workouts' ? { mondays: deloadMondays, label: 'deload week' } : undefined}
               />

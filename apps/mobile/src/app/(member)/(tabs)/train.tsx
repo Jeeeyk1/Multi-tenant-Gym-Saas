@@ -5,7 +5,7 @@ import { Text } from '../../../components/Text';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../../context/ThemeContext';
 import { AppLoader } from '../../../components/AppLoader';
-import { Button, Icon, PressableScale, Skeleton, StatusBarFill } from '../../../components/ui';
+import { Button, Icon, ListRow, PressableScale, Skeleton, StatusBarFill } from '../../../components/ui';
 import { RoutineCard } from '../../../components/workout/RoutineCard';
 import { DeloadWeekCard } from '../../../components/workout/DeloadWeekCard';
 import { StartWorkoutSheet } from '../../../components/workout/StartWorkoutSheet';
@@ -15,7 +15,7 @@ import { useWorkout } from '../../../context/WorkoutContext';
 import { useDeloadWeeks, useWorkoutRoutines, useWorkoutSessions, useWorkoutSummary } from '../../../hooks/workouts';
 import { countDayStreak } from '../../../lib/day-streak';
 import { SPACING, RADIUS, FONT } from '../../../constants/theme';
-import { workoutTypeMeta, DEFAULT_WORKOUT_ICON, DEFAULT_WORKOUT_COLOR } from '../../../constants/workout-types';
+import { workoutTypeIcon } from '../../../constants/workout-types';
 import { formatSessionDay, formatSessionTime, spokenMinutes } from '../../../lib/session-dates';
 import { usePullToRefresh } from '../../../lib/use-pull-to-refresh';
 import type { WorkoutSession } from '../../../types';
@@ -80,18 +80,8 @@ export default function TrainScreen() {
       paddingVertical: 14,
       marginBottom: SPACING.md,
     },
-    linkCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: SPACING.sm + 4,
-      backgroundColor: C.surface,
-      borderRadius: RADIUS.xl,
-      borderWidth: 1,
-      borderColor: C.border,
-      paddingHorizontal: SPACING.md,
-      paddingVertical: 14,
-      marginBottom: SPACING.lg,
-    },
+    linkCard: { marginBottom: SPACING.md },
+    lastLinkCard: { marginBottom: SPACING.lg },
     resumeTitle: { fontSize: 14, color: C.text, ...FONT.semibold },
     resumeSub: { fontSize: 12, color: C.textSecondary, marginTop: 2 },
     statsRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.lg },
@@ -169,24 +159,7 @@ export default function TrainScreen() {
       overflow: 'hidden',
       marginBottom: SPACING.sm,
     },
-    sessionRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: SPACING.md,
-      paddingVertical: 14,
-      gap: SPACING.sm,
-    },
     sessionRowBorder: { borderTopWidth: 1, borderTopColor: C.border },
-    sessionIconBubble: {
-      width: 40,
-      height: 40,
-      borderRadius: 10,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    sessionMeta: { flex: 1 },
-    sessionType: { fontSize: 14, color: C.text, ...FONT.semibold },
-    sessionTime: { fontSize: 12, color: C.textSecondary, marginTop: 2 },
     sessionDuration: { fontSize: 14, ...FONT.bold },
     emptyCard: {
       backgroundColor: C.surface,
@@ -302,33 +275,25 @@ export default function TrainScreen() {
           </Pressable>
         )}
 
-        <PressableScale
+        <ListRow
+          card
+          icon="trophy"
+          title="Leaderboard"
+          subtitle="See where you rank on each lift"
           onPress={() => router.push('/(member)/leaderboard')}
           style={s.linkCard}
-          accessibilityRole="button"
           accessibilityLabel="Leaderboard"
-        >
-          <Icon name="trophy-outline" size={24} color={theme.accentText} />
-          <View style={{ flex: 1 }}>
-            <Text style={s.resumeTitle}>Leaderboard</Text>
-            <Text style={s.resumeSub}>See where you rank on each lift</Text>
-          </View>
-          <Icon name="chevron-forward" size={20} color={C.textMuted} />
-        </PressableScale>
+        />
 
-        <PressableScale
+        <ListRow
+          card
+          icon="calendar"
+          title="Progress calendar"
+          subtitle="Your training days and nutrition at a glance"
           onPress={() => router.push('/(member)/calendar?tab=workouts')}
-          style={s.linkCard}
-          accessibilityRole="button"
+          style={s.lastLinkCard}
           accessibilityLabel="Progress calendar"
-        >
-          <Icon name="calendar-outline" size={24} color={theme.accentText} />
-          <View style={{ flex: 1 }}>
-            <Text style={s.resumeTitle}>Progress calendar</Text>
-            <Text style={s.resumeSub}>Your training days and nutrition at a glance</Text>
-          </View>
-          <Icon name="chevron-forward" size={20} color={C.textMuted} />
-        </PressableScale>
+        />
 
         <View style={s.sectionHeader}>
           <Text style={s.sectionTitle} accessibilityRole="header">My workouts</Text>
@@ -396,33 +361,21 @@ export default function TrainScreen() {
           </View>
         ) : (
           <View style={s.sessionList}>
-            {recentSessions.map((session, idx) => {
-              const meta = workoutTypeMeta(session.workoutType);
-              const iconColor = meta?.color ?? DEFAULT_WORKOUT_COLOR;
-              return (
-                <PressableScale
-                  key={session.id}
-                  onPress={() => router.push(`/(member)/workout-history/${session.id}`)}
-                  style={[s.sessionRow, idx > 0 && s.sessionRowBorder]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${session.workoutType}, ${formatSessionDay(session.startedAt)}, ${spokenMinutes(session.durationMinutes)}`}
-                  accessibilityHint="Opens the session"
-                >
-                  <View style={[s.sessionIconBubble, { backgroundColor: iconColor + '22' }]}>
-                    <Icon name={meta?.icon ?? DEFAULT_WORKOUT_ICON} size={20} color={iconColor} />
-                  </View>
-                  <View style={s.sessionMeta}>
-                    <Text style={s.sessionType}>{session.workoutType}</Text>
-                    <Text style={s.sessionTime}>
-                      {formatSessionDay(session.startedAt)} · {formatSessionTime(session.startedAt)}
-                    </Text>
-                  </View>
-                  <Text style={[s.sessionDuration, { color: theme.accentText }]}>
-                    {session.durationMinutes} min
-                  </Text>
-                </PressableScale>
-              );
-            })}
+            {recentSessions.map((session, idx) => (
+              <ListRow
+                key={session.id}
+                icon={workoutTypeIcon(session.workoutType)}
+                title={session.workoutType}
+                subtitle={`${formatSessionDay(session.startedAt)} · ${formatSessionTime(session.startedAt)}`}
+                onPress={() => router.push(`/(member)/workout-history/${session.id}`)}
+                style={idx > 0 && s.sessionRowBorder}
+                accessibilityLabel={`${session.workoutType}, ${formatSessionDay(session.startedAt)}, ${spokenMinutes(session.durationMinutes)}`}
+                accessibilityHint="Opens the session"
+                trailing={
+                  <Text style={[s.sessionDuration, { color: theme.accentText }]}>{session.durationMinutes} min</Text>
+                }
+              />
+            ))}
           </View>
         )}
 

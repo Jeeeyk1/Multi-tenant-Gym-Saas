@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, type GymTheme } from '../../../context/ThemeContext';
 import { UnitSystem } from '../../../constants/enums';
 import { FONT, RADIUS, SPACING } from '../../../constants/theme';
-import { workoutTypeColor, workoutTypeIcon } from '../../../constants/workout-types';
+import { workoutTypeIcon } from '../../../constants/workout-types';
 import { useMyProfile } from '../../../hooks/members';
 import { useWorkoutSession } from '../../../hooks/workouts';
 import { isUuid } from '../../../lib/client-id';
@@ -83,7 +83,6 @@ export default function WorkoutSessionScreen() {
   }
 
   const totals = loggedTotals(session.exercises);
-  const typeColor = workoutTypeColor(session.workoutType);
   const noSetsNote =
     session.source === 'healthkit'
       ? 'Imported from Apple Health, so there are no sets to show.'
@@ -101,8 +100,8 @@ export default function WorkoutSessionScreen() {
       >
         <View style={styles.summary}>
           <View style={styles.titleRow}>
-            <View style={[styles.typeIcon, { backgroundColor: typeColor + '22' }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <Icon name={workoutTypeIcon(session.workoutType)} size={24} color={typeColor} />
+            <View style={[styles.typeIcon, { backgroundColor: theme.primaryMuted }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <Icon name={workoutTypeIcon(session.workoutType)} size={24} color={theme.accentText} />
             </View>
             <View style={styles.titles}>
               <Text variant="h3" style={{ color: C.text }} accessibilityRole="header">

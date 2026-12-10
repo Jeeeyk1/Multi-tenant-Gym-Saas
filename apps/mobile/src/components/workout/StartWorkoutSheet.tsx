@@ -7,7 +7,7 @@ import { todaysPlanDay, useLatestWorkoutPlan } from '../../hooks/ai-workout-plan
 import { useWorkoutRoutines } from '../../hooks/workouts';
 import { routineSummary } from '../../lib/exercise-format';
 import { Text } from '../Text';
-import { Icon, type IconName, PressableScale, Sheet, Skeleton } from '../ui';
+import { Icon, IconTile, type IconName, PressableScale, Sheet, Skeleton } from '../ui';
 import { useStartWorkout } from './useStartWorkout';
 
 const AI_OPTION = 'ai';
@@ -39,9 +39,7 @@ function Option({ icon, title, subtitle, onPress, disabled, busy, styles }: Opti
       accessibilityLabel={`${title}. ${subtitle}`}
       accessibilityState={{ disabled: Boolean(disabled), busy: Boolean(busy) }}
     >
-      <View style={[styles.optionIcon, { backgroundColor: theme.primaryMuted }]}>
-        <Icon name={icon} size={20} color={theme.accentText} />
-      </View>
+      <IconTile icon={icon} />
       <View style={styles.optionBody}>
         <Text style={styles.optionTitle} numberOfLines={1}>
           {title}
@@ -182,7 +180,6 @@ function makeStyles(theme: GymTheme) {
       backgroundColor: C.background,
     },
     dimmed: { opacity: 0.5 },
-    optionIcon: { width: 40, height: 40, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' },
     optionBody: { flex: 1, minWidth: 0 },
     optionTitle: { fontSize: 15, color: C.text, ...FONT.semibold },
     optionSubtitle: { color: C.textSecondary, marginTop: 2 },

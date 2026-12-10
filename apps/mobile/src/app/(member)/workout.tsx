@@ -7,7 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useWorkout } from '../../context/WorkoutContext';
 import { useLogWorkoutSession } from '../../hooks/workouts';
-import { Button, Icon, ScreenHeader } from '../../components/ui';
+import { Button, Icon, IconTile, ScreenHeader } from '../../components/ui';
 import { healthKitService } from '../../services/healthkit.service';
 import { SPACING, RADIUS, FONT, SHADOW_1, type ColorPalette } from '../../constants/theme';
 import { onAccent } from '../../theme/accent';
@@ -136,7 +136,7 @@ export default function WorkoutScreen() {
           <Text style={styles.selectSub}>Choose a type to begin your session</Text>
 
           <View style={styles.typeGrid}>
-            {WORKOUT_TYPES.map(({ type, icon, color }) => (
+            {WORKOUT_TYPES.map(({ type, icon }) => (
               <Pressable
                 key={type}
                 style={({ pressed }) => [styles.typeCard, pressed && styles.typeCardPressed]}
@@ -144,9 +144,7 @@ export default function WorkoutScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={type}
               >
-                <View style={[styles.typeIconBubble, { backgroundColor: color + '28' }]}>
-                  <Icon name={icon} size={24} color={color} />
-                </View>
+                <IconTile icon={icon} />
                 <Text style={styles.typeLabel}>{type}</Text>
                 <Icon name="chevron-forward" size={16} color={C.textMuted} />
               </Pressable>
@@ -189,7 +187,7 @@ export default function WorkoutScreen() {
 
           {/* Type badge */}
           <View style={styles.typeBadge}>
-            <Icon name={typeInfo?.icon ?? DEFAULT_WORKOUT_ICON} size={20} color={typeInfo?.color ?? C.textMuted} />
+            <Icon name={typeInfo?.icon ?? DEFAULT_WORKOUT_ICON} size={20} color={theme.accentText} />
             <Text style={styles.typeBadgeLabel}>{activeSession.workoutType}</Text>
           </View>
 
@@ -264,7 +262,7 @@ export default function WorkoutScreen() {
             <View style={styles.summaryRow}>
               <Text style={styles.summaryLabel}>Type</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Icon name={typeInfo?.icon ?? DEFAULT_WORKOUT_ICON} size={16} color={typeInfo?.color ?? C.textMuted} />
+                <Icon name={typeInfo?.icon ?? DEFAULT_WORKOUT_ICON} size={16} color={theme.accentText} />
                 <Text style={styles.summaryValue}>{summary.workoutType}</Text>
               </View>
             </View>
@@ -371,13 +369,6 @@ const makeStyles = (C: ColorPalette, onPrimary: string) => StyleSheet.create({
     gap: SPACING.sm,
   },
   typeCardPressed: { opacity: 0.75 },
-  typeIconBubble: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   typeLabel: { fontSize: 15, color: C.text, ...FONT.semibold },
 
   // ACTIVE

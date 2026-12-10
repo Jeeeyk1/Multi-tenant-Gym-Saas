@@ -13,7 +13,9 @@ import { useStartWorkout } from '../../../components/workout/useStartWorkout';
 import { useActiveWorkoutSummary } from '../../../context/ActiveWorkoutContext';
 import { useWorkout } from '../../../context/WorkoutContext';
 import { useDeloadWeeks, useWorkoutRoutines, useWorkoutSessions, useWorkoutSummary } from '../../../hooks/workouts';
-import { countDayStreak } from '../../../lib/day-streak';
+import { overloadStreakWeeks } from '../../../components/badges/badge-labels';
+import { useBadgeCollection } from '../../../hooks/badges';
+import { useMyProfile } from '../../../hooks/members';
 import { SPACING, RADIUS, FONT } from '../../../constants/theme';
 import { workoutTypeIcon } from '../../../constants/workout-types';
 import { formatSessionDay, formatSessionTime, spokenMinutes } from '../../../lib/session-dates';
@@ -22,10 +24,12 @@ import type { WorkoutSession } from '../../../types';
 
 /** How many saved workouts Train shows before "See all". */
 const TRAIN_ROUTINES = 3;
+const DAYS_PER_WEEK = 7;
 
+/** Monday 00:00 this week on this device. Weeks start on Monday, as on the progress calendar and for deload weeks. */
 function startOfWeek(): Date {
   const d = new Date();
-  d.setDate(d.getDate() - d.getDay());
+  d.setDate(d.getDate() - ((d.getDay() + DAYS_PER_WEEK - 1) % DAYS_PER_WEEK));
   d.setHours(0, 0, 0, 0);
   return d;
 }
@@ -52,15 +56,37 @@ export default function TrainScreen() {
   // No refetch on focus: logging a session invalidates these, and they refetch when stale anyway.
   // Same query as DeloadWeekCard's, so a pull refreshes the card too.
   const deloadQ = useDeloadWeeks();
+  const profileQ = useMyProfile();
+  const collectionQ = useBadgeCollection();
   const { refreshing, onRefresh } = usePullToRefresh(() =>
-    Promise.all([sessionsQ.refetch(), summaryQ.refetch(), routinesQ.refetch(), deloadQ.refetch()]),
+    Promise.all([sessionsQ.refetch(), summaryQ.refetch(), routinesQ.refetch(), deloadQ.refetch(), collectionQ.refetch()]),
   );
 
   const weekStart = startOfWeek();
   const weekSessions = sessions.filter((s) => new Date(s.startedAt) >= weekStart);
   const weekMinutes = weekSessions.reduce((sum, s) => sum + s.durationMinutes, 0);
-  // Workout days in a row (different from the check-in streak on Home, so it's labelled "Workout streak").
-  const streak = countDayStreak(sessions.map((ss) => ss.startedAt));
+  const weeklyGoal = profileQ.data?.daysPerWeek ?? null;
+  const overloadStreak = collectionQ.data ? overloadStreakWeeks(collectionQ.data) : null;
+  const stats = [
+    {
+      value: weeklyGoal ? `${weekSessions.length} of ${weeklyGoal}` : String(weekSessions.length),
+      label: 'Workouts this week',
+      spoken: weeklyGoal
+        ? `This week: ${weekSessions.length} of ${weeklyGoal} workouts`
+        : `This week: ${weekSessions.length} ${weekSessions.length === 1 ? 'workout' : 'workouts'}`,
+    },
+    { value: String(weekMinutes), label: 'Minutes this week', spoken: `This week: ${spokenMinutes(weekMinutes)}` },
+    // The same streak the overload badges count; left out for a gym without them.
+    ...(overloadStreak !== null
+      ? [
+          {
+            value: `${overloadStreak} ${overloadStreak === 1 ? 'week' : 'weeks'}`,
+            label: 'Overload streak',
+            spoken: `Overload streak: ${overloadStreak} ${overloadStreak === 1 ? 'week' : 'weeks'}`,
+          },
+        ]
+      : []),
+  ];
   const recentSessions = sessions.slice(0, 3);
 
   const s = useMemo(() => StyleSheet.create({
@@ -92,6 +118,7 @@ export default function TrainScreen() {
       borderWidth: 1,
       borderColor: C.border,
       paddingVertical: SPACING.md,
+      paddingHorizontal: SPACING.sm,
       alignItems: 'center',
       gap: 4,
     },
@@ -239,18 +266,14 @@ export default function TrainScreen() {
         ) : null}
 
         <View style={s.statsRow}>
-          <View style={s.statCard}>
-            <Text style={[s.statNum, { color: theme.accentText }]}>{weekSessions.length}</Text>
-            <Text style={s.statLabel}>This week</Text>
-          </View>
-          <View style={s.statCard}>
-            <Text style={[s.statNum, { color: theme.accentText }]}>{weekMinutes}</Text>
-            <Text style={s.statLabel}>Minutes</Text>
-          </View>
-          <View style={s.statCard}>
-            <Text style={[s.statNum, { color: theme.accentText }]}>{streak}</Text>
-            <Text style={s.statLabel}>Workout streak</Text>
-          </View>
+          {stats.map((stat) => (
+            <View key={stat.label} style={s.statCard} accessible accessibilityLabel={stat.spoken}>
+              <Text style={[s.statNum, { color: theme.accentText }]} numberOfLines={1} adjustsFontSizeToFit>
+                {stat.value}
+              </Text>
+              <Text style={s.statLabel}>{stat.label}</Text>
+            </View>
+          ))}
         </View>
 
         {!activeSession && !activeWorkout.isActive && (

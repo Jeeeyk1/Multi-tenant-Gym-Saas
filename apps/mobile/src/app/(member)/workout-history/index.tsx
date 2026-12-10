@@ -4,7 +4,7 @@ import { Text } from '../../../components/Text';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../../context/ThemeContext';
 import { AppLoader } from '../../../components/AppLoader';
-import { useWorkoutSessions } from '../../../hooks/workouts';
+import { useWorkoutSessions, useWorkoutSummary } from '../../../hooks/workouts';
 import { StartWorkoutSheet } from '../../../components/workout/StartWorkoutSheet';
 import { SPACING, RADIUS, FONT } from '../../../constants/theme';
 import { workoutTypeIcon } from '../../../constants/workout-types';
@@ -108,10 +108,13 @@ export default function WorkoutHistoryScreen() {
   );
 
   const sessionsQ = useWorkoutSessions();
+  // All-time totals from the API, as on Train: the list is paged, so summing it would only count what's loaded.
+  const summaryQ = useWorkoutSummary();
+  const summary = summaryQ.data;
 
   // No refetch on focus (coming back from a session detail shouldn't reload the list): logging a session
   // invalidates it, and it refetches when stale anyway.
-  const { refreshing, onRefresh } = usePullToRefresh(sessionsQ.refetch);
+  const { refreshing, onRefresh } = usePullToRefresh(() => Promise.all([sessionsQ.refetch(), summaryQ.refetch()]));
 
   const sessions: WorkoutSession[] =
     sessionsQ.data?.pages.flatMap((p) => p.data) ?? [];
@@ -155,27 +158,26 @@ export default function WorkoutHistoryScreen() {
           </View>
         ) : (
           <>
-            {/* Summary strip */}
-            <View style={styles.summaryStrip}>
-              <View style={styles.summaryItem}>
-                <Text style={[styles.summaryNum, { color: theme.accentText }]}>{sessions.length}</Text>
-                <Text style={styles.summaryLabel}>Sessions</Text>
+            {summary && summary.totalSessions > 0 ? (
+              <View style={styles.summaryStrip}>
+                <View style={styles.summaryItem}>
+                  <Text style={[styles.summaryNum, { color: theme.accentText }]}>{summary.totalSessions}</Text>
+                  <Text style={styles.summaryLabel}>Sessions</Text>
+                </View>
+                <View style={styles.summaryDivider} />
+                <View style={styles.summaryItem}>
+                  <Text style={[styles.summaryNum, { color: theme.accentText }]}>{summary.totalMinutes}</Text>
+                  <Text style={styles.summaryLabel}>Total min</Text>
+                </View>
+                <View style={styles.summaryDivider} />
+                <View style={styles.summaryItem}>
+                  <Text style={[styles.summaryNum, { color: theme.accentText }]}>
+                    {Math.round(summary.totalMinutes / summary.totalSessions)}
+                  </Text>
+                  <Text style={styles.summaryLabel}>Avg min</Text>
+                </View>
               </View>
-              <View style={styles.summaryDivider} />
-              <View style={styles.summaryItem}>
-                <Text style={[styles.summaryNum, { color: theme.accentText }]}>
-                  {sessions.reduce((acc, s) => acc + s.durationMinutes, 0)}
-                </Text>
-                <Text style={styles.summaryLabel}>Total min</Text>
-              </View>
-              <View style={styles.summaryDivider} />
-              <View style={styles.summaryItem}>
-                <Text style={[styles.summaryNum, { color: theme.accentText }]}>
-                  {Math.round(sessions.reduce((acc, s) => acc + s.durationMinutes, 0) / sessions.length)}
-                </Text>
-                <Text style={styles.summaryLabel}>Avg min</Text>
-              </View>
-            </View>
+            ) : null}
 
             {groups.map((group) => (
               <View key={group.label} style={styles.group}>

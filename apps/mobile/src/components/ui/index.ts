@@ -2,6 +2,7 @@ export { Button, type ButtonStatus, type ButtonVariant } from './Button';
 export { EmptyState } from './EmptyState';
 export { HoldButton } from './HoldButton';
 export { Icon, type IconName, type IconSize } from './Icon';
+export { IconTile, ListRow } from './ListRow';
 export { PressableScale } from './PressableScale';
 export { ScreenHeader } from './ScreenHeader';
 export { Sheet } from './Sheet';

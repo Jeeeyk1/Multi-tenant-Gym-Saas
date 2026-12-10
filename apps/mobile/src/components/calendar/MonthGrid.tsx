@@ -101,12 +101,13 @@ interface DayCellProps {
 function DayCell({ date, mark, isToday, isFuture, weekLabel, onPress, styles }: DayCellProps) {
   const { theme } = useTheme();
   const C = theme.colors;
-  const tones: Record<DayTone, { bg: string; fg: string }> = {
-    good: { bg: C.successBg, fg: C.success },
-    almost: { bg: C.warningBg, fg: C.warning },
-    off: { bg: C.errorBg, fg: C.error },
-    neutral: { bg: C.surface, fg: C.text },
-    active: { bg: theme.primaryMuted, fg: C.text },
+  // Toned days get a 1 pt edge in their colour, so the tint still reads on dark mode and for pale gym colours.
+  const tones: Record<DayTone, { bg: string; fg: string; edge: string | null }> = {
+    good: { bg: C.successBg, fg: C.success, edge: C.success },
+    almost: { bg: C.warningBg, fg: C.warning, edge: C.warning },
+    off: { bg: C.errorBg, fg: C.error, edge: C.error },
+    neutral: { bg: C.surface, fg: C.text, edge: null },
+    active: { bg: theme.primaryMuted, fg: C.text, edge: theme.accentText },
   };
   const tone = mark ? tones[mark.tone] : null;
   const label = [spokenDate(date), isToday ? 'today' : null, mark?.label ?? null, weekLabel ?? null]
@@ -117,14 +118,14 @@ function DayCell({ date, mark, isToday, isFuture, weekLabel, onPress, styles }: 
     <View
       style={[
         styles.day,
-        tone && { backgroundColor: tone.bg },
+        tone && { backgroundColor: tone.bg, borderColor: tone.edge ?? undefined, borderWidth: tone.edge ? 1 : 0 },
         isToday && { borderColor: theme.primary, borderWidth: 2 },
         isFuture && styles.future,
       ]}
     >
       <Text style={[styles.dayNumber, { color: tone?.fg ?? C.textSecondary }]}>{dayOfMonth(date)}</Text>
-      {mark?.marker === 'dot' ? <View style={[styles.dot, { backgroundColor: C.textMuted }]} /> : null}
-      {mark?.marker === 'improved' ? <Icon name="trending-up" size={16} color={C.success} /> : null}
+      {mark?.marker === 'dot' ? <View style={[styles.dot, { backgroundColor: C.textSecondary }]} /> : null}
+      {mark?.marker === 'improved' ? <Icon name="trending-up" size={16} color={theme.accentText} /> : null}
     </View>
   );
 
@@ -152,7 +153,7 @@ function makeStyles(theme: GymTheme) {
   return StyleSheet.create({
     grid: { gap: SPACING.xs },
     week: { flexDirection: 'row' },
-    band: { borderRadius: RADIUS.lg },
+    band: { borderRadius: RADIUS.lg, borderWidth: 1, borderColor: C.border },
     weekday: { flex: 1, textAlign: 'center', color: C.textMuted, ...FONT.semibold },
     cell: { flex: 1, aspectRatio: 1, maxHeight: 56, alignItems: 'center', justifyContent: 'center', padding: 2 },
     day: {
@@ -167,6 +168,6 @@ function makeStyles(theme: GymTheme) {
     },
     future: { opacity: 0.35 },
     dayNumber: { fontSize: 14, ...FONT.semibold, fontVariant: ['tabular-nums'] },
-    dot: { width: 5, height: 5, borderRadius: 3 },
+    dot: { width: 6, height: 6, borderRadius: 3 },
   });
 }

@@ -15,6 +15,12 @@ import { HealthDataOffNote } from '../../components/ai/HealthDataOffNote';
 import { aiService } from '../../services/ai.service';
 import { memberAiErrorMessage } from '../../lib/member-ai-errors';
 import { foodLogErrorMessage, mealLimitError } from '../../lib/food-log-errors';
+import {
+  MEAL_PLAN_MAX_CALORIES,
+  MEAL_PLAN_MAX_PROTEIN_G,
+  MEAL_PLAN_MIN_CALORIES,
+  MEAL_PLAN_MIN_FULL_DAY_CALORIES,
+} from '../../constants/nutrition-limits';
 import { useLogFood } from '../../hooks/nutrition';
 import { Button, EmptyState, useToast } from '../../components/ui';
 import { MemberStatus } from '../../constants/enums';
@@ -1152,10 +1158,22 @@ function MealPlanModal({
   };
   const close = () => { reset(); onClose(); };
 
+  const cal = parseInt(calories, 10);
+  const prot = parseInt(protein, 10);
+  const minCalories = mode === 'FULL_DAY' ? MEAL_PLAN_MIN_FULL_DAY_CALORIES : MEAL_PLAN_MIN_CALORIES;
+  // Checked here so an out-of-range number is fixed in place instead of being sent and refused.
+  const calorieError =
+    Number.isFinite(cal) && (cal < minCalories || cal > MEAL_PLAN_MAX_CALORIES)
+      ? `Enter ${minCalories.toLocaleString()}–${MEAL_PLAN_MAX_CALORIES.toLocaleString()} kcal, or leave it blank.`
+      : null;
+  const proteinError =
+    mode === 'SINGLE_MEAL' && Number.isFinite(prot) && prot > MEAL_PLAN_MAX_PROTEIN_G
+      ? `Up to ${MEAL_PLAN_MAX_PROTEIN_G} g, or leave it blank.`
+      : null;
+  const invalid = calorieError !== null || proteinError !== null;
+
   const submit = () => {
-    if (!mode) return;
-    const cal = parseInt(calories, 10);
-    const prot = parseInt(protein, 10);
+    if (!mode || invalid) return;
     onGenerate({
       mode,
       targetCalories: Number.isFinite(cal) && cal > 0 ? cal : undefined,
@@ -1204,8 +1222,15 @@ function MealPlanModal({
                   keyboardType="number-pad"
                   value={calories}
                   onChangeText={setCalories}
+                  accessibilityLabel="Target calories"
                 />
-                <Text style={styles.inputHint}>Leave blank and the coach estimates from your profile.</Text>
+                {calorieError ? (
+                  <Text style={styles.fieldError} accessibilityLiveRegion="polite" testID="meal-plan-calories-error">
+                    {calorieError}
+                  </Text>
+                ) : (
+                  <Text style={styles.inputHint}>Leave blank and the coach estimates from your profile.</Text>
+                )}
               </View>
 
               {mode === 'FULL_DAY' ? (
@@ -1236,12 +1261,25 @@ function MealPlanModal({
                     keyboardType="number-pad"
                     value={protein}
                     onChangeText={setProtein}
+                    accessibilityLabel="Target protein in grams"
                   />
+                  {proteinError ? (
+                    <Text style={styles.fieldError} accessibilityLiveRegion="polite" testID="meal-plan-protein-error">
+                      {proteinError}
+                    </Text>
+                  ) : null}
                 </View>
               )}
 
-              <Pressable style={[styles.generateBtn, styles.mealGenerateBtn, { backgroundColor: theme.primary }]} onPress={submit}>
-                <Ionicons name="flash-outline" size={16} color={theme.onPrimary} />
+              <Pressable
+                style={[styles.generateBtn, styles.mealGenerateBtn, { backgroundColor: theme.primary }, invalid && styles.generateBtnDisabled]}
+                onPress={submit}
+                disabled={invalid}
+                accessibilityRole="button"
+                accessibilityLabel="Generate plan"
+                accessibilityState={{ disabled: invalid }}
+              >
+                <Ionicons name="flash-outline" size={16} color={theme.onPrimary} accessible={false} />
                 <Text style={styles.generateBtnText}>Generate plan</Text>
               </Pressable>
 
@@ -2587,6 +2625,12 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
   inputHint: {
     fontSize: 11,
     color: C.textMuted,
+    ...FONT.regular,
+    marginTop: SPACING.xs,
+  },
+  fieldError: {
+    fontSize: 12,
+    color: C.error,
     ...FONT.regular,
     marginTop: SPACING.xs,
   },

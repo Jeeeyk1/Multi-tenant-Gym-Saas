@@ -81,7 +81,7 @@ export function MembershipCard({ member }: MembershipCardProps) {
       <View style={s.header}>
         <View>
           <Text style={[s.label, { color: accent + 'BB' }]}>Plan</Text>
-          <Text style={s.planName}>{member.plan.name}</Text>
+          <Text style={s.planName}>{member.plan?.name ?? '—'}</Text>
         </View>
         <View style={[s.statusBadge, { backgroundColor: statusColor + '33', borderColor: statusColor }]}>
           <Text style={[s.statusText, { color: statusColor }]}>{enumLabel(member.status)}</Text>

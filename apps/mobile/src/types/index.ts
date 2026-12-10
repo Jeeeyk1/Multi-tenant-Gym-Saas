@@ -64,7 +64,8 @@ export interface GymMember {
     email: string;
     fullName: string;
   };
-  plan: MembershipPlan;
+  /** Null for a member registered with an expiry date and no plan (manual registration). */
+  plan: MembershipPlan | null;
   renewals?: MembershipRenewal[];
   privacy?: MemberPrivacy | null;
 }

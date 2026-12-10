@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Text } from '../../components/Text';
 import { Stack } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useActivePublicCheckins, useMyMember, useUpdateMyPrivacy } from '../../hooks/members';
 import { useEquippedBadgesMap } from '../../hooks/badges';
 import { BadgeStack } from '../../components/badges/BadgeStack';
@@ -11,6 +10,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { AppLoader } from '../../components/AppLoader';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import type { EquippedBadge, PublicActiveCheckin } from '../../types';
+import { Icon } from '../../components/ui';
 
 function relativeFromNow(iso: string): string {
   const minutes = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60_000));
@@ -184,7 +184,7 @@ export default function WhosHereScreen() {
           </View>
         ) : sortedVisible.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Ionicons name="people-outline" size={32} color={C.textMuted} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+            <Icon name="people-outline" size={32} color={C.textMuted} />
             <Text style={styles.emptyTitle}>
               {total === 0 ? 'No one is here right now' : 'Nobody is visible right now'}
             </Text>

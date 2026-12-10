@@ -1,12 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
-import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle } from 'react-native-svg';
 import { useTheme } from '../context/ThemeContext';
 import { FONT, SPACING } from '../constants/theme';
+import { Icon, type IconName } from './ui';
 
-type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 const RING = 88;
 const R = 34;
@@ -82,7 +81,7 @@ export function AiGeneratingLoader({
           </Svg>
         </Animated.View>
         <View style={styles.icon}>
-          <Ionicons name={icon} size={30} color={theme.primary} />
+          <Icon name={icon} size={32} color={theme.primary} />
         </View>
       </View>
 

@@ -1,13 +1,12 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { workoutTypeColor, workoutTypeIcon } from '../../constants/workout-types';
 import { spokenDate } from '../../lib/calendar-dates';
 import { formatLocalTime, spokenMinutes } from '../../lib/session-dates';
 import { Text } from '../Text';
-import { PressableScale, Sheet } from '../ui';
+import { Icon, PressableScale, Sheet } from '../ui';
 import type { WorkoutCalendarDay } from '../../types';
 
 interface DaySessionsSheetProps {
@@ -37,7 +36,7 @@ export function DaySessionsSheet({ day, onClose, onOpenSession }: DaySessionsShe
               accessibilityHint="Opens the session"
             >
               <View style={[styles.icon, { backgroundColor: color + '22' }]}>
-                <Ionicons name={workoutTypeIcon(session.workoutType)} size={18} color={color} />
+                <Icon name={workoutTypeIcon(session.workoutType)} size={20} color={color} />
               </View>
               <View style={styles.body}>
                 <Text style={[styles.title, { color: C.text }]}>{session.workoutType}</Text>
@@ -45,7 +44,7 @@ export function DaySessionsSheet({ day, onClose, onOpenSession }: DaySessionsShe
                   {`${formatLocalTime(session.localTime)} · ${session.durationMinutes} min`}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={16} color={C.textMuted} />
+              <Icon name="chevron-forward" size={16} color={C.textMuted} />
             </PressableScale>
           );
         })}

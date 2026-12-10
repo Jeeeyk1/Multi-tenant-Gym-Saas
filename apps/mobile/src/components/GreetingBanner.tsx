@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useMemo } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { CoachMascot } from './onboarding/CoachMascot';
 import { useReduceMotion } from './onboarding/use-reduce-motion';
 import { FONT, SPACING, RADIUS } from '../constants/theme';
+import { Icon, type IconName } from './ui';
 
 interface GreetingBannerProps {
   name: string;
@@ -19,7 +19,7 @@ type DayPart = {
   label: string;
   /** The whole greeting as one sentence, for screen readers (the label and name are drawn on separate lines). */
   spoken: (name: string) => string;
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  icon: IconName;
   motion: 'spin' | 'glow';
 };
 
@@ -78,7 +78,7 @@ function DayPartIcon({ part, color }: { part: DayPart; color: string }) {
 
   return (
     <Animated.View style={style}>
-      <Ionicons name={part.icon} size={14} color={color} />
+      <Icon name={part.icon} size={16} color={color} />
     </Animated.View>
   );
 }
@@ -143,7 +143,7 @@ export function GreetingBanner({ name, streak = 0, lastCheckInToday = false, kca
         <Text style={s.subtitle}>{getSubtitle(streak, lastCheckInToday, kcalLeft)}</Text>
         {streak >= 2 && (
           <View style={s.streakChip}>
-            <Ionicons name="flame" size={13} color={C.warning} />
+            <Icon name="flame" size={16} color={C.warning} />
             <Text style={s.streakText}>{streak}-day streak</Text>
           </View>
         )}

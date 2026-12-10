@@ -3,11 +3,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { View, ScrollView, Pressable, StyleSheet, RefreshControl } from 'react-native';
 import { Text } from '../../../components/Text';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../../context/ThemeContext';
 import { AppLoader } from '../../../components/AppLoader';
-import { Button, PressableScale, Skeleton } from '../../../components/ui';
+import { Button, Icon, PressableScale, Skeleton } from '../../../components/ui';
 import { RoutineCard } from '../../../components/workout/RoutineCard';
 import { DeloadWeekCard } from '../../../components/workout/DeloadWeekCard';
 import { StartWorkoutSheet } from '../../../components/workout/StartWorkoutSheet';
@@ -245,6 +244,11 @@ export default function TrainScreen() {
           style={s.resumeCard}
           onPress={() => (activeSession ? router.push('/(member)/workout') : router.navigate('/(member)/active-workout'))}
           accessibilityRole="button"
+          accessibilityLabel={`${activeWorkout.isUnsaved ? 'Workout not saved yet' : 'Workout in progress'}, ${
+            activeSession
+              ? `${activeSession.workoutType}, tap to resume`
+              : `${activeWorkout.title}, ${activeWorkout.isUnsaved ? 'tap to retry' : 'tap to resume'}`
+          }`}
         >
           <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.success }} />
           <View style={{ flex: 1 }}>
@@ -255,7 +259,7 @@ export default function TrainScreen() {
                 : `${activeWorkout.title} · ${activeWorkout.isUnsaved ? 'tap to retry' : 'tap to resume'}`}
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
+          <Icon name="chevron-forward" size={20} color={C.textMuted} />
         </PressableScale>
       ) : null}
 
@@ -294,7 +298,7 @@ export default function TrainScreen() {
                 <Text style={s.startTitle}>Start workout</Text>
               </View>
               <View style={s.startIconBubble}>
-                <Ionicons name="barbell" size={28} color={theme.onPrimary} />
+                <Icon name="barbell" size={32} color={theme.onPrimary} />
               </View>
             </View>
           </LinearGradient>
@@ -307,12 +311,12 @@ export default function TrainScreen() {
         accessibilityRole="button"
         accessibilityLabel="Leaderboard"
       >
-        <Ionicons name="trophy-outline" size={22} color={theme.primary} />
+        <Icon name="trophy-outline" size={24} color={theme.primary} />
         <View style={{ flex: 1 }}>
           <Text style={s.resumeTitle}>Leaderboard</Text>
           <Text style={s.resumeSub}>See where you rank on each lift</Text>
         </View>
-        <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
+        <Icon name="chevron-forward" size={20} color={C.textMuted} />
       </PressableScale>
 
       <PressableScale
@@ -321,12 +325,12 @@ export default function TrainScreen() {
         accessibilityRole="button"
         accessibilityLabel="Progress calendar"
       >
-        <Ionicons name="calendar-outline" size={22} color={theme.primary} />
+        <Icon name="calendar-outline" size={24} color={theme.primary} />
         <View style={{ flex: 1 }}>
           <Text style={s.resumeTitle}>Progress calendar</Text>
           <Text style={s.resumeSub}>Your training days and nutrition at a glance</Text>
         </View>
-        <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
+        <Icon name="chevron-forward" size={20} color={C.textMuted} />
       </PressableScale>
 
       <View style={s.sectionHeader}>
@@ -350,7 +354,7 @@ export default function TrainScreen() {
         </View>
       ) : routines.length === 0 ? (
         <View style={s.routineEmpty}>
-          <Ionicons name="albums-outline" size={32} color={theme.primary} style={s.emptyIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+          <Icon name="albums-outline" size={32} color={theme.primary} style={s.emptyIcon} />
           <Text style={s.emptyTitle}>Build your first workout</Text>
           <Text style={s.emptySub}>Save your go-to exercises, like Push day, and reuse them any day.</Text>
           <Button
@@ -389,7 +393,7 @@ export default function TrainScreen() {
 
       {recentSessions.length === 0 ? (
         <View style={s.emptyCard}>
-          <Ionicons name="barbell-outline" size={36} color={C.textMuted} style={s.emptyIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+          <Icon name="barbell-outline" size={48} color={C.textMuted} style={s.emptyIcon} />
           <Text style={s.emptyTitle}>No sessions yet</Text>
           <Text style={s.emptySub}>Complete your first workout to see it here</Text>
         </View>
@@ -408,7 +412,7 @@ export default function TrainScreen() {
                 accessibilityHint="Opens the session"
               >
                 <View style={[s.sessionIconBubble, { backgroundColor: iconColor + '22' }]}>
-                  <Ionicons name={meta?.icon ?? DEFAULT_WORKOUT_ICON} size={18} color={iconColor} />
+                  <Icon name={meta?.icon ?? DEFAULT_WORKOUT_ICON} size={20} color={iconColor} />
                 </View>
                 <View style={s.sessionMeta}>
                   <Text style={s.sessionType}>{session.workoutType}</Text>

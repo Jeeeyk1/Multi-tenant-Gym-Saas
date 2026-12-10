@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/Text';
 import { Stack } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useMyMember, useMyRenewals } from '../../hooks/members';
 import { useTheme } from '../../context/ThemeContext';
 import { AppLoader } from '../../components/AppLoader';
@@ -10,6 +9,7 @@ import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import type { ColorPalette } from '../../constants/theme';
 import type { GymMember, MembershipRenewal } from '../../types';
 import { formatMoney, paymentMethodLabel } from '../../lib/money';
+import { Icon } from '../../components/ui';
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', {
@@ -180,7 +180,7 @@ function CurrentCard({ member, styles, C }: { member: GymMember; styles: Members
       <Row label="Membership #" value={member.membershipNumber} styles={styles} />
       <Row label="Expires" value={formatDate(member.expiryDate)} styles={styles} />
       <View style={[styles.expiryBadge, { backgroundColor: expiry.color + '22' }]}>
-        <Ionicons name="time-outline" size={14} color={expiry.color} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+        <Icon name="time-outline" size={16} color={expiry.color} />
         <Text style={[styles.expiryBadgeText, { color: expiry.color }]}>{expiry.text}</Text>
       </View>
       <Text style={styles.helpText}>
@@ -196,7 +196,7 @@ function RenewalsSection({ renewals, styles, C }: { renewals: MembershipRenewal[
       <Text style={styles.sectionTitle}>Renewal history</Text>
       {renewals.length === 0 ? (
         <View style={styles.emptyCard}>
-          <Ionicons name="document-text-outline" size={32} color={C.textMuted} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+          <Icon name="document-text-outline" size={32} color={C.textMuted} />
           <Text style={styles.emptyText}>No renewals yet</Text>
         </View>
       ) : (

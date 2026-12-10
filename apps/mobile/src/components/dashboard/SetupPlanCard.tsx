@@ -1,8 +1,8 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../Text';
 import { useTheme } from '../../context/ThemeContext';
 import { CoachMascot } from '../onboarding/CoachMascot';
+import { Icon } from '../ui';
 
 /** Shown when the member has no plan yet (skipped setup, or reached their goal). */
 export function SetupPlanCard({
@@ -19,6 +19,7 @@ export function SetupPlanCard({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
+      accessibilityLabel={`${title}, ${subtitle}`}
       style={({ pressed }) => [
         styles.card,
         { backgroundColor: theme.primaryMuted, borderColor: theme.primary },
@@ -34,7 +35,7 @@ export function SetupPlanCard({
           {subtitle}
         </Text>
       </View>
-      <Ionicons name="chevron-forward" size={20} color={theme.primary} />
+      <Icon name="chevron-forward" size={20} color={theme.primary} />
     </Pressable>
   );
 }

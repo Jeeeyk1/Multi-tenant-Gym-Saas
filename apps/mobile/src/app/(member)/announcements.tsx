@@ -2,10 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { View, ScrollView, TouchableOpacity, StyleSheet, RefreshControl, Modal } from 'react-native';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { AppLoader } from '../../components/AppLoader';
-import { ScreenHeader } from '../../components/ui';
+import { Icon, ScreenHeader } from '../../components/ui';
 import { useAnnouncements, useMarkAnnouncementRead } from '../../hooks/announcements';
 import { SPACING, RADIUS, FONT } from '../../constants/theme';
 import type { Announcement } from '../../types';
@@ -109,12 +108,12 @@ export default function AnnouncementsScreen() {
           accessibilityRole="button"
           accessibilityLabel="Community chat. Talk with your gym community"
         >
-          <Ionicons name="chatbubbles" size={20} color={theme.primary} />
+          <Icon name="chatbubbles" size={20} color={theme.primary} />
           <View style={{ flex: 1 }}>
             <Text style={styles.chatBannerTitle}>Community chat</Text>
             <Text style={styles.chatBannerSub}>Talk with your gym community</Text>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
+          <Icon name="chevron-forward" size={20} color={C.textMuted} />
         </TouchableOpacity>
 
         {announcements.length === 0 && (
@@ -126,7 +125,7 @@ export default function AnnouncementsScreen() {
         {pinned.length > 0 && (
           <>
             <View style={styles.sectionLabelRow}>
-              <Ionicons name="pin" size={12} color={C.textMuted} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+              <Icon name="pin" size={16} color={C.textMuted} />
               <Text style={[styles.sectionLabel, { marginTop: 0, marginBottom: 0 }]}>Pinned</Text>
             </View>
             {pinned.map((a) => <AnnouncementRow key={a.id} item={a} onPress={openAnnouncement} />)}

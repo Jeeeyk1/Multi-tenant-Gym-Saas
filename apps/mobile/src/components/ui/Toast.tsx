@@ -1,6 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,6 +11,7 @@ import { haptic } from '../../lib/haptics';
 import { Text } from '../Text';
 import { useScreenReader } from '../onboarding/use-reduce-motion';
 import { useTrackOverlay } from './overlays';
+import { Icon, type IconName } from './Icon';
 
 export type ToastTone = 'success' | 'error' | 'info';
 
@@ -104,7 +104,7 @@ function ToastView({ toast, screenReader, onHidden }: ToastViewProps) {
 
   const style = useAnimatedStyle(() => ({ opacity: opacity.value, transform: [{ translateY: offset.value }] }));
 
-  const icon = { success: 'checkmark-circle', error: 'alert-circle', info: 'information-circle' }[toast.tone ?? 'success'] as keyof typeof Ionicons.glyphMap;
+  const icon = { success: 'checkmark-circle', error: 'alert-circle', info: 'information-circle' }[toast.tone ?? 'success'] as IconName;
   // Semantic green, not the gym's colour: toasts also show on staff screens, which never use gym colours.
   const iconColor = toast.tone === 'error' ? C.error : toast.tone === 'info' ? C.textSecondary : C.success;
 
@@ -119,12 +119,10 @@ function ToastView({ toast, screenReader, onHidden }: ToastViewProps) {
           accessibilityHint="Tap to dismiss"
           style={styles.body}
         >
-          <Ionicons
+          <Icon
             name={icon}
-            size={22}
+            size={24}
             color={iconColor}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
           />
           <Text style={[styles.message, { color: C.text }]} numberOfLines={2}>
             {toast.message}

@@ -1,10 +1,9 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { Text } from '../Text';
-import { PressableScale, Sheet } from '../ui';
+import { Icon, type IconName, PressableScale, Sheet } from '../ui';
 import { RestEditor } from './RestEditor';
 import type { ActiveExercise } from './active-workout';
 
@@ -32,7 +31,7 @@ export function ExerciseOptionsSheet({
   const C = theme.colors;
 
   const option = (
-    icon: React.ComponentProps<typeof Ionicons>['name'],
+    icon: IconName,
     label: string,
     onPress: () => void,
     destructive = false,
@@ -46,7 +45,7 @@ export function ExerciseOptionsSheet({
       accessibilityRole="button"
       accessibilityLabel={label}
     >
-      <Ionicons name={icon} size={20} color={destructive ? C.error : theme.primary} />
+      <Icon name={icon} size={20} color={destructive ? C.error : theme.primary} />
       <Text style={[styles.optionText, { color: destructive ? C.error : C.text }]}>{label}</Text>
     </PressableScale>
   );

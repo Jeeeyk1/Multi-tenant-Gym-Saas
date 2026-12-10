@@ -3,7 +3,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { Text } from '../../../components/Text';
 import QRCode from 'react-native-qrcode-svg';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../../context/AuthContext';
 import { useTheme } from '../../../context/ThemeContext';
@@ -34,6 +33,7 @@ import { PoweredByFitOps } from '../../../components/Logo';
 import { APP_VERSION, PRIVACY_URL, TERMS_URL, VERSOLUTIONS_URL } from '../../../constants/brand';
 import type { ColorPalette } from '../../../constants/theme';
 import { setPreferredView } from '../../../lib/preferred-view';
+import { Icon } from '../../../components/ui';
 
 // ─── Display label maps ───────────────────────────────────────────────────────
 
@@ -155,10 +155,10 @@ function NavRow({ icon, label, onPress, C }: { icon: string; label: string; onPr
       accessibilityLabel={label}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }}>
-        <Ionicons name={icon as never} size={18} color={C.textSecondary} />
+        <Icon name={icon as never} size={20} color={C.textSecondary} />
         <Text style={{ fontSize: 15, color: C.text, ...FONT.medium }}>{label}</Text>
       </View>
-      <Ionicons name="chevron-forward" size={16} color={C.textMuted} />
+      <Icon name="chevron-forward" size={16} color={C.textMuted} />
     </Pressable>
   );
 }
@@ -206,7 +206,7 @@ function EquippedSlots({ equipped, hasBadges, onPress }: { equipped: EquippedBad
                     ...rareMedalRoom(EQUIPPED_MEDAL_SIZE),
                   }}
                 >
-                  <Ionicons name="add" size={18} color={C.textMuted} />
+                  <Icon name="add" size={20} color={C.textMuted} />
                 </View>
               )}
               <Text style={{ color: badge ? C.text : C.textMuted, fontSize: 12, textAlign: 'center' }} numberOfLines={2}>
@@ -220,7 +220,7 @@ function EquippedSlots({ equipped, hasBadges, onPress }: { equipped: EquippedBad
         <Text style={{ color: theme.primary, fontSize: 14, ...FONT.medium }}>
           {hasBadges ? 'See all badges' : 'See badges you can earn'}
         </Text>
-        <Ionicons name="chevron-forward" size={14} color={theme.primary} />
+        <Icon name="chevron-forward" size={16} color={theme.primary} />
       </View>
     </Pressable>
   );
@@ -726,7 +726,7 @@ export default function ProfileScreen() {
         >
           <View style={s.cardHeader}>
             <Text style={s.sectionTitle}>Membership</Text>
-            <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
+            <Icon name="chevron-forward" size={20} color={C.textMuted} />
           </View>
           <Row label="Membership #" value={member.membershipNumber} C={C} />
           <Row label="Plan" value={member.plan?.name ?? '—'} C={C} />
@@ -778,15 +778,21 @@ export default function ProfileScreen() {
         </View>
 
         {/* Nav rows */}
-        <NavRow icon="flash-outline" label="AI coach" onPress={() => router.push('/(member)/ai')} C={C} />
+        <NavRow icon="sparkles" label="AI coach" onPress={() => router.push('/(member)/ai')} C={C} />
         <NavRow icon="ban-outline" label="Blocked people" onPress={() => router.push('/(member)/blocked-users')} C={C} />
 
         {/* Appearance toggle */}
-        <Pressable style={s.appearanceRow} onPress={toggleColorScheme}>
+        <Pressable
+          style={s.appearanceRow}
+          onPress={toggleColorScheme}
+          accessibilityRole="button"
+          accessibilityLabel={`Appearance, ${theme.colorScheme === 'dark' ? 'Dark mode' : 'Light mode'}`}
+          accessibilityHint="Switches between dark and light mode"
+        >
           <View style={s.appearanceLeft}>
-            <Ionicons
+            <Icon
               name={theme.colorScheme === 'dark' ? 'moon-outline' : 'sunny-outline'}
-              size={18}
+              size={20}
               color={C.textSecondary}
             />
             <View>

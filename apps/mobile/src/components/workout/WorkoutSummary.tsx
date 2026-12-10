@@ -1,13 +1,12 @@
 import React, { useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
 import { OverloadResult } from '../../constants/enums';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import type { WeightUnit } from '../../lib/units';
 import { Text } from '../Text';
-import { Button } from '../ui';
+import { Button, Icon } from '../ui';
 import { ProgressNote } from './ProgressNote';
 import { WorkoutStatTiles, type WorkoutStats } from './WorkoutStatTiles';
 import type { ExerciseProgress } from '../../types';
@@ -58,9 +57,9 @@ export function WorkoutSummary({ stats, unit, state, progress = [] }: WorkoutSum
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           >
-            <Ionicons
+            <Icon
               name={state.status === 'saved' ? 'checkmark' : 'cloud-offline-outline'}
-              size={34}
+              size={32}
               color={state.status === 'saved' ? theme.onPrimary : C.warning}
             />
           </Animated.View>

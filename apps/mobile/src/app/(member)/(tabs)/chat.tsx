@@ -1,9 +1,8 @@
 import React, { useCallback, useMemo } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Text } from '../../../components/Text';
-import { EmptyState, PressableScale, ScreenHeader, Skeleton } from '../../../components/ui';
+import { EmptyState, Icon, PressableScale, ScreenHeader, Skeleton } from '../../../components/ui';
 import { memberCountLabel, unreadBadgeLabel } from '../../../components/chat/channel-labels';
 import { useTheme } from '../../../context/ThemeContext';
 import { useChannels } from '../../../hooks/channels';
@@ -88,7 +87,7 @@ export default function ChatScreen() {
           testID="chat-browse-channels"
         >
           <View style={[styles.rowIcon, { backgroundColor: theme.primaryMuted }]}>
-            <Ionicons name="compass-outline" size={20} color={theme.primary} />
+            <Icon name="compass-outline" size={20} color={theme.primary} />
           </View>
           <View style={styles.rowText}>
             <Text style={styles.rowTitle}>Browse channels</Text>
@@ -96,7 +95,7 @@ export default function ChatScreen() {
               {browsable > 0 ? `${browsable} more to join` : 'Find channels at your gym'}
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
+          <Icon name="chevron-forward" size={20} color={C.textMuted} />
         </PressableScale>
       </ScrollView>
     );
@@ -113,7 +112,7 @@ export default function ChatScreen() {
             accessibilityRole="button"
             accessibilityLabel="Announcements"
           >
-            <Ionicons name="megaphone-outline" size={22} color={C.text} />
+            <Icon name="megaphone-outline" size={24} color={C.text} />
           </PressableScale>
         }
       />
@@ -142,7 +141,7 @@ function ChannelRow({ channel, onPress }: { channel: ChannelView; onPress: () =>
       testID={`chat-channel-row-${channel.id}`}
     >
       <View style={[styles.rowIcon, { backgroundColor: C.background }]}>
-        <Ionicons
+        <Icon
           name={channel.isDefault ? 'chatbubbles-outline' : 'chatbubble-outline'}
           size={20}
           color={pending ? C.textMuted : C.text}
@@ -165,7 +164,7 @@ function ChannelRow({ channel, onPress }: { channel: ChannelView; onPress: () =>
           <Text style={[styles.unreadText, { color: theme.onPrimary }]}>{unreadBadgeLabel(unread)}</Text>
         </View>
       ) : null}
-      <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
+      <Icon name="chevron-forward" size={20} color={C.textMuted} />
     </PressableScale>
   );
 }

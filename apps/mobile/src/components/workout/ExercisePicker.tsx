@@ -1,6 +1,5 @@
 import React, { memo, useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown, FadeOutDown, useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
@@ -13,7 +12,7 @@ import { exerciseMeta } from '../../lib/exercise-format';
 import { haptic } from '../../lib/haptics';
 import { useDebouncedValue } from '../../lib/use-debounced-value';
 import { Text } from '../Text';
-import { Button, EmptyState, PressableScale, Skeleton } from '../ui';
+import { Button, EmptyState, Icon, PressableScale, Skeleton } from '../ui';
 import { PHOTO_ASPECT_RATIO } from './ExercisePhotos';
 import { ExerciseThumbnail } from './ExerciseThumbnail';
 import type { LibraryExercise } from '../../types';
@@ -201,12 +200,12 @@ function PickerContent({ onClose, onAdd, addedIds, remaining }: Omit<ExercisePic
           Add exercises
         </Text>
         <PressableScale onPress={onClose} style={styles.close} accessibilityRole="button" accessibilityLabel="Close">
-          <Ionicons name="close" size={24} color={C.text} />
+          <Icon name="close" size={24} color={C.text} />
         </PressableScale>
       </View>
 
       <View style={styles.searchBox}>
-        <Ionicons name="search" size={18} color={C.textMuted} />
+        <Icon name="search" size={20} color={C.textMuted} />
         <TextInput
           value={searchText}
           onChangeText={setSearchText}
@@ -222,7 +221,7 @@ function PickerContent({ onClose, onAdd, addedIds, remaining }: Omit<ExercisePic
         {libraryQ.isPlaceholderData ? <ActivityIndicator size="small" color={C.textMuted} /> : null}
         {searchText ? (
           <PressableScale onPress={() => setSearchText('')} style={styles.clear} accessibilityRole="button" accessibilityLabel="Clear search">
-            <Ionicons name="close-circle" size={18} color={C.textMuted} />
+            <Icon name="close-circle" size={20} color={C.textMuted} />
           </PressableScale>
         ) : null}
       </View>

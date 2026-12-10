@@ -49,6 +49,19 @@ module.exports = {
     '@typescript-eslint/no-explicit-any': 'warn',
     '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
     'no-console': 'error',
+
+    // Icons go through components/ui/Icon (size scale, outline rule, hidden from screen readers).
+    'no-restricted-imports': [
+      'error',
+      { paths: [{ name: '@expo/vector-icons', message: 'Use Icon from components/ui instead.' }] },
+    ],
   },
+  overrides: [
+    {
+      // Icon itself, and badge art that scales its glyph with the medal.
+      files: ['src/components/ui/Icon.tsx', 'src/components/badges/**'],
+      rules: { 'no-restricted-imports': 'off' },
+    },
+  ],
   ignorePatterns: ['node_modules/', '.expo/', 'dist/', 'metro.config.js', 'babel.config.js'],
 };

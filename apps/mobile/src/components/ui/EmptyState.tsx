@@ -1,13 +1,13 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { SPACING } from '../../constants/theme';
 import { Text } from '../Text';
 import { Button } from './Button';
+import { Icon, type IconName } from './Icon';
 
 interface EmptyStateProps {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: IconName;
   title: string;
   message?: string;
   /** e.g. "Log your first meal", or "Try again" for a failed load. */
@@ -27,7 +27,7 @@ export function EmptyState({ icon, title, message, action, tone = 'neutral' }: E
     <View style={styles.wrap}>
       {/* Decorative: VoiceOver would read the icon font's glyph. */}
       <View style={[styles.icon, { backgroundColor: iconBg }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Ionicons name={icon} size={26} color={iconColor} />
+        <Icon name={icon} size={24} color={iconColor} />
       </View>
       <Text variant="h3" style={[styles.center, { color: C.text }]} accessibilityRole={tone === 'error' ? 'alert' : 'header'}>
         {title}

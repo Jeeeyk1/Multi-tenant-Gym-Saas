@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,7 +12,7 @@ import { nutritionMarks, nutritionSummary, workoutMarks, workoutSummary } from '
 import { usePullToRefresh } from '../../lib/use-pull-to-refresh';
 import { dayKey } from '../../lib/day-streak';
 import { Text } from '../../components/Text';
-import { EmptyState, PressableScale, ScreenHeader } from '../../components/ui';
+import { EmptyState, Icon, PressableScale, ScreenHeader } from '../../components/ui';
 import { DaySessionsSheet } from '../../components/calendar/DaySessionsSheet';
 import { MonthGrid, MonthGridSkeleton } from '../../components/calendar/MonthGrid';
 
@@ -121,7 +120,7 @@ export default function CalendarScreen() {
             accessibilityRole="button"
             accessibilityLabel="Previous month"
           >
-            <Ionicons name="chevron-back" size={22} color={C.text} />
+            <Icon name="chevron-back" size={24} color={C.text} />
           </PressableScale>
           <Text variant="h3" style={{ color: C.text }} accessibilityRole="header">
             {monthLabel(month)}
@@ -134,7 +133,7 @@ export default function CalendarScreen() {
             accessibilityLabel="Next month"
             accessibilityState={{ disabled: isCurrentMonth }}
           >
-            <Ionicons name="chevron-forward" size={22} color={C.text} />
+            <Icon name="chevron-forward" size={24} color={C.text} />
           </PressableScale>
         </View>
 
@@ -249,7 +248,7 @@ function WorkoutFooter({
         <Swatch color={theme.primaryMuted} label="Trained" styles={styles} />
         {hasDeload ? <Swatch color={C.surfaceAlt} border={C.border} label="Deload week" styles={styles} /> : null}
         <View style={styles.legendItem}>
-          <Ionicons name="trending-up" size={14} color={C.success} />
+          <Icon name="trending-up" size={16} color={C.success} />
           <Text variant="caption" style={{ color: C.textSecondary }}>
             Beat last time
           </Text>

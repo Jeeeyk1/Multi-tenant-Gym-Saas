@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity, Image, TextInput, Switch, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { AppLoader } from '../../components/AppLoader';
 import {
   useApproveSubmission,
@@ -17,6 +16,7 @@ import type { PrSubmission, Exercise } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 import { Permission } from '../../constants/enums';
 import { enumLabel } from '../../lib/enum-label';
+import { Icon } from '../../components/ui';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -137,12 +137,15 @@ function SubmissionCard({
               onPress={() => onApprove(item.id)}
               disabled={approving || rejecting}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Approve"
+              accessibilityState={{ disabled: approving || rejecting, busy: approving }}
             >
               {approving ? (
                 <ActivityIndicator size="small" color={COLORS.success} />
               ) : (
                 <>
-                  <Ionicons name="checkmark" size={14} color={COLORS.success} />
+                  <Icon name="checkmark" size={16} color={COLORS.success} />
                   <Text style={[styles.actionBtnText, { color: COLORS.success }]}>Approve</Text>
                 </>
               )}
@@ -152,8 +155,11 @@ function SubmissionCard({
               onPress={() => setShowRejectInput(true)}
               disabled={approving || rejecting}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Reject"
+              accessibilityState={{ disabled: approving || rejecting }}
             >
-              <Ionicons name="close" size={14} color={COLORS.error} />
+              <Icon name="close" size={16} color={COLORS.error} />
               <Text style={[styles.actionBtnText, { color: COLORS.error }]}>Reject</Text>
             </TouchableOpacity>
           </View>
@@ -308,7 +314,7 @@ export default function StaffLeaderboardScreen() {
           accessibilityRole="button"
           accessibilityLabel="Back"
         >
-          <Ionicons name="arrow-back" size={22} color={COLORS.text} />
+          <Icon name="arrow-back" size={24} color={COLORS.text} />
         </TouchableOpacity>
         <View style={styles.headerTitle}>
           <Text style={styles.screenTitle}>Leaderboard</Text>
@@ -374,7 +380,7 @@ export default function StaffLeaderboardScreen() {
               ItemSeparatorComponent={() => <View style={styles.separator} />}
               ListEmptyComponent={
                 <View style={styles.emptyState}>
-                  <Ionicons name="checkmark-done-circle-outline" size={48} color={COLORS.border} />
+                  <Icon name="checkmark-done-circle-outline" size={48} color={COLORS.border} />
                   <Text style={styles.emptyTitle}>All caught up</Text>
                   <Text style={styles.emptySub}>No pending PR submissions</Text>
                 </View>

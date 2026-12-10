@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Text } from '../../components/Text';
 import { useTheme } from '../../context/ThemeContext';
@@ -18,6 +17,7 @@ import type { FoodLog } from '../../types';
 import { formatApiError } from '../../lib/format-error';
 import { dayLabel, isIsoDate, shiftDate } from '../../lib/calendar-dates';
 import { useReduceMotion } from '../../components/onboarding/use-reduce-motion';
+import { Icon } from '../../components/ui';
 
 /** A short confirmation that slides in after logging, then fades away. */
 function useToast() {
@@ -106,7 +106,7 @@ export default function NutritionScreen() {
     <SafeAreaView style={[styles.root, { backgroundColor: C.background }]} edges={['top']}>
         <View style={styles.topBar}>
           <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" hitSlop={10}>
-            <Ionicons name="chevron-back" size={24} color={C.text} />
+            <Icon name="chevron-back" size={24} color={C.text} />
           </Pressable>
           <Text variant="h2" style={{ color: C.text, flex: 1 }}>
             Nutrition
@@ -122,7 +122,7 @@ export default function NutritionScreen() {
             accessibilityLabel="Progress calendar"
             hitSlop={10}
           >
-            <Ionicons name="calendar-outline" size={24} color={C.text} />
+            <Icon name="calendar-outline" size={24} color={C.text} />
           </Pressable>
         </View>
 
@@ -134,7 +134,7 @@ export default function NutritionScreen() {
               accessibilityLabel="Previous day"
               hitSlop={10}
             >
-              <Ionicons name="chevron-back-circle-outline" size={26} color={C.textSecondary} />
+              <Icon name="chevron-back-circle-outline" size={24} color={C.textSecondary} />
             </Pressable>
             <Text variant="bodyMed" style={{ color: C.text, minWidth: 120, textAlign: 'center' }}>
               {dayLabel(shownDate, todayDate)}
@@ -146,7 +146,7 @@ export default function NutritionScreen() {
               accessibilityLabel="Next day"
               hitSlop={10}
             >
-              <Ionicons name="chevron-forward-circle-outline" size={26} color={isToday ? C.border : C.textSecondary} />
+              <Icon name="chevron-forward-circle-outline" size={24} color={isToday ? C.border : C.textSecondary} />
             </Pressable>
           </View>
         )}
@@ -191,7 +191,7 @@ export default function NutritionScreen() {
                 accessibilityLabel={`${addTitle}. Snap, describe or re-log`}
                 style={({ pressed }) => [styles.actionMain, { backgroundColor: theme.primary }, pressed && { opacity: 0.9 }]}
               >
-                <Ionicons name="add-circle" size={24} color={theme.onPrimary} />
+                <Icon name="add-circle" size={24} color={theme.onPrimary} />
                 <View style={{ flex: 1 }}>
                   <Text variant="bodyMed" style={{ color: theme.onPrimary, fontFamily: 'Inter_600SemiBold' }}>
                     {addTitle}
@@ -215,7 +215,7 @@ export default function NutritionScreen() {
                     pressed && { opacity: 0.85 },
                   ]}
                 >
-                  <Ionicons name="sparkles-outline" size={22} color={theme.primary} />
+                  <Icon name="sparkles-outline" size={24} color={theme.primary} />
                   <Text variant="label" style={{ color: theme.primary, fontFamily: 'Inter_600SemiBold' }}>
                     Meal idea
                   </Text>
@@ -287,7 +287,7 @@ export default function NutritionScreen() {
                     <Text variant="bodyMed" style={{ color: C.text }}>
                       {log.calories ?? '—'} kcal
                     </Text>
-                    {canEdit && <Ionicons name="chevron-forward" size={16} color={C.textMuted} />}
+                    {canEdit && <Icon name="chevron-forward" size={16} color={C.textMuted} />}
                   </Pressable>
                 );
               })}
@@ -307,7 +307,7 @@ export default function NutritionScreen() {
             },
           ]}
         >
-          <Ionicons name="checkmark-circle" size={20} color={theme.onPrimary} />
+          <Icon name="checkmark-circle" size={20} color={theme.onPrimary} />
           <Text variant="bodyMed" style={{ color: theme.onPrimary, flex: 1 }}>
             {toast.message}
           </Text>

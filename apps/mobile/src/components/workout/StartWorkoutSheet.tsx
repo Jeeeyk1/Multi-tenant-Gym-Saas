@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
@@ -8,7 +7,7 @@ import { todaysPlanDay, useLatestWorkoutPlan } from '../../hooks/ai-workout-plan
 import { useWorkoutRoutines } from '../../hooks/workouts';
 import { routineSummary } from '../../lib/exercise-format';
 import { Text } from '../Text';
-import { PressableScale, Sheet, Skeleton } from '../ui';
+import { Icon, type IconName, PressableScale, Sheet, Skeleton } from '../ui';
 import { useStartWorkout } from './useStartWorkout';
 
 const AI_OPTION = 'ai';
@@ -20,7 +19,7 @@ interface StartWorkoutSheetProps {
 }
 
 interface OptionProps {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  icon: IconName;
   title: string;
   subtitle: string;
   onPress: () => void;
@@ -41,7 +40,7 @@ function Option({ icon, title, subtitle, onPress, disabled, busy, styles }: Opti
       accessibilityState={{ disabled: Boolean(disabled), busy: Boolean(busy) }}
     >
       <View style={[styles.optionIcon, { backgroundColor: theme.primaryMuted }]}>
-        <Ionicons name={icon} size={20} color={theme.primary} />
+        <Icon name={icon} size={20} color={theme.primary} />
       </View>
       <View style={styles.optionBody}>
         <Text style={styles.optionTitle} numberOfLines={1}>
@@ -54,7 +53,7 @@ function Option({ icon, title, subtitle, onPress, disabled, busy, styles }: Opti
       {busy ? (
         <ActivityIndicator color={theme.primary} />
       ) : (
-        <Ionicons name="play" size={18} color={disabled ? theme.colors.textMuted : theme.primary} />
+        <Icon name="play" size={20} color={disabled ? theme.colors.textMuted : theme.primary} />
       )}
     </PressableScale>
   );

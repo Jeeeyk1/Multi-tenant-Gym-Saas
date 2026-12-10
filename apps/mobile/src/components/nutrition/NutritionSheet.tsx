@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../Text';
 import { useTheme } from '../../context/ThemeContext';
+import { Icon } from '../ui';
 
 interface NutritionSheetProps {
   visible: boolean;
@@ -28,7 +28,7 @@ export function NutritionSheet({ visible, title, onClose, onBack, closable = tru
           <View style={styles.header}>
             {onBack ? (
               <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" hitSlop={10}>
-                <Ionicons name="chevron-back" size={22} color={C.text} />
+                <Icon name="chevron-back" size={24} color={C.text} />
               </Pressable>
             ) : null}
             <Text variant="h2" style={{ color: C.text, flex: 1 }}>
@@ -36,7 +36,7 @@ export function NutritionSheet({ visible, title, onClose, onBack, closable = tru
             </Text>
             {closable && (
               <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}>
-                <Ionicons name="close" size={22} color={C.textSecondary} />
+                <Icon name="close" size={24} color={C.textSecondary} />
               </Pressable>
             )}
           </View>

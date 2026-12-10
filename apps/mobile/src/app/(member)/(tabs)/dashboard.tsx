@@ -1,7 +1,6 @@
 import React, { useCallback } from 'react';
 import { View, ScrollView, StyleSheet, RefreshControl } from 'react-native';
 import { Text } from '../../../components/Text';
-import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../../context/AuthContext';
@@ -15,7 +14,7 @@ import { MemberStatus, UnitSystem } from '../../../constants/enums';
 import { GreetingBanner } from '../../../components/GreetingBanner';
 import { MembershipCard } from '../../../components/MembershipCard';
 import { ElapsedTime } from '../../../components/checkin/ElapsedTime';
-import { Button, EmptyState, PressableScale, Skeleton } from '../../../components/ui';
+import { Button, EmptyState, Icon, type IconName, PressableScale, Skeleton } from '../../../components/ui';
 import { useWorkout } from '../../../context/WorkoutContext';
 import { useActiveWorkoutSummary } from '../../../context/ActiveWorkoutContext';
 import { SPACING, RADIUS, FONT } from '../../../constants/theme';
@@ -127,7 +126,7 @@ export default function DashboardScreen() {
           )}
           {activeCheckIn && (
             <StatusRow
-              icon="enter"
+              icon="qr-code"
               title="Checked in"
               subtitleNode={
                 <View style={styles.inline}>
@@ -205,7 +204,7 @@ function StatusRow({
   subtitleNode,
   onPress,
 }: {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: IconName;
   title: string;
   subtitle?: string;
   subtitleNode?: React.ReactNode;
@@ -221,13 +220,13 @@ function StatusRow({
       style={[styles.row, { backgroundColor: C.surface, borderColor: C.success + '50' }]}
     >
       <View style={[styles.rowIcon, { backgroundColor: C.successBg }]}>
-        <Ionicons name={icon} size={20} color={C.success} />
+        <Icon name={icon} size={20} color={C.success} />
       </View>
       <View style={styles.flex}>
         <Text style={[styles.rowTitle, { color: C.text }]}>{title}</Text>
         {subtitleNode ?? <Text style={[styles.rowSub, { color: C.textSecondary }]}>{subtitle}</Text>}
       </View>
-      <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
+      <Icon name="chevron-forward" size={20} color={C.textMuted} />
     </PressableScale>
   );
 }
@@ -241,7 +240,7 @@ function LinkRow({
   onPress,
   accent,
 }: {
-  icon?: keyof typeof Ionicons.glyphMap;
+  icon?: IconName;
   dot?: boolean;
   title: string;
   subtitle: string;
@@ -262,14 +261,14 @@ function LinkRow({
         <View style={[styles.dot, { backgroundColor: C.success }]} />
       ) : icon ? (
         <View style={[styles.rowIcon, { backgroundColor: accent ? theme.primaryMuted : C.background }]}>
-          <Ionicons name={icon} size={20} color={accent ? theme.primary : C.textSecondary} />
+          <Icon name={icon} size={20} color={accent ? theme.primary : C.textSecondary} />
         </View>
       ) : null}
       <View style={styles.flex}>
         <Text style={[styles.rowTitle, { color: C.text }]}>{title}</Text>
         <Text style={[styles.rowSub, { color: C.textSecondary }]}>{subtitle}</Text>
       </View>
-      <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
+      <Icon name="chevron-forward" size={20} color={C.textMuted} />
     </PressableScale>
   );
 }

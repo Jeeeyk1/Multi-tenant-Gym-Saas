@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
@@ -22,7 +21,7 @@ import { setWorkoutScreenFocused } from '../../lib/rest-timer-notification';
 import type { WeightUnit } from '../../lib/units';
 import { Text } from '../../components/Text';
 import { ElapsedTime } from '../../components/checkin/ElapsedTime';
-import { Button, EmptyState, PressableScale, ScreenHeader, Sheet, Skeleton } from '../../components/ui';
+import { Button, EmptyState, Icon, PressableScale, ScreenHeader, Sheet, Skeleton } from '../../components/ui';
 import { ActiveExerciseCard } from '../../components/workout/ActiveExerciseCard';
 import { ExerciseOptionsSheet } from '../../components/workout/ExerciseOptionsSheet';
 import { ExercisePicker } from '../../components/workout/ExercisePicker';
@@ -372,18 +371,18 @@ export default function ActiveWorkoutScreen() {
             accessibilityRole="button"
             accessibilityLabel="Workout options"
           >
-            <Ionicons name="ellipsis-horizontal-circle-outline" size={26} color={C.text} />
+            <Icon name="ellipsis-horizontal-circle-outline" size={24} color={C.text} />
           </PressableScale>
         }
       />
 
       <View style={styles.strip}>
         <View style={styles.stripItem}>
-          <Ionicons name="time-outline" size={16} color={theme.primary} />
+          <Icon name="time-outline" size={16} color={theme.primary} />
           <ElapsedTime since={workout.startedAt} label="Workout time" style={styles.stripValue} />
         </View>
         <View style={styles.stripItem}>
-          <Ionicons name="checkmark-done" size={16} color={theme.primary} />
+          <Icon name="checkmark-done" size={16} color={theme.primary} />
           <Text style={styles.stripValue}>{`${done} ${done === 1 ? 'set' : 'sets'}`}</Text>
         </View>
       </View>
@@ -400,7 +399,7 @@ export default function ActiveWorkoutScreen() {
       >
         {workout.unmatchedNames.length > 0 ? (
           <Animated.View entering={FadeIn} exiting={FadeOut} style={[styles.banner, { backgroundColor: C.warningBg }]}>
-            <Ionicons name="information-circle-outline" size={20} color={C.warning} />
+            <Icon name="information-circle-outline" size={20} color={C.warning} />
             <View style={styles.flex}>
               <Text variant="label" style={{ color: C.text }}>
                 {`Not in the exercise library: ${workout.unmatchedNames.join(', ')}.`}
@@ -415,7 +414,7 @@ export default function ActiveWorkoutScreen() {
               accessibilityRole="button"
               accessibilityLabel="Dismiss"
             >
-              <Ionicons name="close" size={18} color={C.textMuted} />
+              <Icon name="close" size={20} color={C.textMuted} />
             </PressableScale>
           </Animated.View>
         ) : null}
@@ -468,7 +467,7 @@ export default function ActiveWorkoutScreen() {
             accessibilityLabel="Add your first exercise"
           >
             <View style={[styles.emptyIcon, { backgroundColor: theme.primaryMuted }]}>
-              <Ionicons name="add" size={26} color={theme.primary} />
+              <Icon name="add" size={24} color={theme.primary} />
             </View>
             <Text variant="h3" style={{ color: C.text }}>
               Add your first exercise
@@ -504,7 +503,7 @@ export default function ActiveWorkoutScreen() {
             accessibilityRole="button"
             accessibilityLabel="Add exercises"
           >
-            <Ionicons name="add" size={20} color={theme.primary} />
+            <Icon name="add" size={20} color={theme.primary} />
             <Text style={styles.addText}>Add exercises</Text>
           </PressableScale>
         ) : null}
@@ -551,7 +550,7 @@ export default function ActiveWorkoutScreen() {
               accessibilityRole="button"
               accessibilityLabel="Reorder exercises"
             >
-              <Ionicons name="swap-vertical" size={20} color={theme.primary} />
+              <Icon name="swap-vertical" size={20} color={theme.primary} />
               <Text style={[styles.menuText, { color: C.text }]}>Reorder exercises</Text>
             </PressableScale>
           ) : null}
@@ -564,7 +563,7 @@ export default function ActiveWorkoutScreen() {
             accessibilityRole="button"
             accessibilityLabel="Discard workout"
           >
-            <Ionicons name="trash-outline" size={20} color={C.error} />
+            <Icon name="trash-outline" size={20} color={C.error} />
             <Text style={[styles.menuText, { color: C.error }]}>Discard workout</Text>
           </PressableScale>
         </View>

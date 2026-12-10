@@ -1,9 +1,9 @@
 import React from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './Text';
 import { STAFF_COLORS as COLORS, SPACING, FONT } from '../constants/theme';
+import { Icon } from './ui';
 
 interface StaffHeaderProps {
   /** Big page title. */
@@ -53,7 +53,7 @@ export function StaffHeader({
               accessibilityRole="button"
               accessibilityLabel="Back"
             >
-              <Ionicons name="arrow-back" size={22} color={COLORS.text} />
+              <Icon name="arrow-back" size={24} color={COLORS.text} />
             </TouchableOpacity>
             <Text style={styles.title}>{title}</Text>
           </View>

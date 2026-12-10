@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Text } from '../../components/Text';
 import * as ImagePicker from 'expo-image-picker';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
@@ -21,6 +20,7 @@ import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { enumLabel } from '../../lib/enum-label';
 import { parseWeight } from '../../lib/units';
 import { PR_LIMITS } from '../../constants/workout-limits';
+import { Icon } from '../../components/ui';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -337,7 +337,7 @@ function SubmitPrModal({
                 accessibilityRole="button"
                 accessibilityLabel="Remove photo"
               >
-                <Ionicons name="close-circle" size={24} color={C.error} />
+                <Icon name="close-circle" size={24} color={C.error} />
               </Pressable>
             </View>
           ) : (
@@ -348,7 +348,7 @@ function SubmitPrModal({
                 accessibilityRole="button"
                 accessibilityLabel="Camera"
               >
-                <Ionicons name="camera-outline" size={22} color={theme.primary} />
+                <Icon name="camera-outline" size={24} color={theme.primary} />
                 <Text style={[styles.photoBtnText, { color: theme.primary }]}>Camera</Text>
               </Pressable>
               <Pressable
@@ -357,7 +357,7 @@ function SubmitPrModal({
                 accessibilityRole="button"
                 accessibilityLabel="Gallery"
               >
-                <Ionicons name="image-outline" size={22} color={C.textSecondary} />
+                <Icon name="image-outline" size={24} color={C.textSecondary} />
                 <Text style={[styles.photoBtnText, { color: C.textSecondary }]}>Gallery</Text>
               </Pressable>
             </View>
@@ -537,7 +537,7 @@ export default function LeaderboardScreen() {
         <View style={[styles.header, { paddingTop: insets.top + SPACING.sm }]}>
           <View style={styles.titleRow}>
             <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Back" hitSlop={4}>
-              <Ionicons name="chevron-back" size={26} color={C.text} />
+              <Icon name="chevron-back" size={24} color={C.text} />
             </Pressable>
             <Text style={styles.pageTitle}>Leaderboard</Text>
           </View>
@@ -603,7 +603,7 @@ export default function LeaderboardScreen() {
                         <View key={entry.id} style={styles.rankRow}>
                           <View style={styles.rankMedal}>
                             {entry.rank <= 3 ? (
-                              <Ionicons name="medal" size={20} color={MEDAL_COLORS[entry.rank - 1]} />
+                              <Icon name="medal" size={20} color={MEDAL_COLORS[entry.rank - 1]} />
                             ) : (
                               <Text style={styles.rankNumber}>#{entry.rank}</Text>
                             )}
@@ -672,7 +672,7 @@ export default function LeaderboardScreen() {
         accessibilityRole="button"
         accessibilityLabel="Submit a PR"
       >
-        <Ionicons name="add" size={28} color={theme.onPrimary} />
+        <Icon name="add" size={32} color={theme.onPrimary} />
       </Pressable>
 
       <SubmitPrModal

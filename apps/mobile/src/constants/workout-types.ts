@@ -1,11 +1,9 @@
-import { Ionicons } from '@expo/vector-icons';
 import type { WorkoutType } from '../types';
-
-export type IoniconName = keyof typeof Ionicons.glyphMap;
+import { type IconName } from '../components/ui';
 
 export interface WorkoutTypeMeta {
   type: WorkoutType;
-  icon: IoniconName;
+  icon: IconName;
   color: string;
 }
 
@@ -20,7 +18,7 @@ export const WORKOUT_TYPES: WorkoutTypeMeta[] = [
   { type: 'Other', icon: 'ellipsis-horizontal', color: '#6B7280' },
 ];
 
-export const DEFAULT_WORKOUT_ICON: IoniconName = 'barbell';
+export const DEFAULT_WORKOUT_ICON: IconName = 'barbell';
 export const DEFAULT_WORKOUT_COLOR = '#6B7280';
 
 const BY_TYPE: Record<string, WorkoutTypeMeta> = Object.fromEntries(
@@ -31,7 +29,7 @@ export function workoutTypeMeta(type: string): WorkoutTypeMeta | undefined {
   return BY_TYPE[type];
 }
 
-export function workoutTypeIcon(type: string): IoniconName {
+export function workoutTypeIcon(type: string): IconName {
   return BY_TYPE[type]?.icon ?? DEFAULT_WORKOUT_ICON;
 }
 

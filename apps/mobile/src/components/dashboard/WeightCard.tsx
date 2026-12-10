@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Line, Polyline } from 'react-native-svg';
-import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Text } from '../Text';
 import { useTheme } from '../../context/ThemeContext';
@@ -12,6 +11,7 @@ import { formatApiError } from '../../lib/format-error';
 import { BODY_LIMITS } from '../../constants/body-limits';
 import { FitnessDirection } from '../../constants/enums';
 import type { FitnessPlan, WeighInResult } from '../../types';
+import { Icon } from '../ui';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const CHART_W = 120;
@@ -144,7 +144,7 @@ export function WeightCard({
           pressed && { opacity: 0.85 },
         ]}
       >
-        <Ionicons name="scale-outline" size={18} color={due ? theme.primary : C.textSecondary} />
+        <Icon name="scale-outline" size={20} color={due ? theme.primary : C.textSecondary} />
         <Text variant="label" style={{ color: due ? theme.primary : C.textSecondary, fontFamily: 'Inter_600SemiBold' }}>
           {due ? 'Time for your weekly weigh-in' : 'Log weight'}
         </Text>

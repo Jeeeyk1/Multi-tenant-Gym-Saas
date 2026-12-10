@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { useTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { Text } from '../Text';
-import { Button, PressableScale, Sheet } from '../ui';
+import { Button, Icon, PressableScale, Sheet } from '../ui';
 import type { CoachConversation } from '../../types';
 
 /** Mirrors the API's 60-character title limit, for maxLength only. */
@@ -48,7 +47,7 @@ export function CoachConversationSheet({ conversation, onClose, onRename, renami
             accessibilityLabel="Rename chat"
             testID="coach-rename-option"
           >
-            <Ionicons name="create-outline" size={20} color={C.text} />
+            <Icon name="create-outline" size={20} color={C.text} />
             <Text style={[styles.optionText, { color: C.text }]}>Rename</Text>
           </PressableScale>
           <PressableScale
@@ -61,7 +60,7 @@ export function CoachConversationSheet({ conversation, onClose, onRename, renami
             accessibilityLabel="Delete chat"
             testID="coach-delete-option"
           >
-            <Ionicons name="trash-outline" size={20} color={C.error} />
+            <Icon name="trash-outline" size={20} color={C.error} />
             <Text style={[styles.optionText, { color: C.error }]}>Delete chat</Text>
           </PressableScale>
         </View>

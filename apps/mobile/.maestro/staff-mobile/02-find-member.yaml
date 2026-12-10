@@ -23,7 +23,7 @@ tags: [staff-mobile]
 - extendedWaitUntil:
     notVisible: "Alex Test"
     timeout: 10000
-# Each row is one element labelled "<initials>, <name>, <membership # · plan>, <status>, <expiry>".
+# Each row is one element labelled "<name>, <membership # · plan>, <status>, Exp <expiry>".
 - assertVisible: ".*Dev Member, MBR-DEV001.*"
 - eraseText: 12
 - inputText: "dev member"

@@ -1,11 +1,10 @@
-import { useId, type ComponentProps, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { ActivityIndicator, InputAccessoryView, Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Text } from '../Text';
 import { useTheme } from '../../context/ThemeContext';
+import { Icon, type IconName } from '../ui';
 
-type IconName = ComponentProps<typeof Ionicons>['name'];
 
 export interface Option<T extends string | number> {
   value: T;
@@ -52,7 +51,7 @@ export function OptionList<T extends string | number>({
           >
             {option.icon && (
               <View style={[styles.optionIcon, { backgroundColor: selected ? theme.primary : theme.colors.background }]}>
-                <Ionicons name={option.icon} size={18} color={selected ? theme.onPrimary : theme.colors.textSecondary} />
+                <Icon name={option.icon} size={20} color={selected ? theme.onPrimary : theme.colors.textSecondary} />
               </View>
             )}
             <View style={styles.optionText}>
@@ -65,7 +64,7 @@ export function OptionList<T extends string | number>({
                 </Text>
               )}
             </View>
-            {selected && <Ionicons name="checkmark-circle" size={20} color={theme.primary} />}
+            {selected && <Icon name="checkmark-circle" size={20} color={theme.primary} filled />}
           </Pressable>
         );
       })}
@@ -247,12 +246,10 @@ export function Notice({ tone, children }: { tone: 'info' | 'warning' | 'error';
   }[tone];
   return (
     <View style={[styles.notice, { backgroundColor: palette.bg }]} accessibilityRole="alert">
-      <Ionicons
+      <Icon
         name={palette.icon}
-        size={18}
+        size={20}
         color={palette.iconColor}
-        accessibilityElementsHidden
-        importantForAccessibility="no"
       />
       <Text variant="label" style={{ color: palette.fg, flex: 1 }}>
         {children}

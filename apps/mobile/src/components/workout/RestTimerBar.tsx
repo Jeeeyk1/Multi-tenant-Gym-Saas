@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle } from 'react-native-svg';
 import Animated, {
   Easing,
@@ -17,7 +16,7 @@ import { spokenRest } from '../../lib/exercise-format';
 import { haptic } from '../../lib/haptics';
 import type { AlertPermission } from '../../lib/rest-timer-notification';
 import { Text } from '../Text';
-import { PressableScale } from '../ui';
+import { Icon, PressableScale } from '../ui';
 import { restRemainingSeconds, type RestState } from './active-workout';
 
 const RING_SIZE = 56;
@@ -109,7 +108,7 @@ export function RestTimerBar({ rest, exerciseName, onAdjust, onSkip, alertPermis
             />
           </Svg>
           {isOver ? (
-            <Ionicons name="checkmark" size={22} color={theme.primary} />
+            <Icon name="checkmark" size={24} color={theme.primary} />
           ) : (
             <Text style={styles.clock}>{formatClock(remaining)}</Text>
           )}
@@ -149,7 +148,7 @@ export function RestTimerBar({ rest, exerciseName, onAdjust, onSkip, alertPermis
           accessibilityRole="button"
           accessibilityLabel="Skip rest"
         >
-          <Ionicons name="play-skip-forward" size={18} color={theme.onPrimary} />
+          <Icon name="play-skip-forward" size={20} color={theme.onPrimary} />
         </PressableScale>
       </View>
 
@@ -164,7 +163,7 @@ export function RestTimerBar({ rest, exerciseName, onAdjust, onSkip, alertPermis
               : 'Rest alerts are off. Open settings to turn on notifications.'
           }
         >
-          <Ionicons name="notifications-off-outline" size={14} color={C.textMuted} />
+          <Icon name="notifications-off-outline" size={16} color={C.textMuted} />
           <Text variant="caption" style={{ color: C.textMuted }}>
             Alerts are off, so you won&apos;t be told when the phone is locked.
           </Text>

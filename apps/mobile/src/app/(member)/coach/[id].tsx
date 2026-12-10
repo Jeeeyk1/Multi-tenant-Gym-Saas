@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '../../../components/Text';
-import { Button, EmptyState, PressableScale, ScreenHeader, Skeleton, useToast } from '../../../components/ui';
+import { Button, EmptyState, Icon, PressableScale, ScreenHeader, Skeleton, useToast } from '../../../components/ui';
 import { CoachMessageBubble } from '../../../components/coach/CoachMessageBubble';
 import { CoachTypingIndicator } from '../../../components/coach/CoachTypingIndicator';
 import { CoachConversationSheet } from '../../../components/coach/CoachConversationSheet';
@@ -179,7 +178,7 @@ export default function CoachChatScreen() {
       testID="coach-intro"
     >
       <View style={[styles.introIcon, { backgroundColor: theme.primary + '1F' }]}>
-        <Ionicons name="sparkles" size={26} color={theme.primary} />
+        <Icon name="sparkles" size={24} color={theme.primary} />
       </View>
       <Text variant="h3" style={{ color: C.text, textAlign: 'center' }} accessibilityRole="header">
         Ask your coach
@@ -284,7 +283,7 @@ export default function CoachChatScreen() {
               accessibilityLabel="Chat options"
               testID="coach-chat-options"
             >
-              <Ionicons name="ellipsis-horizontal" size={22} color={C.text} />
+              <Icon name="ellipsis-horizontal" size={24} color={C.text} />
             </PressableScale>
           ) : null
         }
@@ -325,7 +324,7 @@ export default function CoachChatScreen() {
           accessibilityState={{ disabled: !canSend, busy: sending }}
           testID="coach-send-button"
         >
-          <Ionicons name="arrow-up" size={20} color={theme.onPrimary} />
+          <Icon name="arrow-up" size={20} color={theme.onPrimary} />
         </PressableScale>
       </View>
 

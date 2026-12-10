@@ -1,11 +1,10 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { routineSummary } from '../../lib/exercise-format';
 import { Text } from '../Text';
-import { PressableScale } from '../ui';
+import { Icon, PressableScale } from '../ui';
 import type { WorkoutRoutine } from '../../types';
 
 interface RoutineCardProps {
@@ -37,7 +36,7 @@ export function RoutineCard({ routine, onPress, onStart, startDisabled = false }
       }}
     >
       <View style={[styles.icon, { backgroundColor: theme.primaryMuted }]}>
-        <Ionicons name="barbell" size={20} color={theme.primary} />
+        <Icon name="barbell" size={20} color={theme.primary} />
       </View>
       <View style={styles.body}>
         <Text style={styles.name} numberOfLines={1}>
@@ -55,10 +54,10 @@ export function RoutineCard({ routine, onPress, onStart, startDisabled = false }
           accessibilityRole="button"
           accessibilityLabel={`Start ${routine.name}`}
         >
-          <Ionicons name="play" size={18} color={theme.onPrimary} />
+          <Icon name="play" size={20} color={theme.onPrimary} />
         </PressableScale>
       ) : (
-        <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+        <Icon name="chevron-forward" size={20} color={theme.colors.textMuted} />
       )}
     </PressableScale>
   );

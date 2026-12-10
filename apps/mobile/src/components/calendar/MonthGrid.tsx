@@ -1,12 +1,11 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { WEEKDAY_LABELS, dayOfMonth, monthWeeks, spokenDate, weekMonday } from '../../lib/calendar-dates';
 import type { DayMark, DayTone } from '../../lib/progress-calendar';
 import { Text } from '../Text';
-import { PressableScale, Skeleton } from '../ui';
+import { Icon, PressableScale, Skeleton } from '../ui';
 
 interface MonthGridProps {
   month: string;
@@ -125,7 +124,7 @@ function DayCell({ date, mark, isToday, isFuture, weekLabel, onPress, styles }: 
     >
       <Text style={[styles.dayNumber, { color: tone?.fg ?? C.textSecondary }]}>{dayOfMonth(date)}</Text>
       {mark?.marker === 'dot' ? <View style={[styles.dot, { backgroundColor: C.textMuted }]} /> : null}
-      {mark?.marker === 'improved' ? <Ionicons name="trending-up" size={11} color={C.success} /> : null}
+      {mark?.marker === 'improved' ? <Icon name="trending-up" size={16} color={C.success} /> : null}
     </View>
   );
 

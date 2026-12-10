@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { View, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../../components/Text';
-import { Button } from '../../components/ui';
+import { Button, Icon } from '../../components/ui';
 import { authService } from '../../services/auth.service';
 import { useTheme } from '../../context/ThemeContext';
 import { COLORS, SPACING, RADIUS, FONT } from '../../constants/theme';
@@ -56,7 +55,7 @@ export default function ForgotPasswordScreen() {
 
         {sentTo ? (
           <View style={styles.header} accessibilityLiveRegion="polite">
-            <Ionicons name="mail-outline" size={48} color={theme.primary} />
+            <Icon name="mail-outline" size={48} color={theme.primary} />
             <Text style={styles.title} accessibilityRole="header">Check your email</Text>
             <Text style={styles.subtitle}>
               If an account exists for {sentTo}, we&apos;ve sent a link to reset your password. It expires in 1 hour.

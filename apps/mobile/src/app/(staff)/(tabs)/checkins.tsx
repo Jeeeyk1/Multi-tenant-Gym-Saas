@@ -1,7 +1,6 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity, Modal, TextInput, KeyboardAvoidingView, Platform, Pressable } from 'react-native';
 import { Text } from '../../../components/Text';
-import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { AppLoader } from '../../../components/AppLoader';
 import { StaffHeader } from '../../../components/StaffHeader';
@@ -17,6 +16,7 @@ import { Permission } from '../../../constants/enums';
 import { useDebouncedValue } from '../../../lib/use-debounced-value';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT } from '../../../constants/theme';
 import type { StaffCheckIn, MemberListItem } from '../../../types';
+import { Icon } from '../../../components/ui';
 
 /** How many matches the search sheet lists; typing more narrows them down. */
 const SEARCH_RESULTS_LIMIT = 20;
@@ -73,12 +73,16 @@ function CheckInRow({
         onPress={() => onCheckOut(item.id)}
         disabled={checkingOut}
         activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel="Out"
+        accessibilityHint={`Checks out ${item.member.user.fullName}`}
+        accessibilityState={{ disabled: checkingOut, busy: checkingOut }}
       >
         {checkingOut ? (
           <ActivityIndicator size="small" color={COLORS.textMuted} />
         ) : (
           <>
-            <Ionicons name="log-out-outline" size={14} color={COLORS.textSecondary} />
+            <Icon name="log-out-outline" size={16} color={COLORS.textSecondary} />
             <Text style={styles.outBtnText}>Out</Text>
           </>
         )}
@@ -119,7 +123,7 @@ function MemberRow({
       {isLoading ? (
         <ActivityIndicator size="small" color={COLORS.primary} style={{ marginLeft: 8 }} />
       ) : (
-        <Ionicons name="add-circle-outline" size={22} color={COLORS.primary} />
+        <Icon name="add-circle-outline" size={24} color={COLORS.primary} />
       )}
     </TouchableOpacity>
   );
@@ -167,7 +171,7 @@ function QrScannerTab({
   if (!permission.granted) {
     return (
       <View style={styles.cameraPermission}>
-        <Ionicons name="camera-outline" size={40} color={COLORS.textMuted} />
+        <Icon name="camera-outline" size={48} color={COLORS.textMuted} />
         <Text style={styles.cameraPermissionText}>Camera access is needed to scan QR codes</Text>
         <TouchableOpacity style={[styles.permissionBtn, { backgroundColor: COLORS.primary }]} onPress={requestPermission}>
           <Text style={styles.permissionBtnText}>Allow camera</Text>
@@ -297,7 +301,7 @@ export default function CheckInsScreen() {
             accessibilityRole="button"
             accessibilityLabel="Check in"
           >
-            <Ionicons name="person-add-outline" size={18} color={COLORS.onPrimary} />
+            <Icon name="person-add-outline" size={20} color={COLORS.onPrimary} />
             <Text style={styles.checkInFabText}>Check in</Text>
           </TouchableOpacity>
         }
@@ -330,7 +334,7 @@ export default function CheckInsScreen() {
           ItemSeparatorComponent={() => <View style={styles.separator} />}
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <Ionicons name="checkmark-circle-outline" size={48} color={COLORS.border} />
+              <Icon name="checkmark-circle-outline" size={48} color={COLORS.border} />
               <Text style={styles.emptyTitle}>No one checked in</Text>
               <Text style={styles.emptySub}>Tap "Check in" to add a member</Text>
             </View>
@@ -366,7 +370,7 @@ export default function CheckInsScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Check in member</Text>
               <TouchableOpacity onPress={closeModal} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
-                <Ionicons name="close" size={22} color={COLORS.textMuted} />
+                <Icon name="close" size={24} color={COLORS.textMuted} />
               </TouchableOpacity>
             </View>
 
@@ -375,15 +379,21 @@ export default function CheckInsScreen() {
               <TouchableOpacity
                 style={[styles.modalTab, modalTab === 'scan' && { borderBottomColor: COLORS.primary, borderBottomWidth: 2 }]}
                 onPress={() => { setModalTab('scan'); setCheckInError(null); }}
+                accessibilityRole="tab"
+                accessibilityLabel="Scan QR"
+                accessibilityState={{ selected: modalTab === 'scan' }}
               >
-                <Ionicons name="qr-code-outline" size={16} color={modalTab === 'scan' ? COLORS.primary : COLORS.textMuted} />
+                <Icon name="qr-code-outline" size={16} color={modalTab === 'scan' ? COLORS.primary : COLORS.textMuted} />
                 <Text style={[styles.modalTabText, modalTab === 'scan' && { color: COLORS.primary }]}>Scan QR</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalTab, modalTab === 'search' && { borderBottomColor: COLORS.primary, borderBottomWidth: 2 }]}
                 onPress={() => { setModalTab('search'); setCheckInError(null); }}
+                accessibilityRole="tab"
+                accessibilityLabel="Search"
+                accessibilityState={{ selected: modalTab === 'search' }}
               >
-                <Ionicons name="search-outline" size={16} color={modalTab === 'search' ? COLORS.primary : COLORS.textMuted} />
+                <Icon name="search-outline" size={16} color={modalTab === 'search' ? COLORS.primary : COLORS.textMuted} />
                 <Text style={[styles.modalTabText, modalTab === 'search' && { color: COLORS.primary }]}>Search</Text>
               </TouchableOpacity>
             </View>
@@ -391,7 +401,7 @@ export default function CheckInsScreen() {
             {/* Error banner */}
             {checkInError && (
               <View style={styles.modalError}>
-                <Ionicons name="warning-outline" size={15} color={COLORS.warning} />
+                <Icon name="warning-outline" size={16} color={COLORS.warning} />
                 <Text style={styles.modalErrorText}>{checkInError}</Text>
               </View>
             )}
@@ -405,7 +415,7 @@ export default function CheckInsScreen() {
             {modalTab === 'search' && (
               <>
                 <View style={styles.searchRow}>
-                  <Ionicons name="search-outline" size={18} color={COLORS.textMuted} style={styles.searchIcon} />
+                  <Icon name="search-outline" size={20} color={COLORS.textMuted} style={styles.searchIcon} />
                   <TextInput
                     style={styles.searchInput}
                     placeholder={searchesDetails ? 'Name or membership number' : 'Name'}
@@ -417,7 +427,7 @@ export default function CheckInsScreen() {
                   />
                   {searchQuery.length > 0 && (
                     <TouchableOpacity onPress={() => setSearchQuery('')} accessibilityRole="button" accessibilityLabel="Clear search">
-                      <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
+                      <Icon name="close-circle" size={20} color={COLORS.textMuted} />
                     </TouchableOpacity>
                   )}
                 </View>

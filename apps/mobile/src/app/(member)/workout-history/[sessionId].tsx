@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, type GymTheme } from '../../../context/ThemeContext';
@@ -16,7 +15,7 @@ import { formatSessionDay, formatSessionTime } from '../../../lib/session-dates'
 import { usePullToRefresh } from '../../../lib/use-pull-to-refresh';
 import type { WeightUnit } from '../../../lib/units';
 import { Text } from '../../../components/Text';
-import { EmptyState, ScreenHeader, Skeleton } from '../../../components/ui';
+import { EmptyState, Icon, ScreenHeader, Skeleton } from '../../../components/ui';
 import { SessionExerciseCard } from '../../../components/workout/SessionExerciseCard';
 import { WorkoutStatTiles } from '../../../components/workout/WorkoutStatTiles';
 
@@ -103,7 +102,7 @@ export default function WorkoutSessionScreen() {
         <View style={styles.summary}>
           <View style={styles.titleRow}>
             <View style={[styles.typeIcon, { backgroundColor: typeColor + '22' }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <Ionicons name={workoutTypeIcon(session.workoutType)} size={22} color={typeColor} />
+              <Icon name={workoutTypeIcon(session.workoutType)} size={24} color={typeColor} />
             </View>
             <View style={styles.titles}>
               <Text variant="h3" style={{ color: C.text }} accessibilityRole="header">
@@ -136,7 +135,7 @@ export default function WorkoutSessionScreen() {
 
         {session.exercises.length === 0 ? (
           <View style={styles.note}>
-            <Ionicons name="information-circle-outline" size={18} color={C.textMuted} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+            <Icon name="information-circle-outline" size={20} color={C.textMuted} />
             <Text variant="label" style={styles.noteText}>
               {noSetsNote}
             </Text>

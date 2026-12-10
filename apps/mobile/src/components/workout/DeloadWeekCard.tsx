@@ -1,13 +1,12 @@
 import React, { useMemo } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { useDeloadWeeks, useMarkDeloadWeek, useUnmarkDeloadWeek } from '../../hooks/workouts';
 import { deloadCard, deloadErrorMessage } from '../../lib/deload';
 import { haptic } from '../../lib/haptics';
 import { Text } from '../Text';
-import { Button, useToast } from '../ui';
+import { Button, Icon, useToast } from '../ui';
 
 /**
  * Deload week on Train: mark this or last week as a lighter week, which pauses the overload streak. Quiet by design;
@@ -66,7 +65,7 @@ export function DeloadWeekCard() {
     <View style={styles.card} accessible={card.kind === 'unavailable'} accessibilityLabel={`${card.title}. ${card.detail}`}>
       <View style={styles.header}>
         <View style={[styles.icon, { backgroundColor: theme.primaryMuted }]}>
-          <Ionicons name="leaf-outline" size={18} color={theme.primary} />
+          <Icon name="leaf-outline" size={20} color={theme.primary} />
         </View>
         <View style={styles.body}>
           <Text style={[styles.title, { color: C.text }]}>{card.title}</Text>

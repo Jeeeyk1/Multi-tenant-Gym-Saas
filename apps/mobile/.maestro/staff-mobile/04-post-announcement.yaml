@@ -20,7 +20,7 @@ onFlowComplete:
       - extendedWaitUntil:
           visible: "Announcements"
           timeout: 8000
-- tapOn: ".*New"
+- tapOn: "New"
 - extendedWaitUntil:
     visible: "New announcement"
     timeout: 5000
@@ -38,7 +38,7 @@ onFlowComplete:
     timeout: 10000
 - assertVisible: "By Dev Staff"
 - tapOn:
-    text: ".*Archive"
+    text: "Archive"
     below: "QA Flow staff notice"
     index: 0
 - extendedWaitUntil:

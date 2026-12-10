@@ -2,14 +2,13 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { View, ScrollView, Pressable, StyleSheet, Modal, ActivityIndicator, Alert } from 'react-native';
 import { Text } from '../../components/Text';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useWorkout } from '../../context/WorkoutContext';
 import { useLogWorkoutSession } from '../../hooks/workouts';
-import { Button } from '../../components/ui';
+import { Button, Icon } from '../../components/ui';
 import { healthKitService } from '../../services/healthkit.service';
 import { SPACING, RADIUS, FONT, SHADOW_1, type ColorPalette } from '../../constants/theme';
 import { onAccent } from '../../theme/accent';
@@ -133,7 +132,7 @@ export default function WorkoutScreen() {
       <View style={styles.container}>
         <View style={[styles.header, { paddingTop: insets.top + SPACING.sm }]}>
           <Pressable onPress={() => router.back()} hitSlop={12} style={styles.backBtn}>
-            <Ionicons name="chevron-back" size={24} color={C.text} />
+            <Icon name="chevron-back" size={24} color={C.text} />
           </Pressable>
           <Text style={styles.headerTitle}>Start workout</Text>
           <View style={styles.headerSpacer} />
@@ -149,12 +148,14 @@ export default function WorkoutScreen() {
                 key={type}
                 style={({ pressed }) => [styles.typeCard, pressed && styles.typeCardPressed]}
                 onPress={() => handleStart(type)}
+                accessibilityRole="button"
+                accessibilityLabel={type}
               >
                 <View style={[styles.typeIconBubble, { backgroundColor: color + '28' }]}>
-                  <Ionicons name={icon} size={22} color={color} />
+                  <Icon name={icon} size={24} color={color} />
                 </View>
                 <Text style={styles.typeLabel}>{type}</Text>
-                <Ionicons name="chevron-forward" size={14} color={C.textMuted} />
+                <Icon name="chevron-forward" size={16} color={C.textMuted} />
               </Pressable>
             ))}
           </View>
@@ -172,7 +173,7 @@ export default function WorkoutScreen() {
         <Modal visible={showIdlePrompt} transparent animationType="fade">
           <View style={styles.modalOverlay}>
             <View style={styles.modalCard}>
-              <Ionicons name="alarm-outline" size={40} color={theme.primary} style={styles.modalIcon} />
+              <Icon name="alarm-outline" size={48} color={theme.primary} style={styles.modalIcon} />
               <Text style={styles.modalTitle}>Still working out?</Text>
               <Text style={styles.modalBody}>
                 You've been active a while. Are you still training?
@@ -199,7 +200,7 @@ export default function WorkoutScreen() {
 
           {/* Type badge */}
           <View style={styles.typeBadge}>
-            <Ionicons name={typeInfo?.icon ?? DEFAULT_WORKOUT_ICON} size={18} color={typeInfo?.color ?? C.textMuted} />
+            <Icon name={typeInfo?.icon ?? DEFAULT_WORKOUT_ICON} size={20} color={typeInfo?.color ?? C.textMuted} />
             <Text style={styles.typeBadgeLabel}>{activeSession.workoutType}</Text>
           </View>
 
@@ -227,8 +228,10 @@ export default function WorkoutScreen() {
           <Pressable
             style={({ pressed }) => [styles.stopBtn, pressed && { opacity: 0.8 }]}
             onPress={handleStop}
+            accessibilityRole="button"
+            accessibilityLabel="End workout"
           >
-            <Ionicons name="stop-circle" size={22} color={onAccent(C.error)} />
+            <Icon name="stop-circle" size={24} color={onAccent(C.error)} />
             <Text style={styles.stopBtnText}>End workout</Text>
           </Pressable>
         </View>
@@ -260,7 +263,7 @@ export default function WorkoutScreen() {
               end={{ x: 1, y: 1 }}
               style={styles.doneCircle}
             >
-              <Ionicons name="checkmark" size={40} color={theme.onPrimary} />
+              <Icon name="checkmark" size={48} color={theme.onPrimary} />
             </LinearGradient>
             <Text style={styles.doneTitle}>Workout complete!</Text>
             <Text style={styles.doneSub}>{statusText}</Text>
@@ -282,7 +285,7 @@ export default function WorkoutScreen() {
             <View style={styles.summaryRow}>
               <Text style={styles.summaryLabel}>Type</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Ionicons name={typeInfo?.icon ?? DEFAULT_WORKOUT_ICON} size={16} color={typeInfo?.color ?? C.textMuted} />
+                <Icon name={typeInfo?.icon ?? DEFAULT_WORKOUT_ICON} size={16} color={typeInfo?.color ?? C.textMuted} />
                 <Text style={styles.summaryValue}>{summary.workoutType}</Text>
               </View>
             </View>

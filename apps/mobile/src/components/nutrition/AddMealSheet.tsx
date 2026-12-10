@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
 import { Text } from '../Text';
@@ -14,6 +13,7 @@ import { toNumber } from '../../lib/units';
 import { AiThinking } from './AiThinking';
 import { MealEstimateCard, type MealNumbers } from './MealEstimateCard';
 import { NutritionSheet } from './NutritionSheet';
+import { Icon, type IconName } from '../ui';
 
 // ai_usage_log feature keys (apps/api AiFeature)
 const FEATURE_MEAL_TEXT = 'analyse_meal_text';
@@ -40,7 +40,7 @@ function Tile({
   onPress,
   disabled,
 }: {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  icon: IconName;
   title: string;
   subtitle: string;
   onPress: () => void;
@@ -60,7 +60,7 @@ function Tile({
       ]}
     >
       <View style={[styles.tileIcon, { backgroundColor: theme.primaryMuted }]}>
-        <Ionicons name={icon} size={22} color={theme.primary} />
+        <Icon name={icon} size={24} color={theme.primary} />
       </View>
       <Text variant="bodyMed" style={{ color: C.text }}>
         {title}

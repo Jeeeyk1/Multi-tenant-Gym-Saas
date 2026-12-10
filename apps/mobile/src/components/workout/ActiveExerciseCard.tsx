@@ -1,6 +1,5 @@
 import React, { memo, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
 import { WORKOUT_LIMITS } from '../../constants/workout-limits';
@@ -9,7 +8,7 @@ import { enumLabel } from '../../lib/enum-label';
 import { exerciseMeta, formatRest } from '../../lib/exercise-format';
 import type { WeightUnit } from '../../lib/units';
 import { Text } from '../Text';
-import { PressableScale } from '../ui';
+import { Icon, PressableScale } from '../ui';
 import { MuscleMapClip } from './MuscleMapClip';
 import { SET_COLUMNS, SetRow } from './SetRow';
 import { ghostValues, setRowMode, type ActiveExercise, type SetPatch } from './active-workout';
@@ -80,7 +79,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({
           accessibilityRole="button"
           accessibilityLabel={`Options for ${library.name}`}
         >
-          <Ionicons name="ellipsis-horizontal" size={20} color={C.textMuted} />
+          <Icon name="ellipsis-horizontal" size={20} color={C.textMuted} />
         </PressableScale>
       </View>
 
@@ -137,7 +136,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({
           accessibilityRole="button"
           accessibilityLabel={`Add a set to ${library.name}`}
         >
-          <Ionicons name="add" size={18} color={theme.primary} />
+          <Icon name="add" size={20} color={theme.primary} />
           <Text style={styles.addSetText}>Add set</Text>
         </PressableScale>
       ) : null}

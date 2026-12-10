@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { View, ScrollView, Pressable, StyleSheet, RefreshControl, ActivityIndicator } from 'react-native';
 import { Text } from '../../../components/Text';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
@@ -12,7 +11,7 @@ import { SPACING, RADIUS, FONT } from '../../../constants/theme';
 import { workoutTypeIcon, workoutTypeColor } from '../../../constants/workout-types';
 import { formatSessionDay, formatSessionTime, spokenMinutes } from '../../../lib/session-dates';
 import { usePullToRefresh } from '../../../lib/use-pull-to-refresh';
-import { PressableScale } from '../../../components/ui';
+import { Icon, PressableScale } from '../../../components/ui';
 import type { WorkoutSession } from '../../../types';
 
 function groupByDay(sessions: WorkoutSession[]): { label: string; items: WorkoutSession[] }[] {
@@ -174,7 +173,7 @@ export default function WorkoutHistoryScreen() {
           accessibilityRole="button"
           accessibilityLabel="Back"
         >
-          <Ionicons name="chevron-back" size={24} color={C.text} />
+          <Icon name="chevron-back" size={24} color={C.text} />
         </Pressable>
         <Text style={styles.headerTitle}>Workout history</Text>
         <View style={styles.headerSpacer} />
@@ -187,7 +186,7 @@ export default function WorkoutHistoryScreen() {
       >
         {sessions.length === 0 ? (
           <View style={styles.emptyState}>
-            <Ionicons name="barbell-outline" size={48} color={C.textMuted} style={styles.emptyIcon} />
+            <Icon name="barbell-outline" size={48} color={C.textMuted} style={styles.emptyIcon} />
             <Text style={styles.emptyTitle}>No sessions yet</Text>
             <Text style={styles.emptySub}>Start a workout to see your history here</Text>
             <Pressable
@@ -241,9 +240,9 @@ export default function WorkoutHistoryScreen() {
                           { backgroundColor: workoutTypeColor(session.workoutType) + '22' },
                         ]}
                       >
-                        <Ionicons
+                        <Icon
                           name={workoutTypeIcon(session.workoutType)}
-                          size={18}
+                          size={20}
                           color={workoutTypeColor(session.workoutType)}
                         />
                       </View>
@@ -265,7 +264,7 @@ export default function WorkoutHistoryScreen() {
                           </Text>
                         )}
                       </View>
-                      <Ionicons name="chevron-forward" size={16} color={C.textMuted} />
+                      <Icon name="chevron-forward" size={16} color={C.textMuted} />
                     </PressableScale>
                   ))}
                 </View>

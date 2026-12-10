@@ -26,6 +26,19 @@ describe('CreateAnnouncementUseCase', () => {
     );
   });
 
+  it('stores now as publishAt when publishing straight away', async () => {
+    mockRepo.create.mockResolvedValue({ id: 'ann-1', status: 'PUBLISHED' } as any);
+    const before = Date.now();
+
+    const uc = new CreateAnnouncementUseCase(mockRepo, mockCache);
+    await uc.execute('gym-1', { title: 'Hello', content: 'Body' }, makeStaff());
+
+    const { publishAt } = mockRepo.create.mock.calls[0][0];
+    expect(publishAt).toBeInstanceOf(Date);
+    expect(publishAt!.getTime()).toBeGreaterThanOrEqual(before);
+    expect(publishAt!.getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
   it('creates a PUBLISHED announcement when publishAt is in the past', async () => {
     mockRepo.create.mockResolvedValue({ id: 'ann-1', status: 'PUBLISHED' } as any);
     const past = new Date(Date.now() - 60_000);
@@ -46,7 +59,7 @@ describe('CreateAnnouncementUseCase', () => {
     await uc.execute('gym-1', { title: 'Hi', content: 'Body', publishAt: future }, makeStaff());
 
     expect(mockRepo.create).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'SCHEDULED' }),
+      expect.objectContaining({ status: 'SCHEDULED', publishAt: future }),
     );
   });
 

@@ -18,17 +18,15 @@ onFlowComplete:
 - runFlow: ../subflows/open-chat.yaml
 - tapOn: "Announcements"
 - extendedWaitUntil:
-    visible: "News"
+    visible: ".*QA Flow notice.*"
     timeout: 10000
-- extendedWaitUntil:
-    visible: "QA Flow notice.*"
-    timeout: 10000
-- tapOn: "QA Flow notice.*"
+- tapOn: ".*QA Flow notice.*"
 - extendedWaitUntil:
     visible: "By Dev Staff.*"
     timeout: 5000
 - assertVisible: "QA flow notice body: the gym closes at 8 pm on Friday."
-- tapOn: "✕"
+- tapOn:
+    id: "announcement-close"
 - extendedWaitUntil:
-    visible: "Pinned|Latest|QA Flow notice.*"
+    visible: "Pinned|Latest|.*QA Flow notice.*"
     timeout: 5000

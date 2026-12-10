@@ -151,6 +151,8 @@ function NavRow({ icon, label, onPress, C }: { icon: string; label: string; onPr
         pressed && { opacity: 0.75 },
       ]}
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }}>
         <Ionicons name={icon as never} size={18} color={C.textSecondary} />

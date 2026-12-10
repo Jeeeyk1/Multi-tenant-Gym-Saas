@@ -44,6 +44,32 @@ describe('UpdateAnnouncementUseCase', () => {
     );
   });
 
+  it('publishes now, storing now as publishAt, when publishAt is cleared', async () => {
+    mockRepo.findById.mockResolvedValue(makeAnnouncement('SCHEDULED'));
+    mockRepo.update.mockResolvedValue({ id: 'ann-1' } as any);
+    const before = Date.now();
+
+    const uc = new UpdateAnnouncementUseCase(mockRepo, mockCache);
+    await uc.execute('gym-1', 'ann-1', { publishAt: null }, makeStaff());
+
+    const data = mockRepo.update.mock.calls[0][1];
+    expect(data.status).toBe('PUBLISHED');
+    expect(data.publishAt).toBeInstanceOf(Date);
+    expect(data.publishAt!.getTime()).toBeGreaterThanOrEqual(before);
+  });
+
+  it('leaves publishAt and status alone when publishAt is not in the update', async () => {
+    mockRepo.findById.mockResolvedValue(makeAnnouncement('SCHEDULED'));
+    mockRepo.update.mockResolvedValue({ id: 'ann-1' } as any);
+
+    const uc = new UpdateAnnouncementUseCase(mockRepo, mockCache);
+    await uc.execute('gym-1', 'ann-1', { title: 'X' }, makeStaff());
+
+    const data = mockRepo.update.mock.calls[0][1];
+    expect(data.publishAt).toBeUndefined();
+    expect(data).not.toHaveProperty('status');
+  });
+
   it('throws ANNOUNCEMENT_NOT_FOUND when announcement does not exist', async () => {
     mockRepo.findById.mockResolvedValue(null);
 

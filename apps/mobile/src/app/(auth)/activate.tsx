@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { View, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView } from 'react-native';
 import { Text } from '../../components/Text';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { authService } from '../../services/auth.service';
 import { activationErrorMessage } from '../../lib/auth-errors';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../constants/password-rules';
 import { useTheme } from '../../context/ThemeContext';
+import { Icon } from '../../components/ui';
 import { COLORS, SPACING, RADIUS, FONT } from '../../constants/theme';
 
 export default function ActivateScreen() {
@@ -58,7 +58,7 @@ export default function ActivateScreen() {
   if (done) {
     return (
       <View style={styles.doneContainer}>
-        <Text style={styles.doneIcon}>✓</Text>
+        <Icon name="checkmark-circle" size={48} color={COLORS.success} />
         <Text style={styles.doneTitle}>Account activated!</Text>
         <Text style={styles.doneText}>You can now sign in with your new password.</Text>
         <TouchableOpacity
@@ -66,14 +66,9 @@ export default function ActivateScreen() {
           onPress={goToSignIn}
           activeOpacity={0.85}
         >
-          <LinearGradient
-            colors={theme.gradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.button}
-          >
+          <View style={[styles.button, { backgroundColor: theme.primary }]}>
             <Text style={[styles.buttonText, { color: theme.onPrimary }]}>Sign in</Text>
-          </LinearGradient>
+          </View>
         </TouchableOpacity>
       </View>
     );
@@ -132,18 +127,13 @@ export default function ActivateScreen() {
             disabled={isLoading}
             activeOpacity={0.85}
           >
-            <LinearGradient
-              colors={theme.gradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.button}
-            >
+            <View style={[styles.button, { backgroundColor: theme.primary }]}>
               {isLoading ? (
                 <ActivityIndicator color={theme.onPrimary} size="small" />
               ) : (
                 <Text style={[styles.buttonText, { color: theme.onPrimary }]}>Activate account</Text>
               )}
-            </LinearGradient>
+            </View>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -152,7 +142,7 @@ export default function ActivateScreen() {
             accessibilityRole="link"
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Text style={[styles.signInLinkText, { color: theme.primary }]}>Already activated? Sign in</Text>
+            <Text style={[styles.signInLinkText, { color: theme.accentText }]}>Already activated? Sign in</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -169,7 +159,7 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.xxl,
   },
   // The Text component's default line height (24) clips larger sizes, so each sets its own.
-  title: { fontSize: 28, lineHeight: 34, ...FONT.bold, color: COLORS.text, marginBottom: 6 },
+  title: { fontSize: 28, ...FONT.bold, color: COLORS.text, marginBottom: 6 },
   subtitle: { fontSize: 14, color: COLORS.textSecondary, marginBottom: SPACING.xl },
   errorBox: {
     backgroundColor: COLORS.errorBg,
@@ -216,7 +206,6 @@ const styles = StyleSheet.create({
     padding: SPACING.xl,
     gap: SPACING.md,
   },
-  doneIcon: { fontSize: 64, lineHeight: 76, color: COLORS.success },
-  doneTitle: { fontSize: 24, lineHeight: 30, ...FONT.bold, color: COLORS.text },
+  doneTitle: { fontSize: 24, ...FONT.bold, color: COLORS.text },
   doneText: { fontSize: 14, color: COLORS.textSecondary, textAlign: 'center' },
 });

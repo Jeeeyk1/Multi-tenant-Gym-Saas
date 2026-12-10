@@ -1,10 +1,10 @@
 import React from 'react';
 import { View, StyleSheet, Dimensions } from 'react-native';
 import { Text } from './Text';
-import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT } from '../constants/theme';
 import { enumLabel } from '../lib/enum-label';
+import { Icon } from './ui';
 
 // Chat bubble is maxWidth 86% of screen; account for the card's horizontal padding + border.
 const TREND_W = Math.round(Dimensions.get('window').width * 0.86) - SPACING.sm * 2 - 2;
@@ -234,7 +234,7 @@ export function InsightsToolResultView({ tool, data }: { tool: string; data: unk
       return (
         <Card>
           <View style={styles.actionRow}>
-            <Ionicons name="checkmark-circle" size={16} color={COLORS.success} />
+            <Icon name="checkmark-circle" size={16} color={COLORS.success} />
             <Text style={styles.rowTitle}>{ACTION_LABEL[tool] ?? 'Done'}</Text>
           </View>
           {typeof result.invitedEmail === 'string' && (

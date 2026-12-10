@@ -1,10 +1,9 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { RADIUS, SPACING } from '../../constants/theme';
 import { Text } from '../Text';
-import { Button } from '../ui';
+import { Button, Icon } from '../ui';
 
 interface CoachMessageBubbleProps {
   fromCoach: boolean;
@@ -37,7 +36,7 @@ export function CoachMessageBubble({ fromCoach, content, failed }: CoachMessageB
       {failed ? (
         <View style={styles.failed}>
           <View style={styles.failedRow}>
-            <Ionicons name="alert-circle" size={14} color={C.error} />
+            <Icon name="alert-circle" size={16} color={C.error} />
             <Text variant="caption" style={{ color: C.error, flexShrink: 1 }} accessibilityRole="alert">
               {failed.message}
             </Text>

@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { View, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../../components/Text';
-import { Button } from '../../components/ui';
+import { Button, Icon } from '../../components/ui';
 import { authService } from '../../services/auth.service';
 import { useTheme } from '../../context/ThemeContext';
 import { COLORS, SPACING, RADIUS, FONT } from '../../constants/theme';
@@ -50,13 +49,14 @@ export default function ForgotPasswordScreen() {
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()} accessibilityRole="button">
-          <Text style={[styles.backText, { color: theme.primary }]}>← Back to sign in</Text>
+        <TouchableOpacity style={styles.backButton} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back to sign in">
+          <Icon name="chevron-back" size={16} color={theme.accentText} />
+          <Text style={[styles.backText, { color: theme.accentText }]}>Back to sign in</Text>
         </TouchableOpacity>
 
         {sentTo ? (
           <View style={styles.header} accessibilityLiveRegion="polite">
-            <Ionicons name="mail-outline" size={48} color={theme.primary} />
+            <Icon name="mail-outline" size={48} color={theme.accentText} />
             <Text style={styles.title} accessibilityRole="header">Check your email</Text>
             <Text style={styles.subtitle}>
               If an account exists for {sentTo}, we&apos;ve sent a link to reset your password. It expires in 1 hour.
@@ -124,6 +124,11 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.xxl,
   },
   backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    alignSelf: 'flex-start',
+    minHeight: 44,
     marginBottom: SPACING.xl,
   },
   backText: {

@@ -7,9 +7,12 @@ const SECONDS_PER_MINUTE = 60;
 /** How many muscles a routine summary names before it stops. */
 const SUMMARY_MUSCLES = 3;
 
-/** "Chest · Barbell" — the dataset's lowercase muscle and equipment in sentence case. */
+/**
+ * "Side delts · Dumbbell": the muscle and equipment in sentence case. Common exercises name their detailed muscle
+ * group; the rest the dataset's broad muscle.
+ */
 export function exerciseMeta(exercise: LibraryExercise): string {
-  const muscle = exercise.primaryMuscles[0];
+  const muscle = exercise.muscleGroup ?? exercise.primaryMuscles[0];
   return [muscle && enumLabel(muscle), exercise.equipment && enumLabel(exercise.equipment)].filter(Boolean).join(' · ');
 }
 

@@ -1,9 +1,8 @@
 import React, { useCallback, useMemo } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Text } from '../../../components/Text';
-import { Button, EmptyState, ScreenHeader, Skeleton, useToast } from '../../../components/ui';
+import { Button, EmptyState, Icon, ScreenHeader, Skeleton, useToast } from '../../../components/ui';
 import { memberCountLabel } from '../../../components/chat/channel-labels';
 import { useTheme } from '../../../context/ThemeContext';
 import { useCancelJoinRequest, useChannels, useJoinChannel } from '../../../hooks/channels';
@@ -80,19 +79,19 @@ export default function BrowseChannelsScreen() {
         {channel.description ? <Text style={styles.description}>{channel.description}</Text> : null}
         {channel.requiresApproval ? (
           <View style={styles.noteRow}>
-            <Ionicons name="lock-closed-outline" size={14} color={C.textMuted} />
+            <Icon name="lock-closed-outline" size={16} color={C.textMuted} />
             <Text style={styles.meta}>Staff approve new members</Text>
           </View>
         ) : null}
         {isPending ? (
           <View style={styles.noteRow}>
-            <Ionicons name="time-outline" size={14} color={C.textSecondary} />
+            <Icon name="time-outline" size={16} color={C.textSecondary} />
             <Text style={styles.statusText}>Requested. Staff will review it.</Text>
           </View>
         ) : null}
         {isDeclined ? (
           <View style={styles.noteRow}>
-            <Ionicons name="close-circle-outline" size={14} color={C.error} />
+            <Icon name="close-circle-outline" size={16} color={C.error} />
             <Text style={[styles.statusText, { color: C.error }]}>Request declined</Text>
           </View>
         ) : null}
@@ -146,7 +145,7 @@ export default function BrowseChannelsScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={
-          <RefreshControl refreshing={channelsQ.isRefetching} onRefresh={() => channelsQ.refetch()} tintColor={theme.primary} />
+          <RefreshControl refreshing={channelsQ.isRefetching} onRefresh={() => channelsQ.refetch()} tintColor={theme.accentText} />
         }
         showsVerticalScrollIndicator={false}
       >

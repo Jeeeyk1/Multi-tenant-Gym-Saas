@@ -1,17 +1,17 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { useDeloadWeeks, useMarkDeloadWeek, useUnmarkDeloadWeek } from '../../hooks/workouts';
 import { deloadCard, deloadErrorMessage } from '../../lib/deload';
 import { haptic } from '../../lib/haptics';
 import { Text } from '../Text';
-import { Button, useToast } from '../ui';
+import { Button, Icon, IconTile, ListRow, PressableScale, useToast } from '../ui';
 
 /**
  * Deload week on Train: mark this or last week as a lighter week, which pauses the overload streak. Quiet by design;
- * it shows nothing while loading or if it can't load, since it's never urgent.
+ * it shows nothing while loading or if it can't load, since it's never urgent. While a week can be marked it is one
+ * row that opens to the mark buttons; it only shows in full when this week is a deload week.
  */
 export function DeloadWeekCard() {
   const { theme } = useTheme();
@@ -22,6 +22,7 @@ export function DeloadWeekCard() {
   const mark = useMarkDeloadWeek();
   const unmark = useUnmarkDeloadWeek();
   const busy = mark.isPending || unmark.isPending;
+  const [expanded, setExpanded] = useState(false);
 
   if (!deloadQ.data) return null;
   const view = deloadQ.data;
@@ -62,18 +63,43 @@ export function DeloadWeekCard() {
     ]);
   };
 
+  if (card.kind === 'available' && !expanded) {
+    return (
+      <ListRow
+        card
+        icon="leaf"
+        title={card.title}
+        subtitle="Plan a lighter week"
+        onPress={() => setExpanded(true)}
+        style={styles.collapsed}
+        accessibilityLabel={`${card.title}. Plan a lighter week`}
+        accessibilityHint="Shows the weeks you can mark"
+        accessibilityState={{ expanded: false }}
+      />
+    );
+  }
+
   return (
     <View style={styles.card} accessible={card.kind === 'unavailable'} accessibilityLabel={`${card.title}. ${card.detail}`}>
       <View style={styles.header}>
-        <View style={[styles.icon, { backgroundColor: theme.primaryMuted }]}>
-          <Ionicons name="leaf-outline" size={18} color={theme.primary} />
-        </View>
+        <IconTile icon="leaf" />
         <View style={styles.body}>
           <Text style={[styles.title, { color: C.text }]}>{card.title}</Text>
           <Text variant="caption" style={{ color: C.textMuted }}>
             {card.detail}
           </Text>
         </View>
+        {card.kind === 'available' ? (
+          <PressableScale
+            onPress={() => setExpanded(false)}
+            style={styles.collapse}
+            accessibilityRole="button"
+            accessibilityLabel="Hide deload options"
+            accessibilityState={{ expanded: true }}
+          >
+            <Icon name="chevron-up" size={20} color={C.textMuted} />
+          </PressableScale>
+        ) : null}
         {card.kind === 'thisWeek' ? (
           <Button
             label="Undo"
@@ -119,7 +145,8 @@ function makeStyles(theme: GymTheme) {
       backgroundColor: C.surface,
     },
     header: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm + 4 },
-    icon: { width: 36, height: 36, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' },
+    collapsed: { marginBottom: SPACING.lg },
+    collapse: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -SPACING.sm },
     body: { flex: 1, minWidth: 0, gap: 2 },
     title: { fontSize: 14, ...FONT.semibold },
     actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },

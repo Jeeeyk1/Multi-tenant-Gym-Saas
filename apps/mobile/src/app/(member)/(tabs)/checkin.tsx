@@ -1,6 +1,5 @@
 import React, { useCallback, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { Text } from '../../../components/Text';
@@ -14,7 +13,7 @@ import {
   useSelfCheckIn,
   useSelfCheckOut,
 } from '../../../hooks/members';
-import { Button, EmptyState, HoldButton, ScreenHeader, Skeleton, SlideToConfirm, useToast } from '../../../components/ui';
+import { Button, EmptyState, HoldButton, Icon, ScreenHeader, Skeleton, SlideToConfirm, useToast } from '../../../components/ui';
 import { CheckinQrSheet } from '../../../components/checkin/CheckinQrSheet';
 import { ElapsedTime } from '../../../components/checkin/ElapsedTime';
 import { formatApiError } from '../../../lib/format-error';
@@ -125,7 +124,7 @@ export default function CheckInScreen() {
       <ScreenHeader title="Check in" subtitle={gymInfo?.gymName || undefined} />
       <ScrollView
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accentText} />}
       >
         {loading ? (
           <View style={styles.stack}>
@@ -151,7 +150,7 @@ export default function CheckInScreen() {
                   accessibilityElementsHidden
                   importantForAccessibility="no-hide-descendants"
                 >
-                  <Ionicons name="checkmark" size={28} color={theme.onPrimary} />
+                  <Icon name="checkmark" size={32} color={theme.onPrimary} />
                 </Animated.View>
                 <View style={styles.flex}>
                   <Text variant="h3" style={{ color: C.text }}>

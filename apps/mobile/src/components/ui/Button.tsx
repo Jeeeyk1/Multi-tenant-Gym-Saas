@@ -1,6 +1,5 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { useTheme } from '../../context/ThemeContext';
 import { RADIUS, SIZE, SPACING } from '../../constants/theme';
@@ -8,6 +7,7 @@ import { fonts } from '../../theme/typography';
 import { haptic } from '../../lib/haptics';
 import { Text } from '../Text';
 import { PressableScale } from './PressableScale';
+import { Icon, type IconName } from './Icon';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 /** idle → loading while the request runs → success for a moment after it lands. */
@@ -22,7 +22,7 @@ interface ButtonProps {
   status?: ButtonStatus;
   /** Label shown while status is success. Defaults to the normal label. */
   successLabel?: string;
-  icon?: keyof typeof Ionicons.glyphMap;
+  icon?: IconName;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
   accessibilityHint?: string;
@@ -84,10 +84,10 @@ export function Button({
         <View style={styles.row}>
           {status === 'success' ? (
             <Animated.View entering={ZoomIn.springify().damping(14)}>
-              <Ionicons name="checkmark" size={20} color={palette.fg} />
+              <Icon name="checkmark" size={20} color={palette.fg} />
             </Animated.View>
           ) : icon ? (
-            <Ionicons name={icon} size={18} color={palette.fg} />
+            <Icon name={icon} size={20} color={palette.fg} />
           ) : null}
           <Text style={[styles.label, { color: palette.fg, fontSize: size === 'large' ? 16 : 14 }]}>
             {status === 'success' ? successLabel ?? label : label}

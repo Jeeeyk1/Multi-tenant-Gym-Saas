@@ -1,10 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '../../../components/Text';
-import { Button, EmptyState, PressableScale, ScreenHeader, Skeleton, useToast } from '../../../components/ui';
+import { Button, EmptyState, Icon, PressableScale, ScreenHeader, Skeleton, useToast } from '../../../components/ui';
 import { CoachConversationSheet } from '../../../components/coach/CoachConversationSheet';
 import { confirmDeleteChat } from '../../../components/coach/confirm-delete-chat';
 import { COACH_LOW_ALLOWANCE, allowanceLine, chatDayLabel } from '../../../components/coach/coach-copy';
@@ -78,7 +77,7 @@ export default function CoachChatsScreen() {
       accessibilityHint="Opens the chat. Long press for rename and delete."
       testID={`coach-chat-row-${item.id}`}
     >
-      <Ionicons name="chatbubble-ellipses-outline" size={20} color={theme.primary} />
+      <Icon name="chatbubble-ellipses-outline" size={20} color={theme.accentText} />
       <View style={styles.rowText}>
         <Text style={styles.title} numberOfLines={1}>
           {item.title}
@@ -95,7 +94,7 @@ export default function CoachChatsScreen() {
         accessibilityLabel={`Options for ${item.title}`}
         testID={`coach-chat-options-${item.id}`}
       >
-        <Ionicons name="ellipsis-horizontal" size={20} color={C.textMuted} />
+        <Icon name="ellipsis-horizontal" size={20} color={C.textMuted} />
       </PressableScale>
     </PressableScale>
   );
@@ -140,7 +139,7 @@ export default function CoachChatsScreen() {
         onEndReached={() => listQ.hasNextPage && !listQ.isFetchingNextPage && listQ.fetchNextPage()}
         onEndReachedThreshold={0.5}
         refreshControl={
-          <RefreshControl refreshing={listQ.isRefetching && !listQ.isFetchingNextPage} onRefresh={() => listQ.refetch()} tintColor={theme.primary} />
+          <RefreshControl refreshing={listQ.isRefetching && !listQ.isFetchingNextPage} onRefresh={() => listQ.refetch()} tintColor={theme.accentText} />
         }
         ListFooterComponent={
           <Text variant="caption" style={styles.footnote}>
@@ -165,7 +164,7 @@ export default function CoachChatsScreen() {
             accessibilityLabel="New chat"
             testID="coach-new-chat-button"
           >
-            <Ionicons name="create-outline" size={24} color={theme.primary} />
+            <Icon name="create-outline" size={24} color={theme.accentText} />
           </PressableScale>
         }
       />

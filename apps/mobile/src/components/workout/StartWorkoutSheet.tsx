@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
@@ -8,7 +7,7 @@ import { todaysPlanDay, useLatestWorkoutPlan } from '../../hooks/ai-workout-plan
 import { useWorkoutRoutines } from '../../hooks/workouts';
 import { routineSummary } from '../../lib/exercise-format';
 import { Text } from '../Text';
-import { PressableScale, Sheet, Skeleton } from '../ui';
+import { Icon, IconTile, type IconName, PressableScale, Sheet, Skeleton } from '../ui';
 import { useStartWorkout } from './useStartWorkout';
 
 const AI_OPTION = 'ai';
@@ -20,7 +19,7 @@ interface StartWorkoutSheetProps {
 }
 
 interface OptionProps {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  icon: IconName;
   title: string;
   subtitle: string;
   onPress: () => void;
@@ -40,9 +39,7 @@ function Option({ icon, title, subtitle, onPress, disabled, busy, styles }: Opti
       accessibilityLabel={`${title}. ${subtitle}`}
       accessibilityState={{ disabled: Boolean(disabled), busy: Boolean(busy) }}
     >
-      <View style={[styles.optionIcon, { backgroundColor: theme.primaryMuted }]}>
-        <Ionicons name={icon} size={20} color={theme.primary} />
-      </View>
+      <IconTile icon={icon} />
       <View style={styles.optionBody}>
         <Text style={styles.optionTitle} numberOfLines={1}>
           {title}
@@ -52,15 +49,15 @@ function Option({ icon, title, subtitle, onPress, disabled, busy, styles }: Opti
         </Text>
       </View>
       {busy ? (
-        <ActivityIndicator color={theme.primary} />
+        <ActivityIndicator color={theme.accentText} />
       ) : (
-        <Ionicons name="play" size={18} color={disabled ? theme.colors.textMuted : theme.primary} />
+        <Icon name="play" size={20} color={disabled ? theme.colors.textMuted : theme.accentText} />
       )}
     </PressableScale>
   );
 }
 
-/** "Start workout" on Train: a saved workout, today's AI plan, an empty workout, or timer only. */
+/** "Start workout" on Train: a saved workout, today's AI plan when it has one, an empty workout, or timer only. */
 export function StartWorkoutSheet({ visible, onClose }: StartWorkoutSheetProps) {
   const router = useRouter();
   const { theme } = useTheme();
@@ -72,14 +69,8 @@ export function StartWorkoutSheet({ visible, onClose }: StartWorkoutSheetProps) 
   });
   const unavailable = isPreparing || !isReady;
 
+  // Offered only when the AI plan has a workout today.
   const today = todaysPlanDay(planQ.data?.plan);
-  const aiSubtitle = planQ.isLoading
-    ? 'Loading your plan…'
-    : today
-      ? `${today.focus} · ${today.totalDurationMin} min`
-      : planQ.data
-        ? 'No workout planned for today'
-        : 'Generate a weekly plan in AI coach first';
   const routines = routinesQ.data ?? [];
   // Which option is loading (resolving the AI day, or last time's sets), for its spinner.
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -88,19 +79,20 @@ export function StartWorkoutSheet({ visible, onClose }: StartWorkoutSheetProps) 
   return (
     <Sheet visible={visible} onClose={onClose} title="Start workout">
       <View style={styles.list}>
-        <Option
-          icon="sparkles-outline"
-          title="Today's plan"
-          subtitle={aiSubtitle}
-          onPress={() => {
-            if (!today) return;
-            setPendingId(AI_OPTION);
-            startAiDay(today);
-          }}
-          disabled={!today || unavailable}
-          busy={isBusy(AI_OPTION)}
-          styles={styles}
-        />
+        {today ? (
+          <Option
+            icon="sparkles"
+            title="Today's plan"
+            subtitle={`${today.focus} · ${today.totalDurationMin} min`}
+            onPress={() => {
+              setPendingId(AI_OPTION);
+              startAiDay(today);
+            }}
+            disabled={unavailable}
+            busy={isBusy(AI_OPTION)}
+            styles={styles}
+          />
+        ) : null}
         <Option
           icon="add-circle-outline"
           title="Empty workout"
@@ -143,7 +135,7 @@ export function StartWorkoutSheet({ visible, onClose }: StartWorkoutSheetProps) 
           <Text variant="label" style={{ color: theme.colors.textMuted }}>
             Save the exercises you repeat, then start them here.
           </Text>
-          <Text style={[styles.createText, { color: theme.primary }]}>Create a workout</Text>
+          <Text style={[styles.createText, { color: theme.accentText }]}>Create a workout</Text>
         </PressableScale>
       ) : (
         <View style={styles.list}>
@@ -183,7 +175,6 @@ function makeStyles(theme: GymTheme) {
       backgroundColor: C.background,
     },
     dimmed: { opacity: 0.5 },
-    optionIcon: { width: 40, height: 40, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' },
     optionBody: { flex: 1, minWidth: 0 },
     optionTitle: { fontSize: 15, color: C.text, ...FONT.semibold },
     optionSubtitle: { color: C.textSecondary, marginTop: 2 },

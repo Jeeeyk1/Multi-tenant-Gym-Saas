@@ -213,3 +213,28 @@ Lists with row actions are tables, not cards. Actions go in a ⋮ menu at the en
 - No toast where the result shows in place (chat send, AI replies).
 - Actions that remove access, data or availability confirm first with `useConfirm` (`variant: 'destructive'`). The
   message says what happens. Turning something back on needs no confirm.
+
+---
+
+## 9. Mobile — Icons, Accent Colour, Text and Headers
+
+- **Icons:** `Icon` from `components/ui` (Ionicons underneath). Sizes are 16 next to small text, 20 in rows and
+  buttons, 24 standalone, and 32 or 48 for hero and empty-state icons. It draws the outline glyph; pass `filled`
+  only for the active tab and selected states. Lint blocks importing `@expo/vector-icons` elsewhere (badge art in
+  `components/badges` is the exception, since its glyph scales with the medal).
+- **One glyph per concept:** AI coach is `sparkles`, check-in is `qr-code`.
+- **Screen readers:** `Icon` is hidden by default. On iOS a pressable's label is built from all its child text,
+  hidden glyphs included, so a pressable that holds an icon sets its own `accessibilityLabel`. Pass
+  `accessibilityLabel` to `Icon` only when the icon means something on its own.
+- **Accent colour:** `theme.primary` is for fills (buttons, bars, rings, dots, tints) with `theme.onPrimary` on top.
+  Text and thin icons in the accent use `theme.accentText`, which reads at 4.5:1 in light and dark mode for any gym
+  colour.
+- **Text:** use the type scale variants. A local `fontSize` without a `lineHeight` gets a proportional line height
+  (`lineHeightFor` in `theme/typography.ts`), so don't add one-off line heights to stop clipping.
+- **Headers:** pushed screens use `ScreenHeader` with `onBack` (back chevron labelled "Back", title, optional `right`
+  action). Tab roots use `ScreenHeader` without `onBack`, or an `h1` title in the scroll view plus `StatusBarFill`
+  so content doesn't scroll under the clock.
+- No gradients on main actions: a solid `theme.primary` fill.
+- **Rows:** a tappable row with a leading icon is `ListRow` from `components/ui` (40 pt `IconTile` in the gym's
+  tint, title, subtitle, optional trailing content, chevron). Pass `card` for a standalone card. No fixed colours per
+  row type.

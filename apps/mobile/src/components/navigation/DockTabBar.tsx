@@ -11,7 +11,7 @@ import { haptic } from '../../lib/haptics';
 import { PressableScale } from '../ui/PressableScale';
 import { Text } from '../Text';
 
-const DOCK_HEIGHT = 58;
+const DOCK_HEIGHT = 62;
 
 /** Colours the dock draws with. Members get the gym's theme; staff pass their fixed palette. */
 export interface DockPalette {
@@ -29,7 +29,7 @@ export interface DockPalette {
 }
 
 /**
- * Floating tab bar. The active tab widens and shows its label; the others show only the icon.
+ * Floating tab bar. Every tab shows its icon and label; the active one is tinted and uses the filled icon.
  * Icons come from each screen's `tabBarIcon` option, labels from `title`. `tabBarBadge` shows a count;
  * an empty string shows a small status dot in `tabBarBadgeStyle.backgroundColor`.
  */
@@ -42,10 +42,9 @@ export function DockTabBar({ state, descriptors, navigation, palette }: BottomTa
     background: C.background,
     surface: C.surface,
     border: C.border,
-    accent: theme.primary,
+    accent: theme.accentText,
     accentMuted: theme.primaryMuted,
-    // A light gym colour (e.g. volt) is unreadable as text on a white dock, so light mode labels use body text.
-    label: theme.colorScheme === 'dark' ? theme.primary : C.text,
+    label: theme.accentText,
     inactive: C.textMuted,
     badge: C.error,
   };
@@ -83,7 +82,7 @@ export function DockTabBar({ state, descriptors, navigation, palette }: BottomTa
               icon={options.tabBarIcon?.({
                 focused,
                 color: focused ? P.accent : P.inactive,
-                size: 22,
+                size: 24,
               })}
               accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
               palette={P}
@@ -137,7 +136,6 @@ function DockItem({
   }, [focused, progress]);
 
   const animatedStyle = useAnimatedStyle(() => ({
-    flexGrow: 1 + progress.value * 1.3,
     backgroundColor: interpolateColor(progress.value, [0, 1], ['transparent', palette.accentMuted]),
   }));
 
@@ -162,11 +160,12 @@ function DockItem({
             </View>
           ) : null}
         </View>
-        {focused ? (
-          <Animated.Text entering={FadeIn.duration(180)} numberOfLines={1} style={[styles.label, { color: palette.label }]}>
-            {label}
-          </Animated.Text>
-        ) : null}
+        <Text
+          numberOfLines={1}
+          style={[styles.label, focused && styles.labelFocused, { color: focused ? palette.label : palette.inactive }]}
+        >
+          {label}
+        </Text>
       </PressableScale>
     </Animated.View>
   );
@@ -182,9 +181,10 @@ const styles = StyleSheet.create({
     padding: 5,
     gap: 2,
   },
-  itemWrap: { flexBasis: 0, borderRadius: 17, overflow: 'hidden' },
-  item: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 6 },
-  label: { fontFamily: fonts.headingBold, fontSize: 13, flexShrink: 1 },
+  itemWrap: { flex: 1, borderRadius: 17, overflow: 'hidden' },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 2 },
+  label: { fontFamily: fonts.bodyMedium, fontSize: 11 },
+  labelFocused: { fontFamily: fonts.bodySemibold },
   badge: {
     position: 'absolute',
     top: -5,

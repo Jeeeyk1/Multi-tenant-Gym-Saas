@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { RADIUS } from '../../constants/theme';
 import { PHOTO_ASPECT_RATIO } from './ExercisePhotos';
+import { Icon } from '../ui';
 
 interface ExerciseThumbnailProps {
   /** The start-position photo, if the exercise has one. */
@@ -22,7 +22,7 @@ export function ExerciseThumbnail({ uri, width }: ExerciseThumbnailProps) {
     return (
       // Decorative: the row's text names the exercise.
       <View style={[styles.frame, size, { backgroundColor: theme.primaryMuted }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Ionicons name="barbell-outline" size={width / 3} color={theme.primary} />
+        <Icon name="barbell-outline" size={24} color={theme.accentText} />
       </View>
     );
   }

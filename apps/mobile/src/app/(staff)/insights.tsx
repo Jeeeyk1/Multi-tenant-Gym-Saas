@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet, FlatList, TextInput, TouchableOpacity, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useAiUsage, useInsightsActions, useInsightsQuery } from '../../hooks/insights';
 import { formatApiError } from '../../lib/format-error';
 import { InsightsToolResultView } from '../../components/InsightsToolResultView';
@@ -11,6 +10,7 @@ import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT } from '../../constants/t
 import type { AiUsageView, InsightsHistoryTurn, InsightsPendingAction, InsightsStep } from '../../types';
 import { withStaffPermission } from '../../components/StaffPermissionGate';
 import { Permission } from '../../constants/enums';
+import { Icon } from '../../components/ui';
 
 const HISTORY_TURNS = 6;
 const STEP_REVEAL_MS = 450;
@@ -209,7 +209,7 @@ function StaffInsightsScreen() {
           accessibilityRole="button"
           accessibilityLabel="Back"
         >
-          <Ionicons name="arrow-back" size={22} color={COLORS.text} />
+          <Icon name="arrow-back" size={24} color={COLORS.text} />
         </TouchableOpacity>
         <Text style={styles.screenTitle}>AI assistant</Text>
       </View>
@@ -278,7 +278,7 @@ function StaffInsightsScreen() {
           accessibilityLabel="Send"
           activeOpacity={0.8}
         >
-          <Ionicons name="arrow-up" size={20} color={COLORS.onPrimary} />
+          <Icon name="arrow-up" size={20} color={COLORS.onPrimary} />
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
@@ -340,7 +340,7 @@ function TraceBubble({ completed, active, primary }: { completed: string[]; acti
       <View style={[styles.bubble, styles.bubbleAssistant, styles.trace]}>
         {completed.map((label, i) => (
           <View key={`done-${i}`} style={styles.traceRow}>
-            <Ionicons name="checkmark-circle" size={15} color={COLORS.success} />
+            <Icon name="checkmark-circle" size={16} color={COLORS.success} />
             <Text style={[styles.traceText, { color: COLORS.textMuted }]}>{label}</Text>
           </View>
         ))}
@@ -369,7 +369,7 @@ function EmptyState({
   const suggestions = canAskRevenue ? [SUGGESTIONS[0], REVENUE_SUGGESTION, ...SUGGESTIONS.slice(1, 3)] : SUGGESTIONS;
   return (
     <View style={styles.empty}>
-      <Ionicons name="sparkles-outline" size={40} color={primary} />
+      <Icon name="sparkles-outline" size={48} color={primary} />
       <Text style={styles.emptyTitle}>Ask your gym anything</Text>
       <Text style={styles.emptySub}>
         {canAskRevenue ? 'Members, attendance, revenue and trends.' : 'Members, attendance and trends. Revenue is for the owner.'}

@@ -1,12 +1,12 @@
 import React from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { Text } from './Text';
 import { StaffHeader } from './StaffHeader';
 import { useAuth } from '../context/AuthContext';
 import type { Permission } from '../constants/enums';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT } from '../constants/theme';
+import { Icon } from './ui';
 
 const DASHBOARD = '/(staff)/(tabs)/dashboard';
 
@@ -20,12 +20,10 @@ function StaffNoAccess({ title }: { title: string }) {
     <View style={styles.container}>
       <StaffHeader title={title} onBack={leave} borderBottom />
       <View style={styles.body}>
-        <Ionicons
+        <Icon
           name="lock-closed-outline"
-          size={40}
+          size={48}
           color={COLORS.textMuted}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
         />
         <Text style={styles.heading}>Not available for your role</Text>
         <Text style={styles.text}>Ask the gym owner if you need access.</Text>

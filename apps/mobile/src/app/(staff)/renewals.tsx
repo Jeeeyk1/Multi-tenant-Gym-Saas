@@ -2,7 +2,6 @@ import React from 'react';
 import { View, StyleSheet, FlatList, RefreshControl } from 'react-native';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { AppLoader } from '../../components/AppLoader';
 import { StaffHeader } from '../../components/StaffHeader';
 import { useGymRenewals } from '../../hooks/staff';
@@ -11,6 +10,7 @@ import type { GymRenewal } from '../../types';
 import { formatMoney, paymentMethodLabel } from '../../lib/money';
 import { withStaffPermission } from '../../components/StaffPermissionGate';
 import { Permission } from '../../constants/enums';
+import { Icon } from '../../components/ui';
 
 
 function formatDate(iso: string): string {
@@ -68,7 +68,7 @@ function StaffRenewalsScreen() {
           renderItem={({ item }) => <RenewalRow item={item} />}
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <Ionicons name="refresh-circle-outline" size={48} color={COLORS.border} />
+              <Icon name="refresh-circle-outline" size={48} color={COLORS.border} />
               <Text style={styles.emptyTitle}>No renewals yet</Text>
               <Text style={styles.emptySub}>Renewals are recorded from a member&apos;s profile.</Text>
             </View>

@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Text } from '../Text';
 import { useTheme } from '../../context/ThemeContext';
@@ -10,11 +9,12 @@ import { formatApiError } from '../../lib/format-error';
 import { AiThinking } from './AiThinking';
 import { MealEstimateCard, type MealNumbers } from './MealEstimateCard';
 import type { MealPlan, MealStyle } from '../../types';
+import { Icon, type IconName } from '../ui';
 
 // ai_usage_log feature key (apps/api AiFeature)
 const FEATURE_MEAL_IDEA = 'meal_suggestion';
 
-const STYLES: { value: MealStyle; label: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = [
+const STYLES: { value: MealStyle; label: string; icon: IconName }[] = [
   { value: 'QUICK', label: 'Quick', icon: 'timer-outline' },
   { value: 'BUDGET', label: 'Budget', icon: 'wallet-outline' },
   { value: 'HIGH_PROTEIN', label: 'High protein', icon: 'barbell-outline' },
@@ -116,7 +116,7 @@ export function MealIdeaSheet({
           <View style={styles.items}>
             {meal.items.map((item) => (
               <View key={item} style={styles.itemRow}>
-                <Ionicons name="checkmark-circle" size={16} color={theme.primary} />
+                <Icon name="checkmark-circle" size={16} color={theme.accentText} />
                 <Text variant="label" style={{ color: C.text, flex: 1 }}>
                   {item}
                 </Text>
@@ -137,7 +137,7 @@ export function MealIdeaSheet({
     body = (
       <View style={styles.gap}>
         <View style={[styles.aim, { backgroundColor: theme.primaryMuted }]}>
-          <Ionicons name="restaurant-outline" size={20} color={theme.primary} />
+          <Icon name="restaurant-outline" size={20} color={theme.accentText} />
           <Text variant="label" style={{ color: C.text, flex: 1 }}>
             You have{' '}
             <Text variant="label" style={{ color: C.text, fontFamily: 'Inter_600SemiBold' }}>
@@ -165,14 +165,15 @@ export function MealIdeaSheet({
                   setStyle(selected ? undefined : s.value);
                 }}
                 accessibilityRole="radio"
+                accessibilityLabel={s.label}
                 accessibilityState={{ selected }}
                 style={[
                   styles.style,
                   { borderColor: selected ? theme.primary : C.border, backgroundColor: selected ? theme.primaryMuted : C.surface },
                 ]}
               >
-                <Ionicons name={s.icon} size={16} color={selected ? theme.primary : C.textSecondary} />
-                <Text variant="label" style={{ color: selected ? theme.primary : C.text }}>
+                <Icon name={s.icon} size={16} color={selected ? theme.accentText : C.textSecondary} />
+                <Text variant="label" style={{ color: selected ? theme.accentText : C.text }}>
                   {s.label}
                 </Text>
               </Pressable>
@@ -206,7 +207,7 @@ export function MealIdeaSheet({
             </Text>
             {step !== 'thinking' && (
               <Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}>
-                <Ionicons name="close" size={22} color={C.textSecondary} />
+                <Icon name="close" size={24} color={C.textSecondary} />
               </Pressable>
             )}
           </View>

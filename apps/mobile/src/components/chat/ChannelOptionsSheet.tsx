@@ -1,10 +1,9 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { Text } from '../Text';
-import { PressableScale, Sheet } from '../ui';
+import { Icon, PressableScale, Sheet } from '../ui';
 import { memberCountLabel } from './channel-labels';
 import type { ChannelView } from '../../types';
 
@@ -38,7 +37,7 @@ export function ChannelOptionsSheet({ channel, onClose, onLeave }: ChannelOption
             accessibilityLabel="Leave channel"
             testID="channel-leave-button"
           >
-            <Ionicons name="exit-outline" size={20} color={C.error} />
+            <Icon name="exit-outline" size={20} color={C.error} />
             <Text style={[styles.optionText, { color: C.error }]}>Leave channel</Text>
           </PressableScale>
         </View>

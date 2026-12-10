@@ -16,7 +16,6 @@ tags: [ai-coach]
     visible: "Meal plan"
     timeout: 15000
 - assertVisible: "Workout"
-- assertVisible: "Food diary"
 - tapOn:
     id: "ai-coach-chat-link"
 - extendedWaitUntil:

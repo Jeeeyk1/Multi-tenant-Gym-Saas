@@ -28,7 +28,7 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "Check in member"
     timeout: 5000
-- tapOn: ".*, Search"
+- tapOn: "Search"
 - tapOn: "Name or membership number"
 - inputText: "QA Desk"
 # Each result is one button labelled "Check in <name>".
@@ -49,9 +49,8 @@ onFlowComplete:
     visible: "QA Desk Member"
     timeout: 10000
 - tapOn: "Check-ins"
-# The Out button's label starts with an icon glyph.
 - tapOn:
-    text: ".*Out"
+    text: "Out"
     rightOf: "QA Desk Member"
 - extendedWaitUntil:
     notVisible: "QA Desk Member"

@@ -2,10 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { View, ScrollView, TouchableOpacity, StyleSheet, RefreshControl, Modal } from 'react-native';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { AppLoader } from '../../components/AppLoader';
-import { ScreenHeader } from '../../components/ui';
+import { Icon, ScreenHeader } from '../../components/ui';
 import { useAnnouncements, useMarkAnnouncementRead } from '../../hooks/announcements';
 import { SPACING, RADIUS, FONT } from '../../constants/theme';
 import type { Announcement } from '../../types';
@@ -59,7 +58,6 @@ export default function AnnouncementsScreen() {
         modalHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginTop: SPACING.lg, marginBottom: SPACING.sm, gap: SPACING.md },
         modalTitle: { flex: 1, fontSize: 22, ...FONT.bold, color: C.text },
         closeBtn: { padding: SPACING.xs },
-        closeText: { fontSize: 18, color: C.textSecondary },
         modalMeta: { fontSize: 12, color: C.textMuted, marginBottom: SPACING.lg },
         modalBody: { flex: 1 },
         modalContent: { fontSize: 15, color: C.text, lineHeight: 24, ...FONT.regular },
@@ -99,7 +97,7 @@ export default function AnnouncementsScreen() {
       {header}
       <ScrollView
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => announcementsQ.refetch()} tintColor={theme.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => announcementsQ.refetch()} tintColor={theme.accentText} />}
         showsVerticalScrollIndicator={false}
       >
         <TouchableOpacity
@@ -109,12 +107,12 @@ export default function AnnouncementsScreen() {
           accessibilityRole="button"
           accessibilityLabel="Community chat. Talk with your gym community"
         >
-          <Ionicons name="chatbubbles" size={20} color={theme.primary} />
+          <Icon name="chatbubbles" size={20} color={theme.accentText} />
           <View style={{ flex: 1 }}>
             <Text style={styles.chatBannerTitle}>Community chat</Text>
             <Text style={styles.chatBannerSub}>Talk with your gym community</Text>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
+          <Icon name="chevron-forward" size={20} color={C.textMuted} />
         </TouchableOpacity>
 
         {announcements.length === 0 && (
@@ -126,7 +124,7 @@ export default function AnnouncementsScreen() {
         {pinned.length > 0 && (
           <>
             <View style={styles.sectionLabelRow}>
-              <Ionicons name="pin" size={12} color={C.textMuted} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+              <Icon name="pin" size={16} color={C.textMuted} />
               <Text style={[styles.sectionLabel, { marginTop: 0, marginBottom: 0 }]}>Pinned</Text>
             </View>
             {pinned.map((a) => <AnnouncementRow key={a.id} item={a} onPress={openAnnouncement} />)}
@@ -159,7 +157,7 @@ export default function AnnouncementsScreen() {
                 accessibilityLabel="Close"
                 testID="announcement-close"
               >
-                <Text style={styles.closeText} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">✕</Text>
+                <Icon name="close" size={24} color={C.textSecondary} />
               </TouchableOpacity>
             </View>
             <Text style={styles.modalMeta}>
@@ -200,7 +198,7 @@ function AnnouncementRow({ item, onPress }: { item: Announcement; onPress: (a: A
         unreadDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: theme.primary, marginTop: 5 },
         rowTitle: { fontSize: 14, color: C.text, ...FONT.regular, marginBottom: 3 },
         rowTitleBold: { ...FONT.semibold },
-        rowPreview: { fontSize: 12, color: C.textSecondary, lineHeight: 17 },
+        rowPreview: { fontSize: 12, color: C.textSecondary },
         rowTime: { fontSize: 11, color: C.textMuted, flexShrink: 0 },
       }),
     [C, theme.primary],

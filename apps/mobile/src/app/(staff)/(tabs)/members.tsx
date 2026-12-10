@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, FlatList, TextInput, StyleSheet, RefreshControl, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
 import { Text } from '../../../components/Text';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { AppLoader } from '../../../components/AppLoader';
 import { StaffHeader } from '../../../components/StaffHeader';
 import {
@@ -17,6 +16,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { MemberStatus, Permission } from '../../../constants/enums';
 import { enumLabel } from '../../../lib/enum-label';
 import { useDebouncedValue } from '../../../lib/use-debounced-value';
+import { Icon } from '../../../components/ui';
 
 const STATUS_COLOR: Record<string, string> = {
   ACTIVE: COLORS.active,
@@ -56,8 +56,17 @@ function formatExpiry(iso: string): string {
 /** Without members.details (trainers) the API sends only name and status, so details are hidden. */
 function MemberRow({ item, showDetails, onPress }: { item: MemberListItem; showDetails: boolean; onPress: () => void }) {
   const statusColor = STATUS_COLOR[item.status] ?? COLORS.textMuted;
+  const details = showDetails
+    ? [`${item.membershipNumber}${item.membershipPlan ? ` · ${item.membershipPlan.name}` : ''}`, enumLabel(item.status), `Exp ${formatExpiry(item.expiryDate)}`]
+    : [enumLabel(item.status)];
   return (
-    <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.75}>
+    <TouchableOpacity
+      style={styles.row}
+      onPress={onPress}
+      activeOpacity={0.75}
+      accessibilityRole="button"
+      accessibilityLabel={[item.user.fullName, ...details].join(', ')}
+    >
       <View style={[styles.avatar, { backgroundColor: COLORS.primary + '18' }]}>
         <Text style={[styles.avatarText, { color: COLORS.primary }]}>{getInitials(item.user.fullName)}</Text>
       </View>
@@ -78,7 +87,7 @@ function MemberRow({ item, showDetails, onPress }: { item: MemberListItem; showD
         </View>
         {showDetails && <Text style={styles.expiryText}>Exp {formatExpiry(item.expiryDate)}</Text>}
       </View>
-      <Ionicons name="chevron-forward" size={15} color={COLORS.border} />
+      <Icon name="chevron-forward" size={16} color={COLORS.border} />
     </TouchableOpacity>
   );
 }
@@ -151,7 +160,7 @@ export default function MembersScreen() {
 
       {/* Search bar */}
       <View style={styles.searchWrapper}>
-        <Ionicons name="search-outline" size={15} color={COLORS.textMuted} />
+        <Icon name="search-outline" size={16} color={COLORS.textMuted} />
         <TextInput
           style={styles.searchInput}
           // Trainers can only search by name (the API matches details only for members.details).
@@ -235,7 +244,7 @@ export default function MembersScreen() {
         ListEmptyComponent={
           error ? null : (
             <View style={styles.empty}>
-              <Ionicons name="people-outline" size={36} color={COLORS.border} />
+              <Icon name="people-outline" size={48} color={COLORS.border} />
               <Text style={styles.emptyText}>
                 {search.trim() || filter !== 'all' ? 'No members match this view' : 'No members yet'}
               </Text>

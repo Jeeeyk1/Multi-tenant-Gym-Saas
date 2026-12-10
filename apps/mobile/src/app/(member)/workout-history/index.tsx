@@ -1,18 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import { View, ScrollView, Pressable, StyleSheet, RefreshControl, ActivityIndicator } from 'react-native';
 import { Text } from '../../../components/Text';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
 import { AppLoader } from '../../../components/AppLoader';
-import { useWorkoutSessions } from '../../../hooks/workouts';
+import { useWorkoutSessions, useWorkoutSummary } from '../../../hooks/workouts';
 import { StartWorkoutSheet } from '../../../components/workout/StartWorkoutSheet';
 import { SPACING, RADIUS, FONT } from '../../../constants/theme';
-import { workoutTypeIcon, workoutTypeColor } from '../../../constants/workout-types';
+import { workoutTypeIcon } from '../../../constants/workout-types';
 import { formatSessionDay, formatSessionTime, spokenMinutes } from '../../../lib/session-dates';
 import { usePullToRefresh } from '../../../lib/use-pull-to-refresh';
-import { PressableScale } from '../../../components/ui';
+import { Icon, ListRow, ScreenHeader } from '../../../components/ui';
 import type { WorkoutSession } from '../../../types';
 
 function groupByDay(sessions: WorkoutSession[]): { label: string; items: WorkoutSession[] }[] {
@@ -31,7 +29,6 @@ function groupByDay(sessions: WorkoutSession[]): { label: string; items: Workout
 export default function WorkoutHistoryScreen() {
   const [startOpen, setStartOpen] = useState(false);
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const C = theme.colors;
 
@@ -40,18 +37,6 @@ export default function WorkoutHistoryScreen() {
       StyleSheet.create({
         container: { flex: 1, backgroundColor: C.background },
         centered: { flex: 1, backgroundColor: C.background, alignItems: 'center', justifyContent: 'center' },
-
-        header: {
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: SPACING.lg,
-          paddingBottom: SPACING.md,
-        },
-        headerTitle: { fontSize: 17, color: C.text, ...FONT.semibold },
-        headerSpacer: { width: 34 },
-        // 44pt tap target; pulled left so the chevron lines up with the content edge.
-  backBtn: { width: 44, height: 44, justifyContent: 'center', marginLeft: -10 },
 
         content: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.xxl, paddingTop: SPACING.xs },
 
@@ -85,25 +70,7 @@ export default function WorkoutHistoryScreen() {
           borderColor: C.border,
           overflow: 'hidden',
         },
-        sessionRow: {
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingHorizontal: SPACING.md,
-          paddingVertical: 14,
-          gap: SPACING.sm,
-        },
         sessionRowBorder: { borderTopWidth: 1, borderTopColor: C.border },
-        typeIconBubble: {
-          width: 44,
-          height: 44,
-          borderRadius: 12,
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexShrink: 0,
-        },
-        sessionMeta: { flex: 1 },
-        sessionType: { fontSize: 14, color: C.text, ...FONT.semibold },
-        sessionTime: { fontSize: 12, color: C.textSecondary, marginTop: 2 },
         sessionRight: { alignItems: 'flex-end' },
         sessionDuration: { fontSize: 14, ...FONT.bold },
         sessionCalories: { fontSize: 11, color: C.textMuted, marginTop: 2 },
@@ -141,10 +108,13 @@ export default function WorkoutHistoryScreen() {
   );
 
   const sessionsQ = useWorkoutSessions();
+  // All-time totals from the API, as on Train: the list is paged, so summing it would only count what's loaded.
+  const summaryQ = useWorkoutSummary();
+  const summary = summaryQ.data;
 
   // No refetch on focus (coming back from a session detail shouldn't reload the list): logging a session
   // invalidates it, and it refetches when stale anyway.
-  const { refreshing, onRefresh } = usePullToRefresh(sessionsQ.refetch);
+  const { refreshing, onRefresh } = usePullToRefresh(() => Promise.all([sessionsQ.refetch(), summaryQ.refetch()]));
 
   const sessions: WorkoutSession[] =
     sessionsQ.data?.pages.flatMap((p) => p.data) ?? [];
@@ -166,28 +136,16 @@ export default function WorkoutHistoryScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: insets.top + SPACING.sm }]}>
-        <Pressable
-          onPress={() => router.back()}
-          hitSlop={12}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-        >
-          <Ionicons name="chevron-back" size={24} color={C.text} />
-        </Pressable>
-        <Text style={styles.headerTitle}>Workout history</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <ScreenHeader title="Workout history" onBack={() => router.back()} />
 
       <ScrollView
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accentText} />}
         showsVerticalScrollIndicator={false}
       >
         {sessions.length === 0 ? (
           <View style={styles.emptyState}>
-            <Ionicons name="barbell-outline" size={48} color={C.textMuted} style={styles.emptyIcon} />
+            <Icon name="barbell-outline" size={48} color={C.textMuted} style={styles.emptyIcon} />
             <Text style={styles.emptyTitle}>No sessions yet</Text>
             <Text style={styles.emptySub}>Start a workout to see your history here</Text>
             <Pressable
@@ -200,73 +158,52 @@ export default function WorkoutHistoryScreen() {
           </View>
         ) : (
           <>
-            {/* Summary strip */}
-            <View style={styles.summaryStrip}>
-              <View style={styles.summaryItem}>
-                <Text style={[styles.summaryNum, { color: theme.primary }]}>{sessions.length}</Text>
-                <Text style={styles.summaryLabel}>Sessions</Text>
+            {summary && summary.totalSessions > 0 ? (
+              <View style={styles.summaryStrip}>
+                <View style={styles.summaryItem}>
+                  <Text style={[styles.summaryNum, { color: theme.accentText }]}>{summary.totalSessions}</Text>
+                  <Text style={styles.summaryLabel}>Sessions</Text>
+                </View>
+                <View style={styles.summaryDivider} />
+                <View style={styles.summaryItem}>
+                  <Text style={[styles.summaryNum, { color: theme.accentText }]}>{summary.totalMinutes}</Text>
+                  <Text style={styles.summaryLabel}>Total min</Text>
+                </View>
+                <View style={styles.summaryDivider} />
+                <View style={styles.summaryItem}>
+                  <Text style={[styles.summaryNum, { color: theme.accentText }]}>
+                    {Math.round(summary.totalMinutes / summary.totalSessions)}
+                  </Text>
+                  <Text style={styles.summaryLabel}>Avg min</Text>
+                </View>
               </View>
-              <View style={styles.summaryDivider} />
-              <View style={styles.summaryItem}>
-                <Text style={[styles.summaryNum, { color: theme.primary }]}>
-                  {sessions.reduce((acc, s) => acc + s.durationMinutes, 0)}
-                </Text>
-                <Text style={styles.summaryLabel}>Total min</Text>
-              </View>
-              <View style={styles.summaryDivider} />
-              <View style={styles.summaryItem}>
-                <Text style={[styles.summaryNum, { color: theme.primary }]}>
-                  {Math.round(sessions.reduce((acc, s) => acc + s.durationMinutes, 0) / sessions.length)}
-                </Text>
-                <Text style={styles.summaryLabel}>Avg min</Text>
-              </View>
-            </View>
+            ) : null}
 
             {groups.map((group) => (
               <View key={group.label} style={styles.group}>
                 <Text style={styles.groupLabel}>{group.label}</Text>
                 <View style={styles.groupCard}>
                   {group.items.map((session, idx) => (
-                    <PressableScale
+                    <ListRow
                       key={session.id}
+                      icon={workoutTypeIcon(session.workoutType)}
+                      title={session.workoutType}
+                      subtitle={`${formatSessionTime(session.startedAt)} – ${formatSessionTime(session.endedAt)}`}
                       onPress={() => router.push(`/(member)/workout-history/${session.id}`)}
-                      style={[styles.sessionRow, idx > 0 && styles.sessionRowBorder]}
-                      accessibilityRole="button"
+                      style={idx > 0 && styles.sessionRowBorder}
                       accessibilityLabel={`${session.workoutType}, ${formatSessionTime(session.startedAt)}, ${spokenMinutes(session.durationMinutes)}`}
                       accessibilityHint="Opens the session"
-                    >
-                      <View
-                        style={[
-                          styles.typeIconBubble,
-                          { backgroundColor: workoutTypeColor(session.workoutType) + '22' },
-                        ]}
-                      >
-                        <Ionicons
-                          name={workoutTypeIcon(session.workoutType)}
-                          size={18}
-                          color={workoutTypeColor(session.workoutType)}
-                        />
-                      </View>
-
-                      <View style={styles.sessionMeta}>
-                        <Text style={styles.sessionType}>{session.workoutType}</Text>
-                        <Text style={styles.sessionTime}>
-                          {formatSessionTime(session.startedAt)} — {formatSessionTime(session.endedAt)}
-                        </Text>
-                      </View>
-
-                      <View style={styles.sessionRight}>
-                        <Text style={[styles.sessionDuration, { color: theme.primary }]}>
-                          {session.durationMinutes} min
-                        </Text>
-                        {session.caloriesBurned != null && (
-                          <Text style={styles.sessionCalories}>
-                            {session.caloriesBurned} kcal
+                      trailing={
+                        <View style={styles.sessionRight}>
+                          <Text style={[styles.sessionDuration, { color: theme.accentText }]}>
+                            {session.durationMinutes} min
                           </Text>
-                        )}
-                      </View>
-                      <Ionicons name="chevron-forward" size={16} color={C.textMuted} />
-                    </PressableScale>
+                          {session.caloriesBurned != null && (
+                            <Text style={styles.sessionCalories}>{session.caloriesBurned} kcal</Text>
+                          )}
+                        </View>
+                      }
+                    />
                   ))}
                 </View>
               </View>
@@ -280,9 +217,9 @@ export default function WorkoutHistoryScreen() {
                 disabled={isLoadingMore}
               >
                 {isLoadingMore ? (
-                  <ActivityIndicator color={theme.primary} size="small" />
+                  <ActivityIndicator color={theme.accentText} size="small" />
                 ) : (
-                  <Text style={[styles.loadMoreText, { color: theme.primary }]}>Load more</Text>
+                  <Text style={[styles.loadMoreText, { color: theme.accentText }]}>Load more</Text>
                 )}
               </Pressable>
             )}

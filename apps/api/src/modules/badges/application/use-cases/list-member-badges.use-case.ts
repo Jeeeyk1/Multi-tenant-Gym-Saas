@@ -17,13 +17,11 @@ export class ListMemberBadgesUseCase {
   async execute(gymId: string, targetMemberId: string, caller: AuthenticatedUser) {
     assertGymAccess(caller, gymId);
 
-    // Members can only see their own badges
-    if (caller.type === 'gym') {
+    // Without members.view, a caller sees only their own badges. Staff usually have no member
+    // record here, so the self lookup only happens for callers without the permission.
+    if (caller.type === 'gym' && !hasPermission(caller, Permission.MEMBERS_VIEW)) {
       const myMember = await this.repo.findMemberByUserId(gymId, caller.sub);
-      if (!myMember) throw new NotFoundError('Member not found', 'MEMBER_NOT_FOUND');
-
-      const canViewOthers = hasPermission(caller, Permission.MEMBERS_VIEW);
-      if (!canViewOthers && myMember.id !== targetMemberId) {
+      if (myMember?.id !== targetMemberId) {
         throw new ForbiddenError('Cannot view another member\'s badges', 'FORBIDDEN');
       }
     }

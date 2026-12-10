@@ -201,6 +201,7 @@ export default function TrainScreen() {
     emptyIcon: { marginBottom: 4 },
     emptyTitle: { fontSize: 16, color: C.text, ...FONT.semibold },
     emptySub: { fontSize: 13, color: C.textSecondary, textAlign: 'center' },
+    deload: { marginTop: SPACING.lg },
     allTimeCard: {
       backgroundColor: C.surface,
       borderRadius: RADIUS.xl,
@@ -365,8 +366,6 @@ export default function TrainScreen() {
           </View>
         )}
 
-        <DeloadWeekCard />
-
         <View style={s.sectionHeader}>
           <Text style={s.sectionTitle}>Recent sessions</Text>
           {sessions.length > 0 && (
@@ -401,6 +400,10 @@ export default function TrainScreen() {
             ))}
           </View>
         )}
+
+        <View style={s.deload}>
+          <DeloadWeekCard />
+        </View>
 
         {summary && summary.totalSessions > 0 && (
           <>

@@ -183,9 +183,11 @@ Every provider gets a separate project or key per environment, with the narrowes
     violations are logged and reported, nothing is blocked. Test runs report-only first; production enforces.
   - A new browser-side origin (a CDN, an analytics host, R2 media shown on the web) needs adding to the builder
     call in that app's `src/lib/content-security-policy.ts`, or the browser blocks it.
-- The landing site sets the same policy from its own middleware (nonce per request, `connect-src` adds the
-  origin of its `NEXT_PUBLIC_API_URL`), with `X-Frame-Options: DENY`. The host must run the Next.js
-  middleware; a purely static deploy would send no CSP.
+- The landing site stays static. Its headers live in `apps/landing/public/_headers`, which Cloudflare Pages
+  applies (`next.config.ts` reads the same file for `next start`): a CSP, `X-Frame-Options: DENY`, `nosniff`,
+  `Referrer-Policy`. Its `script-src` keeps `'unsafe-inline'`: a static Next.js page carries the framework's
+  per-build inline page data, which neither a nonce (per-request rendering) nor fixed hashes can cover.
+  `connect-src` is `'self' https:` (the API host differs per environment); the other directives match the apps'.
 - The Next.js image optimizer is off (`images.unoptimized: true`, no `remotePatterns`) in web and admin: every
   `<Image>` is unoptimized, so the servers never fetch or decode remote images.
 - Auth cookies are `httpOnly`, `secure`, `sameSite=lax` (admin: `strict`), and expire no later than the

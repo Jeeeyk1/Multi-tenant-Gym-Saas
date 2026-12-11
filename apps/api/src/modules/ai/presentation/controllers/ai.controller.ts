@@ -145,8 +145,9 @@ export class AiController {
   uploadFoodPhoto(
     @Param('memberId') memberId: string,
     @UploadedFile(new ImageFilePipe(PHOTO_FORMATS)) file: Express.Multer.File,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.uploadFoodPhotoUseCase.execute(memberId, file.buffer);
+    return this.uploadFoodPhotoUseCase.execute(memberId, file.buffer, user.sub);
   }
 
   /** Analyse a meal — by photo URL (vision) or text description (text AI). */

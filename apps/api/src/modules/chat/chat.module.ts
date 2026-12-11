@@ -1,3 +1,5 @@
+import { RateLimiterService } from '../../common/rate-limiter/rate-limiter.service';
+import { ChatRateLimits } from './application/chat-rate-limits';
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../../common/prisma/prisma.module';
 import { ChatRepository } from './infrastructure/persistence/chat.repository';
@@ -36,6 +38,8 @@ import { ChannelJoinNotifier } from './application/channel-join-notifier';
 @Module({
   imports: [PrismaModule],
   providers: [
+    RateLimiterService,
+    ChatRateLimits,
     ChatRepository,
     ListMessagesUseCase,
     SendMessageUseCase,

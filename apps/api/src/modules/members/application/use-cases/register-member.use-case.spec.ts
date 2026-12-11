@@ -41,7 +41,7 @@ describe('RegisterMemberUseCase', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new RegisterMemberUseCase(mockRepo, mockEmail);
+    useCase = new RegisterMemberUseCase(mockRepo, mockEmail, { assertCanRegister: jest.fn().mockResolvedValue(undefined) } as never);
     mockRepo.findUserByEmail.mockResolvedValue(null);
     mockRepo.findGymById.mockResolvedValue({
       id: 'gym-1',

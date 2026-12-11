@@ -1456,6 +1456,12 @@ have by `id`. A page shorter than `limit` is the last one.
 
 ---
 
+#### DELETE /gyms/:gymId/members/me/device-token
+Sign-out: removes the caller's push token so the device stops getting their pushes. Body `{ "token": "<expo push token>" }`.
+Only a token registered to the caller is deleted; the answer is `204` either way.
+
+---
+
 #### POST /gyms/:gymId/conversations/:conversationId/messages
 Send a message via REST (alternative to WebSocket).
 
@@ -1470,6 +1476,8 @@ Request:
 ```
 
 Response `201`: created message object.
+
+At most 30 messages per person per minute, over REST and the socket together (`429 CHAT_RATE_LIMITED`).
 
 Errors:
 - `403 NOT_CONVERSATION_MEMBER`
@@ -1513,6 +1521,10 @@ or
 ```json
 { "action": "removed", "emoji": "👍" }
 ```
+
+`emoji` must be exactly one emoji (skin tones, flags and joined emoji count as one); anything else is `400`.
+One person can have at most 6 different reactions on a message (`409 REACTION_LIMIT_REACHED`; removing one
+still works), and make at most 60 reactions a minute over REST and the socket together (`429 CHAT_RATE_LIMITED`).
 
 ---
 

@@ -19,6 +19,12 @@ export interface AssistantUsage {
   today: { used: number; limit: number };
 }
 
+/** A question reserved against the person's daily limit; completed or released after the call. */
+export interface AssistantReservation {
+  plan: GymAiPlan;
+  id: string;
+}
+
 export interface AiCallUsage {
   model: string;
   inputTokens: number;
@@ -61,9 +67,32 @@ export class AiAllowanceService {
   }
 
   /**
-   * Throws unless this person may ask the assistant now. 403 FEATURE_NOT_AVAILABLE when the plan
-   * has no assistant; 429 AI_ALLOWANCE_EXCEEDED when the gym's monthly pool is used up;
-   * 429 AI_DAILY_LIMIT_REACHED for the person's daily questions.
+   * Reserves one question for this person, or throws. 403 FEATURE_NOT_AVAILABLE when the plan has no
+   * assistant; 429 AI_ALLOWANCE_EXCEEDED when the gym's monthly pool is used up; 429
+   * AI_DAILY_LIMIT_REACHED for the person's daily questions. The daily count is reserved under a lock,
+   * so parallel questions can't go past it. Finish with recordAssistant, or releaseAssistant when no
+   * model call ran.
+   */
+  async reserveAssistant(gymId: string, caller: AuthenticatedUser): Promise<AssistantReservation> {
+    const plan = await this.assertAssistantAvailable(gymId, caller);
+    const limit = assistantDailyLimit(caller);
+    const id = await this.repo.reserveDaily(
+      { organizationId: plan.organizationId, gymId, userId: caller.sub },
+      ASSISTANT_FEATURE_KEY,
+      limit,
+      plan.timezone,
+    );
+    if (!id) throw dailyLimitReached(limit);
+    return { plan, id };
+  }
+
+  /** Releases a reservation that made no model call. */
+  async releaseAssistant(reservation: AssistantReservation): Promise<void> {
+    await this.repo.releaseReservation(reservation.id);
+  }
+
+  /**
+   * Throws unless this person may ask the assistant now (see reserveAssistant, which also reserves).
    */
   async assertAssistantAvailable(gymId: string, caller: AuthenticatedUser): Promise<GymAiPlan> {
     const plan = await this.repo.findGymAiPlan(gymId);
@@ -78,12 +107,7 @@ export class AiAllowanceService {
         'AI_ALLOWANCE_EXCEEDED',
       );
     }
-    if (usage.today.used >= usage.today.limit) {
-      throw new TooManyRequestsError(
-        `You've asked ${usage.today.limit} questions today. The assistant is available again tomorrow.`,
-        'AI_DAILY_LIMIT_REACHED',
-      );
-    }
+    if (usage.today.used >= usage.today.limit) throw dailyLimitReached(usage.today.limit);
     return plan;
   }
 
@@ -105,10 +129,17 @@ export class AiAllowanceService {
     }
   }
 
-  /** Records one assistant question (all of its model steps) with its cost. */
-  async recordAssistant(plan: GymAiPlan, gymId: string, userId: string, usage: AiCallUsage): Promise<void> {
+  /** Records one reserved assistant question (all of its model steps) with its cost. */
+  async recordAssistant(reservation: AssistantReservation, gymId: string, userId: string, usage: AiCallUsage): Promise<void> {
     const cost = costUsdMicros(usage.model, usage.inputTokens, usage.outputTokens);
-    await this.repo.record({ organizationId: plan.organizationId, gymId, userId, featureKey: ASSISTANT_FEATURE_KEY, ...usage, costUsdMicros: cost });
+    await this.repo.completeReservation(reservation.id, { ...usage, costUsdMicros: cost });
     this.logger.log(`assistant usage gym=${gymId} user=${userId} model=${usage.model} in=${usage.inputTokens} out=${usage.outputTokens} costMicros=${cost}`);
   }
+}
+
+function dailyLimitReached(limit: number): TooManyRequestsError {
+  return new TooManyRequestsError(
+    `You've asked ${limit} questions today. The assistant is available again tomorrow.`,
+    'AI_DAILY_LIMIT_REACHED',
+  );
 }

@@ -70,7 +70,15 @@
       "@react-native-community/cli-config>joi": "17.13.3",
       "@react-native-community/cli-types>joi": "17.13.3",
       "@expo/eas-build-job>joi": "17.13.3",
-      "@expo/steps>joi": "17.13.3"
+      "@expo/steps>joi": "17.13.3",
+      "exceljs>unzipper": "^0.12.4",
+      "readdir-glob>minimatch": "^5.1.8",
+      "minimatch@5>brace-expansion": "^2.1.6",
+      "minimatch@3>brace-expansion": "^1.1.20",
+      "engine.io-client>ws": "^8.23.1",
+      "ajv@8>fast-uri": "^3.1.7",
+      "browserslist@4": "^4.28.7",
+      "next>sharp": "^0.35.6"
     }
   }
 }

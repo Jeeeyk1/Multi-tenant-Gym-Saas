@@ -75,4 +75,20 @@ describe('Push device tokens', () => {
     expect(forB).toEqual(expect.arrayContaining([atB, legacy]));
     expect(forB).not.toContain(atA);
   });
+
+  it("removes the caller's token on sign-out, and never someone else's", async () => {
+    const mine = pushToken();
+    const theirs = pushToken();
+    await register(world.a.gymId, mine, tokens.m1AtA);
+    await register(world.a.gymId, theirs, tokens.m2AtA);
+    const unregister = (token: string, auth: string) =>
+      api(t.app).delete(`/gyms/${world.a.gymId}/members/me/device-token`, auth).send({ token });
+
+    expect((await unregister(theirs, tokens.m1AtA)).status).toBe(204);
+    expect(await t.prisma.deviceToken.count({ where: { token: theirs } })).toBe(1);
+
+    expect((await unregister(mine, tokens.m1AtA)).status).toBe(204);
+    expect(await t.prisma.deviceToken.count({ where: { token: mine } })).toBe(0);
+  });
 });
+

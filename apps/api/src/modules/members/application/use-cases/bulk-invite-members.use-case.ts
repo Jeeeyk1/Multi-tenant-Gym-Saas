@@ -5,6 +5,7 @@ import { EMAIL_RE } from '../bulk-invite/bulk-invite.types';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
+import { maskEmail } from '../../../../common/logger/mask-email';
 
 export interface BulkInviteMemberInput {
   email: string;
@@ -61,7 +62,7 @@ export class BulkInviteMembersUseCase {
         created++;
       } catch (err) {
         // Most likely an email taken between validation and now (unique constraint).
-        this.logger.warn(`bulk invite skipped ${email}: ${err instanceof Error ? err.message : String(err)}`);
+        this.logger.warn(`bulk invite skipped ${maskEmail(email)} gym=${gymId}: ${err instanceof Error ? err.message : String(err)}`);
         skipped.push({ email, reason: 'Already registered' });
       }
     }

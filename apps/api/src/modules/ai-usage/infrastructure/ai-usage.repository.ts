@@ -94,6 +94,52 @@ export class AiUsageRepository {
     return row?.count ?? 0;
   }
 
+  /**
+   * Reserves one assistant question for the person if they are under `dailyLimit` today (gym timezone).
+   * The count and the insert run under a per-person advisory lock, so parallel requests can't overshoot.
+   * Returns the reserved row id, or null at the limit. The row is completed (or deleted) after the call.
+   */
+  reserveDaily(
+    ctx: { organizationId: string; gymId: string; userId: string },
+    featureKey: string,
+    dailyLimit: number,
+    timeZone: string,
+  ): Promise<string | null> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${featureKey}:${ctx.gymId}:${ctx.userId}`}))`;
+      const [row] = await tx.$queryRaw<{ count: number }[]>`
+        SELECT COUNT(*)::int AS count
+        FROM ai_usage_log
+        WHERE gym_id = ${ctx.gymId}::uuid
+          AND user_id = ${ctx.userId}::uuid
+          AND feature_key = ${featureKey}
+          AND used_at >= (date_trunc('day', now() AT TIME ZONE ${timeZone}) AT TIME ZONE ${timeZone})
+      `;
+      if ((row?.count ?? 0) >= dailyLimit) return null;
+      const created = await tx.aiUsageLog.create({
+        data: { ...ctx, featureKey, tokensUsed: 0, metadata: { status: 'reserved' } },
+        select: { id: true },
+      });
+      return created.id;
+    });
+  }
+
+  /** Records what a reserved question actually used and cost. */
+  async completeReservation(
+    id: string,
+    usage: { model: string; inputTokens: number; outputTokens: number; costUsdMicros: number },
+  ): Promise<void> {
+    await this.prisma.aiUsageLog.update({
+      where: { id },
+      data: { ...usage, tokensUsed: usage.inputTokens + usage.outputTokens, metadata: {} },
+    });
+  }
+
+  /** Drops a reservation that made no model call (nothing was billed). */
+  async releaseReservation(id: string): Promise<void> {
+    await this.prisma.aiUsageLog.deleteMany({ where: { id } });
+  }
+
   async record(usage: UsageRecord): Promise<void> {
     await this.prisma.aiUsageLog.create({
       data: { ...usage, tokensUsed: usage.inputTokens + usage.outputTokens },

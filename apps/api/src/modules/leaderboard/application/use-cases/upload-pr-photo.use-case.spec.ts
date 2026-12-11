@@ -5,7 +5,7 @@ import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 
 describe('UploadPrPhotoUseCase', () => {
   const storage = { uploadImage: jest.fn() };
-  const useCase = new UploadPrPhotoUseCase(storage as unknown as StoragePort);
+  const useCase = new UploadPrPhotoUseCase(storage as unknown as StoragePort, { assertCanUpload: jest.fn().mockResolvedValue(undefined) } as never);
   const caller = (permissions: string[]) =>
     ({ type: 'gym', sub: 'u1', gymId: 'gym-1', roles: [], permissions }) as AuthenticatedUser;
 

@@ -1,4 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { createHash } from 'node:crypto';
+import { ipRateLimitSubject } from '../../../../common/rate-limiter/ip-subject';
 import { RateLimiterService } from '../../../../common/rate-limiter/rate-limiter.service';
 import { TooManyRequestsError } from '../../../../common/errors';
 import { AI_PROVIDER_PORT, AiProviderPort } from '../../../../common/adapters/ai/ai-provider.port';
@@ -99,22 +102,38 @@ const BURST_WINDOW_SECONDS = 60;
 const DAILY_LIMIT = 100;
 const DAILY_WINDOW_SECONDS = 24 * 60 * 60;
 
+/** Replies the landing chat gives per UTC day across all visitors, unless LANDING_CHAT_DAILY_BUDGET says otherwise. */
+export const DEFAULT_LANDING_CHAT_DAILY_BUDGET = 2000;
+
 @Injectable()
 export class LandingChatUseCase {
+  private readonly logger = new Logger(LandingChatUseCase.name);
+  private readonly dailyBudget: number;
+
   constructor(
     @Inject(AI_PROVIDER_PORT) private readonly ai: AiProviderPort,
     private readonly rateLimiter: RateLimiterService,
     private readonly plans: ListPublicPlansUseCase,
-  ) {}
+    config: ConfigService,
+  ) {
+    this.dailyBudget = config.get<number>('app.landingChatDailyBudget') ?? DEFAULT_LANDING_CHAT_DAILY_BUDGET;
+  }
 
   async execute(message: string, history: ChatMessage[], ip: string): Promise<string> {
-    // Every call costs LLM tokens and the endpoint is public — cap it per IP.
+    // Every call costs LLM tokens and the endpoint is public — cap it per IP (an IPv6 /64 counts as
+    // one), and cap all visitors together per day so the bill has a ceiling.
+    const subject = ipRateLimitSubject(ip);
     const [withinBurst, withinDaily] = await Promise.all([
-      this.rateLimiter.hit(`landing-chat:burst:${ip}`, BURST_LIMIT, BURST_WINDOW_SECONDS),
-      this.rateLimiter.hit(`landing-chat:daily:${ip}`, DAILY_LIMIT, DAILY_WINDOW_SECONDS),
+      this.rateLimiter.hit(`landing-chat:burst:${subject}`, BURST_LIMIT, BURST_WINDOW_SECONDS),
+      this.rateLimiter.hit(`landing-chat:daily:${subject}`, DAILY_LIMIT, DAILY_WINDOW_SECONDS),
     ]);
     if (!withinBurst || !withinDaily) {
       throw new TooManyRequestsError('Too many messages — please try again later');
+    }
+    const day = new Date().toISOString().slice(0, 10);
+    if (!(await this.rateLimiter.hit(`landing-chat:global:${day}`, this.dailyBudget, DAILY_WINDOW_SECONDS))) {
+      this.logger.warn(`landing chat daily budget reached (${this.dailyBudget} replies, day=${day})`);
+      throw new TooManyRequestsError('The assistant is busy right now — please try again later', 'LANDING_CHAT_BUDGET_REACHED');
     }
 
     const historyText = history
@@ -135,6 +154,11 @@ export class LandingChatUseCase {
       .join('\n');
 
     const result = await this.ai.chat(prompt, 400);
+    // Usage per visitor without the address itself: a short hash of the counted subject.
+    const visitor = createHash('sha256').update(subject).digest('hex').slice(0, 12);
+    this.logger.log(
+      `landing chat reply visitor=${visitor} model=${result.model} inputTokens=${result.inputTokens} outputTokens=${result.outputTokens}`,
+    );
     return result.text.trim();
   }
 }

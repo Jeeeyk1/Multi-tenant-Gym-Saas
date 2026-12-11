@@ -1,3 +1,4 @@
+import { MemberInviteLimits } from './application/member-invite-limits';
 import { Module } from '@nestjs/common';
 import { MembersRepository } from './infrastructure/persistence/members.repository';
 import { RegisterMemberUseCase } from './application/use-cases/register-member.use-case';
@@ -16,6 +17,7 @@ import { SuspendMemberUseCase } from './application/use-cases/suspend-member.use
 import { ReactivateMemberUseCase } from './application/use-cases/reactivate-member.use-case';
 import { RemoveMemberUseCase } from './application/use-cases/remove-member.use-case';
 import { GetMemberQrUseCase } from './application/use-cases/get-member-qr.use-case';
+import { UnregisterDeviceTokenUseCase } from './application/use-cases/unregister-device-token.use-case';
 import { RegisterDeviceTokenUseCase } from './application/use-cases/register-device-token.use-case';
 import { UpdateMyPrivacyUseCase } from './application/use-cases/update-my-privacy.use-case';
 import { GetExpiringMembershipsUseCase } from './application/use-cases/get-expiring-memberships.use-case';
@@ -46,11 +48,13 @@ import { IdentityModule } from '../identity/identity.module';
     ReactivateMemberUseCase,
     GetMemberQrUseCase,
     RegisterDeviceTokenUseCase,
+    UnregisterDeviceTokenUseCase,
     UpdateMyPrivacyUseCase,
     RemoveMemberUseCase,
     DeleteMyAccountUseCase,
     GetExpiringMembershipsUseCase,
     RateLimiterService,
+    MemberInviteLimits,
   ],
   exports: [MembersRepository, RegisterMemberUseCase, SuspendMemberUseCase, ReactivateMemberUseCase],
 })

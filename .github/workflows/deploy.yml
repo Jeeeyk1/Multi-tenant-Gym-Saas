@@ -77,6 +77,11 @@ jobs:
             image_tag="develop-${GITHUB_SHA::7}"
             build="true"
           fi
+          # The tag ends up in shell commands on the server: only the two shapes we produce are allowed.
+          if ! [[ "$image_tag" =~ ^(develop-[0-9a-f]{7}|v[0-9]+\.[0-9]+\.[0-9]+[A-Za-z0-9.-]*)$ ]]; then
+            echo "::error::Image tag '$image_tag' is not develop-<7 hex> or vX.Y.Z."
+            exit 1
+          fi
           {
             echo "environment=$environment"
             echo "var_prefix=$(echo "$environment" | tr '[:lower:]' '[:upper:]')"
@@ -247,12 +252,13 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then
-            printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          else
-            echo "::warning::DEPLOY_KNOWN_HOSTS is not set; trusting the host key seen now. Set it to the output of ssh-keyscan for the server."
-            ssh-keyscan -p "$DEPLOY_PORT" "$DEPLOY_HOST" > ~/.ssh/known_hosts
+          # The server's host key must be pinned: trusting whatever key answers now would let anyone
+          # in the network path impersonate the server and receive the registry token.
+          if [ -z "$DEPLOY_KNOWN_HOSTS" ]; then
+            echo "::error::DEPLOY_KNOWN_HOSTS is not set. Set it to the output of ssh-keyscan for the server (checked by hand)."
+            exit 1
           fi
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           cat > ~/.ssh/config <<EOF
           Host deploy-target
             HostName $DEPLOY_HOST

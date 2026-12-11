@@ -67,7 +67,8 @@ export class AnswerQueryUseCase {
       throw new TooManyRequestsError('Too many requests. Please wait a moment and try again.', 'RATE_LIMITED');
     }
 
-    const plan = await this.allowance.assertAssistantAvailable(gymId, caller);
+    // Reserved up front under a lock, so parallel questions can't go past the daily limit.
+    const reservation = await this.allowance.reserveAssistant(gymId, caller);
 
     // Only the last few turns go to the model: older ones add cost without helping the answer.
     const messages: LlmMessage[] = [
@@ -119,11 +120,16 @@ export class AnswerQueryUseCase {
       // Recorded even when a step fails: the model calls that did run still cost us. A failure to
       // record mustn't turn a paid answer into an error (the user would retry and pay again).
       if (usage.model) {
-        await this.allowance.recordAssistant(plan, gymId, caller.sub, usage).catch((err: unknown) =>
+        await this.allowance.recordAssistant(reservation, gymId, caller.sub, usage).catch((err: unknown) =>
           this.logger.error(
             `assistant usage not recorded gym=${gymId} user=${caller.sub} model=${usage.model} in=${usage.inputTokens} out=${usage.outputTokens}`,
             err instanceof Error ? err.stack : String(err),
           ),
+        );
+      } else {
+        // No model call ran (it failed before answering): nothing was billed, so the question doesn't count.
+        await this.allowance.releaseAssistant(reservation).catch((err: unknown) =>
+          this.logger.error(`assistant reservation not released gym=${gymId} user=${caller.sub}`, err instanceof Error ? err.stack : String(err)),
         );
       }
     }

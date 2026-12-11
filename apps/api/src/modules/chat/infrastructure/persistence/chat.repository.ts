@@ -151,6 +151,10 @@ export class ChatRepository {
     });
   }
 
+  countUserReactions(messageId: string, userId: string): Promise<number> {
+    return this.prisma.messageReaction.count({ where: { messageId, userId } });
+  }
+
   addReaction(messageId: string, userId: string, emoji: string) {
     return this.prisma.messageReaction.create({
       data: { messageId, userId, emoji },

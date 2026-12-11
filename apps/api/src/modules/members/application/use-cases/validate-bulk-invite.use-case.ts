@@ -5,6 +5,7 @@ import { BulkInvitePreview, BulkInviteRowResult, EMAIL_RE } from '../bulk-invite
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
+import { MemberInviteLimits } from '../member-invite-limits';
 
 /**
  * Parses an uploaded member spreadsheet and returns a preview classifying each row
@@ -12,15 +13,21 @@ import { Permission } from '../../../../common/enums';
  */
 @Injectable()
 export class ValidateBulkInviteUseCase {
-  constructor(private readonly repo: MembersRepository) {}
+  constructor(
+    private readonly repo: MembersRepository,
+    private readonly limits: MemberInviteLimits,
+  ) {}
 
   async execute(gymId: string, buffer: Buffer, caller: AuthenticatedUser): Promise<BulkInvitePreview> {
     assertPermission(caller, Permission.MEMBERS_CREATE);
+    await this.limits.assertCanValidateBulk(gymId);
 
     const parsed = await parseMemberSpreadsheet(buffer);
 
     const candidateEmails = [...new Set(parsed.filter((r) => EMAIL_RE.test(r.email)).map((r) => r.email))];
-    const existing = candidateEmails.length ? await this.repo.findExistingEmails(candidateEmails) : new Set<string>();
+    // Only people already in this gym are flagged: whether an email has an account elsewhere is not
+    // this gym's business (those rows show as ready, and the import skips them if they exist).
+    const existing = candidateEmails.length ? await this.repo.findEmailsOfGymMembers(gymId, candidateEmails) : new Set<string>();
 
     const seenInFile = new Set<string>();
     const rows: BulkInviteRowResult[] = parsed.map((row) => {
@@ -38,7 +45,7 @@ export class ValidateBulkInviteUseCase {
       }
       seenInFile.add(row.email);
       if (existing.has(row.email)) {
-        return { ...row, status: 'already_registered', reason: 'A member with this email already exists' };
+        return { ...row, status: 'already_registered', reason: 'Already a member of this gym' };
       }
       return { ...row, status: 'ready' };
     });

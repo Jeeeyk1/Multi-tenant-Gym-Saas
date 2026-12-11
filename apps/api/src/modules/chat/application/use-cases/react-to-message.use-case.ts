@@ -4,10 +4,17 @@ import { NotFoundError } from '../../../../common/errors/not-found.error';
 import { assertNotArchived, openConversation } from '../conversation-access';
 import { ForbiddenError } from '../../../../common/errors/forbidden.error';
 import type { GymAuthUser } from '../../../../common/types/auth.types';
+import { ConflictError, ValidationError } from '../../../../common/errors';
+import { ChatLimitErrorCode } from '../../../../common/enums';
+import { ChatRateLimits } from '../chat-rate-limits';
+import { isSingleEmoji, MAX_REACTIONS_PER_USER_PER_MESSAGE } from '../../domain/reaction-rules';
 
 @Injectable()
 export class ReactToMessageUseCase {
-  constructor(private readonly repo: ChatRepository) {}
+  constructor(
+    private readonly repo: ChatRepository,
+    private readonly limits: ChatRateLimits,
+  ) {}
 
   async execute(
     gymId: string,
@@ -19,6 +26,9 @@ export class ReactToMessageUseCase {
     if (caller.gymId !== gymId) {
       throw new ForbiddenError('Gym access denied', 'GYM_ACCESS_DENIED');
     }
+    // Same rule as the DTO, here too so every caller of the use case gets it.
+    if (!isSingleEmoji(emoji)) throw new ValidationError('emoji must be a single emoji', 'VALIDATION_FAILED');
+    await this.limits.assertCanReact(caller.sub);
 
     const { conversation } = await openConversation(this.repo, gymId, conversationId, caller);
     assertNotArchived(conversation);
@@ -34,6 +44,12 @@ export class ReactToMessageUseCase {
       return { action: 'removed' as const, emoji };
     }
 
+    if ((await this.repo.countUserReactions(messageId, caller.sub)) >= MAX_REACTIONS_PER_USER_PER_MESSAGE) {
+      throw new ConflictError(
+        `You can add up to ${MAX_REACTIONS_PER_USER_PER_MESSAGE} reactions to a message.`,
+        ChatLimitErrorCode.REACTION_LIMIT_REACHED,
+      );
+    }
     await this.repo.addReaction(messageId, caller.sub, emoji);
     return { action: 'added' as const, emoji };
   }

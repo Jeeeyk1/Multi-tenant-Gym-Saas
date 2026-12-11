@@ -17,4 +17,6 @@ export const appConfig = registerAs('app', () => ({
   // Shared with the web and admin servers: proves a request carrying X-FitOps-Client-IP comes from
   // them. Unset or empty → the header is ignored.
   internalProxySecret: process.env.INTERNAL_PROXY_SECRET || undefined,
+  // Replies the public landing chat gives per UTC day across all visitors (429 after that).
+  landingChatDailyBudget: parseInt(process.env.LANDING_CHAT_DAILY_BUDGET ?? '2000', 10),
 }));

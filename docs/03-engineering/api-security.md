@@ -154,6 +154,8 @@ Adding a public route means adding it to this table in the same PR.
 - Every body, query and param has a DTO class with `class-validator` rules. The global `ValidationPipe`
   runs with `whitelist` and `forbidNonWhitelisted`, so unknown fields are rejected.
 - Every string has a `@MaxLength`, every array an `@ArrayMaxSize`, every number a `@Min` / `@Max`.
+- Paginated lists take a query DTO (`PageQueryDto` / `LimitQueryDto` in `common/dto/pagination-query.dto.ts`
+  or their own): whole numbers in range, never a raw `Number(query.limit)`.
 - Enums use `@IsEnum()` with the enum from `common/enums/` (see CLAUDE.md).
 - Emails are trimmed and lower-cased: `@NormalizeEmail()` on every DTO field that takes one and
   `normalizeEmail()` in every repository lookup or write (`common/dto/normalize-email.ts`). The
@@ -181,7 +183,18 @@ Adding a public route means adding it to this table in the same PR.
   the request path, and Express matches paths exactly (`case sensitive routing` and `strict routing`
   in `configure-app.ts`), so another spelling of a path never gets a fresh bucket.
 - Expensive routes (AI, uploads, bulk import, insights): a limit per user (`caller.sub`), plus the
-  monthly AI allowance.
+  monthly AI allowance. Photo uploads (meal photos, PR proof): 30 an hour and 100 a day per person and
+  kind (`UploadLimits`). The staff assistant reserves each question against the person's daily limit
+  under a lock before calling the model (like member AI), so parallel questions can't go over.
+- Chat: 30 messages and 60 reactions per person per minute, counted in the use cases so REST and the
+  socket share the counter (`ChatRateLimits`); a reaction is exactly one emoji, at most 6 different
+  ones per person per message.
+- Public landing chat: per IP (an IPv6 /64 counts as one address, `ipRateLimitSubject`), plus a daily
+  budget across all visitors (`LANDING_CHAT_DAILY_BUDGET`, default 2000 replies, then 429). Each reply's
+  token use is logged with a short hash of the visitor, not the address.
+- Routes that reveal whether an email has an account are limited per gym: registering a member
+  (100 an hour) and the spreadsheet preview (20 an hour). The preview only flags people already in this
+  gym; an account elsewhere shows as invitable.
 - There is no global default limit across all routes; each sensitive route has its own.
 - Counters use an atomic Redis operation (`INCR` + `EXPIRE` in one Lua script, see `RateLimiterService`).
 
@@ -196,8 +209,9 @@ Adding a public route means adding it to this table in the same PR.
 - Images go to Cloudinary with `resource_type: 'image'`; SVG is not accepted.
 - Spreadsheet imports are parsed by a maintained library with row and column limits: the bulk member
   import (`members/application/bulk-invite/spreadsheet-parser.ts`) reads .xlsx with `exceljs` and .csv
-  with its own RFC 4180 reader; at most 2,000 members and 50 columns, and an .xlsx whose zip directory
-  says it unpacks to more than 50 MB is refused before it is opened. Old binary .xls is not accepted.
+  with its own RFC 4180 reader; at most 2,000 members and 50 columns, and an .xlsx that unpacks to more than 50 MB is refused before it
+  is opened: both the sizes its zip directory declares and the bytes its entries really inflate to are
+  checked (inflation stops at the limit). Old binary .xls is not accepted.
 - Each upload route checks the caller's permission like any other write.
 
 ---
@@ -222,6 +236,7 @@ Adding a public route means adding it to this table in the same PR.
 - Errors go through `GlobalExceptionFilter`: a stable code, a message, the request id. No stack traces
   or SQL in production responses.
 - Logs never contain passwords, tokens, `Authorization` headers or health data. Log ids, not content.
+  Where an email must appear (a failed send), it is masked with `maskEmail` (`j***@e***.com`).
 - Admin and billing actions write to `audit_log`.
 
 ---

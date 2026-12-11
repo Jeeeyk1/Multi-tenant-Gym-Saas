@@ -63,6 +63,8 @@ import { TokenAudience } from './common/enums';
         // Shared with the web and admin servers so their X-FitOps-Client-IP header is trusted.
         // Optional; at least 32 characters (openssl rand -base64 48). Empty means unset.
         INTERNAL_PROXY_SECRET: Joi.string().min(32).allow('').optional(),
+        // Public landing chat: replies per UTC day across all visitors.
+        LANDING_CHAT_DAILY_BUDGET: Joi.number().integer().min(0).default(2000),
         DATABASE_URL: Joi.string().required(),
         REDIS_URL: Joi.string().required(),
         // Gym and organization tokens. At least 32 characters (openssl rand -base64 48).

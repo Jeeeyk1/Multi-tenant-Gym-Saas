@@ -21,15 +21,16 @@ export class CronLockService {
     fn: () => Promise<void>,
     options: { holdUntilExpiry?: boolean } = {},
   ): Promise<void> {
-    const acquired = await this.redis.acquireLock(key, ttlSeconds);
-    if (!acquired) {
+    const token = await this.redis.acquireLock(key, ttlSeconds);
+    if (!token) {
       this.logger.log(`${key} — lock already held, skipping`);
       return;
     }
     try {
       await fn();
     } finally {
-      if (!options.holdUntilExpiry) await this.redis.releaseLock(key);
+      // Compare-and-delete: if the work outlived the TTL and another instance took the lock, theirs stays.
+      if (!options.holdUntilExpiry) await this.redis.releaseLock(key, token);
     }
   }
 }

@@ -4,10 +4,13 @@ import { CronLockService } from '../shared/cron-lock.service';
 import { CRON_LOCK_TTL, CRON_SCHEDULE } from '../../config/cron.config';
 import { MembersRepository } from '../../modules/members/infrastructure/persistence/members.repository';
 import { EmailService } from '../../common/email/email.service';
+import { RedisService } from '../../common/redis/redis.service';
 
 const LOCK_KEY = 'lock:cron:send-member-invites';
 const BATCH_SIZE = 25; // per tick — keeps under the email provider's rate limits
 const MAX_ATTEMPTS = 5;
+/** How long one instance holds an invite it is sending, so no other instance sends it too. */
+const CLAIM_SECONDS = 10 * 60;
 
 /**
  * Drains the member-invite outbox (populated by bulk import) in small batches so
@@ -22,7 +25,13 @@ export class SendMemberInvitesJob {
     private readonly members: MembersRepository,
     private readonly email: EmailService,
     private readonly lock: CronLockService,
+    private readonly redis: RedisService,
   ) {}
+
+  /** Claims one outbox row (Redis SET NX) so it is sent once even if two runs overlap. */
+  private async claim(inviteId: string): Promise<boolean> {
+    return (await this.redis.getClient().set(`invite-outbox:claim:${inviteId}`, '1', 'EX', CLAIM_SECONDS, 'NX')) === 'OK';
+  }
 
   @Cron(CRON_SCHEDULE.MEMBER_INVITE_SEND)
   async run(): Promise<void> {
@@ -36,6 +45,8 @@ export class SendMemberInvitesJob {
       for (const invite of pending) {
         // listPendingInvites only returns rows that still hold a link; this narrows the type.
         if (!invite.token) continue;
+        // The cron lock stops overlapping runs; the claim also covers a run that outlived its lock.
+        if (!(await this.claim(invite.id))) continue;
         try {
           const delivered = await this.email.sendMemberInvite({
             to: invite.email,
@@ -54,7 +65,7 @@ export class SendMemberInvitesJob {
           sent++;
         } catch (err) {
           await this.members.markInviteFailed(invite.id);
-          this.logger.warn(`invite send failed for ${invite.email}: ${err instanceof Error ? err.message : String(err)}`);
+          this.logger.warn(`invite send failed invite=${invite.id}: ${err instanceof Error ? err.message : String(err)}`);
         }
       }
 

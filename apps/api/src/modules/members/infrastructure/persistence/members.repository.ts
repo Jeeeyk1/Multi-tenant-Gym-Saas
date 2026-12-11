@@ -550,10 +550,10 @@ export class MembersRepository {
 
   // ── Bulk invite ──────────────────────────────────────────────────────────────
 
-  /** Which of the given emails already belong to a user. */
-  async findExistingEmails(emails: string[]): Promise<Set<string>> {
+  /** Which of the given emails belong to someone who is already a member of this gym. */
+  async findEmailsOfGymMembers(gymId: string, emails: string[]): Promise<Set<string>> {
     const found = await this.prisma.user.findMany({
-      where: { email: { in: emails.map(normalizeEmail) } },
+      where: { email: { in: emails.map(normalizeEmail) }, gymMembers: { some: { gymId } } },
       select: { email: true },
     });
     return new Set(found.map((u) => u.email));
@@ -659,5 +659,11 @@ export class MembersRepository {
       });
       return { id: saved.id, previousUserId: previous?.userId ?? null, previousGymId: previous?.gymId ?? null };
     });
+  }
+
+  /** Deletes the push token only if it belongs to `userId`. Returns how many rows went (0 or 1). */
+  async deleteDeviceToken(userId: string, token: string): Promise<number> {
+    const { count } = await this.prisma.deviceToken.deleteMany({ where: { token, userId } });
+    return count;
   }
 }

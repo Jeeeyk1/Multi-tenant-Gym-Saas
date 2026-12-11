@@ -2,6 +2,7 @@ import { SendMemberInvitesJob } from './send-member-invites.job';
 import type { CronLockService } from '../shared/cron-lock.service';
 import type { MembersRepository } from '../../modules/members/infrastructure/persistence/members.repository';
 import type { EmailService } from '../../common/email/email.service';
+import type { RedisService } from '../../common/redis/redis.service';
 
 function makeLock(acquired = true): jest.Mocked<CronLockService> {
   return {
@@ -17,6 +18,9 @@ const members = {
   markInviteFailed: jest.fn(),
 } as unknown as jest.Mocked<MembersRepository>;
 
+const redisClient = { set: jest.fn() };
+const redis = { getClient: () => redisClient } as unknown as RedisService;
+
 const email = { sendMemberInvite: jest.fn().mockResolvedValue(true) } as unknown as jest.Mocked<EmailService>;
 
 function invite(id: string, over: Record<string, unknown> = {}) {
@@ -29,7 +33,8 @@ describe('SendMemberInvitesJob', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     email.sendMemberInvite.mockResolvedValue(true);
-    job = new SendMemberInvitesJob(members, email, makeLock());
+    redisClient.set.mockResolvedValue('OK');
+    job = new SendMemberInvitesJob(members, email, makeLock(), redis);
   });
 
   it('sends each pending invite and marks it sent', async () => {
@@ -78,5 +83,16 @@ describe('SendMemberInvitesJob', () => {
     members.listPendingInvites.mockResolvedValue([] as never);
     await job.run();
     expect(email.sendMemberInvite).not.toHaveBeenCalled();
+  });
+
+  it('skips an invite another run already claimed, so it is never emailed twice', async () => {
+    members.listPendingInvites.mockResolvedValue([invite('a'), invite('b')] as never);
+    redisClient.set.mockImplementation(async (key: string) => (key.endsWith(':a') ? null : 'OK'));
+
+    await job.run();
+
+    expect(email.sendMemberInvite).toHaveBeenCalledTimes(1);
+    expect(email.sendMemberInvite).toHaveBeenCalledWith(expect.objectContaining({ token: 'tok-b' }));
+    expect(redisClient.set).toHaveBeenCalledWith('invite-outbox:claim:a', '1', 'EX', 600, 'NX');
   });
 });

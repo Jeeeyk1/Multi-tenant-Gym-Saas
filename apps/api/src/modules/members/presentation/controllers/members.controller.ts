@@ -1,3 +1,4 @@
+import { LimitQueryDto } from '../../../../common/dto/pagination-query.dto';
 import {
   BadRequestException,
   Body,
@@ -32,6 +33,8 @@ import { ReactivateMemberUseCase } from '../../application/use-cases/reactivate-
 import { RemoveMemberUseCase } from '../../application/use-cases/remove-member.use-case';
 import { GetMemberQrUseCase } from '../../application/use-cases/get-member-qr.use-case';
 import { RegisterDeviceTokenUseCase } from '../../application/use-cases/register-device-token.use-case';
+import { UnregisterDeviceTokenUseCase } from '../../application/use-cases/unregister-device-token.use-case';
+import { UnregisterDeviceTokenDto } from '../dto/unregister-device-token.dto';
 import { UpdateMyPrivacyUseCase } from '../../application/use-cases/update-my-privacy.use-case';
 import { ValidateBulkInviteUseCase } from '../../application/use-cases/validate-bulk-invite.use-case';
 import { BulkInviteMembersUseCase } from '../../application/use-cases/bulk-invite-members.use-case';
@@ -70,6 +73,7 @@ export class MembersController {
     private readonly reactivateMemberUseCase: ReactivateMemberUseCase,
     private readonly getMemberQrUseCase: GetMemberQrUseCase,
     private readonly registerDeviceTokenUseCase: RegisterDeviceTokenUseCase,
+    private readonly unregisterDeviceTokenUseCase: UnregisterDeviceTokenUseCase,
     private readonly updateMyPrivacyUseCase: UpdateMyPrivacyUseCase,
     private readonly removeMemberUseCase: RemoveMemberUseCase,
   ) {}
@@ -231,6 +235,20 @@ export class MembersController {
   }
 
   /**
+   * DELETE /gyms/:gymId/members/me/device-token  { token }
+   * Sign-out: removes the caller's push token (only if it is theirs). Always 204.
+   */
+  @Delete('me/device-token')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  unregisterDeviceToken(
+    @Param('gymId') gymId: string,
+    @Body() dto: UnregisterDeviceTokenDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.unregisterDeviceTokenUseCase.execute(gymId, dto.token, user);
+  }
+
+  /**
    * PATCH /gyms/:gymId/members/me/privacy
    * Update the caller's privacy flags. Currently supports:
    *   - hideCheckinVisibility: hide identity in the public "who's checked in" view
@@ -384,14 +402,9 @@ export class MembersController {
   listWeightLogs(
     @Param('gymId') gymId: string,
     @Param('memberId') memberId: string,
-    @Query('limit') limit: string | undefined,
+    @Query() query: LimitQueryDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.listWeightLogsUseCase.execute(
-      gymId,
-      memberId,
-      user,
-      limit ? Math.min(parseInt(limit, 10), 200) : 50,
-    );
+    return this.listWeightLogsUseCase.execute(gymId, memberId, user, query.limit ?? 50);
   }
 }

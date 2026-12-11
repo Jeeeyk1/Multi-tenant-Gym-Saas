@@ -1119,78 +1119,82 @@ function NutritionTab({ gymId, memberId, theme }: TabProps) {
   const plan = useMemo(() => parseMealPlan(suggestion), [suggestion]);
 
   return (
-    <ScrollView style={styles.tabContent} contentContainerStyle={styles.tabContentInner}>
-      <View style={styles.heroCard}>
-        <View style={[styles.iconCircle, { backgroundColor: theme.primary + '18' }]}>
-          <Icon name="nutrition-outline" size={32} color={theme.accentText} />
+    <>
+      <ScrollView style={styles.tabContent} contentContainerStyle={styles.tabContentInner}>
+        <View style={styles.heroCard}>
+          <View style={[styles.iconCircle, { backgroundColor: theme.primary + '18' }]}>
+            <Icon name="nutrition-outline" size={32} color={theme.accentText} />
+          </View>
+          <Text style={styles.heroTitle}>Meal plan</Text>
+          <Text style={styles.heroSub}>
+            Tell the coach what you need and get a meal plan tailored to your goal and macros.
+          </Text>
+          <Pressable
+            style={[styles.generateBtn, { backgroundColor: theme.primary }, (loading || initialising) && styles.generateBtnDisabled]}
+            onPress={() => setShowModal(true)}
+            disabled={loading || initialising || !memberId}
+            accessibilityRole="button"
+            accessibilityLabel={suggestion ? 'New meal plan' : 'Create meal plan'}
+            accessibilityState={{ disabled: loading || initialising || !memberId, busy: loading }}
+          >
+            {loading ? (
+              <ActivityIndicator color={theme.onPrimary} size="small" />
+            ) : (
+              <>
+                <Icon name="sparkles" size={16} color={theme.onPrimary} />
+                <Text style={styles.generateBtnText}>{suggestion ? 'New meal plan' : 'Create meal plan'}</Text>
+              </>
+            )}
+          </Pressable>
+          <HealthDataOffNote what="meal plans don't" style={styles.healthNote} testID="meal-health-data-note" />
         </View>
-        <Text style={styles.heroTitle}>Meal plan</Text>
-        <Text style={styles.heroSub}>
-          Tell the coach what you need and get a meal plan tailored to your goal and macros.
-        </Text>
+
+        {/* Meals are logged in one place, Nutrition, so its totals, targets and badges count them. */}
         <Pressable
-          style={[styles.generateBtn, { backgroundColor: theme.primary }, (loading || initialising) && styles.generateBtnDisabled]}
-          onPress={() => setShowModal(true)}
-          disabled={loading || initialising || !memberId}
+          style={styles.nutritionLink}
+          onPress={() => router.push('/(member)/nutrition')}
           accessibilityRole="button"
-          accessibilityLabel={suggestion ? 'New meal plan' : 'Create meal plan'}
-          accessibilityState={{ disabled: loading || initialising || !memberId, busy: loading }}
+          accessibilityLabel="Log meals in Nutrition"
+          accessibilityHint="Opens Nutrition, where you log what you eat"
         >
-          {loading ? (
-            <ActivityIndicator color={theme.onPrimary} size="small" />
-          ) : (
-            <>
-              <Icon name="sparkles" size={16} color={theme.onPrimary} />
-              <Text style={styles.generateBtnText}>{suggestion ? 'New meal plan' : 'Create meal plan'}</Text>
-            </>
-          )}
+          <Icon name="restaurant-outline" size={20} color={theme.accentText} />
+          <Text style={styles.nutritionLinkText}>Log meals in Nutrition</Text>
+          <Icon name="chevron-forward" size={16} color={C.textMuted} />
         </Pressable>
-        <HealthDataOffNote what="meal plans don't" style={styles.healthNote} testID="meal-health-data-note" />
-      </View>
 
-      {/* Meals are logged in one place, Nutrition, so its totals, targets and badges count them. */}
-      <Pressable
-        style={styles.nutritionLink}
-        onPress={() => router.push('/(member)/nutrition')}
-        accessibilityRole="button"
-        accessibilityLabel="Log meals in Nutrition"
-        accessibilityHint="Opens Nutrition, where you log what you eat"
-      >
-        <Icon name="restaurant-outline" size={20} color={theme.accentText} />
-        <Text style={styles.nutritionLinkText}>Log meals in Nutrition</Text>
-        <Icon name="chevron-forward" size={16} color={C.textMuted} />
-      </Pressable>
+        {loading && (
+          <AiGeneratingLoader
+            icon="nutrition"
+            title="Building your meal plan"
+            messages={MEAL_LOADING_MESSAGES}
+          />
+        )}
 
-      {loading && (
-        <AiGeneratingLoader
-          icon="nutrition"
-          title="Building your meal plan"
-          messages={MEAL_LOADING_MESSAGES}
-        />
-      )}
+        {initialising && !loading && (
+          <View style={styles.mealLoading}>
+            <AppLoader />
+          </View>
+        )}
 
-      {initialising && !loading && (
-        <View style={styles.mealLoading}>
-          <AppLoader />
-        </View>
-      )}
+        {!loading && !initialising && plan && (
+          <MealPlanView plan={plan} generatedAt={generatedAt} theme={theme} />
+        )}
 
-      {!loading && !initialising && plan && (
-        <MealPlanView plan={plan} generatedAt={generatedAt} theme={theme} />
-      )}
+        {/* Legacy plain-text plan fallback (pre-structured) */}
+        {!loading && !initialising && !plan && suggestion && (
+          <SuggestionCard text={suggestion} icon="nutrition-outline" theme={theme} generatedAt={generatedAt} />
+        )}
+      </ScrollView>
 
-      {/* Legacy plain-text plan fallback (pre-structured) */}
-      {!loading && !initialising && !plan && suggestion && (
-        <SuggestionCard text={suggestion} icon="nutrition-outline" theme={theme} generatedAt={generatedAt} />
-      )}
-
+      {/* Outside the ScrollView: touches in a Modal still pass through its React ancestors, and this ScrollView's
+          default keyboardShouldPersistTaps would take the first tap to close the number pad. */}
       <MealPlanModal
         visible={showModal}
         theme={theme}
         onClose={() => setShowModal(false)}
         onGenerate={generate}
       />
-    </ScrollView>
+    </>
   );
 }
 
@@ -1257,8 +1261,7 @@ function MealPlanModal({
           </Pressable>
         </View>
 
-        {/* "always": with the number pad open, the first tap on Generate plan or Back acts instead of only closing the keyboard. */}
-        <ScrollView style={styles.modalBody} keyboardShouldPersistTaps="always" contentContainerStyle={{ gap: SPACING.md }}>
+        <ScrollView style={styles.modalBody} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: SPACING.md }}>
           {!mode ? (
             <>
               <ModeCard

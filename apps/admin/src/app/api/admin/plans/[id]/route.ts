@@ -1,23 +1,16 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { api } from '@/lib/api';
+import type { NextRequest } from 'next/server';
+import { forwardToApi, invalidId, isUuid } from '@/lib/admin-route';
 
-export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const { id } = await params;
-    const body = await req.json();
-    const data = await api.patch(`/v1/admin/plans/${id}`, body);
-    return NextResponse.json(data);
-  } catch (err: any) {
-    return NextResponse.json({ message: err.message }, { status: err.statusCode ?? 500 });
-  }
+type Context = { params: Promise<{ id: string }> };
+
+export async function PATCH(req: NextRequest, { params }: Context) {
+  const { id } = await params;
+  if (!isUuid(id)) return invalidId();
+  return forwardToApi(req, 'PATCH', `/v1/admin/plans/${id}`, { body: true });
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const { id } = await params;
-    await api.delete(`/v1/admin/plans/${id}`);
-    return new NextResponse(null, { status: 204 });
-  } catch (err: any) {
-    return NextResponse.json({ message: err.message }, { status: err.statusCode ?? 500 });
-  }
+export async function DELETE(req: NextRequest, { params }: Context) {
+  const { id } = await params;
+  if (!isUuid(id)) return invalidId();
+  return forwardToApi(req, 'DELETE', `/v1/admin/plans/${id}`);
 }

@@ -3,15 +3,15 @@ import { LoginForm } from '@/components/auth/login-form';
 import Link from 'next/link';
 import { FitOpsLockup } from '@/components/brand/fitops-mark';
 import { VerSolutionsEndorsement } from '@/components/brand/versolutions-endorsement';
+import { SERVER_API_URL, proxyHeaders } from '@/lib/internal-api';
 
 export const metadata: Metadata = { title: 'Sign in' };
 
 async function fetchGymName(code: string): Promise<string | null> {
   try {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:9001/api/v1';
-    const res = await fetch(`${apiUrl}/auth/resolve-code`, {
+    const res = await fetch(`${SERVER_API_URL}/auth/resolve-code`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(await proxyHeaders()) },
       body: JSON.stringify({ code }),
       next: { revalidate: 300 },
     });
@@ -25,16 +25,16 @@ async function fetchGymName(code: string): Promise<string | null> {
 
 interface Props {
   params: Promise<{ code: string }>;
-  searchParams: Promise<{ type?: string; name?: string; activated?: string; joined?: string }>;
+  searchParams: Promise<{ type?: string; activated?: string; joined?: string }>;
 }
 
 export default async function LoginPage({ params, searchParams }: Props) {
   const { code } = await params;
-  const { type = 'gym', name, activated, joined } = await searchParams;
+  const { type = 'gym', activated, joined } = await searchParams;
   const loginType = type === 'org' ? 'org' : 'gym';
 
-  // Direct visits (e.g. a bookmark) have no query params, so ask the API.
-  const gymName = name ?? (await fetchGymName(code));
+  // Always from the API, never from the URL: a link could otherwise put any text on this page.
+  const gymName = await fetchGymName(code);
 
   return (
     <>

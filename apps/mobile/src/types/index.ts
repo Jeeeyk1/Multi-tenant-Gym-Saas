@@ -936,6 +936,8 @@ export interface WorkoutCalendar {
   days: WorkoutCalendarDay[];
   /** Mondays (YYYY-MM-DD) of deload weeks that overlap the month. */
   deloadWeeks: string[];
+  /** The member's current progressive-overload streak in weeks, as of `today` whatever the month (badge rule). */
+  overloadWeekStreak: number;
 }
 
 /** GET /gyms/:gymId/deload-weeks (also what marking and unmarking return). Weeks are Mondays, gym timezone. */

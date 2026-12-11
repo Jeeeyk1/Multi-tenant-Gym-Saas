@@ -4,6 +4,8 @@ import * as Haptics from 'expo-haptics';
 import { Text } from '../Text';
 import { useTheme } from '../../context/ThemeContext';
 import { Icon, type IconName } from '../ui';
+import { SIZE, SPACING } from '../../constants/theme';
+import { fonts } from '../../theme/typography';
 
 
 export interface Option<T extends string | number> {
@@ -210,7 +212,7 @@ export function PrimaryButton({
       {loading ? (
         <ActivityIndicator color={theme.onPrimary} />
       ) : (
-        <Text variant="bodyMed" style={{ color: theme.onPrimary, fontFamily: 'Inter_600SemiBold' }}>
+        <Text variant="bodyMed" style={[styles.primaryLabel, { color: theme.onPrimary }]}>
           {label}
         </Text>
       )}
@@ -291,7 +293,16 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  primary: { height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  // Grows with its label at the largest text sizes instead of cutting it off (BUG-0117).
+  primary: {
+    minHeight: SIZE.buttonMember,
+    borderRadius: 14,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryLabel: { fontFamily: fonts.bodySemibold, flexShrink: 1, textAlign: 'center' },
   textButton: { alignSelf: 'center', paddingVertical: 10 },
   notice: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: 12, alignItems: 'flex-start' },
 });

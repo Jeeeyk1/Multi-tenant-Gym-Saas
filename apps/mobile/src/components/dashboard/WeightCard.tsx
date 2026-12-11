@@ -101,7 +101,7 @@ export function WeightCard({
           accessibilityLabel={due ? 'Time for your weekly weigh-in' : 'Log weight'}
           style={({ pressed }) => [styles.action, pressed && { opacity: 0.6 }]}
         >
-          {due && <View style={[styles.dueDot, { backgroundColor: theme.primary }]} />}
+          {due && <View style={[styles.dueDot, { backgroundColor: theme.accentText }]} />}
           <Text variant="label" style={{ color: C.textSecondary }}>
             {due ? 'Weekly weigh-in due' : 'Log weight'}
           </Text>

@@ -224,7 +224,7 @@ function DayColumn({
         </Text>
       </View>
       <View style={styles.marks}>
-        {day.trained ? <View style={[styles.trainedDot, { backgroundColor: theme.primary }]} /> : null}
+        {day.trained ? <View style={[styles.trainedDot, { backgroundColor: theme.accentText }]} /> : null}
         {day.beatLastTime ? <Icon name="trending-up" size={16} color={C.success} /> : null}
       </View>
     </>

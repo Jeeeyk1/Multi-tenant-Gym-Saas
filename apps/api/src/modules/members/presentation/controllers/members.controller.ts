@@ -149,7 +149,17 @@ export class MembersController {
     @Query() query: ListMembersQueryDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.listMembersUseCase.execute(gymId, { page: query.page, limit: query.limit, search: query.search, status: query.status }, user);
+    return this.listMembersUseCase.execute(
+      gymId,
+      {
+        page: query.page,
+        limit: query.limit,
+        search: query.search,
+        status: query.status,
+        expiringWithinDays: query.expiringWithinDays,
+      },
+      user,
+    );
   }
 
   /**

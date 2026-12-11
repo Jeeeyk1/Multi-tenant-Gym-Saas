@@ -67,6 +67,9 @@ export interface MemberListFilters {
   status?: MemberStatus;
   /** Also match membership number and email (callers with members.details). */
   matchDetails?: boolean;
+  /** Expiry date window, YYYY-MM-DD inclusive. Lists soonest expiry first. */
+  expiryFrom?: string;
+  expiryTo?: string;
 }
 
 @Injectable()
@@ -199,7 +202,7 @@ export class MembersRepository {
 
   /** Shared where-clause for the staff member list and its count. */
   private memberListWhere(gymId: string, filters: MemberListFilters = {}): Prisma.GymMemberWhereInput {
-    const { search, status, matchDetails } = filters;
+    const { search, status, matchDetails, expiryFrom, expiryTo } = filters;
     const or: Prisma.GymMemberWhereInput[] = search
       ? [
           { user: { fullName: { contains: search, mode: 'insensitive' } } },
@@ -215,6 +218,7 @@ export class MembersRepository {
       gymId,
       status: status ?? { not: MemberStatus.DELETED },
       ...(or.length && { OR: or }),
+      ...(expiryFrom && expiryTo && { expiryDate: { gte: new Date(expiryFrom), lte: new Date(expiryTo) } }),
     };
   }
 
@@ -236,7 +240,10 @@ export class MembersRepository {
           select: { id: true, name: true, type: true },
         },
       },
-      orderBy: { joinedAt: 'desc' },
+      // id breaks ties so pages never repeat or skip a member.
+      orderBy: filters.expiryFrom
+        ? [{ expiryDate: 'asc' }, { joinedAt: 'asc' }, { id: 'asc' }]
+        : [{ joinedAt: 'desc' }, { id: 'asc' }],
     });
   }
 

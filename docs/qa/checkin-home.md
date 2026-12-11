@@ -9,8 +9,9 @@ How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro
 exploratory testing by `qa-checkin-home` (in the app, or against the API where noted), and **phone** means a manual
 check on a real device.
 
-Latest results are from `test/qa-new-areas@4710331` (first run on 2026-12-10, Run 1 in
-`runs/2026-12-10-checkin-home.md`).
+Latest results are from `fix/qa-round-3@4ecc679` (round 3 re-test on 2026-12-11, Run 1 in
+`runs/2026-12-11-checkin-home.md`); rows not re-tested keep their 2026-12-10 result
+(`runs/2026-12-10-checkin-home.md`).
 
 ## Check-in
 
@@ -25,13 +26,13 @@ Latest results are from `test/qa-new-areas@4710331` (first run on 2026-12-10, Ru
 | CH-C07 | Staff check the member out; the Check in tab shows "Not checked in" when opened | flow 03 | pass |
 | CH-C08 | Only one active check-in: a second self, staff QR or staff manual check-in is refused (409) | explore (API) | pass |
 | CH-C09 | Five check-ins sent at once create one check-in | explore (API) | pass (1 × 201, 4 × 409) |
-| CH-C10 | A check-in made by staff while the Check in screen is open | explore | pass for the check-in (the screen updates on the next slide or visit, with "You're already checked in"); fail for the count (BUG-0068) |
-| CH-C11 | Here now on the checked-in card counts the member | explore | fail (BUG-0068, after a check-in made elsewhere) |
+| CH-C10 | A check-in made by staff while the Check in screen is open | explore | pass ("You're already checked in", then Here now 1 and the streak without pull to refresh; twice) |
+| CH-C11 | Here now on the checked-in card counts the member | explore | pass (also after a check-in made elsewhere) |
 | CH-C12 | Unknown QR token, another gym's member's QR, and a member using another gym's id are refused | explore (API) | pass (404 MEMBER_NOT_FOUND, 404, 403 GYM_ACCESS_DENIED) |
 | CH-C13 | A member can't use staff methods, list active check-ins or check out someone else | explore (API) | pass (403) |
 | CH-C14 | Slide and hold controls have labels and hints for VoiceOver | explore | pass (hierarchy, not VoiceOver itself) |
-| CH-C15 | Decorative icons on Check in are hidden from VoiceOver | explore | fail (BUG-0070) |
-| CH-C16 | Recent visits: durations and auto check-outs read clearly | explore | fail (BUG-0073) |
+| CH-C15 | Decorative icons on Check in are hidden from VoiceOver | explore | pass (hierarchy) |
+| CH-C16 | Recent visits: durations and auto check-outs read clearly | explore | pass ("9 h 30 min", "Auto checked out") |
 | CH-C17 | QR refresh or expiry | explore | not tested (the QR token is fixed per member; nothing in the spec says it should rotate) |
 | CH-C18 | Scanning a real QR with a camera; haptics on check-in | phone | not tested (simulator) |
 
@@ -54,19 +55,19 @@ Latest results are from `test/qa-new-areas@4710331` (first run on 2026-12-10, Ru
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
 | CH-P01 | A hidden member counts but isn't named ("1 member is here privately") | flow 04 | pass |
-| CH-P02 | Show me in this list on lists the member by name; off hides them again (app and API) | flow 04 | pass |
+| CH-P02 | Show me in this list on lists the member by name; off hides them again (app and API) | flow 04 | pass (switch tapped by label) |
 | CH-P03 | Another member who hides presence isn't listed to members; staff still see them | explore (API) | pass |
-| CH-P04 | The count at the top of Who's here is readable | explore | fail (BUG-0067) |
-| CH-P05 | Back button and switch label | explore | fail (BUG-0069, BUG-0070) |
+| CH-P04 | The count at the top of Who's here is readable | explore | pass (0 and 1) |
+| CH-P05 | Back button and switch label | explore | switch label pass; back button shows a bare chevron but VoiceOver still reads "(tabs)" (BUG-0069) |
 
 ## Home
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
 | CH-H01 | Home loads with the greeting, the member's name, Today, AI coach and Who's here | flow 01 | pass |
-| CH-H02 | Greeting by time of day (morning, afternoon, evening, after 9 pm) | explore | pass for evening; fail after 9 pm (BUG-0071); morning and afternoon not tested (time of day) |
+| CH-H02 | Greeting by time of day (morning, afternoon, evening, after 9 pm) | explore | pass for evening (7:56 pm), late night ("Still grinding?", spoken "Still grinding, Dev?", 4:35 am) and morning (5:02 am); afternoon not tested (time of day) |
 | CH-H03 | Checked-in row on Home after checking in; tapping it opens Check in | flow 02, 03 | pass |
-| CH-H04 | Home after staff check the member out (or auto check-out) | explore | fail (BUG-0066) |
+| CH-H04 | Home after staff check the member out: tab switch, and back from the background | explore | pass (a reopen within the 15 s staleTime doesn't refetch) |
 | CH-H05 | Pull to refresh on Home picks up a staff check-in | explore | pass |
 | CH-H06 | Today card's numbers match Nutrition | explore | pass (2,310 kcal left on both) |
 | CH-H07 | Weight card shows weight, goal and weigh-in prompt | explore | pass |
@@ -74,6 +75,8 @@ Latest results are from `test/qa-new-areas@4710331` (first run on 2026-12-10, Ru
 | CH-H09 | Membership card on Home only when it needs attention (7 days or less, or not active) | explore | pass with a plan (3 days left in amber); fails without one (BUG-0046) |
 | CH-H10 | Each card's loading and error state, and a slow API | explore | not tested (the API is shared with other runs and can't be slowed or stopped) |
 | CH-H11 | Attendance reminder push | phone | not tested (simulator) |
+| CH-H12 | Today card's macro bars (Carbs especially) visible in dark and light mode, on Home and Nutrition | explore | pass (BUG-0045 fixed) |
+| CH-H13 | Status bar readable in light mode | explore | fail (BUG-0097) |
 
 ## Membership screen
 
@@ -81,5 +84,5 @@ Latest results are from `test/qa-new-areas@4710331` (first run on 2026-12-10, Ru
 |----|-------|-----|-------------|
 | CH-S01 | Plan, number, expiry date and days left | explore | pass |
 | CH-S02 | Expired: "Expired N days ago" and the renew-at-the-desk note | explore | pass |
-| CH-S03 | Renewal history amounts and methods | explore | fail (BUG-0072) |
-| CH-S04 | Back button reads the previous screen | explore | fail (BUG-0069) |
+| CH-S03 | Renewal history amounts and methods | explore | pass ("₱1,500.00", "Cash") |
+| CH-S04 | Back button reads the previous screen | explore | bare chevron pass; VoiceOver label "(tabs)" fail (BUG-0069) |

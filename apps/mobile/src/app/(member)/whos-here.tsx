@@ -41,7 +41,7 @@ export default function WhosHereScreen() {
           gap: SPACING.xs,
         },
         totalRow: { flexDirection: 'row', alignItems: 'flex-end', gap: SPACING.sm },
-        totalNum: { fontSize: 36, color: C.text, ...FONT.bold },
+        totalNum: { fontSize: 36, lineHeight: 44, color: C.text, ...FONT.bold },
         totalLabel: { fontSize: 14, color: C.textSecondary, paddingBottom: 6, flexShrink: 1 },
         privateNote: { fontSize: 12, color: C.textMuted, marginTop: SPACING.xs },
 
@@ -171,6 +171,7 @@ export default function WhosHereScreen() {
             value={!isHidden}
             onValueChange={onTogglePrivacy}
             disabled={privacyMutation.isPending}
+            accessibilityLabel="Show me in this list"
             trackColor={{ false: C.border, true: theme.primary }}
             thumbColor="#fff"
           />
@@ -183,7 +184,7 @@ export default function WhosHereScreen() {
           </View>
         ) : sortedVisible.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Ionicons name="people-outline" size={32} color={C.textMuted} />
+            <Ionicons name="people-outline" size={32} color={C.textMuted} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
             <Text style={styles.emptyTitle}>
               {total === 0 ? 'No one is here right now' : 'Nobody is visible right now'}
             </Text>

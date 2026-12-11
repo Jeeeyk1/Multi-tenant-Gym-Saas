@@ -73,7 +73,7 @@ export function TodayCard({
         </ProgressRing>
         <View style={styles.macros}>
           <MacroBar label="Protein" eaten={data.eaten.proteinG} target={targets.proteinG} color={theme.primary} />
-          <MacroBar label="Carbs" eaten={data.eaten.carbsG} target={targets.carbsG} color={theme.secondary} />
+          <MacroBar label="Carbs" eaten={data.eaten.carbsG} target={targets.carbsG} color={C.macroCarbs} />
           <MacroBar label="Fat" eaten={data.eaten.fatG} target={targets.fatG} color={C.warning} />
         </View>
       </View>

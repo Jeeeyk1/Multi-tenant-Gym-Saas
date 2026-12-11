@@ -36,7 +36,7 @@ export class LoggedSetDto {
 }
 
 export class LoggedExerciseDto {
-  @IsUUID()
+  @IsUUID('loose')
   declare exerciseId: string;
 
   /** May be empty: exercises with no sets are dropped, so the app can send its exercise list as is. */
@@ -78,12 +78,12 @@ export class LogWorkoutSessionDto {
   notes?: string;
 
   @IsOptional()
-  @IsUUID()
+  @IsUUID('loose')
   routineId?: string;
 
   /** Random id the app gives the workout when it starts, so a retried save doesn't create a duplicate. */
   @IsOptional()
-  @IsUUID()
+  @IsUUID('loose')
   clientSessionId?: string;
 
   @IsOptional()

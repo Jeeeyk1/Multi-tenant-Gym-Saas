@@ -25,7 +25,8 @@ export function EmptyState({ icon, title, message, action, tone = 'neutral' }: E
 
   return (
     <View style={styles.wrap}>
-      <View style={[styles.icon, { backgroundColor: iconBg }]}>
+      {/* Decorative: VoiceOver would read the icon font's glyph. */}
+      <View style={[styles.icon, { backgroundColor: iconBg }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Ionicons name={icon} size={26} color={iconColor} />
       </View>
       <Text variant="h3" style={[styles.center, { color: C.text }]} accessibilityRole={tone === 'error' ? 'alert' : 'header'}>

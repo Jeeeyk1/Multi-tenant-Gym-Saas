@@ -25,17 +25,17 @@ onFlowComplete:
 - assertVisible: "You're hidden.*"
 - assertVisible: "[0-9]+ members? (is|are) here privately\\."
 - assertNotVisible: "Dev Member"
-# The switch has no label; its accessibility value (0 or 1) is the only text it exposes.
+# The switch is labelled "Show me in this list", like the title next to it, so index 1 is the switch.
 - tapOn:
-    text: "[01]"
-    rightOf: "Show me in this list"
+    text: "Show me in this list"
+    index: 1
 - extendedWaitUntil:
     visible: "You're visible.*"
     timeout: 10000
 - assertVisible: "Dev Member"
 - tapOn:
-    text: "[01]"
-    rightOf: "Show me in this list"
+    text: "Show me in this list"
+    index: 1
 - extendedWaitUntil:
     visible: "You're hidden.*"
     timeout: 10000

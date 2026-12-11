@@ -16,8 +16,8 @@ export const coachService = {
     api.get<CoachConversationPage>(`${base(gymId, memberId)}/conversations/${conversationId}${pageQuery(limit, before)}`),
 
   /** Without `conversationId` a new chat starts. */
-  send: (gymId: string, memberId: string, body: { message: string; conversationId?: string }) =>
-    api.post<SendCoachMessageResult>(`${base(gymId, memberId)}/messages`, body),
+  send: (gymId: string, memberId: string, body: { message: string; conversationId?: string }, idempotencyKey?: string) =>
+    api.post<SendCoachMessageResult>(`${base(gymId, memberId)}/messages`, body, { idempotencyKey }),
 
   rename: (gymId: string, memberId: string, conversationId: string, title: string) =>
     api.patch<CoachConversation>(`${base(gymId, memberId)}/conversations/${conversationId}`, { title }),

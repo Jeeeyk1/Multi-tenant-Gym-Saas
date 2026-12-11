@@ -102,7 +102,11 @@ export function Sheet({ visible, onClose, title, children }: SheetProps) {
       handleIndicatorStyle={{ backgroundColor: C.border, width: 40 }}
       accessible={false}
     >
-      <BottomSheetScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + SPACING.lg }]}>
+      {/* "handled": with the keyboard open, a tap on a button (e.g. Save) acts at once instead of only closing the keyboard. */}
+      <BottomSheetScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + SPACING.lg }]}
+        keyboardShouldPersistTaps="handled"
+      >
         {lastContent.current.title ? (
           <Text variant="h3" style={{ color: C.text }} accessibilityRole="header">
             {lastContent.current.title}

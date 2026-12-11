@@ -20,13 +20,20 @@ const REASON_LABELS: Record<ReportReason, string> = {
 interface MessageActionsSheetProps {
   /** The message whose options are open; null closes the sheet. */
   message: ChatMessage | null;
+  /** The member's own message, which they can delete (and can't report). */
+  isMine: boolean;
   onClose: () => void;
   onReport: (message: ChatMessage, reason: ReportReason) => void;
   onBlock: (message: ChatMessage) => void;
+  /** Asks for confirmation, then deletes. */
+  onDelete: (message: ChatMessage) => void;
 }
 
-/** Options for someone else's chat message: report it (pick a reason) or block its sender. */
-export function MessageActionsSheet({ message, onClose, onReport, onBlock }: MessageActionsSheetProps) {
+/**
+ * Options for a chat message. Your own: delete it. Someone else's: report it (pick a reason) or
+ * block its sender.
+ */
+export function MessageActionsSheet({ message, isMine, onClose, onReport, onBlock, onDelete }: MessageActionsSheetProps) {
   const { theme } = useTheme();
   const C = theme.colors;
   const [step, setStep] = useState<'menu' | 'report'>('menu');
@@ -62,7 +69,19 @@ export function MessageActionsSheet({ message, onClose, onReport, onBlock }: Mes
       title={step === 'report' ? 'Why are you reporting this?' : undefined}
     >
       {message ? (
-        step === 'menu' ? (
+        isMine ? (
+          <View style={styles.list}>
+            {message.content ? (
+              <Text style={[styles.preview, { color: C.textSecondary }]} numberOfLines={2}>
+                {message.content}
+              </Text>
+            ) : null}
+            {option('trash-outline', 'Delete message', () => {
+              onClose();
+              onDelete(message);
+            }, true)}
+          </View>
+        ) : step === 'menu' ? (
           <View style={styles.list}>
             {message.content ? (
               <Text style={[styles.preview, { color: C.textSecondary }]} numberOfLines={2}>

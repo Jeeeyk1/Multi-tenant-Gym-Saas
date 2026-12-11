@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { memo, useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown, FadeOutDown, useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
@@ -11,6 +11,7 @@ import { useExerciseLibrarySearch } from '../../hooks/exercise-library';
 import { enumLabel } from '../../lib/enum-label';
 import { exerciseMeta } from '../../lib/exercise-format';
 import { haptic } from '../../lib/haptics';
+import { useDebouncedValue } from '../../lib/use-debounced-value';
 import { Text } from '../Text';
 import { Button, EmptyState, PressableScale, Skeleton } from '../ui';
 import { PHOTO_ASPECT_RATIO } from './ExercisePhotos';
@@ -22,15 +23,6 @@ const SEARCH_MAX_LENGTH = 80;
 const SKELETON_ROWS = 7;
 const THUMBNAIL_WIDTH = 66;
 const MUSCLES = Object.values(LibraryMuscle);
-
-function useDebouncedValue<T>(value: T, delayMs: number): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const id = setTimeout(() => setDebounced(value), delayMs);
-    return () => clearTimeout(id);
-  }, [value, delayMs]);
-  return debounced;
-}
 
 interface ExercisePickerProps {
   visible: boolean;

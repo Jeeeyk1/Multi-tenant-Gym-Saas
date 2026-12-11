@@ -8,6 +8,6 @@ export class LastSetsQueryDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(MAX_EXERCISES_PER_WORKOUT)
-  @IsUUID('all', { each: true })
+  @IsUUID('loose', { each: true })
   declare exerciseIds: string[];
 }

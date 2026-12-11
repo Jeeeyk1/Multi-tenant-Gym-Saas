@@ -11,6 +11,8 @@ export interface ApiErrorFields {
   /** Correlation id from the API response body — surface it in error UI so a user
    * can quote it, and it can be grepped server-side (see docs/03-engineering/logging-and-observability.md). */
   requestId?: string;
+  /** Structured data some errors carry for the app to build its own copy from, e.g. `{ resetsAt }`. */
+  details?: Record<string, unknown>;
 }
 
 /** Long enough for a slow mobile connection; past it the call fails like being offline, so screens show retry. */
@@ -22,6 +24,8 @@ export interface RequestOptions {
   /** Send the access token, and refresh it once on a 401. Default true. */
   authenticated?: boolean;
   timeoutMs?: number;
+  /** Makes a POST safe to retry: the API replays the first response for the same key (see lib/idempotency.ts). */
+  idempotencyKey?: string;
 }
 
 interface InternalRequestOptions extends RequestOptions {
@@ -66,13 +70,22 @@ async function apiError(response: Response, fallback: string): Promise<Error & A
   err.code = body.code;
   err.statusCode = response.status;
   err.requestId = body.requestId;
+  err.details = body.details;
   return err;
 }
 
 const KEYS = {
   accessToken: 'access_token',
   refreshToken: 'refresh_token',
+  sessionUser: 'session_user',
 };
+
+/** Who signed in, from the login response: the access token carries no name or email. */
+export interface SessionUser {
+  id: string;
+  email: string;
+  fullName: string;
+}
 
 async function getAccessToken(): Promise<string | null> {
   return SecureStore.getItemAsync(KEYS.accessToken);
@@ -90,6 +103,21 @@ export async function storeTokens(accessToken: string, refreshToken: string) {
 export async function clearTokens() {
   await SecureStore.deleteItemAsync(KEYS.accessToken);
   await SecureStore.deleteItemAsync(KEYS.refreshToken);
+  await SecureStore.deleteItemAsync(KEYS.sessionUser);
+}
+
+export async function storeSessionUser(user: SessionUser) {
+  await SecureStore.setItemAsync(KEYS.sessionUser, JSON.stringify(user));
+}
+
+/** The stored user, or null when there is none or it can't be read. */
+export async function getSessionUser(): Promise<SessionUser | null> {
+  try {
+    const raw = await SecureStore.getItemAsync(KEYS.sessionUser);
+    return raw ? (JSON.parse(raw) as SessionUser) : null;
+  } catch {
+    return null;
+  }
 }
 
 export { getAccessToken, getRefreshToken };
@@ -153,6 +181,7 @@ async function request<T>(endpoint: string, init: RequestInit = {}, options: Int
     // An upload's FormData sets its own multipart Content-Type, with the boundary.
     ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     ...(init.headers as Record<string, string>),
+    ...(options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : {}),
   };
 
   if (authenticated) {

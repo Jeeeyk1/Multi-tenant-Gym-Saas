@@ -43,7 +43,7 @@ onFlowComplete:
       - assertVisible:
           id: "coach-message-input"
           text: "QA test: one short tip for better sleep"
-# The keyboard stays open (tapping elsewhere doesn't close it here); Send sits above it.
+# Send sits above the open keyboard.
 - tapOn:
     id: "coach-send-button"
 # The message shows at once and the input clears while the coach answers.
@@ -96,11 +96,18 @@ onFlowComplete:
 - tapOn:
     id: "coach-chat-options"
 - tapOn: "Rename chat"
-# The name field opens focused with the cursor at the end; tapping it would move the cursor.
-- eraseText: 60
-- inputText: "QA renamed chat"
-# While the keyboard is open, the first tap on Save only closes it (BUG-0074), so close it first.
-- tapOn: "Rename chat"
+# The name field opens focused with the cursor at the end; tapping it would move the cursor. While the sheet is
+# still sliding in, eraseText can stop early and leave part of the old name, so wait, then check the text.
+- waitForAnimationToEnd
+- retry:
+    maxRetries: 2
+    commands:
+      - eraseText: 80
+      - inputText: "QA renamed chat"
+      - assertVisible:
+          id: "coach-rename-input"
+          text: "QA renamed chat"
+# One tap on Save renames, with the keyboard still open.
 - tapOn:
     id: "coach-rename-save"
 - extendedWaitUntil:

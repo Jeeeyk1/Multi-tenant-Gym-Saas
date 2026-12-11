@@ -84,6 +84,8 @@ One rule, `hasHealthDataConsent` (`modules/members/domain/health-data-consent.ts
   deleted with the profile when the account is deleted.
 
 ## Limits and cost
+- **Membership:** only ACTIVE members can use the coach. An expired member gets `403 MEMBERSHIP_NOT_ACTIVE` from
+  `MemberAiLimitsService.run()` before anything is counted, and the app hides the coach and explains why.
 - **Monthly:** 100 messages per member (`AiFeature.COACH_CHAT` = `coach_chat` in `member-ai-limits.ts`). The
   limit is reserved under the per-member advisory lock in `MemberAiLimitsService.run()`, like the other member AI
   features.
@@ -95,7 +97,8 @@ One rule, `hasHealthDataConsent` (`modules/members/domain/health-data-consent.ts
   repeated on the messages. A provider failure or timeout releases the reservation (not counted). An empty reply
   is counted, like other features whose answer can't be used.
 - The app reads what's left from `GET …/ai/usage` (`coach_chat`). It shows "N messages left this month" and warns
-  at 10 or fewer. At 0, or after a limit error, the composer pauses and shows the reset date.
+  at 10 or fewer. At 0, or after a limit error, the composer pauses and shows the reset date,
+  formatted by the app from the error's `details.resetsAt` (or the allowance's `resetsAt`).
 
 ## Saving
 The member's message and the reply are saved together, only once the reply has come back. A failed call saves

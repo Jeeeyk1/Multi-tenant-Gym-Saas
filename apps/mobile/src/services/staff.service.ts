@@ -1,5 +1,15 @@
 import { api } from './api';
+import type { MemberStatus } from '../constants/enums';
 import type { StaffCheckIn, MembersPage, MemberDetail, RenewalRecord, GymRenewal, StaffAnnouncement, MembershipPlan } from '../types';
+
+/** Query for GET /gyms/:gymId/members. `expiringWithinDays` needs members.details. */
+export interface MembersQuery {
+  page: number;
+  limit: number;
+  search?: string;
+  status?: MemberStatus;
+  expiringWithinDays?: number;
+}
 
 export const staffService = {
   getActiveCheckIns: (gymId: string) =>
@@ -20,8 +30,14 @@ export const staffService = {
   checkOut: (gymId: string, checkinId: string) =>
     api.patch<void>(`/gyms/${gymId}/checkins/${checkinId}/checkout`),
 
-  getMembers: (gymId: string, page = 1, limit = 200) =>
-    api.get<MembersPage>(`/gyms/${gymId}/members?page=${page}&limit=${limit}`),
+  /** One page of the gym's members, filtered and searched on the server. `limit` is at most 100. */
+  getMembers: (gymId: string, { page, limit, search, status, expiringWithinDays }: MembersQuery) => {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (search) params.set('search', search);
+    if (status) params.set('status', status);
+    if (expiringWithinDays) params.set('expiringWithinDays', String(expiringWithinDays));
+    return api.get<MembersPage>(`/gyms/${gymId}/members?${params.toString()}`);
+  },
 
   getMember: (gymId: string, memberId: string) =>
     api.get<MemberDetail>(`/gyms/${gymId}/members/${memberId}`),

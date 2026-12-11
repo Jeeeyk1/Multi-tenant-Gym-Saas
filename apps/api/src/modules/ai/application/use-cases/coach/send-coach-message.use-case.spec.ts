@@ -30,7 +30,7 @@ const coachRepo = {
 const rateLimiter = { hit: jest.fn() } as unknown as jest.Mocked<RateLimiterService>;
 const allowance = { assertMemberPoolAvailable: jest.fn() } as unknown as jest.Mocked<AiAllowanceService>;
 
-const member = { memberId: 'm-1', userId: 'u-1', gymId: 'gym-1', organizationId: 'org-1', timezone: 'Asia/Manila' };
+const member = { memberId: 'm-1', userId: 'u-1', gymId: 'gym-1', organizationId: 'org-1', timezone: 'Asia/Manila', memberStatus: 'ACTIVE' };
 const context: CoachContext = {
   today: '2026-12-09',
   unitSystem: 'METRIC',
@@ -148,10 +148,28 @@ describe('SendCoachMessageUseCase', () => {
     await expect(useCase().execute('m-1', 'gym-1', { message: 'hi' })).rejects.toMatchObject({
       statusCode: 429,
       code: 'MEMBER_AI_LIMIT_REACHED',
-      message: expect.stringContaining('2027-01-01'),
+      details: { resetsAt: expect.any(String) },
     });
     expect(provider.converse).not.toHaveBeenCalled();
     expect(coachRepo.saveExchange).not.toHaveBeenCalled();
+  });
+
+  it('refuses an expired member with 403 MEMBERSHIP_NOT_ACTIVE: no provider call, nothing saved or counted', async () => {
+    aiRepo.findMemberContext.mockResolvedValue({ ...member, memberStatus: 'EXPIRED' } as never);
+    await expect(useCase().execute('m-1', 'gym-1', { message: 'hi' })).rejects.toMatchObject({
+      statusCode: 403,
+      code: 'MEMBERSHIP_NOT_ACTIVE',
+    });
+    expect(aiRepo.reserveMemberUsage).not.toHaveBeenCalled();
+    expect(provider.converse).not.toHaveBeenCalled();
+    expect(coachRepo.saveExchange).not.toHaveBeenCalled();
+  });
+
+  it('tells an expired member their membership is the reason even past the burst limit (BUG-0104)', async () => {
+    aiRepo.findMemberContext.mockResolvedValue({ ...member, memberStatus: 'EXPIRED' } as never);
+    rateLimiter.hit.mockResolvedValue(false);
+    await expect(useCase().execute('m-1', 'gym-1', { message: 'hi' })).rejects.toMatchObject({ code: 'MEMBERSHIP_NOT_ACTIVE' });
+    expect(rateLimiter.hit).not.toHaveBeenCalled();
   });
 
   it("refuses when the gym's member AI pool is used up", async () => {

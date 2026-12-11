@@ -59,6 +59,11 @@ export function useMyProfile() {
   });
 }
 
+/**
+ * The member's latest check-ins; the first one tells whether they're checked in now. Staff check-outs and
+ * auto check-out happen elsewhere, so this is live data: it refetches when the app returns to the foreground,
+ * and Home and Check in also refetch it when they gain focus.
+ */
 export function useMyCheckIns(limit = 7) {
   const { user } = useAuth();
   const gymId = user?.gymId;
@@ -66,6 +71,8 @@ export function useMyCheckIns(limit = 7) {
     queryKey: memberKeys.myCheckIns(gymId, limit),
     queryFn: () => memberService.getMyCheckIns(gymId!, limit),
     enabled: Boolean(gymId),
+    staleTime: STALE.live,
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -91,7 +98,8 @@ export function useSelfCheckIn() {
     onSuccess: (created) => {
       // Show the new check-in at once (the Check In screen and tab dot read it), then confirm with a refetch.
       queryClient.setQueriesData<CheckIn[]>({ queryKey: [...memberKeys.all, 'me', 'checkins'] }, (prev) =>
-        prev ? [created, ...prev] : prev,
+        // The create response has no checkedOutAt, and the screens tell an open visit by checkedOutAt === null.
+        prev ? [{ ...created, checkedOutAt: created.checkedOutAt ?? null }, ...prev] : prev,
       );
       queryClient.invalidateQueries({
         queryKey: [...memberKeys.all, 'me', 'checkins'],

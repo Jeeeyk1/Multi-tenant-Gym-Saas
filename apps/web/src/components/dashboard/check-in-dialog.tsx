@@ -2,7 +2,7 @@
 
 import { addOutline } from 'ionicons/icons';
 import { Button, Dialog, Icon, StatusPill, buttonClasses } from '@gym-saas/ui';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { loadMembers, checkInMember } from '@/lib/actions/checkins';
 import { useToast } from '@/components/ui/toast-provider';
 import { cn, enumLabel } from '@/lib/utils';
@@ -36,16 +36,28 @@ export function CheckInDialog({ gymId }: Props) {
     setError(null);
     setSearch('');
     setSuccessId(null);
-    if (members.length === 0) {
+  }
+
+  // The API searches name, email and membership number; a short pause keeps typing from sending a request per key.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
       setLoadingMembers(true);
       try {
-        const data = await loadMembers(gymId);
-        setMembers(data);
+        const data = await loadMembers(gymId, search);
+        if (!cancelled) setMembers(data);
+      } catch {
+        if (!cancelled) setError('Could not load members. Please try again.');
       } finally {
-        setLoadingMembers(false);
+        if (!cancelled) setLoadingMembers(false);
       }
-    }
-  }
+    }, search ? 250 : 0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [open, search, gymId]);
 
   function handleClose() {
     clearTimeout(closeTimer.current);
@@ -54,16 +66,7 @@ export function CheckInDialog({ gymId }: Props) {
     setSuccessId(null);
   }
 
-  const filtered = useMemo(() => {
-    if (!search.trim()) return members;
-    const q = search.toLowerCase();
-    return members.filter(
-      (m) =>
-        m.user.fullName.toLowerCase().includes(q) ||
-        m.membershipNumber.toLowerCase().includes(q) ||
-        m.user.email.toLowerCase().includes(q),
-    );
-  }, [members, search]);
+  const filtered = members;
 
   async function handleCheckIn(member: MemberListItem) {
     if (member.status !== 'ACTIVE') {

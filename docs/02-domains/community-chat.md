@@ -123,7 +123,8 @@ Per-message read receipts. Used for "seen by" indicators in small group and dire
 Every gym has **General** (`is_default`). Staff with `chat.channels.manage` (Owner and Staff) add more channels.
 
 - **General.** Everyone is in it. It can be renamed, but it can't need approval, be archived or be left (a DB check
-  constraint backs the first two). New gyms create it as "General"; migration 0069 renamed existing ones.
+  constraint backs the first two). New gyms create it as "General"; migration 0069 renamed existing ones. A gym has
+  exactly one (`ux_conversations_one_default`, migration 0074, which archived any extra ones as "General (old …)").
 - **Joining.** Members see every active channel in `GET /gyms/:gymId/channels` and join an open one straight away. A
   channel that needs approval creates a pending request (`conversation_join_requests`, one pending per person per
   channel). Staff approve (the person joins) or decline it (they can ask again). The person's open app gets a
@@ -146,7 +147,9 @@ Every gym has **General** (`is_default`). Staff with `chat.channels.manage` (Own
 - **Account deletion** removes the person's join requests with their other chat rows.
 
 Web: `/dashboard/chat` switches channels and manages them; `/dashboard/chat/requests` is the join-request queue.
-Mobile: the Chat tab lists the member's channels with Browse channels; staff mobile chat switches channels.
+Mobile: the Chat tab lists the member's channels with Browse channels; staff mobile chat switches channels. In a
+channel, the member app loads 50 messages and older pages as they scroll up; a long press on your own message
+deletes it (over the socket, so open chats update), and on someone else's reports or blocks.
 
 ---
 

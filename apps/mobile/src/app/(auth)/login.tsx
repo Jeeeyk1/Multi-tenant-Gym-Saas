@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { Logo, PoweredByFitOps } from '../../components/Logo';
+import { signInErrorMessage } from '../../lib/auth-errors';
 import { COLORS, SPACING, RADIUS, FONT } from '../../constants/theme';
 
 export default function LoginScreen() {
@@ -24,11 +25,20 @@ export default function LoginScreen() {
 
   useEffect(() => {
     AsyncStorage.multiGet(['pending_gym_code', 'pending_gym_name', 'pending_gym_logo']).then((values) => {
-      if (values[0][1]) setGymCode(values[0][1]);
+      // Sign-in needs the gym code. Reached without one (e.g. straight after activating), ask for it first.
+      if (!values[0][1]) {
+        router.replace('/(auth)/entry');
+        return;
+      }
+      setGymCode(values[0][1]);
       if (values[1][1]) setGymName(values[1][1]);
       if (values[2][1]) setGymLogo(values[2][1]);
     });
-  }, []);
+  }, [router]);
+
+  // Opened from a link there may be no code screen behind this one.
+  // Always the code screen: going back can land on Activate (opened by a link), not on the code screen.
+  const changeCode = () => router.replace('/(auth)/entry');
 
   const handleLogin = async () => {
     if (!email.trim() || !password) {
@@ -41,14 +51,7 @@ export default function LoginScreen() {
       await signIn(gymCode, email.trim().toLowerCase(), password);
       router.replace('/');
     } catch (err: unknown) {
-      const e = err as { code?: string; message?: string };
-      if (e.code === 'INVALID_CREDENTIALS') {
-        setError('Wrong email or password. Please try again.');
-      } else if (e.code === 'MEMBERSHIP_SUSPENDED') {
-        setError('Your account has been suspended. Contact your gym.');
-      } else {
-        setError(e.message ?? 'Login failed. Please try again.');
-      }
+      setError(signInErrorMessage(err));
     } finally {
       setIsLoading(false);
     }
@@ -64,7 +67,7 @@ export default function LoginScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.backButton} onPress={changeCode} accessibilityRole="button">
           <Text style={[styles.backText, { color: theme.primary }]}>← Change code</Text>
         </TouchableOpacity>
 

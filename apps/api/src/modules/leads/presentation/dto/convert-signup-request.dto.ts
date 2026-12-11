@@ -1,6 +1,6 @@
 import { IsUUID } from 'class-validator';
 
 export class ConvertSignupRequestDto {
-  @IsUUID()
+  @IsUUID('loose')
   declare gymId: string;
 }

@@ -3,7 +3,10 @@ import { View, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Pl
 import { Text } from '../../components/Text';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { authService } from '../../services/auth.service';
+import { activationErrorMessage } from '../../lib/auth-errors';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../constants/password-rules';
 import { useTheme } from '../../context/ThemeContext';
 import { COLORS, SPACING, RADIUS, FONT } from '../../constants/theme';
 
@@ -22,8 +25,12 @@ export default function ActivateScreen() {
       setError('Activation token is missing. Please use the link from your email.');
       return;
     }
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters.');
+    if (password.length < PASSWORD_MIN_LENGTH) {
+      setError(`Password must be at least ${PASSWORD_MIN_LENGTH} characters.`);
+      return;
+    }
+    if (password.length > PASSWORD_MAX_LENGTH) {
+      setError(`Password must be at most ${PASSWORD_MAX_LENGTH} characters.`);
       return;
     }
     if (password !== confirm) {
@@ -36,11 +43,16 @@ export default function ActivateScreen() {
       await authService.activate(token, password);
       setDone(true);
     } catch (err: unknown) {
-      const e = err as { message?: string };
-      setError(e?.message ?? 'Activation failed. The link may have expired.');
+      setError(activationErrorMessage(err));
     } finally {
       setIsLoading(false);
     }
+  };
+
+  // Activation doesn't tell the app the gym, so without a code from an earlier visit, ask for it first.
+  const goToSignIn = async () => {
+    const gymCode = await AsyncStorage.getItem('pending_gym_code').catch(() => null);
+    router.replace(gymCode ? '/(auth)/login' : '/(auth)/entry');
   };
 
   if (done) {
@@ -50,8 +62,8 @@ export default function ActivateScreen() {
         <Text style={styles.doneTitle}>Account activated!</Text>
         <Text style={styles.doneText}>You can now sign in with your new password.</Text>
         <TouchableOpacity
-          style={styles.buttonWrap}
-          onPress={() => router.replace('/(auth)/login')}
+          style={[styles.buttonWrap, styles.doneButton]}
+          onPress={goToSignIn}
           activeOpacity={0.85}
         >
           <LinearGradient
@@ -91,7 +103,7 @@ export default function ActivateScreen() {
             <Text style={styles.label}>New password</Text>
             <TextInput
               style={styles.input}
-              placeholder="At least 8 characters"
+              placeholder={`${PASSWORD_MIN_LENGTH} to ${PASSWORD_MAX_LENGTH} characters`}
               placeholderTextColor={COLORS.textMuted}
               value={password}
               onChangeText={(t) => { setPassword(t); setError(null); }}
@@ -133,6 +145,15 @@ export default function ActivateScreen() {
               )}
             </LinearGradient>
           </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.signInLink}
+            onPress={goToSignIn}
+            accessibilityRole="link"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Text style={[styles.signInLinkText, { color: theme.primary }]}>Already activated? Sign in</Text>
+          </TouchableOpacity>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -147,7 +168,8 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.xxl + SPACING.xl,
     paddingBottom: SPACING.xxl,
   },
-  title: { fontSize: 28, ...FONT.bold, color: COLORS.text, marginBottom: 6 },
+  // The Text component's default line height (24) clips larger sizes, so each sets its own.
+  title: { fontSize: 28, lineHeight: 34, ...FONT.bold, color: COLORS.text, marginBottom: 6 },
   subtitle: { fontSize: 14, color: COLORS.textSecondary, marginBottom: SPACING.xl },
   errorBox: {
     backgroundColor: COLORS.errorBg,
@@ -177,6 +199,9 @@ const styles = StyleSheet.create({
     marginTop: SPACING.sm,
   },
   buttonDisabled: { opacity: 0.5 },
+  doneButton: { alignSelf: 'stretch' },
+  signInLink: { alignSelf: 'center', marginTop: SPACING.sm },
+  signInLinkText: { fontSize: 14, ...FONT.medium },
   button: {
     paddingVertical: 15,
     alignItems: 'center',
@@ -191,7 +216,7 @@ const styles = StyleSheet.create({
     padding: SPACING.xl,
     gap: SPACING.md,
   },
-  doneIcon: { fontSize: 64, color: COLORS.success },
-  doneTitle: { fontSize: 24, ...FONT.bold, color: COLORS.text },
+  doneIcon: { fontSize: 64, lineHeight: 76, color: COLORS.success },
+  doneTitle: { fontSize: 24, lineHeight: 30, ...FONT.bold, color: COLORS.text },
   doneText: { fontSize: 14, color: COLORS.textSecondary, textAlign: 'center' },
 });

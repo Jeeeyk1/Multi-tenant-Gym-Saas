@@ -1,7 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Text } from '../../../components/Text';
 import { Button, EmptyState, ScreenHeader, Skeleton, useToast } from '../../../components/ui';
 import { memberCountLabel } from '../../../components/chat/channel-labels';
@@ -24,6 +24,14 @@ export default function BrowseChannelsScreen() {
   const channelsQ = useChannels();
   const join = useJoinChannel();
   const cancelRequest = useCancelJoinRequest();
+
+  // Staff may have added a channel since the list was loaded.
+  const { refetch } = channelsQ;
+  useFocusEffect(
+    useCallback(() => {
+      void refetch();
+    }, [refetch]),
+  );
 
   const notJoined = (channelsQ.data ?? []).filter((c) => !c.joined);
   const requested = notJoined.filter((c) => c.joinRequest?.status === JoinRequestStatus.PENDING);
@@ -133,15 +141,7 @@ export default function BrowseChannelsScreen() {
         />
       );
     }
-    if (notJoined.length === 0) {
-      return (
-        <EmptyState
-          icon="chatbubbles-outline"
-          title="You're in every channel"
-          message="New channels your gym adds show up here."
-        />
-      );
-    }
+    // Pull to refresh works on the empty state too, so a channel added a moment ago can be found.
     return (
       <ScrollView
         contentContainerStyle={styles.content}
@@ -150,6 +150,13 @@ export default function BrowseChannelsScreen() {
         }
         showsVerticalScrollIndicator={false}
       >
+        {notJoined.length === 0 ? (
+          <EmptyState
+            icon="chatbubbles-outline"
+            title="You're in every channel"
+            message="New channels your gym adds show up here."
+          />
+        ) : null}
         {requested.length > 0 ? (
           <>
             <Text style={styles.sectionLabel}>Requested</Text>

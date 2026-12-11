@@ -1,6 +1,13 @@
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { authService, decodeJwt } from '../services/auth.service';
-import { getAccessToken, clearTokens, setUnauthorizedHandler, setSubscriptionInactiveHandler } from '../services/api';
+import {
+  getAccessToken,
+  getSessionUser,
+  clearTokens,
+  setUnauthorizedHandler,
+  setSubscriptionInactiveHandler,
+  type SessionUser,
+} from '../services/api';
 import { registerPushToken } from '../services/push.service';
 import { useTheme } from './ThemeContext';
 import { gymService } from '../services/gym.service';
@@ -71,11 +78,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const [subscriptionLocked, setSubscriptionLocked] = useState(false);
 
-  function applyPayload(payload: Record<string, unknown>) {
+  /** `sessionUser` fills in the name and email, which the token doesn't carry; it's ignored if it's someone else. */
+  function applyPayload(payload: Record<string, unknown>, sessionUser: SessionUser | null) {
+    const known = sessionUser?.id === payload.sub ? sessionUser : null;
     setUser({
       id: payload.sub as string,
-      email: payload.email as string,
-      fullName: (payload.fullName as string) ?? '',
+      email: known?.email ?? '',
+      fullName: known?.fullName ?? '',
       gymId: payload.gymId as string,
       gymCode: payload.gymCode as string,
       roles: (payload.roles as string[]) ?? [],
@@ -120,6 +129,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const payload = decodeJwt(token);
     const exp = (payload.exp as number) ?? 0;
+    const sessionUser = await getSessionUser();
 
     if (Date.now() / 1000 > exp) {
       let refreshed: boolean;
@@ -128,7 +138,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // Offline or the server failed: stay signed in with what the token says. The first request that gets a 401
         // refreshes again once the connection is back.
-        applyPayload(payload);
+        applyPayload(payload, sessionUser);
         syncGymBranding(payload.gymId as string | undefined);
         setIsLoading(false);
         return;
@@ -145,10 +155,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       const newPayload = decodeJwt(newToken);
-      applyPayload(newPayload);
+      applyPayload(newPayload, sessionUser);
       syncGymBranding(newPayload.gymId as string | undefined);
     } else {
-      applyPayload(payload);
+      applyPayload(payload, sessionUser);
       syncGymBranding(payload.gymId as string | undefined);
     }
 
@@ -162,10 +172,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signIn = async (gymCode: string, email: string, password: string) => {
     const res = await authService.login(gymCode, email, password);
     const payload = decodeJwt(res.accessToken);
-    applyPayload({
-      ...payload,
-      fullName: res.user.fullName,
-    });
+    applyPayload(payload, res.user);
     setSubscriptionLocked(false);
     syncGymBranding(payload.gymId as string);
     // Register push token in the background — never block login

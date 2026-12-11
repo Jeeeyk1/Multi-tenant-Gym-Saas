@@ -25,7 +25,7 @@ function getInitials(name: string): string {
 
 export default function MoreScreen() {
   const router = useRouter();
-  const { user, signOut, isAlsoMember, can } = useAuth();
+  const { user, gymInfo, signOut, isAlsoMember, can } = useAuth();
 
   async function switchToMemberView() {
     await setPreferredView('member');
@@ -34,11 +34,13 @@ export default function MoreScreen() {
   }
 
   const staffRoles = user?.roles.filter((r) => r !== MEMBER_ROLE) ?? [];
-  const firstName = user?.fullName?.split(' ')[0] ?? 'Staff';
+  const firstName = user?.fullName?.split(' ')[0] || 'Staff';
   const initials = user?.fullName ? getInitials(user.fullName) : '??';
+  const gymLabel = gymInfo?.gymName || gymInfo?.gymCode || '—';
 
   const allTools: { label: string; icon: IoniconsName; route: string; permission?: Permission }[] = [
-    { label: 'Renewals', icon: 'refresh-outline', route: '/(staff)/renewals', permission: Permission.MEMBERS_RENEW },
+    // The gym's payment history: the API needs members.details for it.
+    { label: 'Renewals', icon: 'refresh-outline', route: '/(staff)/renewals', permission: Permission.MEMBERS_DETAILS },
     { label: 'Chat', icon: 'chatbubbles-outline', route: '/(staff)/chat', permission: Permission.CHAT_MANAGE },
     { label: 'Badges', icon: 'ribbon-outline', route: '/(staff)/badges', permission: Permission.BADGES_AWARD },
     { label: 'Plans', icon: 'pricetags-outline', route: '/(staff)/plans', permission: Permission.PLANS_VIEW },
@@ -57,8 +59,8 @@ export default function MoreScreen() {
           <Text style={[styles.avatarText, { color: COLORS.primary }]}>{initials}</Text>
         </View>
         <View style={styles.profileInfo}>
-          <Text style={styles.profileName}>{user?.fullName ?? firstName}</Text>
-          <Text style={styles.profileEmail}>{user?.email ?? ''}</Text>
+          <Text style={styles.profileName}>{user?.fullName || firstName}</Text>
+          {user?.email ? <Text style={styles.profileEmail}>{user.email}</Text> : null}
           <View style={styles.rolesRow}>
             {staffRoles.map((role) => (
               <View key={role} style={styles.roleBadge}>
@@ -78,6 +80,9 @@ export default function MoreScreen() {
             style={[styles.navRow, index < tools.length - 1 && styles.navRowBorder]}
             onPress={() => router.push(tool.route as never)}
             activeOpacity={0.7}
+            // Read as the label alone, not the icon and chevron glyphs.
+            accessibilityRole="button"
+            accessibilityLabel={tool.label}
           >
             <Ionicons name={tool.icon} size={18} color={COLORS.textMuted} />
             <Text style={styles.navLabel}>{tool.label}</Text>
@@ -86,18 +91,13 @@ export default function MoreScreen() {
         ))}
       </View>
 
-      {/* Info row */}
+      {/* Gym */}
       <View style={styles.section}>
         <Text style={styles.sectionLabel}>Session</Text>
-        <View style={styles.infoRow}>
+        <View style={[styles.infoRow, { borderBottomWidth: 0 }]} accessible accessibilityLabel={`Gym, ${gymLabel}`}>
           <Ionicons name="fitness-outline" size={18} color={COLORS.textMuted} />
-          <Text style={styles.infoLabel}>Gym ID</Text>
-          <Text style={styles.infoValue} numberOfLines={1}>{user?.gymId ?? '—'}</Text>
-        </View>
-        <View style={[styles.infoRow, { borderBottomWidth: 0 }]}>
-          <Ionicons name="shield-checkmark-outline" size={18} color={COLORS.textMuted} />
-          <Text style={styles.infoLabel}>Permissions</Text>
-          <Text style={styles.infoValue}>{user?.permissions.length ?? 0} granted</Text>
+          <Text style={styles.infoLabel}>Gym</Text>
+          <Text style={styles.infoValue} numberOfLines={1}>{gymLabel}</Text>
         </View>
       </View>
 
@@ -109,6 +109,7 @@ export default function MoreScreen() {
             onPress={switchToMemberView}
             activeOpacity={0.7}
             accessibilityRole="button"
+            accessibilityLabel="Switch to member view"
             accessibilityHint="Opens the member app: your workouts, check-in and membership"
           >
             <Ionicons name="swap-horizontal-outline" size={18} color={COLORS.textMuted} />
@@ -119,7 +120,13 @@ export default function MoreScreen() {
       )}
 
       {/* Logout */}
-      <TouchableOpacity style={styles.logoutBtn} onPress={signOut} activeOpacity={0.75}>
+      <TouchableOpacity
+        style={styles.logoutBtn}
+        onPress={signOut}
+        activeOpacity={0.75}
+        accessibilityRole="button"
+        accessibilityLabel="Sign out"
+      >
         <Ionicons name="log-out-outline" size={20} color={COLORS.error} />
         <Text style={styles.logoutText}>Sign out</Text>
       </TouchableOpacity>

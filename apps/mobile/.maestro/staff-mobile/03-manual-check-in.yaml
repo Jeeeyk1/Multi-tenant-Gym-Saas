@@ -1,7 +1,7 @@
 # Staff check a member in by searching for them (core-flows §8), see them in the active list and on the
 # dashboard, then check them out.
 # Data: the fixture staff account, and a throwaway member "QA Desk Member" that the script registers as the owner
-# and deletes afterwards (the fixture members' seeded ids aren't standard UUIDs, so the API refuses them here).
+# and deletes afterwards, so the flow never changes a fixture member's check-ins.
 appId: com.gymSaas.mobile
 name: 03-manual-check-in
 tags: [staff-mobile]
@@ -24,17 +24,18 @@ onFlowComplete:
       - extendedWaitUntil:
           visible: "[0-9]+ active"
           timeout: 8000
-- tapOn: ".*, Check in"
+- tapOn: "Check in"
 - extendedWaitUntil:
     visible: "Check in member"
     timeout: 5000
 - tapOn: ".*, Search"
 - tapOn: "Name or membership number"
 - inputText: "QA Desk"
+# Each result is one button labelled "Check in <name>".
 - extendedWaitUntil:
-    visible: "QA Desk Member"
+    visible: "Check in QA Desk Member"
     timeout: 10000
-- tapOn: "QA Desk Member"
+- tapOn: "Check in QA Desk Member"
 # The sheet closes and the member is in the active list.
 - extendedWaitUntil:
     notVisible: "Check in member"
@@ -48,8 +49,9 @@ onFlowComplete:
     visible: "QA Desk Member"
     timeout: 10000
 - tapOn: "Check-ins"
+# The Out button's label starts with an icon glyph.
 - tapOn:
-    text: "Out"
+    text: ".*Out"
     rightOf: "QA Desk Member"
 - extendedWaitUntil:
     notVisible: "QA Desk Member"

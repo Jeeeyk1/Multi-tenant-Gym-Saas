@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { View, ScrollView, StyleSheet, RefreshControl } from 'react-native';
 import { Text } from '../../../components/Text';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../../context/AuthContext';
 import { useTheme } from '../../../context/ThemeContext';
@@ -48,6 +48,17 @@ export default function DashboardScreen() {
   const planQ = useCurrentFitnessPlan();
   const dailyQ = useDailyNutrition();
   const profileQ = useMyProfile();
+
+  const { refetch: refetchCheckIns } = checkInsQ;
+  const { refetch: refetchWhosHere } = whosHereQ;
+  // Staff check-outs and auto check-out happen elsewhere; refresh the check-in row (and the tab dot,
+  // which reads the same query) whenever Home is shown. cancelRefetch: false joins a fetch already in flight.
+  useFocusEffect(
+    useCallback(() => {
+      refetchCheckIns({ cancelRefetch: false });
+      refetchWhosHere({ cancelRefetch: false });
+    }, [refetchCheckIns, refetchWhosHere]),
+  );
 
   const isLoading = memberQ.isLoading || checkInsQ.isLoading;
   const refreshing = memberQ.isRefetching || checkInsQ.isRefetching;
@@ -161,13 +172,16 @@ export default function DashboardScreen() {
 
           {member && membershipNeedsAttention(member) && <MembershipCard member={member} />}
 
-          <LinkRow
-            icon="sparkles"
-            title="AI coach"
-            subtitle="Chat, workouts, meal ideas and form tips"
-            onPress={() => router.push('/(member)/ai')}
-            accent
-          />
+          {/* AI is for active memberships only (the API refuses it otherwise); the card above says why. */}
+          {member?.status === MemberStatus.ACTIVE && (
+            <LinkRow
+              icon="sparkles"
+              title="AI coach"
+              subtitle="Chat, workouts, meal ideas and form tips"
+              onPress={() => router.push('/(member)/ai')}
+              accent
+            />
+          )}
 
           {hereCount !== undefined && (
             <LinkRow

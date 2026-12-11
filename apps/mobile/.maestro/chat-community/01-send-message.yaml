@@ -1,8 +1,7 @@
 # The member opens General, sends a message (accepting the community rules first if the app asks), and
 # the message is still there after the app is relaunched. Then it deletes the message through the API
-# (the app has no delete for your own message; deleted messages stay as "This message was deleted").
-# Data: the fixture member. The dev gym has two channels called General, listed in no fixed order, so
-# the flow opens the one the API lists first by its id.
+# (deleted messages stay as "This message was deleted").
+# Data: the fixture member. The flow opens General by the id the API lists for it.
 appId: com.gymSaas.mobile
 name: 01-send-message
 tags: [chat-community, smoke]
@@ -25,7 +24,8 @@ onFlowComplete:
     timeout: 15000
 - tapOn: "Message General…"
 - inputText: "QA flow hello"
-- tapOn: "↑"
+- tapOn:
+    id: "chat-send"
 # Members who haven't accepted the rules see them before their first post. The keyboard covers the
 # sheet, so tap its title to close the keyboard first.
 - runFlow:

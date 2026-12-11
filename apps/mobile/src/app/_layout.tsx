@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Stack, useRootNavigationState } from 'expo-router';
+import { Stack, useRootNavigationState, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View, Pressable } from 'react-native';
 import { Text } from '../components/Text';
@@ -74,6 +74,14 @@ function RootNavigator() {
   );
 }
 
+/** Dark text on the member app's light mode; light text everywhere else (dark mode, and the staff app, which is always navy). */
+function ThemedStatusBar() {
+  const { theme } = useTheme();
+  const segments = useSegments();
+  const light = theme.colorScheme === 'light' && segments[0] !== '(staff)';
+  return <StatusBar style={light ? 'dark' : 'light'} />;
+}
+
 export default function RootLayout() {
   // A release build without its API or landing URL stops here instead of calling localhost.
   if (ENV_PROBLEMS.length > 0) return <ConfigErrorScreen problems={ENV_PROBLEMS} />;
@@ -130,7 +138,7 @@ function App() {
                 <ActiveWorkoutProvider>
                   <ToastProvider>
                     <BottomSheetModalProvider>
-                      <StatusBar style="light" />
+                      <ThemedStatusBar />
                       <RootNavigator />
                     </BottomSheetModalProvider>
                   </ToastProvider>

@@ -11,7 +11,7 @@ tags: [checkin-home]
       ACTION: check-out
 - runFlow: ../subflows/sign-in.yaml
 - extendedWaitUntil:
-    visible: "(good morning|good afternoon|good evening|late session\\?), Dev\\..*"
+    visible: "(Good morning, Dev\\.|Good afternoon, Dev\\.|Good evening, Dev\\.|Still grinding, Dev\\?).*"
     timeout: 15000
 - assertVisible: "AI coach.*"
 - assertVisible: "Today: .* calories eaten"

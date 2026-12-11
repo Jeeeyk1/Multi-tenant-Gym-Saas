@@ -1,6 +1,6 @@
 /* eslint-disable no-console */
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { View, TextInput, TouchableOpacity, FlatList, StyleSheet, KeyboardAvoidingView, Platform, Alert, Pressable } from 'react-native';
+import { View, TextInput, TouchableOpacity, FlatList, StyleSheet, KeyboardAvoidingView, Platform, Alert, Pressable, Keyboard, ActivityIndicator } from 'react-native';
 import { Text } from '../Text';
 import { io, Socket } from 'socket.io-client';
 import { useAuth } from '../../context/AuthContext';
@@ -28,6 +28,16 @@ import { API_ORIGIN } from '../../constants/env';
 // Socket.io connects to the server root, without the /api/v1 REST prefix.
 const WS_BASE_URL = API_ORIGIN;
 
+/** Messages per history page. A shorter page means there's nothing older. */
+const PAGE_SIZE = 50;
+
+/** Adds older messages to the end of a newest-first list, leaving out ones it already has. */
+function appendOlder(current: ChatMessage[], older: ChatMessage[]): ChatMessage[] {
+  const ids = new Set(current.map((m) => m.id));
+  const fresh = older.filter((m) => !ids.has(m.id));
+  return fresh.length > 0 ? [...current, ...fresh] : current;
+}
+
 function MessageBubble({
   msg,
   currentUserId,
@@ -40,7 +50,7 @@ function MessageBubble({
   currentUserId: string;
   senderBadges: EquippedBadge[];
   onBadgesPress: () => void;
-  /** Opens report / block for someone else's message. */
+  /** Opens the message's options: delete for your own, report / block for someone else's. */
   onLongPress: (msg: ChatMessage) => void;
   /** The quoted message is from someone this member blocked. */
   hideReply: boolean;
@@ -54,10 +64,19 @@ function MessageBubble({
     minute: '2-digit',
   });
 
+  // A deleted message keeps its side and sender, in a plain bubble so your own doesn't look like a live message.
   if (msg.isDeleted) {
     return (
-      <View style={[styles.bubble, isMine ? styles.bubbleMine : styles.bubbleTheirs, isMine && { backgroundColor: theme.primary }]}>
-        <Text style={[styles.deletedText, isMine && styles.messageTextMine]}>This message was deleted</Text>
+      <View style={[styles.bubbleWrap, isMine && styles.bubbleWrapMine]}>
+        {!isMine && (
+          <View style={styles.senderRow}>
+            <Text style={styles.senderName}>{msg.sender.fullName}</Text>
+          </View>
+        )}
+        <View style={[styles.bubble, styles.bubbleDeleted]}>
+          <Text style={styles.deletedText}>This message was deleted</Text>
+          <Text style={styles.timeText}>{time}</Text>
+        </View>
       </View>
     );
   }
@@ -77,10 +96,10 @@ function MessageBubble({
         </View>
       )}
       <Pressable
-        onLongPress={isMine ? undefined : () => onLongPress(msg)}
+        onLongPress={() => onLongPress(msg)}
         delayLongPress={350}
-        accessibilityActions={isMine ? undefined : [{ name: 'longpress', label: 'Report or block' }]}
-        onAccessibilityAction={isMine ? undefined : () => onLongPress(msg)}
+        accessibilityActions={[{ name: 'longpress', label: isMine ? 'Delete' : 'Report or block' }]}
+        onAccessibilityAction={() => onLongPress(msg)}
         style={[styles.bubble, isMine ? styles.bubbleMine : styles.bubbleTheirs, isMine && { backgroundColor: theme.primary }]}
       >
         {msg.replyTo && !msg.replyTo.isDeleted && !hideReply && (
@@ -137,6 +156,12 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
   // The API leaves blocked people out of history and live messages, but a live reply from
   // someone else can still quote them; those quotes are hidden here.
   const [blockedIds, setBlockedIds] = useState<Set<string>>(new Set());
+  // History is paged: the newest page on open, older pages as the member scrolls up.
+  const [hasOlder, setHasOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const loadingOlderRef = useRef(false);
+  // With the keyboard up, the composer sits on it, so it drops the home-indicator padding.
+  const [keyboardShown, setKeyboardShown] = useState(false);
 
   const socketRef = useRef<Socket | null>(null);
   const flatListRef = useRef<FlatList>(null);
@@ -154,16 +179,17 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
 
     const setup = async () => {
       try {
-        // 1. Load message history (newest-first from API, reverse for display).
+        // 1. Load message history, newest first (the list is inverted, so the newest is at the bottom).
         // The API leaves out messages from people this member blocked.
         const [msgs, rulesView, blocks] = await Promise.all([
-          chatService.getMessages(gymId, conversationId, 50),
+          chatService.getMessages(gymId, conversationId, PAGE_SIZE),
           // Without the rules the app can't ask; the API still refuses a post if they're required.
           chatService.getRules(gymId).catch(() => null),
           chatService.listBlocks(gymId).catch(() => []),
         ]);
         if (!mounted) return;
-        setMessages([...msgs].reverse());
+        setMessages(msgs);
+        setHasOlder(msgs.length >= PAGE_SIZE);
         setRules(rulesView);
         setBlockedIds(new Set(blocks.map((b) => b.userId)));
 
@@ -201,7 +227,7 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
           void invalidateChannels();
         });
 
-        socket.on('disconnect', (reason) => {
+        socket.on('disconnect', () => {
           if (mounted) setIsConnected(false);
         });
 
@@ -220,8 +246,9 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
 
         socket.on('message.new', (msg: ChatMessage) => {
           if (!mounted) return;
-          setMessages((prev) => [...prev, msg]);
-          flatListRef.current?.scrollToEnd({ animated: true });
+          setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [msg, ...prev]));
+          // Your own message brings you back to the newest, even if you'd scrolled up.
+          if (msg.sender.id === userId) flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
         });
 
         socket.on('message.deleted', ({ messageId }: { messageId: string }) => {
@@ -289,7 +316,43 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
     };
   }, [userId, gymId, conversationId, invalidateChannels]);
 
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const show = Keyboard.addListener(showEvent, () => setKeyboardShown(true));
+    const hide = Keyboard.addListener(hideEvent, () => setKeyboardShown(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
+  const loadOlder = useCallback(async () => {
+    const oldest = messages[messages.length - 1];
+    if (!gymId || !oldest || !hasOlder || loadingOlderRef.current) return;
+    loadingOlderRef.current = true;
+    setLoadingOlder(true);
+    try {
+      // The page starts at the oldest message's millisecond, so it repeats that message; appendOlder drops it.
+      const page = await chatService.getMessages(gymId, conversationId, PAGE_SIZE, oldest.sentAt);
+      const next = appendOlder(messages, page);
+      setMessages((prev) => appendOlder(prev, page));
+      if (page.length < PAGE_SIZE || next === messages) setHasOlder(false);
+    } catch {
+      toast.show("Couldn't load older messages. Scroll up to try again.", { tone: 'error' });
+    } finally {
+      loadingOlderRef.current = false;
+      setLoadingOlder(false);
+    }
+  }, [gymId, conversationId, messages, hasOlder, toast]);
+
   const needsRules = !isStaff && rules !== null && !rules.accepted;
+
+  const showRules = () => {
+    // The sheet would open behind the keyboard.
+    Keyboard.dismiss();
+    setRulesVisible(true);
+  };
 
   const emitMessage = (content: string) => {
     const convId = conversationIdRef.current;
@@ -305,7 +368,7 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
         setInput(content); // restore input on failure
         if (ack.error === ChatSafetyErrorCode.COMMUNITY_RULES_NOT_ACCEPTED) {
           setRules((prev) => (prev ? { ...prev, accepted: false } : prev));
-          setRulesVisible(true);
+          showRules();
         } else if (ack.error === ChannelErrorCode.CHANNEL_ARCHIVED) {
           toast.show('This channel was archived. No one can post in it now.', { tone: 'info' });
         }
@@ -315,7 +378,7 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
 
   const sendMessage = () => {
     if (needsRules) {
-      setRulesVisible(true);
+      showRules();
       return;
     }
     emitMessage(input.trim());
@@ -350,10 +413,11 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
     if (!user || !convId) return;
     try {
       const [msgs, blocks] = await Promise.all([
-        chatService.getMessages(user.gymId, convId, 50),
+        chatService.getMessages(user.gymId, convId, PAGE_SIZE),
         chatService.listBlocks(user.gymId),
       ]);
-      setMessages([...msgs].reverse());
+      setMessages(msgs);
+      setHasOlder(msgs.length >= PAGE_SIZE);
       setBlockedIds(new Set(blocks.map((b) => b.userId)));
     } catch {
       // Keep what's on screen; the next visit loads it again.
@@ -379,6 +443,32 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
       if (e.code === ChatSafetyErrorCode.MESSAGE_NOT_FOUND) toast.show('That message was already removed.', { tone: 'info' });
       else toast.show(formatApiError(err, 'Could not send the report. Try again.'), { tone: 'error' });
     }
+  };
+
+  // Over the socket, so everyone with the channel open sees it change to "This message was deleted".
+  const deleteMessage = (msg: ChatMessage) => {
+    const socket = socketRef.current;
+    if (!socket?.connected) {
+      toast.show('Not connected. Try again in a moment.', { tone: 'error' });
+      return;
+    }
+    socket.emit(
+      'message.delete',
+      { conversationId, messageId: msg.id },
+      (ack: { ok?: boolean; error?: string }) => {
+        if (!ack?.error) return;
+        if (ack.error === ChatSafetyErrorCode.MESSAGE_NOT_FOUND) toast.show('That message was already removed.', { tone: 'info' });
+        else if (ack.error === ChannelErrorCode.CHANNEL_ARCHIVED) toast.show('This channel was archived.', { tone: 'info' });
+        else toast.show('Could not delete the message. Try again.', { tone: 'error' });
+      },
+    );
+  };
+
+  const confirmDelete = (msg: ChatMessage) => {
+    Alert.alert('Delete message?', 'Everyone in the channel will see "This message was deleted".', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => deleteMessage(msg) },
+    ]);
   };
 
   const unblock = async (userId: string, name: string) => {
@@ -461,8 +551,10 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
     >
       {header}
 
+      {/* Inverted: it opens at the newest message, above the message box, without waiting for layout. */}
       <FlatList
         ref={flatListRef}
+        inverted
         data={messages}
         keyExtractor={(m) => m.id}
         renderItem={({ item }) => (
@@ -473,15 +565,21 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
             onBadgesPress={() =>
               setBadgeOwner({ name: item.sender.fullName, badges: equippedBadgesQ.data?.get(item.sender.id) ?? [] })
             }
-            onLongPress={setActionMessage}
+            onLongPress={(msg) => {
+              // The actions sheet would open behind the keyboard, which stays up after sending.
+              Keyboard.dismiss();
+              setActionMessage(msg);
+            }}
             hideReply={Boolean(item.replyTo?.sender?.id && blockedIds.has(item.replyTo.sender.id))}
           />
         )}
         contentContainerStyle={styles.messageList}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        onContentSizeChange={() =>
-          flatListRef.current?.scrollToEnd({ animated: false })
+        onEndReached={() => void loadOlder()}
+        onEndReachedThreshold={0.3}
+        ListFooterComponent={
+          loadingOlder ? <ActivityIndicator style={styles.olderLoader} color={C.textMuted} accessibilityLabel="Loading older messages" /> : null
         }
         ListEmptyComponent={
           <View style={styles.emptyChat}>
@@ -498,7 +596,7 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
         </View>
       )}
 
-      <View style={[styles.inputBar, { paddingBottom: SPACING.sm + insets.bottom }]}>
+      <View style={[styles.inputBar, { paddingBottom: SPACING.sm + (keyboardShown ? 0 : insets.bottom) }]}>
         <TextInput
           style={styles.inputField}
           placeholder={`Message ${title}…`}
@@ -514,8 +612,12 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
           onPress={sendMessage}
           disabled={!input.trim() || !isConnected}
           activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel="Send"
+          accessibilityState={{ disabled: !input.trim() || !isConnected }}
+          testID="chat-send"
         >
-          <Text style={styles.sendIcon}>↑</Text>
+          <Text style={styles.sendIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">↑</Text>
         </TouchableOpacity>
       </View>
 
@@ -527,9 +629,11 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
 
       <MessageActionsSheet
         message={actionMessage}
+        isMine={actionMessage?.sender.id === user?.id}
         onClose={() => setActionMessage(null)}
         onReport={reportMessage}
         onBlock={confirmBlock}
+        onDelete={confirmDelete}
       />
 
       <CommunityRulesSheet
@@ -593,6 +697,7 @@ const makeStyles = (C: ColorPalette, onPrimary: string) => StyleSheet.create({
   },
   bubbleMine: { backgroundColor: C.primary },
   bubbleTheirs: { backgroundColor: C.card },
+  bubbleDeleted: { backgroundColor: 'transparent', borderWidth: 1, borderColor: C.border },
   messageText: { fontSize: 14, color: C.text, lineHeight: 20 },
   messageTextMine: { color: onPrimary },
   timeText: { fontSize: 10, color: C.textMuted, marginTop: 4, textAlign: 'right' },
@@ -605,6 +710,7 @@ const makeStyles = (C: ColorPalette, onPrimary: string) => StyleSheet.create({
     marginBottom: SPACING.xs,
   },
   replyText: { fontSize: 11, color: C.textSecondary },
+  olderLoader: { paddingVertical: SPACING.md },
   inputBar: {
     flexDirection: 'row',
     alignItems: 'flex-end',

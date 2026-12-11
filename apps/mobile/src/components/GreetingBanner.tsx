@@ -15,14 +15,21 @@ interface GreetingBannerProps {
   kcalLeft?: number | null;
 }
 
-type DayPart = { label: string; icon: React.ComponentProps<typeof Ionicons>['name']; motion: 'spin' | 'glow' };
+type DayPart = {
+  label: string;
+  /** The whole greeting as one sentence, for screen readers (the label and name are drawn on separate lines). */
+  spoken: (name: string) => string;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  motion: 'spin' | 'glow';
+};
 
+/** Day parts and copy from member-features Feature 3 (Personalised greeting). */
 function getDayPart(): DayPart {
   const hour = new Date().getHours();
-  if (hour >= 5 && hour < 12) return { label: 'Good morning', icon: 'sunny', motion: 'spin' };
-  if (hour >= 12 && hour < 17) return { label: 'Good afternoon', icon: 'partly-sunny', motion: 'spin' };
-  if (hour >= 17 && hour < 21) return { label: 'Good evening', icon: 'moon', motion: 'glow' };
-  return { label: 'LATE SESSION?', icon: 'moon', motion: 'glow' };
+  if (hour >= 5 && hour < 12) return { label: 'Good morning', spoken: (n) => `Good morning, ${n}.`, icon: 'sunny', motion: 'spin' };
+  if (hour >= 12 && hour < 17) return { label: 'Good afternoon', spoken: (n) => `Good afternoon, ${n}.`, icon: 'partly-sunny', motion: 'spin' };
+  if (hour >= 17 && hour < 21) return { label: 'Good evening', spoken: (n) => `Good evening, ${n}.`, icon: 'moon', motion: 'glow' };
+  return { label: 'Still grinding?', spoken: (n) => `Still grinding, ${n}?`, icon: 'moon', motion: 'glow' };
 }
 
 function getSubtitle(streak: number, lastCheckInToday: boolean, kcalLeft: number | null | undefined): string {
@@ -124,7 +131,7 @@ export function GreetingBanner({ name, streak = 0, lastCheckInToday = false, kca
       <Animated.View
         style={[s.textSide, { opacity: textOpacity, transform: [{ translateY: textTranslateY }] }]}
         accessible
-        accessibilityLabel={`${part.label.toLowerCase()}, ${name}. ${getSubtitle(streak, lastCheckInToday, kcalLeft)}`}
+        accessibilityLabel={`${part.spoken(name)} ${getSubtitle(streak, lastCheckInToday, kcalLeft)}`}
       >
         <View style={s.dayPart}>
           <DayPartIcon part={part} color={theme.primary} />

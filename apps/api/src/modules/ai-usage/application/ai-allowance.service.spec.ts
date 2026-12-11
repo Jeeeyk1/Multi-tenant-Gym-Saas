@@ -65,7 +65,10 @@ describe('AiAllowanceService', () => {
   it("pauses member AI when the gym's member pool is used up, and fails closed without a plan", async () => {
     await expect(service().assertMemberPoolAvailable('gym-1')).resolves.toBeUndefined();
     repo.sumCost.mockResolvedValue(3_500_000);
-    await expect(service().assertMemberPoolAvailable('gym-1')).rejects.toMatchObject({ code: 'GYM_AI_ALLOWANCE_EXCEEDED' });
+    await expect(service().assertMemberPoolAvailable('gym-1')).rejects.toMatchObject({
+      code: 'GYM_AI_ALLOWANCE_EXCEEDED',
+      details: { resetsAt: plan.periodEnd.toISOString() },
+    });
     repo.findGymAiPlan.mockResolvedValue(null);
     await expect(service().assertMemberPoolAvailable('gym-1')).rejects.toMatchObject({ code: 'GYM_AI_ALLOWANCE_EXCEEDED' });
   });

@@ -13,7 +13,7 @@ export class RegisterMemberDto {
   phone?: string;
 
   @IsOptional()
-  @IsUUID()
+  @IsUUID('loose')
   planId?: string;
 
   /**

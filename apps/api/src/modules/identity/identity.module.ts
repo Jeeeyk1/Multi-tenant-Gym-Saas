@@ -49,6 +49,7 @@ import { ChatModule } from '../chat/chat.module';
     VerifyAdminMfaUseCase,
     SessionRevocationService,
   ],
-  exports: [SessionRevocationService],
+  // The throttle guard (and what it needs) is shared with other modules' public auth routes, e.g. staff invitations.
+  exports: [SessionRevocationService, AuthThrottleGuard, RateLimiterService, ClientIpService],
 })
 export class IdentityModule {}

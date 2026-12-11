@@ -11,11 +11,19 @@ import { RoleSettingsRepository } from './infrastructure/persistence/role-settin
 import { RoleSettingsController } from './presentation/controllers/role-settings.controller';
 import { ListRoleSettingsUseCase } from './application/use-cases/list-role-settings.use-case';
 import { UpdateRoleSettingUseCase } from './application/use-cases/update-role-setting.use-case';
+import { StaffInvitationsRepository } from './infrastructure/persistence/staff-invitations.repository';
+import { StaffInvitationsController } from './presentation/controllers/staff-invitations.controller';
+import { StaffInvitationAccessService } from './application/services/staff-invitation-access.service';
+import { CancelStaffInvitationUseCase } from './application/use-cases/cancel-staff-invitation.use-case';
+import { ResendStaffInvitationUseCase } from './application/use-cases/resend-staff-invitation.use-case';
+import { PreviewStaffInvitationUseCase } from './application/use-cases/preview-staff-invitation.use-case';
+import { AcceptStaffInvitationUseCase } from './application/use-cases/accept-staff-invitation.use-case';
+import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
 
 import { IdentityModule } from '../identity/identity.module';
 @Module({
   imports: [IdentityModule],
-  controllers: [StaffController, RoleSettingsController],
+  controllers: [StaffController, RoleSettingsController, StaffInvitationsController],
   providers: [
     StaffRepository,
     InviteStaffUseCase,
@@ -27,6 +35,13 @@ import { IdentityModule } from '../identity/identity.module';
     RoleSettingsRepository,
     ListRoleSettingsUseCase,
     UpdateRoleSettingUseCase,
+    StaffInvitationsRepository,
+    StaffInvitationAccessService,
+    CancelStaffInvitationUseCase,
+    ResendStaffInvitationUseCase,
+    PreviewStaffInvitationUseCase,
+    AcceptStaffInvitationUseCase,
+    OptionalJwtAuthGuard,
   ],
 })
 export class StaffModule {}

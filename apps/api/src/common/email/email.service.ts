@@ -77,7 +77,10 @@ export class EmailService {
     });
   }
 
-  /** Invite for a new staff member, or an existing user who has never set a password. */
+  /**
+   * Activation link for a staff record created before invitations needed accepting (migration 0075), sent by
+   * the resend-invite route. New invites use sendStaffInvitation.
+   */
   async sendStaffInvite(opts: {
     to: string;
     fullName: string;
@@ -109,32 +112,35 @@ export class EmailService {
     });
   }
 
-  /** Sent to someone who already has a FitOps password when they're added to a gym's team. No token. */
-  async sendStaffAdded(opts: {
-    to: string;
-    fullName: string;
-    gymName: string;
-    gymCode: string;
-  }) {
+  /**
+   * Invitation to a gym's team, the same email whether or not the person already has a FitOps account: the
+   * link opens the accept page, which asks for a password only when the account needs one.
+   * `fullName` is what the inviter typed.
+   */
+  async sendStaffInvitation(opts: { to: string; fullName: string; gymName: string; token: string }) {
+    const link = `${this.webUrl}/staff-invite/accept?token=${opts.token}`;
     return this.send({
       to: opts.to,
-      subject: `You've been added to the ${opts.gymName} team`,
+      subject: `You've been invited to join ${opts.gymName} on FitOps`,
       html: template({
-        title: `You're on the ${escapeHtml(opts.gymName)} team`,
-        preheader: `Sign in with your existing FitOps password.`,
+        title: `Join the ${escapeHtml(opts.gymName)} team`,
+        preheader: `Accept the invitation to join the team on FitOps.`,
         body: `
           <p style="margin:0 0 16px">Hi <strong>${escapeHtml(opts.fullName)}</strong>,</p>
           <p style="margin:0 0 16px">
-            You've been added to the team at <strong>${escapeHtml(opts.gymName)}</strong> on FitOps.
-            Sign in with the email and password you already use for FitOps.
+            <strong>${escapeHtml(opts.gymName)}</strong> has invited you to join their team on FitOps.
+            Nothing changes until you accept.
+          </p>
+          <p style="margin:0 0 24px">
+            This link expires in <strong>${INVITE_EXPIRY_DAYS} days</strong>.
           </p>
           <p style="margin:0 0 24px;color:#6b7280;font-size:14px">
-            If you weren't expecting this, contact the gym.
+            If you weren't expecting this, you can ignore this email.
           </p>
         `,
-        ctaLabel: 'Sign in',
-        ctaUrl: `${this.webUrl}/${encodeURIComponent(opts.gymCode)}/login`,
-        footer: `Your gym code is <strong>${escapeHtml(opts.gymCode)}</strong>.`,
+        ctaLabel: 'View invitation',
+        ctaUrl: link,
+        footer: 'For security, this link can only be used once.',
       }),
     });
   }
@@ -349,12 +355,12 @@ export class EmailService {
         html: opts.html,
       });
       if (error) {
-        this.logger.error(`Failed to send email to ${opts.to}: ${error.message}`);
+        this.logger.error(`Failed to send email "${opts.subject}": ${error.message}`);
         return false;
       }
       return true;
     } catch (err) {
-      this.logger.error(`Failed to send email to ${opts.to}: ${(err as Error).message}`);
+      this.logger.error(`Failed to send email "${opts.subject}": ${(err as Error).message}`);
       return false;
     }
   }

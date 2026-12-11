@@ -2,9 +2,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConflictError, NotFoundError } from '../../../../common/errors';
 import { EmailService } from '../../../../common/email/email.service';
 import { StaffRepository } from '../../infrastructure/persistence/staff.repository';
+import { StaffInvitationsRepository } from '../../infrastructure/persistence/staff-invitations.repository';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
-import { Permission, type StaffRole } from '../../../../common/enums';
+import { Permission, StaffInvitationStatus, type StaffRole } from '../../../../common/enums';
 import { assertCanGrantRole } from '../../domain/staff-management.rules';
 
 export interface InviteStaffInput {
@@ -14,21 +15,30 @@ export interface InviteStaffInput {
   role?: StaffRole;
 }
 
+/**
+ * The same shape and values whether or not the email already has a FitOps account, so an invite can't be
+ * used to find out who has one.
+ */
 export interface InviteStaffResult {
-  staffId: string;
-  userId: string;
-  /** True when the person must activate their account from the emailed link before signing in. */
-  activationRequired: boolean;
-  /** False when the email provider refused the message; the staff record is created either way. */
+  invitationId: string;
+  status: StaffInvitationStatus.PENDING;
+  expiresAt: Date;
+  /** False when the email provider refused the message; the invitation exists either way and can be resent. */
   emailSent: boolean;
 }
 
+/**
+ * Invites someone to the gym's team. Nobody becomes staff here: the gym gets a pending invitation and the
+ * person an emailed link. They become staff, with `role`, only when they accept
+ * (AcceptStaffInvitationUseCase). Until then the gym sees only what the inviter typed.
+ */
 @Injectable()
 export class InviteStaffUseCase {
   private readonly logger = new Logger(InviteStaffUseCase.name);
 
   constructor(
-    private readonly repo: StaffRepository,
+    private readonly staff: StaffRepository,
+    private readonly invitations: StaffInvitationsRepository,
     private readonly email: EmailService,
   ) {}
 
@@ -37,51 +47,43 @@ export class InviteStaffUseCase {
     assertPermission(caller, Permission.STAFF_MANAGE);
     if (input.role) assertCanGrantRole(caller, input.role);
 
-    const gym = await this.repo.findGymForInvite(gymId);
+    const email = input.email.trim().toLowerCase();
+    const fullName = input.fullName.trim();
+
+    const gym = await this.staff.findGymForInvite(gymId);
     if (!gym) throw new NotFoundError('Gym not found', 'GYM_NOT_FOUND');
 
-    // Check if a user with this email already exists
-    const existingUser = await this.repo.findUserByEmail(input.email);
-
-    if (existingUser) {
-      // User exists — check if they're already a staff member at this gym
-      const existingStaff = await this.repo.findStaffByUserId(existingUser.id, gymId);
-      if (existingStaff) {
-        throw new ConflictError(
-          'This user is already a staff member at this gym',
-          'STAFF_ALREADY_EXISTS',
-        );
-      }
+    // Only about this gym's own team, which the gym already sees in its staff list.
+    if (await this.invitations.findStaffAtGymByEmail(gymId, email)) {
+      throw new ConflictError('This person is already on your team', 'STAFF_ALREADY_EXISTS');
     }
+    const open = await this.invitations.findOpenInvitation(gymId, email);
+    if (open && open.expiresAt > new Date()) throw pendingConflict();
 
-    const result = await this.repo.inviteStaff({
+    const invitation = await this.invitations.create({
       gymId,
-      email: input.email,
-      fullName: input.fullName,
-      phone: input.phone,
-      existingUserId: existingUser?.id,
-      roleName: input.role,
+      email,
+      fullName,
+      phone: input.phone?.trim() || undefined,
+      role: input.role,
       invitedBy: caller.sub,
-      // Someone who can already sign in just gets a notice. An activation link would set a
-      // new password on an account they already use.
-      issueInviteToken: !existingUser?.hasPassword,
     });
+    if (!invitation) throw pendingConflict();
     this.logger.log(
-      `staff invited gym=${gymId} staff=${result.staffId} user=${result.userId} role=${input.role ?? 'none'} by=${caller.sub}`,
+      `staff invitation created gym=${gymId} invitation=${invitation.id} role=${input.role ?? 'none'} by=${caller.sub}`,
     );
 
-    const to = existingUser?.email ?? input.email;
-    const fullName = existingUser?.fullName ?? input.fullName;
-    const emailSent = result.inviteToken
-      ? await this.email.sendStaffInvite({ to, fullName, gymName: gym.name, gymCode: gym.code, token: result.inviteToken })
-      : await this.email.sendStaffAdded({ to, fullName, gymName: gym.name, gymCode: gym.code });
-    if (!emailSent) this.logger.warn(`staff invite email not sent gym=${gymId} staff=${result.staffId}`);
+    const emailSent = await this.email.sendStaffInvitation({ to: email, fullName, gymName: gym.name, token: invitation.token });
+    if (!emailSent) this.logger.warn(`staff invitation email not sent gym=${gymId} invitation=${invitation.id}`);
 
     return {
-      staffId: result.staffId,
-      userId: result.userId,
-      activationRequired: result.inviteToken !== null,
+      invitationId: invitation.id,
+      status: StaffInvitationStatus.PENDING,
+      expiresAt: invitation.expiresAt,
       emailSent,
     };
   }
 }
+
+const pendingConflict = () =>
+  new ConflictError('This person already has a pending invite. Resend it from the staff list.', 'STAFF_INVITE_PENDING');

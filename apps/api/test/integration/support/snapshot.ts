@@ -18,6 +18,7 @@ export async function snapshotGym(prisma: PrismaService, g: GymWorld) {
       select: { id: true, isActive: true, roles: { select: { roleId: true }, orderBy: { roleId: 'asc' } } },
       orderBy: { id: 'asc' },
     }),
+    staffInvitations: await prisma.staffInvitation.findMany({ where: { gymId: g.gymId }, orderBy: { id: 'asc' } }),
     plans: await prisma.membershipPlan.findMany({ where: { gymId: g.gymId }, orderBy: { id: 'asc' } }),
     conversations: await prisma.conversation.findMany({
       where: { gymId: g.gymId },

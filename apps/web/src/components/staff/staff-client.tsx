@@ -1,15 +1,21 @@
 'use client';
 
 import { useState } from 'react';
-import { banOutline, createOutline, mailOutline } from 'ionicons/icons';
+import { banOutline, closeCircleOutline, createOutline, mailOutline } from 'ionicons/icons';
 import { Button, Dialog, RowActionsMenu, StatusPill, type RowAction } from '@gym-saas/ui';
 import { cn } from '@/lib/utils';
-import { inviteStaff, deactivateStaff, resendStaffInvite } from '@/lib/actions/staff';
+import {
+  inviteStaff,
+  deactivateStaff,
+  resendStaffInvite,
+  resendStaffInvitation,
+  cancelStaffInvitation,
+} from '@/lib/actions/staff';
 import { StaffRole } from '@gym-saas/contracts';
 import { ROLE_DESCRIPTION, ROLE_LABEL, roleLabel } from '@/lib/roles';
 import { useToast } from '@/components/ui/toast-provider';
 import { EditRolesDialog } from './edit-roles-dialog';
-import type { StaffMember, GymRole } from '@/types/api';
+import type { StaffMember, StaffInvitation, GymRole } from '@/types/api';
 
 // Header and rows share one template so the columns line up.
 const COLUMNS = 'md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_2rem]';
@@ -17,6 +23,8 @@ const COLUMNS = 'md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_2rem]';
 interface Props {
   gymId: string;
   staff: StaffMember[];
+  /** People invited who haven't accepted yet. */
+  invitations: StaffInvitation[];
   roles: GymRole[];
   /** Only owners can make someone an owner, or act on an owner. */
   canGrantOwner: boolean;
@@ -24,7 +32,7 @@ interface Props {
   currentUserId: string;
 }
 
-export function StaffClient({ gymId, staff, roles, canGrantOwner, currentUserId }: Props) {
+export function StaffClient({ gymId, staff, invitations, roles, canGrantOwner, currentUserId }: Props) {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [editing, setEditing] = useState<StaffMember | null>(null);
 
@@ -33,6 +41,7 @@ export function StaffClient({ gymId, staff, roles, canGrantOwner, currentUserId 
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted-foreground">
           {staff.filter((s) => s.isActive).length} active · {staff.filter((s) => !s.isActive).length} inactive
+          {invitations.length > 0 && <> · {invitations.length} invited</>}
         </p>
         <button
           onClick={() => setInviteOpen(true)}
@@ -43,7 +52,7 @@ export function StaffClient({ gymId, staff, roles, canGrantOwner, currentUserId 
         </button>
       </div>
 
-      {staff.length === 0 ? (
+      {staff.length === 0 && invitations.length === 0 ? (
         <div className="bg-surface border border-border rounded-xl p-12 text-center">
           <p className="text-sm text-muted-foreground">No staff members yet. Invite someone to get started.</p>
         </div>
@@ -65,6 +74,14 @@ export function StaffClient({ gymId, staff, roles, canGrantOwner, currentUserId 
                 canManage={s.isActive && s.user.id !== currentUserId && (canGrantOwner || !isOwner(s))}
                 // Empty when roles failed to load.
                 onEditRoles={roles.length > 0 ? () => setEditing(s) : undefined}
+              />
+            ))}
+            {invitations.map((i) => (
+              <InvitationRow
+                key={i.id}
+                gymId={gymId}
+                invitation={i}
+                canManage={canGrantOwner || i.role !== StaffRole.OWNER}
               />
             ))}
           </ul>
@@ -172,6 +189,84 @@ function StaffRow({
   );
 }
 
+/** Someone invited who hasn't accepted yet: only what was typed in the invite, no access to the gym. */
+function InvitationRow({
+  gymId,
+  invitation,
+  canManage,
+}: {
+  gymId: string;
+  invitation: StaffInvitation;
+  /** Mirrors the API: owner invites only by an owner. */
+  canManage: boolean;
+}) {
+  const toast = useToast();
+
+  async function handleResend() {
+    try {
+      const result = await resendStaffInvitation(gymId, invitation.id);
+      if (result.error) toast.error(result.error);
+      else if (result.emailSent) toast.success(`Invite email sent to ${result.email}.`);
+      else toast.error(`The invite email to ${result.email} could not be sent. Try again later.`);
+    } catch {
+      toast.error('Could not resend the invite. Check your connection and try again.');
+    }
+  }
+
+  async function handleCancel() {
+    try {
+      const result = await cancelStaffInvitation(gymId, invitation.id);
+      if (result.error) toast.error(result.error);
+      else toast.success(`Invite for ${invitation.email} cancelled.`);
+    } catch {
+      toast.error('Could not cancel the invite. Check your connection and try again.');
+    }
+  }
+
+  const actions: RowAction[] = canManage
+    ? [
+        { id: 'resend-invite', label: 'Resend invite', icon: mailOutline, onSelect: handleResend },
+        {
+          id: 'cancel-invite',
+          label: 'Cancel invite',
+          icon: closeCircleOutline,
+          destructive: true,
+          confirm: {
+            title: `Cancel the invite for ${invitation.fullName}?`,
+            message: 'The link in their email stops working. You can invite them again later.',
+            confirmLabel: 'Cancel invite',
+            variant: 'destructive',
+          },
+          onSelect: handleCancel,
+        },
+      ]
+    : [];
+
+  return (
+    <li className={cn('grid grid-cols-1 gap-2 md:gap-4 items-center px-5 py-3 hover:bg-hover transition-colors', COLUMNS)}>
+      <div className="flex items-center gap-2 min-w-0">
+        <p className="text-sm font-medium text-foreground truncate">{invitation.fullName}</p>
+        {invitation.expired ? (
+          <StatusPill tone="neutral">Invite expired</StatusPill>
+        ) : (
+          <StatusPill tone="warning">Invite pending</StatusPill>
+        )}
+      </div>
+      <p className="text-sm text-muted-foreground truncate">{invitation.email}</p>
+      <div className="flex flex-wrap gap-1.5">
+        {invitation.role && (
+          <span className="text-xs font-semibold px-2 py-0.5 rounded-pill border border-dashed border-border text-muted-foreground">
+            {roleLabel(invitation.role)}
+          </span>
+        )}
+      </div>
+      <div className="flex md:justify-end">
+        <RowActionsMenu label={`Actions for ${invitation.fullName}`} actions={actions} />
+      </div>
+    </li>
+  );
+}
+
 const INVITE_ROLES = [StaffRole.STAFF, StaffRole.TRAINER, StaffRole.OWNER];
 
 function InviteModal({ gymId, canGrantOwner, onClose }: { gymId: string; canGrantOwner: boolean; onClose: () => void }) {
@@ -192,10 +287,9 @@ function InviteModal({ gymId, canGrantOwner, onClose }: { gymId: string; canGran
         setError(result.error);
         toast.error(result.error);
       } else if (result.invited) {
-        const { email, activationRequired, emailSent } = result.invited;
-        if (!emailSent) toast.warning(`Added to your team, but the email to ${email} could not be sent.`);
-        else if (activationRequired) toast.success(`Invite email sent to ${email}.`);
-        else toast.success(`Added to your team. We emailed ${email} to let them know.`);
+        const { email, emailSent } = result.invited;
+        if (!emailSent) toast.warning(`Invite saved, but the email to ${email} could not be sent. Resend it from the list.`);
+        else toast.success(`Invite email sent to ${email}. They join your team when they accept.`);
         onClose();
       }
     } catch {

@@ -249,7 +249,8 @@ function WorkoutFooter({
         accessibilityLabel={`Legend: trained, ${hasDeload ? 'deload week, ' : ''}beat last time`}
       >
         <Swatch color={theme.primaryMuted} border={theme.accentText} label="Trained" styles={styles} />
-        {hasDeload ? <Swatch color={C.surfaceAlt} border={C.border} label="Deload week" styles={styles} /> : null}
+        {/* Same fill as the deload band; the legend sits on the page, not the card, so it needs a stronger edge to show. */}
+        {hasDeload ? <Swatch color={C.surfaceAlt} border={C.textMuted} label="Deload week" styles={styles} /> : null}
         <View style={styles.legendItem}>
           <Icon name="trending-up" size={16} color={theme.accentText} />
           <Text variant="caption" style={{ color: C.textSecondary }}>

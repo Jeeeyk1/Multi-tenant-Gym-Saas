@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Text } from '../../../components/Text';
@@ -23,6 +23,14 @@ export default function ChatScreen() {
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(C), [C]);
   const channelsQ = useChannels();
+  // Only a pull shows the spinner: the refetch when Chat comes into focus used to drive it too, which left the
+  // list offset by the spinner's height.
+  const [pulling, setPulling] = useState(false);
+  const pullToRefresh = useCallback(async () => {
+    setPulling(true);
+    await channelsQ.refetch();
+    setPulling(false);
+  }, [channelsQ]);
   const announcementsQ = useAnnouncements();
 
   // Unread counts change while the member is away, staff may have decided a request or posted an announcement.
@@ -77,7 +85,7 @@ export default function ChatScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={
-          <RefreshControl refreshing={channelsQ.isRefetching} onRefresh={() => channelsQ.refetch()} tintColor={theme.accentText} />
+          <RefreshControl refreshing={pulling} onRefresh={pullToRefresh} tintColor={theme.accentText} />
         }
         showsVerticalScrollIndicator={false}
       >

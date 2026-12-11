@@ -593,7 +593,8 @@ const styles = StyleSheet.create({
   newBtnText: { fontSize: 14, color: COLORS.onPrimary, ...FONT.semibold },
 
   // Tabs
-  tabsScroll: { flexGrow: 0 },
+  // flexShrink 0: a long list below would otherwise squeeze the chip row's height and cut the labels.
+  tabsScroll: { flexGrow: 0, flexShrink: 0 },
   tabsRow: {
     paddingHorizontal: SPACING.lg,
     paddingBottom: SPACING.sm,

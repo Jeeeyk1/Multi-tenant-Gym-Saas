@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { readableAccent } from '../../theme/accent';
 import { Logo, PoweredByFitOps } from '../../components/Logo';
 import { GymLogo } from '../../components/GymLogo';
 import { Icon } from '../../components/ui';
@@ -17,6 +18,8 @@ export default function LoginScreen() {
   const router = useRouter();
   const { signIn } = useAuth();
   const { theme } = useTheme();
+  // Sign-in screens are always dark, so the link colour is checked against the dark background, not the member's mode.
+  const linkColor = readableAccent(theme.primary, [COLORS.background]);
   const [gymName, setGymName] = useState('');
   const [gymLogo, setGymLogo] = useState('');
   const [gymCode, setGymCode] = useState('');
@@ -71,8 +74,8 @@ export default function LoginScreen() {
         showsVerticalScrollIndicator={false}
       >
         <TouchableOpacity style={styles.backButton} onPress={changeCode} accessibilityRole="button" accessibilityLabel="Change code">
-          <Icon name="chevron-back" size={16} color={theme.accentText} />
-          <Text style={[styles.backText, { color: theme.accentText }]}>Change code</Text>
+          <Icon name="chevron-back" size={16} color={linkColor} />
+          <Text style={[styles.backText, { color: linkColor }]}>Change code</Text>
         </TouchableOpacity>
 
         {/* Gym identity header */}
@@ -127,7 +130,7 @@ export default function LoginScreen() {
                 style={styles.showHide}
                 onPress={() => setShowPassword((v) => !v)}
               >
-                <Text style={[styles.showHideText, { color: theme.accentText }]}>
+                <Text style={[styles.showHideText, { color: linkColor }]}>
                   {showPassword ? 'Hide' : 'Show'}
                 </Text>
               </TouchableOpacity>
@@ -140,7 +143,7 @@ export default function LoginScreen() {
             accessibilityRole="link"
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Text style={[styles.forgotText, { color: theme.accentText }]}>Forgot password?</Text>
+            <Text style={[styles.forgotText, { color: linkColor }]}>Forgot password?</Text>
           </TouchableOpacity>
 
           <TouchableOpacity

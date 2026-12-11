@@ -55,14 +55,19 @@ export function StaffHeader({
             >
               <Icon name="arrow-back" size={24} color={COLORS.text} />
             </TouchableOpacity>
-            <Text style={styles.title}>{title}</Text>
+            <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+              {title}
+            </Text>
           </View>
         ) : (
           <>
             {greeting ? (
               <Text style={[styles.greeting, { color: COLORS.primary }]}>{greeting}</Text>
             ) : null}
-            <Text style={styles.title}>{title}</Text>
+            {/* Shrinks rather than wrapping mid-word ("Announcement" / "s") at large text sizes. */}
+            <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+              {title}
+            </Text>
             {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
           </>
         )}

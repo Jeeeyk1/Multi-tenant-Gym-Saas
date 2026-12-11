@@ -44,9 +44,12 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "Archive announcement"
     timeout: 5000
+# The card's own Archive button is labelled just "Archive" since BUG-0100 (it used to start with a glyph), so two
+# elements match. The dialog's comes second. Relative selectors (below the title, right of Cancel) tap but don't
+# reach the iOS 26 alert button; index does.
 - tapOn:
     text: "Archive"
-    below: "Archive announcement"
+    index: 1
 - extendedWaitUntil:
     visible: "Announcement archived"
     timeout: 10000

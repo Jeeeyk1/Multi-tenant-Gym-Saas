@@ -7,12 +7,15 @@ import { authService } from '../../services/auth.service';
 import { activationErrorMessage } from '../../lib/auth-errors';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../constants/password-rules';
 import { useTheme } from '../../context/ThemeContext';
+import { readableAccent } from '../../theme/accent';
 import { Icon } from '../../components/ui';
 import { COLORS, SPACING, RADIUS, FONT } from '../../constants/theme';
 
 export default function ActivateScreen() {
   const router = useRouter();
   const { theme } = useTheme();
+  // Sign-in screens are always dark, so the link colour is checked against the dark background, not the member's mode.
+  const linkColor = readableAccent(theme.primary, [COLORS.background]);
   const { token } = useLocalSearchParams<{ token: string }>();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -142,7 +145,7 @@ export default function ActivateScreen() {
             accessibilityRole="link"
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Text style={[styles.signInLinkText, { color: theme.accentText }]}>Already activated? Sign in</Text>
+            <Text style={[styles.signInLinkText, { color: linkColor }]}>Already activated? Sign in</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

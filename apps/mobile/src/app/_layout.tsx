@@ -74,11 +74,12 @@ function RootNavigator() {
   );
 }
 
-/** Dark text on the member app's light mode; light text everywhere else (dark mode, and the staff app, which is always navy). */
+/** Dark text on the member app's light mode; light text everywhere else (dark mode, the staff app and sign-in). */
 function ThemedStatusBar() {
   const { theme } = useTheme();
   const segments = useSegments();
-  const light = theme.colorScheme === 'light' && segments[0] !== '(staff)';
+  // The staff app and the sign-in screens are always dark.
+  const light = theme.colorScheme === 'light' && segments[0] !== '(staff)' && segments[0] !== '(auth)';
   return <StatusBar style={light ? 'dark' : 'light'} />;
 }
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text as RNText, type TextProps } from 'react-native';
+import { StyleSheet, Text as RNText, useWindowDimensions, type TextProps } from 'react-native';
 import { lineHeightFor, type as typeStyles } from '../theme/typography';
 
 type Variant = keyof typeof typeStyles;
@@ -10,6 +10,9 @@ type Variant = keyof typeof typeStyles;
  * A local `fontSize` without its own `lineHeight` gets a proportional one instead of the
  * variant's, which would clip larger text. */
 export function Text({ variant = 'body', style, ...props }: TextProps & { variant?: Variant }) {
+  // Re-render when the system text size changes while the app is open, so every text lays out at the new size
+  // instead of only the screens that happen to re-render.
+  useWindowDimensions();
   const local = StyleSheet.flatten(style);
   const derived =
     local?.fontSize != null && local.lineHeight == null ? { lineHeight: lineHeightFor(local.fontSize) } : null;

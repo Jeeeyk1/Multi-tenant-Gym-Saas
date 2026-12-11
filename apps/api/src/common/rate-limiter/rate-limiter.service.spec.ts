@@ -46,4 +46,13 @@ describe('RateLimiterService', () => {
     await service.reset('lock');
     expect(client.del).toHaveBeenCalledWith('lock');
   });
+
+  it('undo decrements only an existing counter, in one script call', async () => {
+    client.eval.mockResolvedValue(0);
+    await service.undo('k');
+    const [script, numKeys, key] = client.eval.mock.calls[0];
+    expect(script).toContain("redis.call('EXISTS', KEYS[1])");
+    expect(script).toContain("redis.call('DECR', KEYS[1])");
+    expect([numKeys, key]).toEqual([1, 'k']);
+  });
 });

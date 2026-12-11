@@ -22,7 +22,7 @@ const mockRepo = {
 
 // Pass-through: the lockout itself is covered in login-lockout.service.spec.ts.
 const mockLockout = {
-  run: jest.fn((_type: LoginType, _email: string, attempt: () => Promise<unknown>) => attempt()),
+  run: jest.fn((_type: LoginType, _email: string, _ip: string, attempt: () => Promise<unknown>) => attempt()),
 } as unknown as LoginLockoutService;
 
 const mockJwt = { signUser: jest.fn().mockReturnValue('access-token') } as unknown as AccessTokenService;
@@ -66,7 +66,7 @@ describe('GymLoginUseCase', () => {
     (bcrypt.compare as jest.Mock).mockResolvedValue(true);
     (mockRepo.findGymStaffWithPermissions as jest.Mock).mockResolvedValue(staffRecord);
 
-    const result = await useCase.execute('FITMNL', 'staff@gym.com', 'password');
+    const result = await useCase.execute('FITMNL', 'staff@gym.com', 'password', '203.0.113.7');
 
     expect(result.accessToken).toBe('access-token');
     expect(mockJwt.signUser).toHaveBeenCalledWith(
@@ -87,7 +87,7 @@ describe('GymLoginUseCase', () => {
     (mockRepo.findGymStaffWithPermissions as jest.Mock).mockResolvedValue(staffRecord);
     (mockRepo.findGymMember as jest.Mock).mockResolvedValue({ id: 'member-1', status: 'ACTIVE' });
 
-    await useCase.execute('FITMNL', 'staff@gym.com', 'password');
+    await useCase.execute('FITMNL', 'staff@gym.com', 'password', '203.0.113.7');
 
     expect(mockJwt.signUser).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -104,7 +104,7 @@ describe('GymLoginUseCase', () => {
     (mockRepo.findGymStaffWithPermissions as jest.Mock).mockResolvedValue(null);
     (mockRepo.findGymMember as jest.Mock).mockResolvedValue({ id: 'member-1', status: 'ACTIVE' });
 
-    const result = await useCase.execute('FITMNL', 'member@gym.com', 'password');
+    const result = await useCase.execute('FITMNL', 'member@gym.com', 'password', '203.0.113.7');
 
     expect(result.accessToken).toBe('access-token');
     expect(mockJwt.signUser).toHaveBeenCalledWith(
@@ -122,7 +122,7 @@ describe('GymLoginUseCase', () => {
     (mockRepo.findGymStaffWithPermissions as jest.Mock).mockResolvedValue(null);
     (mockRepo.findGymMember as jest.Mock).mockResolvedValue({ id: 'member-1', status: 'SUSPENDED' });
 
-    await expect(useCase.execute('FITMNL', 'member@gym.com', 'password')).rejects.toMatchObject({
+    await expect(useCase.execute('FITMNL', 'member@gym.com', 'password', '203.0.113.7')).rejects.toMatchObject({
       code: 'MEMBERSHIP_SUSPENDED',
       statusCode: 403,
     });
@@ -135,7 +135,7 @@ describe('GymLoginUseCase', () => {
     (bcrypt.compare as jest.Mock).mockResolvedValue(false);
     (mockRepo.findGymMember as jest.Mock).mockResolvedValue({ id: 'member-1', status: 'SUSPENDED' });
 
-    await expect(useCase.execute('FITMNL', 'member@gym.com', 'wrong')).rejects.toThrow(InvalidCredentialsError);
+    await expect(useCase.execute('FITMNL', 'member@gym.com', 'wrong', '203.0.113.7')).rejects.toThrow(InvalidCredentialsError);
   });
 
   it('lets active staff whose own membership is suspended sign in as staff, without the member role', async () => {
@@ -145,7 +145,7 @@ describe('GymLoginUseCase', () => {
     (mockRepo.findGymStaffWithPermissions as jest.Mock).mockResolvedValue(staffRecord);
     (mockRepo.findGymMember as jest.Mock).mockResolvedValue({ id: 'member-1', status: 'SUSPENDED' });
 
-    await expect(useCase.execute('FITMNL', 'staff@gym.com', 'password')).resolves.toBeDefined();
+    await expect(useCase.execute('FITMNL', 'staff@gym.com', 'password', '203.0.113.7')).resolves.toBeDefined();
     expect(mockJwt.signUser).toHaveBeenCalledWith(expect.objectContaining({ roles: ['MANAGER'] }));
   });
 
@@ -156,13 +156,13 @@ describe('GymLoginUseCase', () => {
     (mockRepo.findGymStaffWithPermissions as jest.Mock).mockResolvedValue(null);
     (mockRepo.findGymMember as jest.Mock).mockResolvedValue({ id: 'member-1', status: 'DELETED' });
 
-    await expect(useCase.execute('FITMNL', 'member@gym.com', 'password')).rejects.toThrow(InvalidCredentialsError);
+    await expect(useCase.execute('FITMNL', 'member@gym.com', 'password', '203.0.113.7')).rejects.toThrow(InvalidCredentialsError);
   });
 
   it('says the gym code is not found (not a wrong password) when the code is not a gym, e.g. an org slug', async () => {
     (mockRepo.findGymByCode as jest.Mock).mockResolvedValue(null);
 
-    await expect(useCase.execute('DEV-ORG', 'a@b.com', 'pw')).rejects.toThrow(GymCodeNotFoundError);
+    await expect(useCase.execute('DEV-ORG', 'a@b.com', 'pw', '203.0.113.7')).rejects.toThrow(GymCodeNotFoundError);
     expect(mockRepo.findUserByEmail).not.toHaveBeenCalled();
   });
 
@@ -170,9 +170,11 @@ describe('GymLoginUseCase', () => {
     (mockRepo.findGymByCode as jest.Mock).mockResolvedValue(validGym);
     (mockRepo.findUserByEmail as jest.Mock).mockResolvedValue(null);
 
-    await expect(useCase.execute('FITMNL', 'nobody@gym.com', 'pw')).rejects.toThrow(
+    await expect(useCase.execute('FITMNL', 'nobody@gym.com', 'pw', '203.0.113.7')).rejects.toThrow(
       InvalidCredentialsError,
     );
+    // Same bcrypt work as a wrong password, so timing doesn't reveal the account is missing.
+    expect(bcrypt.compare).toHaveBeenCalledTimes(1);
   });
 
   it('throws InvalidCredentialsError when password is wrong', async () => {
@@ -180,7 +182,7 @@ describe('GymLoginUseCase', () => {
     (mockRepo.findUserByEmail as jest.Mock).mockResolvedValue(validUser);
     (bcrypt.compare as jest.Mock).mockResolvedValue(false);
 
-    await expect(useCase.execute('FITMNL', 'staff@gym.com', 'wrong')).rejects.toThrow(
+    await expect(useCase.execute('FITMNL', 'staff@gym.com', 'wrong', '203.0.113.7')).rejects.toThrow(
       InvalidCredentialsError,
     );
   });
@@ -192,7 +194,7 @@ describe('GymLoginUseCase', () => {
     (mockRepo.findGymStaffWithPermissions as jest.Mock).mockResolvedValue(null);
     (mockRepo.findGymMember as jest.Mock).mockResolvedValue(null);
 
-    await expect(useCase.execute('FITMNL', 'staff@gym.com', 'password')).rejects.toThrow(
+    await expect(useCase.execute('FITMNL', 'staff@gym.com', 'password', '203.0.113.7')).rejects.toThrow(
       InvalidCredentialsError,
     );
   });
@@ -220,7 +222,7 @@ describe('GymLoginUseCase', () => {
     (bcrypt.compare as jest.Mock).mockResolvedValue(true);
     (mockRepo.findGymStaffWithPermissions as jest.Mock).mockResolvedValue(staffWithDuplicates);
 
-    await useCase.execute('FITMNL', 'staff@gym.com', 'password');
+    await useCase.execute('FITMNL', 'staff@gym.com', 'password', '203.0.113.7');
 
     const signedPayload = (mockJwt.signUser as jest.Mock).mock.calls[0][0];
     const permCount = signedPayload.permissions.filter(
@@ -233,7 +235,7 @@ describe('GymLoginUseCase', () => {
     (mockRepo.findGymByCode as jest.Mock).mockResolvedValue(validGym);
     (mockRepo.findUserByEmail as jest.Mock).mockResolvedValue(null);
 
-    await expect(useCase.execute('FITMNL', 'staff@gym.com', 'password')).rejects.toThrow(InvalidCredentialsError);
-    expect(mockLockout.run).toHaveBeenCalledWith(LoginType.GYM, 'staff@gym.com', expect.any(Function));
+    await expect(useCase.execute('FITMNL', 'staff@gym.com', 'password', '203.0.113.7')).rejects.toThrow(InvalidCredentialsError);
+    expect(mockLockout.run).toHaveBeenCalledWith(LoginType.GYM, 'staff@gym.com', '203.0.113.7', expect.any(Function));
   });
 });

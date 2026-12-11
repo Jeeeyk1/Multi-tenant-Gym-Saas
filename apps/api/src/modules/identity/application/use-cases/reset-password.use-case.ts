@@ -14,6 +14,8 @@ export class ResetPasswordUseCase {
     if (!resetToken) throw new TokenInvalidError();
 
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
-    await this.repo.resetPassword(resetToken.userId, passwordHash, resetToken.id);
+    // Conditional: a link used by a parallel request in the meantime is refused here.
+    const reset = await this.repo.resetPassword(resetToken.userId, passwordHash, resetToken.id);
+    if (!reset) throw new TokenInvalidError();
   }
 }

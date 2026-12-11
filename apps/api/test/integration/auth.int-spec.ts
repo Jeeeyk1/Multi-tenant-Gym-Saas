@@ -117,6 +117,39 @@ describe('Auth', () => {
       expect(me.status).toBe(200);
     });
 
+    it('stores an invited email lower-cased, and signs in whatever its case', async () => {
+      const http = api(t.app);
+      const owner = await gymLogin(t.app, world.a.gymCode, world.a.owner.email);
+      const email = uniqueEmail('mixed-case');
+      const typed = `  ${email.toUpperCase()} `;
+      const created = await http.post(
+        `/gyms/${world.a.gymId}/members`,
+        { email: typed, fullName: 'Mixed Case', planId: world.a.planId },
+        owner.accessToken,
+      );
+      expect(created.status).toBe(201);
+      expect(await t.prisma.user.count({ where: { email } })).toBe(1);
+
+      // The same person typed with other capitals is the same account, not a second one.
+      const again = await http.post(
+        `/gyms/${world.a.gymId}/members`,
+        { email: email.replace(/^./, (c) => c.toUpperCase()), fullName: 'Mixed Case', planId: world.a.planId },
+        owner.accessToken,
+      );
+      expect(again.status).toBeGreaterThanOrEqual(400);
+      expect(await t.prisma.user.count({ where: { email: { equals: email, mode: 'insensitive' } } })).toBe(1);
+
+      const token = t.email.lastToken('sendMemberInvite', email);
+      expect((await http.post('/auth/activate', { token, password: 'Member-Pass-123' })).status).toBe(200);
+      await gymLogin(t.app, world.a.gymCode, email.toUpperCase(), 'Member-Pass-123');
+    });
+
+    it('enforces one account per email whatever its case in the database too', async () => {
+      const email = uniqueEmail('db-case');
+      await t.prisma.user.create({ data: { email, fullName: 'One' } });
+      await expect(t.prisma.user.create({ data: { email: email.toUpperCase(), fullName: 'Two' } })).rejects.toThrow();
+    });
+
     it('invites a new staff member, who accepts with a password and signs in', async () => {
       const http = api(t.app);
       const owner = await gymLogin(t.app, world.a.gymCode, world.a.owner.email);
@@ -141,7 +174,7 @@ describe('Auth', () => {
       const before = await gymLogin(t.app, world.b.gymCode, world.b.staff.email);
 
       expect((await http.post('/auth/forgot-password', { email: world.b.staff.email })).status).toBe(204);
-      const token = t.email.lastToken('sendPasswordReset', world.b.staff.email);
+      const token = await t.email.waitForToken('sendPasswordReset', world.b.staff.email);
       expect((await http.post('/auth/reset-password', { token, password: 'Brand-New-Pass-1' })).status).toBe(204);
 
       expect((await http.post('/auth/refresh', { refreshToken: before.refreshToken })).status).toBe(401);
@@ -154,7 +187,7 @@ describe('Auth', () => {
     it('refuses a new password longer than 72 characters (bcrypt would cut it)', async () => {
       const http = api(t.app);
       await http.post('/auth/forgot-password', { email: world.b.trainer.email });
-      const token = t.email.lastToken('sendPasswordReset', world.b.trainer.email);
+      const token = await t.email.waitForToken('sendPasswordReset', world.b.trainer.email);
       expect((await http.post('/auth/reset-password', { token, password: 'a'.repeat(73) })).status).toBe(400);
       expect((await http.post('/auth/activate', { token, password: 'a'.repeat(73) })).status).toBe(400);
       expect((await http.post('/auth/reset-password', { token, password: 'a'.repeat(72) })).status).toBe(204);
@@ -163,7 +196,28 @@ describe('Auth', () => {
     it('answers 204 for an unknown email and sends nothing', async () => {
       const email = uniqueEmail('nobody');
       expect((await api(t.app).post('/auth/forgot-password', { email })).status).toBe(204);
+      await new Promise((resolve) => setTimeout(resolve, 200)); // the lookup runs after the response
       expect(t.email.sent.some((e) => e.to === email)).toBe(false);
+    });
+
+    it('lets only one of two simultaneous requests use a reset link', async () => {
+      const http = api(t.app);
+      await http.post('/auth/forgot-password', { email: world.b.member1.email });
+      const token = await t.email.waitForToken('sendPasswordReset', world.b.member1.email);
+
+      const results = await Promise.all([
+        http.post('/auth/reset-password', { token, password: 'Parallel-Pass-01' }),
+        http.post('/auth/reset-password', { token, password: 'Parallel-Pass-02' }),
+      ]);
+      expect(results.map((r) => r.status).sort()).toEqual([204, 401]);
+    });
+
+    it('refuses a common password', async () => {
+      const http = api(t.app);
+      await http.post('/auth/forgot-password', { email: world.b.member2.email });
+      const token = await t.email.waitForToken('sendPasswordReset', world.b.member2.email);
+      const res = await http.post('/auth/reset-password', { token, password: 'Password1' });
+      expect(res.status).toBe(400);
     });
   });
 

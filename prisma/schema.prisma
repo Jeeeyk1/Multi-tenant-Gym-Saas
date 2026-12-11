@@ -33,6 +33,7 @@ datasource db {
 
 model User {
   id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Stored trimmed and lower-cased (normalizeEmail). Also unique on lower(email): users_email_lower_key, migration 0076.
   email             String    @unique
   passwordHash      String?   @map("password_hash")
   fullName          String    @map("full_name")

@@ -14,4 +14,7 @@ export const appConfig = registerAs('app', () => ({
   // Use Cloudflare's CF-Connecting-IP header as the client IP for rate limiting.
   // Only set to true when the API is reachable through Cloudflare alone.
   trustCfConnectingIp: process.env.TRUST_CF_CONNECTING_IP?.toLowerCase() === 'true',
+  // Shared with the web and admin servers: proves a request carrying X-FitOps-Client-IP comes from
+  // them. Unset or empty → the header is ignored.
+  internalProxySecret: process.env.INTERNAL_PROXY_SECRET || undefined,
 }));

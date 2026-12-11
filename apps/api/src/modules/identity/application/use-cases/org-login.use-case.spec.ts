@@ -19,7 +19,7 @@ const mockRepo = {
 
 // Pass-through: the lockout itself is covered in login-lockout.service.spec.ts.
 const mockLockout = {
-  run: jest.fn((_type: LoginType, _email: string, attempt: () => Promise<unknown>) => attempt()),
+  run: jest.fn((_type: LoginType, _email: string, _ip: string, attempt: () => Promise<unknown>) => attempt()),
 } as unknown as LoginLockoutService;
 
 const mockJwt = { signUser: jest.fn().mockReturnValue('access-token') } as unknown as AccessTokenService;
@@ -53,7 +53,7 @@ describe('OrgLoginUseCase', () => {
     (mockRepo.findOrgMember as jest.Mock).mockResolvedValue(validMember);
     (bcrypt.compare as jest.Mock).mockResolvedValue(true);
 
-    const result = await useCase.execute('fitlife', 'owner@fitlife.com', 'password');
+    const result = await useCase.execute('fitlife', 'owner@fitlife.com', 'password', '203.0.113.7');
 
     expect(result.accessToken).toBe('access-token');
     expect(result.refreshToken).toBe('raw-token');
@@ -64,8 +64,9 @@ describe('OrgLoginUseCase', () => {
     (mockRepo.findOrgBySlug as jest.Mock).mockResolvedValue(null);
 
     await expect(
-      useCase.execute('unknown', 'a@b.com', 'password'),
+      useCase.execute('unknown', 'a@b.com', 'password', '203.0.113.7'),
     ).rejects.toThrow(InvalidCredentialsError);
+    expect(bcrypt.compare).toHaveBeenCalledTimes(1);
   });
 
   it('throws InvalidCredentialsError when user is not found', async () => {
@@ -73,8 +74,9 @@ describe('OrgLoginUseCase', () => {
     (mockRepo.findUserByEmail as jest.Mock).mockResolvedValue(null);
 
     await expect(
-      useCase.execute('fitlife', 'nobody@fitlife.com', 'password'),
+      useCase.execute('fitlife', 'nobody@fitlife.com', 'password', '203.0.113.7'),
     ).rejects.toThrow(InvalidCredentialsError);
+    expect(bcrypt.compare).toHaveBeenCalledTimes(1);
   });
 
   it('throws InvalidCredentialsError when user is inactive', async () => {
@@ -85,7 +87,7 @@ describe('OrgLoginUseCase', () => {
     });
 
     await expect(
-      useCase.execute('fitlife', 'owner@fitlife.com', 'password'),
+      useCase.execute('fitlife', 'owner@fitlife.com', 'password', '203.0.113.7'),
     ).rejects.toThrow(InvalidCredentialsError);
   });
 
@@ -97,7 +99,7 @@ describe('OrgLoginUseCase', () => {
     });
 
     await expect(
-      useCase.execute('fitlife', 'owner@fitlife.com', 'password'),
+      useCase.execute('fitlife', 'owner@fitlife.com', 'password', '203.0.113.7'),
     ).rejects.toThrow(InvalidCredentialsError);
   });
 
@@ -107,7 +109,7 @@ describe('OrgLoginUseCase', () => {
     (mockRepo.findOrgMember as jest.Mock).mockResolvedValue(null);
 
     await expect(
-      useCase.execute('fitlife', 'owner@fitlife.com', 'password'),
+      useCase.execute('fitlife', 'owner@fitlife.com', 'password', '203.0.113.7'),
     ).rejects.toThrow(InvalidCredentialsError);
   });
 
@@ -118,14 +120,14 @@ describe('OrgLoginUseCase', () => {
     (bcrypt.compare as jest.Mock).mockResolvedValue(false);
 
     await expect(
-      useCase.execute('fitlife', 'owner@fitlife.com', 'wrong'),
+      useCase.execute('fitlife', 'owner@fitlife.com', 'wrong', '203.0.113.7'),
     ).rejects.toThrow(InvalidCredentialsError);
   });
 
   it('counts the attempt against the org sign-in lockout for that email', async () => {
     (mockRepo.findOrgBySlug as jest.Mock).mockResolvedValue(null);
 
-    await expect(useCase.execute('unknown', 'a@b.com', 'password')).rejects.toThrow(InvalidCredentialsError);
-    expect(mockLockout.run).toHaveBeenCalledWith(LoginType.ORG, 'a@b.com', expect.any(Function));
+    await expect(useCase.execute('unknown', 'a@b.com', 'password', '203.0.113.7')).rejects.toThrow(InvalidCredentialsError);
+    expect(mockLockout.run).toHaveBeenCalledWith(LoginType.ORG, 'a@b.com', '203.0.113.7', expect.any(Function));
   });
 });

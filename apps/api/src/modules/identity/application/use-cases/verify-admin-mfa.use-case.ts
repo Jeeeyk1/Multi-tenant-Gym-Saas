@@ -25,7 +25,7 @@ export class VerifyAdminMfaUseCase {
     private readonly lockout: LoginLockoutService,
   ) {}
 
-  async execute(mfaToken: string, input: VerifyAdminMfaInput): Promise<{ accessToken: string }> {
+  async execute(mfaToken: string, input: VerifyAdminMfaInput, clientIp: string): Promise<{ accessToken: string }> {
     if (Boolean(input.code) === Boolean(input.backupCode)) {
       throw new ValidationError('Send either an authenticator code or a backup code.', 'MFA_CODE_REQUIRED');
     }
@@ -33,7 +33,7 @@ export class VerifyAdminMfaUseCase {
     const admin = await this.challenge.resolve(mfaToken);
     if (!admin.mfaEnabledAt) throw new MfaSetupRequiredError();
 
-    return this.lockout.run(LoginType.ADMIN, admin.email, async () => {
+    return this.lockout.run(LoginType.ADMIN, admin.email, clientIp, async () => {
       if (input.code) await this.useTotp(admin, input.code);
       else await this.useBackupCode(admin, input.backupCode ?? '');
       return { accessToken: this.challenge.issueAccessToken(admin) };

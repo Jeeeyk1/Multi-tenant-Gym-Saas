@@ -1,4 +1,5 @@
 import { IsString, IsOptional, IsUrl, IsEmail, IsHexColor } from 'class-validator';
+import { NormalizeEmail } from '../../../../common/dto/normalize-email';
 
 export class UpdateGymProfileDto {
   @IsOptional()
@@ -14,6 +15,7 @@ export class UpdateGymProfileDto {
   coverPhotoUrl?: string;
 
   @IsOptional()
+  @NormalizeEmail()
   @IsEmail()
   contactEmail?: string;
 

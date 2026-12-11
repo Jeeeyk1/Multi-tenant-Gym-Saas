@@ -5,6 +5,7 @@ import { PrismaService } from '../../../../common/prisma/prisma.service';
 import { MemberStatus, UserTokenType } from '../../../../common/enums';
 import { inviteExpiresAt } from '../../../../common/auth/invite-expiry';
 import { issueOneTimeToken } from '../../../../common/auth/token-hash';
+import { normalizeEmail } from '../../../../common/dto/normalize-email';
 
 const MEMBERSHIP_NUMBER_PREFIX = 'MBR';
 const SAFE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -103,7 +104,7 @@ export class MembersRepository {
 
   findUserByEmail(email: string) {
     return this.prisma.user.findUnique({
-      where: { email },
+      where: { email: normalizeEmail(email) },
       select: { id: true },
     });
   }
@@ -504,7 +505,7 @@ export class MembersRepository {
 
     return this.prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
-        data: { email: input.email, fullName: input.fullName, phone: input.phone },
+        data: { email: normalizeEmail(input.email), fullName: input.fullName, phone: input.phone },
         select: { id: true },
       });
 
@@ -553,7 +554,7 @@ export class MembersRepository {
   /** Which of the given emails already belong to a user. */
   async findExistingEmails(emails: string[]): Promise<Set<string>> {
     const found = await this.prisma.user.findMany({
-      where: { email: { in: emails } },
+      where: { email: { in: emails.map(normalizeEmail) } },
       select: { email: true },
     });
     return new Set(found.map((u) => u.email));
@@ -577,7 +578,7 @@ export class MembersRepository {
 
     await this.prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
-        data: { email: input.email, fullName: input.fullName },
+        data: { email: normalizeEmail(input.email), fullName: input.fullName },
         select: { id: true },
       });
 

@@ -12,6 +12,7 @@ import {
 import { inviteExpiresAt } from '../../../../common/auth/invite-expiry';
 import { issueOneTimeToken } from '../../../../common/auth/token-hash';
 import { DEFAULT_CHANNEL_NAME } from '../../../chat/domain/channel-rules';
+import { normalizeEmail } from '../../../../common/dto/normalize-email';
 
 function timeStringToDate(time: string): Date {
   const [h, m, s] = time.split(':').map(Number);
@@ -262,7 +263,7 @@ export class AdminRepository {
 
       const user = await tx.user.create({
         data: {
-          email: input.ownerEmail.toLowerCase(),
+          email: normalizeEmail(input.ownerEmail),
           fullName: input.ownerFullName,
           isActive: true,
         },
@@ -362,7 +363,7 @@ export class AdminRepository {
   }
 
   findUserByEmail(email: string) {
-    return this.prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+    return this.prisma.user.findUnique({ where: { email: normalizeEmail(email) } });
   }
 
   findPlanById(planId: string) {

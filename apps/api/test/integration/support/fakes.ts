@@ -39,6 +39,19 @@ export class FakeEmailService {
     if (!email?.token) throw new Error(`No ${method} email with a token was sent to ${to}`);
     return email.token;
   }
+
+  /** Like lastToken, for emails sent in the background after the response (e.g. password reset). */
+  async waitForToken(method: string, to: string, timeoutMs = 5_000): Promise<string> {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      try {
+        return this.lastToken(method, to);
+      } catch (err) {
+        if (Date.now() > deadline) throw err;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+    }
+  }
 }
 
 /** Storage that keeps nothing and never calls Cloudinary. */

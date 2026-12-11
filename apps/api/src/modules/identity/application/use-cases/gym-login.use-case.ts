@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AccessTokenService } from '../../../../common/auth/access-token.service';
-import * as bcrypt from 'bcrypt';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
 import { IdentityRepository } from '../../infrastructure/persistence/identity.repository';
 import { LoginLockoutService } from '../services/login-lockout.service';
@@ -10,6 +9,7 @@ import type { GymAuthUser } from '../../../../common/types/auth.types';
 import { gymClaims, memberHasAccess } from '../../domain/gym-claims';
 import { MembershipSuspendedError } from '../../domain/errors/membership-suspended.error';
 import { GymCodeNotFoundError } from '../../domain/errors/gym-code-not-found.error';
+import { passwordMatches } from '../../domain/password-check';
 
 export interface GymLoginResult {
   accessToken: string;
@@ -30,21 +30,20 @@ export class GymLoginUseCase {
     gymCode: string,
     email: string,
     password: string,
+    clientIp: string,
   ): Promise<GymLoginResult> {
-    return this.lockout.run(LoginType.GYM, email, () => this.attempt(gymCode, email, password));
+    return this.lockout.run(LoginType.GYM, email, clientIp, () => this.attempt(gymCode, email, password));
   }
 
   private async attempt(gymCode: string, email: string, password: string): Promise<GymLoginResult> {
     const gym = await this.repo.findGymByCode(gymCode);
     if (!gym) throw new GymCodeNotFoundError();
 
+    // bcrypt runs whether or not the account exists, so timing doesn't reveal which emails do.
     const user = await this.repo.findUserByEmail(email);
-    if (!user || !user.isActive || !user.emailVerifiedAt || !user.passwordHash) {
-      throw new InvalidCredentialsError();
-    }
-
-    const passwordValid = await bcrypt.compare(password, user.passwordHash);
-    if (!passwordValid) throw new InvalidCredentialsError();
+    const canSignIn = Boolean(user?.isActive && user.emailVerifiedAt);
+    const passwordValid = await passwordMatches(password, canSignIn ? user?.passwordHash : null);
+    if (!user || !passwordValid) throw new InvalidCredentialsError();
 
     // Staff, a member, or both (e.g. a trainer who also trains here). Active staff sign in as staff
     // even when their own membership is suspended; they just don't get the member role.

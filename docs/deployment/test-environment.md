@@ -160,6 +160,9 @@ Notes on `api.env`:
 - `TRUST_CF_CONNECTING_IP=true` (the API is reachable only through the tunnel).
 
 Notes on `compose.env`:
+- `INTERNAL_PROXY_SECRET` is given to the api, web and admin containers. Web and admin send it to the API with
+  the visitor's IP on server-side calls (sign-in, refresh), so rate limits count each visitor instead of the
+  web server. Without it every web visitor shares one rate-limit bucket. `openssl rand -base64 48`.
 - `CSP_REPORT_ONLY=true` on test until a few days of normal use show no Content-Security-Policy violations
   (browser console, or Sentry when a browser DSN is set); then `false`. Production keeps `false` (enforced).
   Read at container start, so changing it needs `docker compose up -d web admin`, not a rebuild.

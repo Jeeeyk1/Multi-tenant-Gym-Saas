@@ -8,7 +8,7 @@ jest.mock('bcrypt');
 
 const mockRepo = {
   findInviteToken: jest.fn(),
-  activateAccount: jest.fn().mockResolvedValue(undefined),
+  activateAccount: jest.fn().mockResolvedValue(true),
   findUserWithFirstGymStaff: jest.fn().mockResolvedValue(null),
   findUserWithFirstGymMember: jest.fn().mockResolvedValue(null),
   findWebSignInTarget: jest.fn().mockResolvedValue(null),
@@ -140,5 +140,12 @@ describe('ActivateAccountUseCase', () => {
       await expect(useCase.execute('tok', 'NewPassword1!')).resolves.toEqual({ signIn: null });
       expect(mockRepo.findWebSignInTarget).not.toHaveBeenCalled();
     });
+  });
+  it('refuses a link that a parallel request used first, without sending a welcome email', async () => {
+    (mockRepo.findInviteToken as jest.Mock).mockResolvedValue({ id: 'tok-1', userId: 'user-1', type: 'INVITE' });
+    (mockRepo.activateAccount as jest.Mock).mockResolvedValueOnce(false);
+
+    await expect(useCase.execute('tok', 'NewPassword1!')).rejects.toBeInstanceOf(TokenInvalidError);
+    expect(mockEmail.sendWelcome).not.toHaveBeenCalled();
   });
 });

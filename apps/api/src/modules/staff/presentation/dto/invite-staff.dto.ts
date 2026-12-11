@@ -1,7 +1,9 @@
 import { IsEmail, IsEnum, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { StaffRole } from '../../../../common/enums';
+import { NormalizeEmail } from '../../../../common/dto/normalize-email';
 
 export class InviteStaffDto {
+  @NormalizeEmail()
   @IsEmail()
   email?: string;
 

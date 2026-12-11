@@ -10,8 +10,13 @@ let memberUrl = '';
 
 test('owner registers a member', async ({ page }) => {
   await page.goto('/dashboard/members');
-  await page.getByRole('link', { name: 'Register member' }).click();
-  await expect(page.getByRole('heading', { name: 'Register member', level: 1 })).toBeVisible();
+  // The page prefetches every sidebar and member link on load; a click made while those are in flight can be
+  // dropped by the router on CI, so wait for the network to settle and retry the click until the form shows.
+  await page.waitForLoadState('networkidle');
+  await expect(async () => {
+    await page.getByRole('link', { name: 'Register member' }).click();
+    await expect(page.getByRole('heading', { name: 'Register member', level: 1 })).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 20_000 });
 
   await page.getByLabel('Full name').fill(member.fullName);
   await page.getByLabel('Email').fill(member.email);

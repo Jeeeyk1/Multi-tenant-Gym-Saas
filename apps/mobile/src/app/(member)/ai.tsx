@@ -207,192 +207,196 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
     : null;
 
   return (
-    <ScrollView style={styles.tabContent} contentContainerStyle={styles.tabContentInner}>
-      {/* Once there is a plan, starting the day is the main action; regenerating replaces the plan and uses AI. */}
-      <Button
-        label={weekPlan ? 'Regenerate plan' : 'Generate weekly plan'}
-        icon="sparkles"
-        variant={weekPlan ? 'secondary' : 'primary'}
-        status={loading ? 'loading' : 'idle'}
-        disabled={initialising || !memberId}
-        onPress={() => setShowModal(true)}
-      />
-      <HealthDataOffNote what="workout plans don't" style={styles.healthNote} testID="workout-health-data-note" />
-
-      {initialising && (
-        <View style={{ marginTop: SPACING.md, alignItems: 'center' }}>
-          <AppLoader />
-        </View>
-      )}
-
-      {loading && (
-        <AiGeneratingLoader
-          icon="barbell"
-          title="Building your plan"
-          messages={WORKOUT_LOADING_MESSAGES}
+    <>
+      <ScrollView style={styles.tabContent} contentContainerStyle={styles.tabContentInner}>
+        {/* Once there is a plan, starting the day is the main action; regenerating replaces the plan and uses AI. */}
+        <Button
+          label={weekPlan ? 'Regenerate plan' : 'Generate weekly plan'}
+          icon="sparkles"
+          variant={weekPlan ? 'secondary' : 'primary'}
+          status={loading ? 'loading' : 'idle'}
+          disabled={initialising || !memberId}
+          onPress={() => setShowModal(true)}
         />
-      )}
+        <HealthDataOffNote what="workout plans don't" style={styles.healthNote} testID="workout-health-data-note" />
 
-      {weekPlan && !initialising && !loading && (
-        <>
-          {/* Day selector pills */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayPillRow}>
-            {weekPlan.weekPlan.map((d) => {
-              const isActive = d.day === selectedDay;
-              const isToday = d.day === TODAY_NAME;
-              return (
-                <Pressable
-                  key={d.day}
-                  style={[
-                    styles.dayPill,
-                    isActive && { backgroundColor: theme.primary, borderColor: theme.primary },
-                  ]}
-                  onPress={() => setPickedDay(d.day)}
-                  accessibilityRole="tab"
-                  accessibilityLabel={isToday ? `${d.day}, today` : d.day}
-                  accessibilityState={{ selected: isActive }}
-                >
-                  <Text style={[styles.dayPillText, isActive && styles.dayPillTextActive]}>
-                    {d.day.slice(0, 3)}
-                  </Text>
-                  {isToday && <View style={[styles.todayDot, { backgroundColor: isActive ? theme.onPrimary : theme.primary }]} />}
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-
-          {/* Active day header */}
-          {activeDay && (
-            <>
-              <View style={[styles.planHeader, { backgroundColor: theme.primary + '18', borderColor: theme.primary + '30' }]}>
-                <View style={styles.planHeaderRow}>
-                  <Icon name="barbell-outline" size={20} color={theme.accentText} />
-                  <Text style={[styles.planFocus, { color: theme.accentText }]}>{activeDay.focus}</Text>
-                </View>
-                <View style={styles.planMeta}>
-                  <View style={styles.planMetaItem}>
-                    <Icon name="time-outline" size={16} color={C.textSecondary} />
-                    <Text style={styles.planMetaText}>{activeDay.totalDurationMin} min</Text>
-                  </View>
-                  {planDate && (
-                    <View style={styles.planMetaItem}>
-                      <Icon name="calendar-outline" size={16} color={C.textSecondary} />
-                      <Text style={styles.planMetaText}>Generated {planDate}</Text>
-                    </View>
-                  )}
-                </View>
-              </View>
-
-              <Button
-                label={activeDay.day === TODAY_NAME ? "Start today's workout" : `Start ${activeDay.day}'s workout`}
-                icon="play"
-                status={isPreparing ? 'loading' : 'idle'}
-                disabled={!isReady}
-                onPress={() => startAiDay(activeDay)}
-                style={{ marginBottom: SPACING.md }}
-              />
-
-              {/* Exercise sections */}
-              {activeDay.sections.map((section) => (
-                <View key={section.title} style={styles.sectionBlock}>
-                  <Text style={styles.sectionTitle}>{section.title}</Text>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    style={styles.exerciseCarousel}
-                    contentContainerStyle={styles.exerciseRow}
-                  >
-                    {section.exercises.map((ex, i) => (
-                      <Pressable
-                        key={i}
-                        style={[styles.exerciseCard, { borderColor: theme.primary + '30' }]}
-                        onPress={() => setSelectedExercise(ex)}
-                        accessibilityRole="button"
-                        accessibilityLabel={exerciseCardLabel(ex)}
-                        accessibilityHint="Shows how to do it"
-                        accessibilityActions={swappingKey === null ? [{ name: 'swap', label: 'Swap exercise' }] : []}
-                        onAccessibilityAction={(e) => {
-                          if (e.nativeEvent.actionName === 'swap') {
-                            setSwapTarget({ day: activeDay.day, sectionTitle: section.title, ex });
-                          }
-                        }}
-                      >
-                        <Text style={styles.exerciseName}>{ex.name}</Text>
-                        <View style={styles.exerciseStats}>
-                          {ex.sets != null && (
-                            <View style={[styles.statPill, { backgroundColor: theme.primary + '15' }]}>
-                              <Text style={[styles.statValue, { color: theme.accentText }]}>{ex.sets}</Text>
-                              <Text style={styles.statLabel}>{ex.sets === 1 ? 'set' : 'sets'}</Text>
-                            </View>
-                          )}
-                          {ex.reps != null && (
-                            <View style={[styles.statPill, { backgroundColor: theme.primary + '15' }]}>
-                              <Text style={[styles.statValue, { color: theme.accentText }]}>{formatPlanReps(ex.reps).value}</Text>
-                              {formatPlanReps(ex.reps).unit && (
-                                <Text style={styles.statLabel}>{formatPlanReps(ex.reps).unit}</Text>
-                              )}
-                            </View>
-                          )}
-                          {ex.restSec != null && (
-                            <View style={styles.statPill}>
-                              <Icon name="timer-outline" size={16} color={C.textMuted} />
-                              <Text style={[styles.statValue, { color: C.textSecondary }]}>{ex.restSec}s</Text>
-                              <Text style={styles.statLabel}>rest</Text>
-                            </View>
-                          )}
-                        </View>
-                        {ex.tip && (
-                          <View style={styles.tipRow}>
-                            <Icon name="information-circle-outline" size={16} color={C.textMuted} />
-                            <Text style={styles.tipText}>{ex.tip}</Text>
-                          </View>
-                        )}
-                        <View style={styles.cardFooter}>
-                          <View style={styles.cardTapHint}>
-                            <Icon name="chevron-forward" size={16} color={C.textMuted} />
-                            <Text style={styles.cardTapHintText}>How to do it</Text>
-                          </View>
-                          <Pressable
-                            onPress={() => setSwapTarget({ day: activeDay.day, sectionTitle: section.title, ex })}
-                            disabled={swappingKey !== null}
-                            hitSlop={8}
-                            style={[styles.swapBtn, { backgroundColor: theme.primary + '15' }]}
-                            accessibilityRole="button"
-                            accessibilityLabel={`Swap ${ex.name}`}
-                          >
-                            {swappingKey === `${activeDay.day}|${section.title}|${ex.name}` ? (
-                              <ActivityIndicator size="small" color={theme.accentText} />
-                            ) : (
-                              <>
-                                <Icon name="swap-horizontal" size={16} color={theme.accentText} />
-                                <Text style={[styles.swapBtnText, { color: theme.accentText }]}>Swap</Text>
-                              </>
-                            )}
-                          </Pressable>
-                        </View>
-                      </Pressable>
-                    ))}
-                  </ScrollView>
-                </View>
-              ))}
-            </>
-          )}
-        </>
-      )}
-
-      {/* Empty state */}
-      {!weekPlan && !initialising && !loading && (
-        <View style={styles.workoutEmpty}>
-          <View style={[styles.iconCircle, { backgroundColor: theme.primary + '18' }]}>
-            <Icon name="barbell-outline" size={32} color={theme.accentText} />
+        {initialising && (
+          <View style={{ marginTop: SPACING.md, alignItems: 'center' }}>
+            <AppLoader />
           </View>
-          <Text style={styles.heroTitle}>Weekly workout plan</Text>
-          <Text style={styles.heroSub}>
-            Generate a full week of personalised sessions based on your goals and how many days you train.
-          </Text>
-        </View>
-      )}
+        )}
 
+        {loading && (
+          <AiGeneratingLoader
+            icon="barbell"
+            title="Building your plan"
+            messages={WORKOUT_LOADING_MESSAGES}
+          />
+        )}
+
+        {weekPlan && !initialising && !loading && (
+          <>
+            {/* Day selector pills */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayPillRow}>
+              {weekPlan.weekPlan.map((d) => {
+                const isActive = d.day === selectedDay;
+                const isToday = d.day === TODAY_NAME;
+                return (
+                  <Pressable
+                    key={d.day}
+                    style={[
+                      styles.dayPill,
+                      isActive && { backgroundColor: theme.primary, borderColor: theme.primary },
+                    ]}
+                    onPress={() => setPickedDay(d.day)}
+                    accessibilityRole="tab"
+                    accessibilityLabel={isToday ? `${d.day}, today` : d.day}
+                    accessibilityState={{ selected: isActive }}
+                  >
+                    <Text style={[styles.dayPillText, isActive && styles.dayPillTextActive]}>
+                      {d.day.slice(0, 3)}
+                    </Text>
+                    {isToday && <View style={[styles.todayDot, { backgroundColor: isActive ? theme.onPrimary : theme.primary }]} />}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            {/* Active day header */}
+            {activeDay && (
+              <>
+                <View style={[styles.planHeader, { backgroundColor: theme.primary + '18', borderColor: theme.primary + '30' }]}>
+                  <View style={styles.planHeaderRow}>
+                    <Icon name="barbell-outline" size={20} color={theme.accentText} />
+                    <Text style={[styles.planFocus, { color: theme.accentText }]}>{activeDay.focus}</Text>
+                  </View>
+                  <View style={styles.planMeta}>
+                    <View style={styles.planMetaItem}>
+                      <Icon name="time-outline" size={16} color={C.textSecondary} />
+                      <Text style={styles.planMetaText}>{activeDay.totalDurationMin} min</Text>
+                    </View>
+                    {planDate && (
+                      <View style={styles.planMetaItem}>
+                        <Icon name="calendar-outline" size={16} color={C.textSecondary} />
+                        <Text style={styles.planMetaText}>Generated {planDate}</Text>
+                      </View>
+                    )}
+                  </View>
+                </View>
+
+                <Button
+                  label={activeDay.day === TODAY_NAME ? "Start today's workout" : `Start ${activeDay.day}'s workout`}
+                  icon="play"
+                  status={isPreparing ? 'loading' : 'idle'}
+                  disabled={!isReady}
+                  onPress={() => startAiDay(activeDay)}
+                  style={{ marginBottom: SPACING.md }}
+                />
+
+                {/* Exercise sections */}
+                {activeDay.sections.map((section) => (
+                  <View key={section.title} style={styles.sectionBlock}>
+                    <Text style={styles.sectionTitle}>{section.title}</Text>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      style={styles.exerciseCarousel}
+                      contentContainerStyle={styles.exerciseRow}
+                    >
+                      {section.exercises.map((ex, i) => (
+                        <Pressable
+                          key={i}
+                          style={[styles.exerciseCard, { borderColor: theme.primary + '30' }]}
+                          onPress={() => setSelectedExercise(ex)}
+                          accessibilityRole="button"
+                          accessibilityLabel={exerciseCardLabel(ex)}
+                          accessibilityHint="Shows how to do it"
+                          accessibilityActions={swappingKey === null ? [{ name: 'swap', label: 'Swap exercise' }] : []}
+                          onAccessibilityAction={(e) => {
+                            if (e.nativeEvent.actionName === 'swap') {
+                              setSwapTarget({ day: activeDay.day, sectionTitle: section.title, ex });
+                            }
+                          }}
+                        >
+                          <Text style={styles.exerciseName}>{ex.name}</Text>
+                          <View style={styles.exerciseStats}>
+                            {ex.sets != null && (
+                              <View style={[styles.statPill, { backgroundColor: theme.primary + '15' }]}>
+                                <Text style={[styles.statValue, { color: theme.accentText }]}>{ex.sets}</Text>
+                                <Text style={styles.statLabel}>{ex.sets === 1 ? 'set' : 'sets'}</Text>
+                              </View>
+                            )}
+                            {ex.reps != null && (
+                              <View style={[styles.statPill, { backgroundColor: theme.primary + '15' }]}>
+                                <Text style={[styles.statValue, { color: theme.accentText }]}>{formatPlanReps(ex.reps).value}</Text>
+                                {formatPlanReps(ex.reps).unit && (
+                                  <Text style={styles.statLabel}>{formatPlanReps(ex.reps).unit}</Text>
+                                )}
+                              </View>
+                            )}
+                            {ex.restSec != null && (
+                              <View style={styles.statPill}>
+                                <Icon name="timer-outline" size={16} color={C.textMuted} />
+                                <Text style={[styles.statValue, { color: C.textSecondary }]}>{ex.restSec}s</Text>
+                                <Text style={styles.statLabel}>rest</Text>
+                              </View>
+                            )}
+                          </View>
+                          {ex.tip && (
+                            <View style={styles.tipRow}>
+                              <Icon name="information-circle-outline" size={16} color={C.textMuted} />
+                              <Text style={styles.tipText}>{ex.tip}</Text>
+                            </View>
+                          )}
+                          <View style={styles.cardFooter}>
+                            <View style={styles.cardTapHint}>
+                              <Icon name="chevron-forward" size={16} color={C.textMuted} />
+                              <Text style={styles.cardTapHintText}>How to do it</Text>
+                            </View>
+                            <Pressable
+                              onPress={() => setSwapTarget({ day: activeDay.day, sectionTitle: section.title, ex })}
+                              disabled={swappingKey !== null}
+                              hitSlop={8}
+                              style={[styles.swapBtn, { backgroundColor: theme.primary + '15' }]}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Swap ${ex.name}`}
+                            >
+                              {swappingKey === `${activeDay.day}|${section.title}|${ex.name}` ? (
+                                <ActivityIndicator size="small" color={theme.accentText} />
+                              ) : (
+                                <>
+                                  <Icon name="swap-horizontal" size={16} color={theme.accentText} />
+                                  <Text style={[styles.swapBtnText, { color: theme.accentText }]}>Swap</Text>
+                                </>
+                              )}
+                            </Pressable>
+                          </View>
+                        </Pressable>
+                      ))}
+                    </ScrollView>
+                  </View>
+                ))}
+              </>
+            )}
+          </>
+        )}
+
+        {/* Empty state */}
+        {!weekPlan && !initialising && !loading && (
+          <View style={styles.workoutEmpty}>
+            <View style={[styles.iconCircle, { backgroundColor: theme.primary + '18' }]}>
+              <Icon name="barbell-outline" size={32} color={theme.accentText} />
+            </View>
+            <Text style={styles.heroTitle}>Weekly workout plan</Text>
+            <Text style={styles.heroSub}>
+              Generate a full week of personalised sessions based on your goals and how many days you train.
+            </Text>
+          </View>
+        )}
+      </ScrollView>
+
+      {/* The sheets sit outside the ScrollView: touches in a Modal still pass through its React ancestors, and this
+          ScrollView's default keyboardShouldPersistTaps would take the first tap to close the keyboard. */}
       {/* Exercise detail modal */}
       {selectedExercise && memberId && (
         <ExerciseDetailModal
@@ -427,7 +431,7 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
           if (t) swapExercise(t.day, t.sectionTitle, t.ex, reason);
         }}
       />
-    </ScrollView>
+    </>
   );
 }
 

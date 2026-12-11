@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, UseGuards, UseInterceptors } from '@nestjs/common';
+import { IdempotencyInterceptor } from '../../../../common/idempotency/idempotency.interceptor';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
 import { RenewMembershipUseCase } from '../../application/use-cases/renew-membership.use-case';
@@ -20,6 +21,8 @@ export class RenewalsController {
    */
   @Post('renew')
   @HttpCode(HttpStatus.CREATED)
+  // A retried submit with the same Idempotency-Key replays the first answer instead of paying twice.
+  @UseInterceptors(IdempotencyInterceptor)
   renew(
     @Param('gymId') gymId: string,
     @Param('memberId') memberId: string,

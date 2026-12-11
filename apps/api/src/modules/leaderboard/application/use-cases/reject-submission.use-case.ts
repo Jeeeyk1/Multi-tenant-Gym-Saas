@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { ForbiddenError, NotFoundError } from '../../../../common/errors';
-import { PrSubmissionStatus, Permission } from '../../../../common/enums';
+import { NotFoundError } from '../../../../common/errors';
+import { Permission } from '../../../../common/enums';
+import { withoutMemberDetails } from '../../../../common/auth/member-details';
+import { assertCanReview, notPendingAnymore } from '../review-rules';
 import { LeaderboardRepository } from '../../infrastructure/persistence/leaderboard.repository';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
@@ -22,9 +24,11 @@ export class RejectSubmissionUseCase {
     if (!submission) {
       throw new NotFoundError('Submission not found', 'SUBMISSION_NOT_FOUND');
     }
-    if (submission.status !== PrSubmissionStatus.PENDING) {
-      throw new ForbiddenError('Submission is not pending', 'SUBMISSION_NOT_PENDING');
-    }
-    return this.repo.rejectSubmission(submissionId, caller.sub, reason);
+    assertCanReview(submission, caller);
+
+    const rejected = await this.repo.rejectSubmission(submissionId, gymId, caller.sub, reason);
+    if (!rejected) throw notPendingAnymore();
+    const [visible] = withoutMemberDetails([rejected], caller);
+    return visible;
   }
 }

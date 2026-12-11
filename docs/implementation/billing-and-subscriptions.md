@@ -100,6 +100,11 @@ endpoints returning **HTTP 402** `SUBSCRIPTION_INACTIVE` when it isn't.
   `@AllowInactiveSubscription()` decorator.
 - Clients catch 402 → route to the payment screen. Owner (web) can still log in and pay; staff/members
   (and mobile) see "subscription inactive" until it clears.
+- The lock applies to organisation tokens too, on routes with `:gymId` (the gym in the URL). Organisation
+  routes without a gym stay open.
+- **Plan limits:** `POST /gyms` refuses a gym past the plan's `max_gyms` (`403 GYM_LIMIT_REACHED`); the
+  plan is the one of the organisation's newest subscription, and 1 without one. The count runs under a
+  per-organisation lock, so parallel requests can't exceed it.
 - **Cache the status check** (`subscription:status:{orgId}`, short TTL, invalidate on status change) —
   reuses the `CacheService` from the perf work so this guard isn't a per-request DB hit.
 

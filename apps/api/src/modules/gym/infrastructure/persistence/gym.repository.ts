@@ -4,6 +4,9 @@ import { PrismaService } from '../../../../common/prisma/prisma.service';
 import { ConversationType } from '../../../../common/enums';
 import { DEFAULT_CHANNEL_NAME } from '../../../chat/domain/channel-rules';
 
+/** Plan default (plans.max_gyms) for an organisation without a subscription. */
+const DEFAULT_MAX_GYMS = 1;
+
 function timeStringToDate(time: string): Date {
   const [h, m, s] = time.split(':').map(Number);
   const d = new Date(0);
@@ -97,6 +100,24 @@ export class GymRepository {
    * - 7 gym_schedule rows (Mon–Sun defaults)
    * - community conversation
    */
+  /**
+   * How many gyms the organisation's plan allows: the plan of its newest subscription, or the plan
+   * default (1) when it has none.
+   */
+  async findMaxGyms(organizationId: string): Promise<number> {
+    const subscription = await this.prisma.subscription.findFirst({
+      where: { organizationId },
+      orderBy: { createdAt: 'desc' },
+      select: { plan: { select: { maxGyms: true } } },
+    });
+    return subscription?.plan.maxGyms ?? DEFAULT_MAX_GYMS;
+  }
+
+  /**
+   * Creates the gym with its profile, schedules and General channel. Returns null, creating nothing,
+   * when the organisation already has `maxGyms` gyms. The count runs under a per-organisation lock,
+   * so two requests at once can't both create the last allowed gym.
+   */
   async createWithDefaults(input: {
     organizationId: string;
     name: string;
@@ -105,10 +126,15 @@ export class GymRepository {
     address?: string;
     city?: string;
     country?: string;
+    maxGyms: number;
   }) {
     const checkinQrToken = randomBytes(24).toString('hex');
 
     return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`create-gym:${input.organizationId}`}))`;
+      const existing = await tx.gym.count({ where: { organizationId: input.organizationId } });
+      if (existing >= input.maxGyms) return null;
+
       const gym = await tx.gym.create({
         data: {
           organizationId: input.organizationId,

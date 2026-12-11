@@ -40,6 +40,14 @@ describe('LogWeightUseCase', () => {
     expect(mockRepo.logWeight).toHaveBeenCalled();
   });
 
+  it('refuses to write onto a member who deleted their account', async () => {
+    mockRepo.findMemberById.mockResolvedValue({ ...member, status: 'DELETED' } as never);
+    await expect(
+      useCase.execute('gym-1', 'member-1', dto, caller('user-staff', ['members.edit'])),
+    ).rejects.toMatchObject({ code: 'MEMBER_DELETED', statusCode: 409 });
+    expect(mockRepo.logWeight).not.toHaveBeenCalled();
+  });
+
   it('rejects a caller from another gym', async () => {
     await expect(
       useCase.execute('gym-2', 'member-1', dto, caller('user-owner')),

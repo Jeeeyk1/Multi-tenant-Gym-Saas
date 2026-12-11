@@ -17,9 +17,10 @@ import { DeletePlanUseCase } from './application/use-cases/delete-plan.use-case'
 import { ResendInviteUseCase } from './application/use-cases/resend-invite.use-case';
 import { BillingModule } from '../billing/billing.module';
 import { LeadsModule } from '../leads/leads.module';
+import { IdentityModule } from '../identity/identity.module';
 
 @Module({
-  imports: [BillingModule, LeadsModule],
+  imports: [BillingModule, LeadsModule, IdentityModule],
   controllers: [AdminController],
   providers: [
     AdminRepository,

@@ -1,6 +1,6 @@
 import type { AddressInfo } from 'node:net';
 import { io, type Socket } from 'socket.io-client';
-import { SubscriptionStatus } from '../../src/common/enums';
+import { MemberStatus, SubscriptionStatus } from '../../src/common/enums';
 import { createTestApp, TestApp } from './support/test-app';
 import { buildWorld, World } from './support/world';
 import { api, gymLogin } from './support/http';
@@ -97,4 +97,21 @@ describe('Chat socket', () => {
     expect(res).toMatchObject({ error: 'SUBSCRIPTION_INACTIVE' });
     expect(await t.prisma.message.count({ where: { conversationId: world.b.generalConversationId, content: 'hello' } })).toBe(0);
   });
+
+  it('refuses a still-valid token of a member suspended since it was issued', async () => {
+    const token = (await gymLogin(t.app, world.b.gymCode, world.b.member2.email)).accessToken;
+    await t.prisma.gymMember.update({ where: { id: world.b.member2.memberId }, data: { status: MemberStatus.SUSPENDED } });
+
+    await expect(connect({ auth: { token } })).rejects.toThrow('UNAUTHORIZED');
+  });
+
+  it('closes the socket when the person signs out', async () => {
+    const session = await gymLogin(t.app, world.a.gymCode, world.a.member2.email);
+    const socket = await connect({ auth: { token: session.accessToken } });
+    const closed = new Promise<void>((resolve) => socket.on('disconnect', () => resolve()));
+
+    expect((await api(t.app).post('/auth/logout', { refreshToken: session.refreshToken })).status).toBe(204);
+    await expect(closed).resolves.toBeUndefined();
+  });
 });
+

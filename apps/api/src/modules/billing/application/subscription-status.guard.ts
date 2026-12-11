@@ -20,10 +20,14 @@ const STATUS_TTL_SECONDS = 30;
 
 /**
  * Global guard. Decodes the JWT itself (so it needs no per-controller wiring) and blocks
- * gym-scoped requests with 402 when the gym's subscription is locked. The chat gateway applies it to
- * its socket events too (global guards don't run there); the caller is then the user verified when
- * the socket connected. Non-gym tokens,
- * missing/invalid tokens, and @AllowInactiveSubscription routes pass through.
+ * gym-scoped requests with 402 when the gym's subscription is locked:
+ * - gym tokens: the token's gym;
+ * - organisation tokens on a route with `:gymId`: the gym in the URL (GymAccessGuard, which runs
+ *   first, has already checked it belongs to their organisation). Organisation routes without a gym
+ *   (billing, creating a gym) pass, so an owner can always pay.
+ * The chat gateway applies it to its socket events too (global guards don't run there); the caller
+ * is then the user verified when the socket connected. Missing/invalid tokens (admin tokens included)
+ * and @AllowInactiveSubscription routes pass through.
  */
 @Injectable()
 export class SubscriptionStatusGuard implements CanActivate {
@@ -46,18 +50,27 @@ export class SubscriptionStatusGuard implements CanActivate {
       context.getType() === 'ws'
         ? (context.switchToWs().getClient<{ data?: { user?: AuthenticatedUser } }>().data?.user ?? null)
         : this.decode(context.switchToHttp().getRequest<Request>());
-    // Only gym-scoped callers are gated here. No/invalid token (admin tokens included) or org token → let the
-    // real auth guard handle it.
-    if (!user || user.type !== 'gym') return true;
+    // No/invalid token (admin tokens included) → let the real auth guard handle it.
+    const gymId = this.gymOf(user, context);
+    if (!gymId) return true;
 
-    const status = await this.cache.wrap(`sub:status:${user.gymId}`, STATUS_TTL_SECONDS, () =>
-      this.loadStatus(user.gymId),
-    );
+    const status = await this.cache.wrap(`sub:status:${gymId}`, STATUS_TTL_SECONDS, () => this.loadStatus(gymId));
 
     if (LOCKED_STATUSES.includes(status)) {
       throw new PaymentRequiredError('This gym\'s subscription is not active');
     }
     return true;
+  }
+
+  /** The gym whose subscription applies to this request, or null when none does. */
+  private gymOf(user: AuthenticatedUser | null, context: ExecutionContext): string | null {
+    if (!user) return null;
+    if (user.type === 'gym') return user.gymId;
+    if (user.type === 'org' && context.getType() === 'http') {
+      const gymId = context.switchToHttp().getRequest<Request>().params?.gymId;
+      return typeof gymId === 'string' && gymId ? gymId : null;
+    }
+    return null;
   }
 
   private decode(request: Request): AuthenticatedUser | null {

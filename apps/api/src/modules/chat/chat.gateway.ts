@@ -18,7 +18,14 @@ import { DeleteMessageUseCase } from './application/use-cases/delete-message.use
 import { ReactToMessageUseCase } from './application/use-cases/react-to-message.use-case';
 import { MarkConversationReadUseCase } from './application/use-cases/mark-conversation-read.use-case';
 import type { GymAuthUser } from '../../common/types/auth.types';
-import { ChatSessionsService, conversationRoom, gymUserRoom } from './application/chat-sessions.service';
+import {
+  ChatSessionsService,
+  conversationRoom,
+  gymRoom,
+  gymUserRoom,
+  userRoom,
+} from './application/chat-sessions.service';
+import { SocketSessionGuard, TOKEN_EXPIRED } from './presentation/socket/socket-session.guard';
 import { openConversation } from './application/conversation-access';
 import {
   ConversationEventDto,
@@ -70,13 +77,21 @@ import { SubscriptionStatusGuard } from '../billing/application/subscription-sta
  * Events (server → one person, from REST):
  *   channel.request    { conversationId, status }           → their join request was approved or declined
  *
+ * Session:
+ *   At connect the person must still have active staff access or a membership that signs in at the
+ *   token's gym. The socket lives only as long as its access token: at expiry the server emits
+ *   `error` { code: 'TOKEN_EXPIRED' } and disconnects, and an event sent after expiry is answered
+ *   { error: 'TOKEN_EXPIRED' }. The client reconnects with a fresh token. Sockets are also closed on
+ *   sign-out, when sessions are revoked, on staff role or role-setting changes, and when the gym is
+ *   suspended.
+ *
  * All client→server events return an acknowledgement:
  *   success → { ok: true, ...data }
  *   failure → { error: '<ERROR_CODE>', message: '<human text>' }   (VALIDATION_FAILED for a bad payload)
  */
 // CORS for the socket is set centrally in RedisIoAdapter.createIOServer (from app.corsOrigins).
 @WebSocketGateway({ namespace: '/chat' })
-@UseGuards(SubscriptionStatusGuard)
+@UseGuards(SocketSessionGuard, SubscriptionStatusGuard)
 @UsePipes(new JsonPayloadPipe(), socketValidationPipe())
 @UseFilters(new SocketAckExceptionFilter())
 export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect {
@@ -84,6 +99,8 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   private readonly server!: Server;
 
   private readonly logger = new Logger(ChatGateway.name);
+  /** Closes each socket when its access token expires. */
+  private readonly expiryTimers = new Map<string, NodeJS.Timeout>();
 
   constructor(
     private readonly tokens: AccessTokenService,
@@ -110,9 +127,16 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
 
       const user = this.tokens.verifyUser(token);
       if (user.type !== 'gym') throw new Error('Org tokens cannot access chat');
+      const exp = (user as { exp?: number }).exp;
+      if (typeof exp !== 'number') throw new Error('Token has no expiry');
+
+      // The token can outlive a suspension or removal by up to 15 minutes: check access now.
+      if (!(await this.repo.hasGymAccess(user.gymId, user.sub))) throw new Error('No access to this gym');
 
       socket.data.user = user;
-      await socket.join(gymUserRoom(user.gymId, user.sub));
+      socket.data.expiresAt = exp * 1000;
+      this.scheduleExpiry(socket, exp * 1000);
+      await socket.join([gymUserRoom(user.gymId, user.sub), gymRoom(user.gymId), userRoom(user.sub)]);
       this.logger.debug(`Connected: socket=${socket.id} user=${user.sub} gym=${user.gymId}`);
     } catch (err: any) {
       // Emit the error so the client can read it before the socket closes
@@ -125,6 +149,9 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   }
 
   handleDisconnect(socket: Socket) {
+    const timer = this.expiryTimers.get(socket.id);
+    if (timer) clearTimeout(timer);
+    this.expiryTimers.delete(socket.id);
     const user: GymAuthUser | undefined = socket.data.user;
     this.logger.debug(`Disconnected: socket=${socket.id} user=${user?.sub ?? 'unknown'}`);
   }
@@ -290,6 +317,19 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
       this.logger.warn(`blockers not loaded; sending to the whole room user=${userId}: ${err instanceof Error ? err.message : String(err)}`);
       return [];
     }
+  }
+
+  /** Tells the client its session expired, then closes the socket. */
+  private scheduleExpiry(socket: Socket, expiresAt: number): void {
+    // setTimeout holds at most ~24.8 days; access tokens last minutes, so the cap never bites in practice.
+    const delay = Math.min(Math.max(expiresAt - Date.now(), 0), 2 ** 31 - 1);
+    const timer = setTimeout(() => {
+      this.expiryTimers.delete(socket.id);
+      socket.emit('error', { code: TOKEN_EXPIRED, message: 'Session expired. Reconnect with a new token.' });
+      socket.disconnect(true);
+    }, delay);
+    timer.unref?.();
+    this.expiryTimers.set(socket.id, timer);
   }
 
   private room(conversationId: string): string {

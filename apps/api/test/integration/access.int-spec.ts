@@ -1,7 +1,7 @@
 import { SubscriptionStatus } from '../../src/common/enums';
 import { createTestApp, TestApp } from './support/test-app';
 import { buildWorld, World } from './support/world';
-import { api, gymLogin, PREFIX } from './support/http';
+import { api, gymLogin, orgLogin, PREFIX } from './support/http';
 import { fillPath, gymRoutes, routeKey } from './support/routes';
 import { sampleBody } from './support/sample-bodies';
 
@@ -17,6 +17,7 @@ describe('Roles and subscription lock', () => {
     tokens.trainer = (await gymLogin(t.app, world.a.gymCode, world.a.trainer.email)).accessToken;
     tokens.staff = (await gymLogin(t.app, world.a.gymCode, world.a.staff.email)).accessToken;
     tokens.ownerB = (await gymLogin(t.app, world.b.gymCode, world.b.owner.email)).accessToken;
+    tokens.orgOwnerB = (await orgLogin(t.app, world.b.orgSlug, world.b.owner.email)).accessToken;
   });
   afterAll(() => t.close());
 
@@ -98,6 +99,20 @@ describe('Roles and subscription lock', () => {
         if (res.status !== 402) wrong.push(`${routeKey(route)} → ${res.status}`);
       }
       expect(wrong.join('\n')).toBe('');
+    });
+
+    it("answers 402 to the organisation owner on the locked gym's routes too", async () => {
+      const routes = gymRoutes(t.app).filter((r) => !r.path.includes('/gyms/:gymId/subscription'));
+      const wrong: string[] = [];
+      for (const route of routes) {
+        const path = fillPath(route.path, world.b, world.b, world);
+        const res = await api(t.app).call(route.method, path, tokens.orgOwnerB, sampleBody(route, world.b, world));
+        if (res.status !== 402) wrong.push(`${routeKey(route)} → ${res.status}`);
+      }
+      expect(wrong.join('\n')).toBe('');
+
+      // The billing routes stay open to them.
+      expect((await api(t.app).get(`/gyms/${world.b.gymId}/subscription`, tokens.orgOwnerB)).status).toBe(200);
     });
 
     it('still serves the billing routes, so the owner can pay', async () => {

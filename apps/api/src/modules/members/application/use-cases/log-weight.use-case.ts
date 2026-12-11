@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { ForbiddenError, NotFoundError } from '../../../../common/errors';
+import { ConflictError, ForbiddenError, NotFoundError } from '../../../../common/errors';
 import { MembersRepository } from '../../infrastructure/persistence/members.repository';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import type { LogWeightDto } from '../../presentation/dto/log-weight.dto';
 import { assertGymAccess, hasPermission } from '../../../../common/auth/authorization';
-import { Permission } from '../../../../common/enums';
+import { MemberStatus, Permission } from '../../../../common/enums';
 
 @Injectable()
 export class LogWeightUseCase {
@@ -15,6 +15,10 @@ export class LogWeightUseCase {
 
     const member = await this.repo.findMemberById(memberId, gymId);
     if (!member) throw new NotFoundError('Member not found', 'MEMBER_NOT_FOUND');
+    // A deleted account is kept only for the gym's records: nothing new is written onto it.
+    if (member.status === MemberStatus.DELETED) {
+      throw new ConflictError('This member deleted their account', 'MEMBER_DELETED');
+    }
 
     // Member can log own weight; staff need members.edit
     const isSelf = caller.type === 'gym' && member.user.id === caller.sub;

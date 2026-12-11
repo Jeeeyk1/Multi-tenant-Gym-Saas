@@ -19,7 +19,7 @@ export class LeaderboardRepository {
   findMemberInGym(memberId: string, gymId: string) {
     return this.prisma.gymMember.findFirst({
       where: { id: memberId, gymId, status: { not: MemberStatus.DELETED } },
-      select: { id: true },
+      select: { id: true, status: true, userId: true },
     });
   }
 
@@ -130,31 +130,43 @@ export class LeaderboardRepository {
     });
   }
 
-  approveSubmission(submissionId: string, reviewedByUserId: string) {
-    return this.prisma.memberPrSubmission.update({
-      where: { id: submissionId },
-      data: {
-        status: PrSubmissionStatus.APPROVED,
-        reviewedByUserId,
-        reviewedAt: new Date(),
-      },
-      select: this.submissionSelect(),
+  /** Approves a PENDING submission. Null when it was no longer pending (another reviewer was first). */
+  approveSubmission(submissionId: string, gymId: string, reviewedByUserId: string) {
+    return this.review(submissionId, gymId, {
+      status: PrSubmissionStatus.APPROVED,
+      reviewedByUserId,
+      reviewedAt: new Date(),
     });
   }
 
+  /** Rejects a PENDING submission. Null when it was no longer pending (another reviewer was first). */
   rejectSubmission(
     submissionId: string,
+    gymId: string,
     reviewedByUserId: string,
     rejectionReason: string,
   ) {
-    return this.prisma.memberPrSubmission.update({
-      where: { id: submissionId },
-      data: {
-        status: PrSubmissionStatus.REJECTED,
-        reviewedByUserId,
-        reviewedAt: new Date(),
-        rejectionReason,
-      },
+    return this.review(submissionId, gymId, {
+      status: PrSubmissionStatus.REJECTED,
+      reviewedByUserId,
+      reviewedAt: new Date(),
+      rejectionReason,
+    });
+  }
+
+  /** The status change is conditional on PENDING, so two reviews at once can't both apply. */
+  private async review(
+    submissionId: string,
+    gymId: string,
+    data: { status: PrSubmissionStatus; reviewedByUserId: string; reviewedAt: Date; rejectionReason?: string },
+  ) {
+    const { count } = await this.prisma.memberPrSubmission.updateMany({
+      where: { id: submissionId, gymId, status: PrSubmissionStatus.PENDING },
+      data,
+    });
+    if (count !== 1) return null;
+    return this.prisma.memberPrSubmission.findFirst({
+      where: { id: submissionId, gymId },
       select: this.submissionSelect(),
     });
   }

@@ -1,10 +1,13 @@
 import { hashToken } from '../../src/common/auth/token-hash';
 import { StaffInvitationStatus, StaffListEntryKind, StaffRole } from '../../src/common/enums';
 import { createTestApp, TestApp } from './support/test-app';
-import { buildWorld, PASSWORD, uniqueEmail, World } from './support/world';
+import { buildWorld, PASSWORD, uniqueEmail, uniqueTag, World } from './support/world';
 import { api, gymLogin } from './support/http';
 
 const STORED_PHONE = '+63 917 555 0101';
+
+/** A throwaway password made at run time, so no password text is committed. */
+const newPassword = () => `Int-${uniqueTag()}-${uniqueTag()}`;
 
 /**
  * Staff invitations across two gyms: gym B invites someone who already has an account at gym A. Until
@@ -104,7 +107,7 @@ describe('Staff invitations', () => {
     expect(preview.body).toMatchObject({ gymName: expect.any(String), role: StaffRole.TRAINER, passwordRequired: false });
 
     // A password sent along is ignored: an existing password is never replaced from an invitation.
-    const accepted = await api(t.app).post('/auth/staff-invite/accept', { token, password: 'Other-Password-1' }, session);
+    const accepted = await api(t.app).post('/auth/staff-invite/accept', { token, password: newPassword() }, session);
     expect(accepted.status).toBe(200);
     expect(accepted.body).toEqual({ gymName: expect.any(String), signIn: { type: 'gym', code: world.b.gymCode } });
 
@@ -140,11 +143,12 @@ describe('Staff invitations', () => {
     expect(noPassword.status).toBe(422);
     expect(noPassword.body.code).toBe('PASSWORD_REQUIRED');
 
-    expect((await api(t.app).post('/auth/staff-invite/accept', { token, password: 'New-Staff-Pass-1' })).status).toBe(200);
+    const password = newPassword();
+    expect((await api(t.app).post('/auth/staff-invite/accept', { token, password })).status).toBe(200);
     const user = await t.prisma.user.findUniqueOrThrow({ where: { email }, select: { fullName: true, emailVerifiedAt: true } });
     expect(user.fullName).toBe('Brand New');
     expect(user.emailVerifiedAt).not.toBeNull();
-    await gymLogin(t.app, world.b.gymCode, email, 'New-Staff-Pass-1');
+    await gymLogin(t.app, world.b.gymCode, email, password);
   });
 
   it('refuses a second invite while one is open', async () => {
@@ -161,7 +165,7 @@ describe('Staff invitations', () => {
     const token = lastToken(email);
 
     expect((await api(t.app).delete(`/gyms/${world.b.gymId}/staff/invitations/${body.invitationId}`, ownerB)).status).toBe(204);
-    const accept = await api(t.app).post('/auth/staff-invite/accept', { token, password: 'Cancel-Pass-123' });
+    const accept = await api(t.app).post('/auth/staff-invite/accept', { token, password: newPassword() });
     expect(accept.status).toBe(404);
     expect(accept.body.code).toBe('STAFF_INVITE_INVALID');
     expect(await t.prisma.user.count({ where: { email } })).toBe(0);
@@ -187,7 +191,7 @@ describe('Staff invitations', () => {
     expect(second).not.toBe(first);
 
     expect((await api(t.app).post('/auth/staff-invite/preview', { token: first })).status).toBe(404);
-    expect((await api(t.app).post('/auth/staff-invite/accept', { token: second, password: 'Resent-Pass-123' })).status).toBe(200);
+    expect((await api(t.app).post('/auth/staff-invite/accept', { token: second, password: newPassword() })).status).toBe(200);
   });
 
   it("does not let gym A cancel or resend gym B's invitation", async () => {

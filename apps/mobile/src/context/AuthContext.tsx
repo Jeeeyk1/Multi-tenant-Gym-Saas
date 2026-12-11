@@ -8,7 +8,7 @@ import {
   setSubscriptionInactiveHandler,
   type SessionUser,
 } from '../services/api';
-import { registerPushToken } from '../services/push.service';
+import { registerPushToken, unregisterPushToken } from '../services/push.service';
 import { useTheme } from './ThemeContext';
 import { gymService } from '../services/gym.service';
 import { DARK_COLORS } from '../constants/theme';
@@ -99,6 +99,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     sessionGymRef.current = null;
+    // Before logout clears the tokens: the request needs the session.
+    await unregisterPushToken();
     await authService.logout();
     await clearPreferredView();
     setUser(null);

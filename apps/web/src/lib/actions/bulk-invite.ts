@@ -1,10 +1,9 @@
 'use server';
 
 import { cookies } from 'next/headers';
+import { SERVER_API_URL, proxyHeaders } from '@/lib/internal-api';
 import { revalidatePath } from 'next/cache';
 import { getSessionUser } from '@/lib/auth';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:9001/api';
 
 export type BulkInviteRowStatus = 'ready' | 'duplicate_in_file' | 'already_registered' | 'invalid';
 
@@ -42,9 +41,9 @@ export async function validateBulkInvite(
   fd.append('file', file);
 
   try {
-    const res = await fetch(`${API_URL}/gyms/${user.gymId}/members/bulk-invite/validate`, {
+    const res = await fetch(`${SERVER_API_URL}/gyms/${user.gymId}/members/bulk-invite/validate`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...(await proxyHeaders()), Authorization: `Bearer ${token}` },
       body: fd,
     });
     const body = await res.json().catch(() => ({}));
@@ -64,9 +63,9 @@ export async function bulkInviteMembers(
   const token = (await cookies()).get('access_token')?.value;
 
   try {
-    const res = await fetch(`${API_URL}/gyms/${user.gymId}/members/bulk-invite`, {
+    const res = await fetch(`${SERVER_API_URL}/gyms/${user.gymId}/members/bulk-invite`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', ...(await proxyHeaders()), Authorization: `Bearer ${token}` },
       body: JSON.stringify({ members }),
     });
     const body = await res.json().catch(() => ({}));

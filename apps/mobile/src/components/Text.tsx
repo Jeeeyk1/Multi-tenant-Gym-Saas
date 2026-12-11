@@ -10,11 +10,11 @@ type Variant = keyof typeof typeStyles;
  * A local `fontSize` without its own `lineHeight` gets a proportional one instead of the
  * variant's, which would clip larger text. */
 export function Text({ variant = 'body', style, ...props }: TextProps & { variant?: Variant }) {
-  // Re-render when the system text size changes while the app is open, so every text lays out at the new size
-  // instead of only the screens that happen to re-render.
-  useWindowDimensions();
+  // A system text size change while the app is open: iOS keeps each text's old measured box, so re-rendering
+  // isn't enough (BUG-0110). The key remounts the text at the new scale; the change is rare, so this is cheap.
+  const { fontScale } = useWindowDimensions();
   const local = StyleSheet.flatten(style);
   const derived =
     local?.fontSize != null && local.lineHeight == null ? { lineHeight: lineHeightFor(local.fontSize) } : null;
-  return <RNText style={[typeStyles[variant], style, derived]} {...props} />;
+  return <RNText key={fontScale} style={[typeStyles[variant], style, derived]} {...props} />;
 }

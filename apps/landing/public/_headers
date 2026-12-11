@@ -1,0 +1,14 @@
+# Cloudflare Pages response headers for the landing site. next.config.ts applies the same file to `next start`,
+# so this is the only place to change them.
+#
+# script-src needs 'unsafe-inline': a static Next.js page carries many inline scripts (the theme class script and
+# the framework's per-build page data), so neither a nonce (needs per-request rendering) nor hashes (change on every
+# build) can cover them. The rest of the policy stays strict. connect-src allows https: because the trial form and
+# chat widget call the API, whose host differs per environment.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains

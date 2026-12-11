@@ -18,8 +18,10 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   outputFileTracingRoot: path.join(__dirname, '../..'),
   transpilePackages: ['@gym-saas/ui', '@gym-saas/contracts', '@gym-saas/utils'],
+  // No image optimizer: every <Image> is unoptimized, so /_next/image never fetches or decodes
+  // remote images on the server.
   images: {
-    remotePatterns: [{ protocol: 'https', hostname: 'res.cloudinary.com' }],
+    unoptimized: true,
   },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];

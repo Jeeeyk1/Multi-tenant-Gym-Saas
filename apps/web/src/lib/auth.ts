@@ -38,10 +38,9 @@ export async function resolveCode(
   }
 
   if (data.type === 'GYM') {
-    const params = new URLSearchParams({ type: 'gym', name: data.name });
-    redirect(`/${data.code}/login?${params.toString()}`);
+    redirect(`/${encodeURIComponent(data.code ?? code)}/login?type=gym`);
   } else {
-    redirect(`/${data.slug}/login?type=org&name=${encodeURIComponent(data.name)}`);
+    redirect(`/${encodeURIComponent(data.slug ?? code)}/login?type=org`);
   }
 }
 

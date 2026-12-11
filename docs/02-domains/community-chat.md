@@ -180,6 +180,14 @@ sent → [displayed]
 8. Delete and reaction events follow the same broadcast pattern
 ```
 
+**Clients and token expiry.** Web (`apps/web/src/lib/chat-socket.ts`) and mobile
+(`apps/mobile/src/services/chat-socket.ts`) pass `auth` as a function, so every connection attempt reads the
+current token: web gets it from a server action at connect time (it is not rendered into the page), mobile reads
+SecureStore. When the server closes the socket (`io server disconnect`, e.g. after an `error` event with
+`TOKEN_EXPIRED` or `UNAUTHORIZED`) or acks an event with `{ error: 'TOKEN_EXPIRED' }`, the client refreshes the
+token through the app's usual refresh and reconnects with backoff (0.5 s doubling, at most 6 tries in a row). A
+refused refresh token signs the person out as any other expired session does.
+
 ---
 
 ## Room naming

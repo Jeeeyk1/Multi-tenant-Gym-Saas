@@ -1,3 +1,5 @@
 # Findings reviewed and confirmed not to be secrets. One fingerprint per line (commit:file:rule:line).
 # A made-up Idempotency-Key value in a unit test (BUG-0011), not a credential.
 2022c58b9357d844b3d7f59fba953d04fb424e8b:apps/api/src/common/idempotency/idempotency.interceptor.spec.ts:generic-api-key:55
+# A made-up password in an integration test (staff invitations), not a credential. Removed in the next commit.
+5e63f96fafae5b375f96ba226a2760acf65d3cd7:apps/api/test/integration/staff-invitations.int-spec.ts:generic-api-key:164

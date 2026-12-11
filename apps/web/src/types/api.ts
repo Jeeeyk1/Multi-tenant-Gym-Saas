@@ -180,14 +180,32 @@ export interface JoinRequestPage {
 }
 
 export interface StaffMember {
+  kind: 'STAFF';
   id: string;
   isActive: boolean;
   joinedAt: string;
   user: { id: string; email: string; fullName: string; phone: string | null };
   roles: { id: string; assignedAt: string; role: { id: string; name: string } }[];
-  /** True until the person sets a password from their invite email. */
+  /** True until the person sets a password from their invite email (staff added before invitations needed accepting). */
   activationPending: boolean;
 }
+
+/** Someone invited to the team who hasn't accepted yet. Only what the inviter typed. */
+export interface StaffInvitation {
+  kind: 'INVITATION';
+  id: string;
+  email: string;
+  fullName: string;
+  phone: string | null;
+  role: string | null;
+  expiresAt: string;
+  createdAt: string;
+  /** The link has run out; resending sends a new one. */
+  expired: boolean;
+}
+
+/** GET /gyms/:gymId/staff: staff records, then open invitations. */
+export type StaffListEntry = StaffMember | StaffInvitation;
 
 export interface GymRole {
   id: string;

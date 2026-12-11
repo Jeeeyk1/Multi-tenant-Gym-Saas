@@ -11,6 +11,7 @@ import { NutritionDayStatus } from '../../constants/enums';
 import { RADIUS, SPACING } from '../../constants/theme';
 import type { NutritionCalendarDay, WorkoutCalendarDay } from '../../types';
 import { Icon, PressableScale, Skeleton } from '../ui';
+import { useIsLargeText } from '../../hooks/large-text';
 
 /** On-target days a week that count toward the nutrition badges (the API's badges/domain/streaks.ts). */
 const WEEKLY_ON_TARGET_GOAL = 5;
@@ -82,7 +83,9 @@ function useThisWeek() {
       };
     });
     const sessions = dates.reduce((n, date) => n + (workouts.get(date)?.sessions ?? 0), 0);
-    return { days, sessions };
+    // Every month's response carries the same current streak; the later month is the fresher one.
+    const overloadStreak = (workoutLast.data ?? workoutFirst.data)?.overloadWeekStreak ?? 0;
+    return { days, sessions, overloadStreak };
   }, [dates, spansTwoMonths, nutritionFirst.data, nutritionLast.data, workoutFirst.data, workoutLast.data]);
 
   return {
@@ -94,13 +97,21 @@ function useThisWeek() {
   };
 }
 
-function summaryLine(onTarget: number, sessions: number): string {
-  if (onTarget === 0 && sessions === 0) return 'Nothing logged yet';
-  const nutrition =
-    onTarget >= WEEKLY_ON_TARGET_GOAL
-      ? `${onTarget} on-target days, goal met`
-      : `${onTarget} of ${WEEKLY_ON_TARGET_GOAL} on-target days`;
-  return `${nutrition} · ${sessions} ${sessions === 1 ? 'workout' : 'workouts'}`;
+function summaryLine(onTarget: number, sessions: number, overloadStreak: number): string {
+  const parts: string[] = [];
+  if (onTarget === 0 && sessions === 0) {
+    parts.push('Nothing logged yet');
+  } else {
+    parts.push(
+      onTarget >= WEEKLY_ON_TARGET_GOAL
+        ? `${onTarget} on-target days, goal met`
+        : `${onTarget} of ${WEEKLY_ON_TARGET_GOAL} on-target days`,
+      `${sessions} ${sessions === 1 ? 'workout' : 'workouts'}`,
+    );
+  }
+  // A streak carries over from earlier weeks, so it shows even before anything is logged this week.
+  if (overloadStreak >= 1) parts.push(`overload streak ${overloadStreak} ${overloadStreak === 1 ? 'week' : 'weeks'}`);
+  return parts.join(' · ');
 }
 
 /** This week at a glance on Home: nutrition and training per day, opening the progress calendar. */
@@ -142,7 +153,7 @@ export function WeekCard() {
   }
 
   const onTarget = week.days.filter((d) => d.nutrition === 'onTarget').length;
-  const summary = summaryLine(onTarget, week.sessions);
+  const summary = summaryLine(onTarget, week.sessions, week.overloadStreak);
 
   // The whole card opens the calendar on touch. The outer pressable isn't an accessibility element, so screen
   // readers reach each day on its own, and the summary row carries the card's label and action.
@@ -197,6 +208,7 @@ function DayColumn({
 }) {
   const { theme } = useTheme();
   const C = theme.colors;
+  const largeText = useIsLargeText();
   const ringColor: Record<NutritionLook, string> = {
     onTarget: C.success,
     almost: C.warning,
@@ -213,32 +225,36 @@ function DayColumn({
     .filter(Boolean)
     .join(', ');
 
+  const letterText = (
+    <Text
+      variant="caption"
+      style={{ color: isToday ? theme.accentText : C.textSecondary, fontFamily: isToday ? 'Inter_600SemiBold' : undefined }}
+    >
+      {letter}
+    </Text>
+  );
+  // At the accessibility sizes the letter no longer fits inside the ring, so it sits above it.
   const body = (
     <>
-      <View style={[styles.ring, { borderColor: ringColor[day.nutrition] }]}>
-        <Text
-          variant="caption"
-          style={{ color: isToday ? theme.accentText : C.textSecondary, fontFamily: isToday ? 'Inter_600SemiBold' : undefined }}
-        >
-          {letter}
-        </Text>
-      </View>
+      {largeText && letterText}
+      <View style={[styles.ring, { borderColor: ringColor[day.nutrition] }]}>{!largeText && letterText}</View>
       <View style={styles.marks}>
         {day.trained ? <View style={[styles.trainedDot, { backgroundColor: theme.accentText }]} /> : null}
         {day.beatLastTime ? <Icon name="trending-up" size={16} color={C.success} /> : null}
       </View>
     </>
   );
+  const dayStyle = largeText ? styles.dayLarge : styles.day;
 
   if (isFuture) {
     return (
-      <View style={[styles.day, styles.future]} accessible accessibilityLabel={label}>
+      <View style={[dayStyle, styles.future]} accessible accessibilityLabel={label}>
         {body}
       </View>
     );
   }
   return (
-    <PressableScale style={styles.day} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
+    <PressableScale style={dayStyle} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
       {body}
     </PressableScale>
   );
@@ -257,6 +273,7 @@ const styles = StyleSheet.create({
   summary: { flex: 1 },
   days: { flexDirection: 'row', justifyContent: 'space-between' },
   day: { width: DAY_SIZE, height: DAY_SIZE, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  dayLarge: { flex: 1, minWidth: DAY_SIZE, minHeight: DAY_SIZE, alignItems: 'center', justifyContent: 'center', gap: 2 },
   future: { opacity: 0.35 },
   ring: {
     width: RING_SIZE,

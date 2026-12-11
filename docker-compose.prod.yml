@@ -27,8 +27,6 @@ x-logging: &logging
 x-api-env: &api-env
   # Built here from the passwords in compose.env, so each secret lives in one place.
   # Generate the passwords with `openssl rand -hex 32` (URL-safe).
-  # Shared with web and admin (compose.env), so the visitor IP they forward is trusted.
-  INTERNAL_PROXY_SECRET: ${INTERNAL_PROXY_SECRET:-}
   DATABASE_URL: postgresql://gym_app:${GYM_APP_PASSWORD:?set GYM_APP_PASSWORD in compose.env}@postgres:5432/${POSTGRES_DB:-gym_saas}?connection_limit=10&pool_timeout=15&connect_timeout=10
   REDIS_URL: redis://${REDIS_USER:-gym_api}:${REDIS_PASSWORD:?set REDIS_PASSWORD in compose.env}@redis:6379
   NODE_ENV: production
@@ -179,7 +177,7 @@ services:
       NODE_ENV: production
       # Server-side calls (middleware token refresh) stay on the internal network.
       API_URL: http://api:9001
-      # Sent to the API with the visitor's IP on server-side calls (same value as the api service).
+      # Shared with the API: server-side calls carry the visitor IP, trusted only with this secret.
       INTERNAL_PROXY_SECRET: ${INTERNAL_PROXY_SECRET:-}
       # true: send the CSP as Content-Security-Policy-Report-Only (violations logged, not blocked).
       CSP_REPORT_ONLY: ${CSP_REPORT_ONLY:-false}
@@ -201,6 +199,8 @@ services:
       NODE_ENV: production
       API_URL: http://api:9001
       INTERNAL_PROXY_SECRET: ${INTERNAL_PROXY_SECRET:-}
+      # Public console origin; route handlers accept writes only from it. Unset: the request's host.
+      ADMIN_URL: ${ADMIN_URL:-}
       CONSOLE_ENV: ${CONSOLE_ENV:-production}
       CSP_REPORT_ONLY: ${CSP_REPORT_ONLY:-false}
     depends_on:

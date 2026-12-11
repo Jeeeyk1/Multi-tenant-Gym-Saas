@@ -150,7 +150,7 @@ describe('Auth', () => {
       await expect(t.prisma.user.create({ data: { email: email.toUpperCase(), fullName: 'Two' } })).rejects.toThrow();
     });
 
-    it('invites a staff member, who activates the account and signs in', async () => {
+    it('invites a new staff member, who accepts with a password and signs in', async () => {
       const http = api(t.app);
       const owner = await gymLogin(t.app, world.a.gymCode, world.a.owner.email);
       const email = uniqueEmail('invited-staff');
@@ -161,8 +161,8 @@ describe('Auth', () => {
       );
       expect(invited.status).toBe(201);
 
-      const token = t.email.lastToken('sendStaffInvite', email);
-      expect((await http.post('/auth/activate', { token, password: 'Staff-Pass-1234' })).status).toBe(200);
+      const token = t.email.lastToken('sendStaffInvitation', email);
+      expect((await http.post('/auth/staff-invite/accept', { token, password: 'Staff-Pass-1234' })).status).toBe(200);
       const session = await gymLogin(t.app, world.a.gymCode, email, 'Staff-Pass-1234');
       expect((await http.get(`/gyms/${world.a.gymId}/members`, session.accessToken)).status).toBe(200);
     });

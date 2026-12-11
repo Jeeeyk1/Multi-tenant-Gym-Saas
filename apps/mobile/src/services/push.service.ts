@@ -2,8 +2,10 @@ import { Platform } from 'react-native';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
+import * as SecureStore from 'expo-secure-store';
 import { router } from 'expo-router';
 import { memberService } from './member.service';
+import { getAccessToken } from './api';
 import { REST_TIMER_TYPE, isWorkoutScreenFocused, notifyRestTimerTap } from '../lib/rest-timer-notification';
 
 Notifications.setNotificationHandler({
@@ -92,4 +94,32 @@ export async function registerPushToken(gymId: string): Promise<void> {
   const platform = Platform.OS === 'ios' ? 'ios' : 'android';
 
   await memberService.registerDeviceToken(gymId, token, platform);
+  // Remembered so sign-out can remove it, also after the app restarts.
+  await SecureStore.setItemAsync(PUSH_REGISTRATION_KEY, JSON.stringify({ gymId, token } satisfies PushRegistration));
+}
+
+const PUSH_REGISTRATION_KEY = 'push_registration';
+
+interface PushRegistration {
+  gymId: string;
+  token: string;
+}
+
+/**
+ * Removes this device's push token from the member's account, so a signed-out phone gets no more pushes.
+ * Call before the session tokens are cleared. Best effort: any failure (including a 404 from an API without
+ * the endpoint) is ignored, since sign-out must always finish.
+ */
+export async function unregisterPushToken(): Promise<void> {
+  try {
+    const raw = await SecureStore.getItemAsync(PUSH_REGISTRATION_KEY);
+    if (!raw) return;
+    await SecureStore.deleteItemAsync(PUSH_REGISTRATION_KEY);
+    // Without a session (already signed out) the call can't be authorised; don't start a refresh for it.
+    if (!(await getAccessToken())) return;
+    const { gymId, token } = JSON.parse(raw) as PushRegistration;
+    await memberService.unregisterDeviceToken(gymId, token);
+  } catch {
+    // Best effort.
+  }
 }

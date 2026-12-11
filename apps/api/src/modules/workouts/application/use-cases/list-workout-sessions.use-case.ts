@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { ForbiddenError, NotFoundError } from '../../../../common/errors';
 import { WorkoutsRepository } from '../../infrastructure/persistence/workouts.repository';
+import { resolveCallerMember } from '../caller-member';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 
 @Injectable()
@@ -8,14 +8,7 @@ export class ListWorkoutSessionsUseCase {
   constructor(private readonly repo: WorkoutsRepository) {}
 
   async execute(gymId: string, page: number, limit: number, caller: AuthenticatedUser) {
-    if (caller.type !== 'gym') {
-      throw new ForbiddenError('Only gym members can view workout sessions', 'FORBIDDEN');
-    }
-
-    const member = await this.repo.findMemberByUserId(gymId, caller.sub);
-    if (!member) {
-      throw new NotFoundError('Member not found in this gym', 'MEMBER_NOT_FOUND');
-    }
+    const member = await resolveCallerMember(this.repo, gymId, caller);
 
     const skip = (page - 1) * limit;
     const [data, total] = await Promise.all([

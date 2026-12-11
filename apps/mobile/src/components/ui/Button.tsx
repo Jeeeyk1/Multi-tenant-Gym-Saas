@@ -8,6 +8,7 @@ import { haptic } from '../../lib/haptics';
 import { Text } from '../Text';
 import { PressableScale } from './PressableScale';
 import { Icon, type IconName } from './Icon';
+import { useIsLargeText } from '../../hooks/large-text';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 /** idle → loading while the request runs → success for a moment after it lands. */
@@ -17,7 +18,7 @@ interface ButtonProps {
   label: string;
   onPress: () => void;
   variant?: ButtonVariant;
-  /** large = member screens (52pt), compact = staff screens and inline actions (44pt). */
+  /** large = member screens (at least 52pt), compact = staff screens and inline actions (at least 44pt). */
   size?: 'large' | 'compact';
   status?: ButtonStatus;
   /** Label shown while status is success. Defaults to the normal label. */
@@ -47,6 +48,9 @@ export function Button({
   const C = theme.colors;
   const busy = status === 'loading';
   const inactive = disabled || busy || status === 'success';
+  // At the accessibility sizes the icon sits above the label and the side padding narrows, so a long word like
+  // "Regenerate" fits on one line instead of breaking mid-word.
+  const largeText = useIsLargeText();
 
   const palette = {
     primary: { bg: theme.primary, fg: theme.onPrimary, border: theme.primary },
@@ -69,8 +73,9 @@ export function Button({
       testID={testID}
       style={[
         styles.base,
+        largeText && styles.baseLargeText,
         {
-          height: size === 'large' ? SIZE.buttonMember : SIZE.buttonStaff,
+          minHeight: size === 'large' ? SIZE.buttonMember : SIZE.buttonStaff,
           backgroundColor: palette.bg,
           borderColor: palette.border,
           opacity: disabled ? 0.5 : 1,
@@ -81,7 +86,7 @@ export function Button({
       {busy ? (
         <ActivityIndicator color={palette.fg} />
       ) : (
-        <View style={styles.row}>
+        <View style={[styles.row, largeText && styles.stacked]}>
           {status === 'success' ? (
             <Animated.View entering={ZoomIn.springify().damping(14)}>
               <Icon name="checkmark" size={20} color={palette.fg} />
@@ -103,9 +108,13 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.button,
     borderWidth: 1,
     paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  label: { fontFamily: fonts.headingBold },
+  baseLargeText: { paddingHorizontal: SPACING.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, flexShrink: 1 },
+  stacked: { flexDirection: 'column', gap: SPACING.xs },
+  // Wraps at the largest accessibility text sizes instead of being cut off.
+  label: { fontFamily: fonts.headingBold, flexShrink: 1, textAlign: 'center' },
 });

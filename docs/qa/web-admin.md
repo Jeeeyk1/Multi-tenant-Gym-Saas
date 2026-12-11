@@ -19,6 +19,14 @@ Latest results are from `test/web-admin-e2e` (from `develop@4710331`), Run 1 in 
 | WA-W07 | Owner removes a reported chat message after confirming (it leaves the queue) | pw `web/chat-moderation.spec.ts` | pass |
 | WA-W08 | Billing page loads with the plan and the open invoice | pw `web/billing.spec.ts` | pass |
 | WA-W09 | Staff sign in; Billing, Staff and Settings are not in the menu and their URLs redirect to the dashboard | pw `web/staff-access.spec.ts` | pass |
+| WA-W10 | Owner cancels a pending invite after confirming; the row leaves the list | pw `web/staff.spec.ts` | pass (2026-12-11) |
+| WA-W11 | A staff invitation link with an unknown token says the link isn't valid | pw `web/staff.spec.ts` | pass (2026-12-11) |
+| WA-W12 | A new person opens their invitation, sets a password, joins, and lands on the gym sign-in with "You've joined the team"; the same link then says Already accepted | manual (Playwright script) | pass (2026-12-11) |
+| WA-W13 | Opening an invitation while signed in as another account is refused; Sign out returns to the invitation, which the invited existing account accepts without a password | manual (Playwright script) | pass (2026-12-11) |
+| WA-W14 | An expired invitation link says so; the staff list shows the typed name with Invite expired, and Resend invite turns it back to Invite pending | manual (Playwright script) | pass (2026-12-11) |
+
+Staff invitation API rules (no existence leak, typed data only, single use, other gyms) are covered by
+`apps/api/test/integration/staff-invitations.int-spec.ts`. Run record: `runs/2026-12-11-staff-invitations.md`.
 
 ## Admin console
 

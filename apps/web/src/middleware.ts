@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { SESSION_COOKIE_OPTS } from './lib/session-cookie';
 import { cspForRequest, withCspRequestHeaders, type RequestCsp } from './lib/content-security-policy';
+import { internalProxyHeaders } from '@gym-saas/utils';
 
 function decodeJwtPayload(token: string): Record<string, unknown> {
   try {
@@ -22,13 +23,17 @@ function redirectToLogin(request: NextRequest): NextResponse {
 }
 
 async function tryRefresh(
+  request: NextRequest,
   refreshToken: string,
 ): Promise<{ accessToken: string; refreshToken: string } | null> {
   try {
     const apiUrl = process.env.API_URL ?? 'http://localhost:9001';
     const res = await fetch(`${apiUrl}/api/v1/auth/refresh`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...internalProxyHeaders(request.headers, process.env.INTERNAL_PROXY_SECRET),
+      },
       body: JSON.stringify({ refreshToken }),
     });
     if (!res.ok) return null;
@@ -69,7 +74,7 @@ async function authenticate(request: NextRequest, csp: RequestCsp): Promise<Next
       const refreshToken = request.cookies.get('refresh_token')?.value;
 
       if (refreshToken) {
-        const newTokens = await tryRefresh(refreshToken);
+        const newTokens = await tryRefresh(request, refreshToken);
         if (newTokens) {
           const preserved = request.cookies
             .getAll()

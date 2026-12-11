@@ -48,6 +48,8 @@ export interface GymWorld {
   routineId: string;
   sessionId: string;
   libraryExerciseId: string;
+  /** An open staff invitation (only what the inviter typed; nobody has accepted it). */
+  staffInvitationId: string;
   /** Id for an assistant action a test may store in Redis (none is stored by default). */
   pendingActionId: string;
 }
@@ -74,7 +76,7 @@ export function uniqueEmail(label: string): string {
  * Two gyms, A and B, each in its own organization with an ACTIVE subscription and an open invoice, and with
  * an owner, a staff member, a trainer, two members, a plan, the General conversation plus a channel, a
  * message, a join request, a check-in, an announcement, a leaderboard exercise with a pending PR, a badge,
- * a food log, a routine and a workout. Everyone signs in with PASSWORD.
+ * a food log, a routine, a workout and an open staff invitation. Everyone signs in with PASSWORD.
  */
 export async function buildWorld(prisma: PrismaService): Promise<World> {
   passwordHash ??= await bcrypt.hash(PASSWORD, 10);
@@ -288,6 +290,18 @@ async function buildGym(
     },
   });
 
+  const staffInvitation = await prisma.staffInvitation.create({
+    data: {
+      gymId: gym.id,
+      email: `invitee-${tag}@example.com`,
+      fullName: `Invitee ${tag}`,
+      role: StaffRole.STAFF,
+      tokenHash: randomBytes(32).toString('hex'),
+      expiresAt: new Date(now.getTime() + 7 * 86_400_000),
+      invitedBy: owner.userId,
+    },
+  });
+
   return {
     orgId: org.id,
     orgSlug: org.slug,
@@ -315,6 +329,7 @@ async function buildGym(
     routineId: routine.id,
     sessionId: session.id,
     libraryExerciseId: libraryExercise.id,
+    staffInvitationId: staffInvitation.id,
     pendingActionId: randomUUID(),
   };
 }

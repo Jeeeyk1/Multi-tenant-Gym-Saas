@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './Text';
 import { STAFF_COLORS as COLORS, SPACING, FONT } from '../constants/theme';
 import { Icon } from './ui';
+import { useIsLargeText } from '../hooks/large-text';
 
 interface StaffHeaderProps {
   /** Big page title. */
@@ -34,16 +35,19 @@ export function StaffHeader({
   borderBottom,
 }: StaffHeaderProps) {
   const insets = useSafeAreaInsets();
+  // Beside a large action the title had to shrink and the subtitle broke mid-word (BUG-0126), so it stacks.
+  const stacked = useIsLargeText();
 
   return (
     <View
       style={[
         styles.wrap,
+        stacked && styles.wrapStacked,
         { paddingTop: insets.top + SPACING.sm },
         borderBottom && styles.borderBottom,
       ]}
     >
-      <View style={styles.left}>
+      <View style={stacked ? undefined : styles.left}>
         {onBack ? (
           <View style={styles.backRow}>
             <TouchableOpacity
@@ -72,7 +76,7 @@ export function StaffHeader({
           </>
         )}
       </View>
-      {right ? <View style={styles.right}>{right}</View> : null}
+      {right ? <View style={stacked ? styles.rightStacked : styles.right}>{right}</View> : null}
     </View>
   );
 }
@@ -86,6 +90,7 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.md,
     gap: SPACING.md,
   },
+  wrapStacked: { flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start', gap: SPACING.sm },
   borderBottom: {
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
@@ -97,4 +102,5 @@ const styles = StyleSheet.create({
   title: { fontSize: 26, color: COLORS.text, ...FONT.bold },
   subtitle: { fontSize: 13, color: COLORS.textMuted, ...FONT.regular, marginTop: 2 },
   right: { flexShrink: 0, marginTop: 2 },
+  rightStacked: { alignSelf: 'flex-start' },
 });

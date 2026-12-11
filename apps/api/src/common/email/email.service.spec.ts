@@ -65,11 +65,13 @@ describe('EmailService', () => {
     expect(html).toContain('Iron &amp; Co');
   });
 
-  it('sends existing users a sign-in link with no token', async () => {
-    await service.sendStaffAdded({ to: 's@x.com', fullName: 'Sam', gymName: 'Iron', gymCode: 'IRON' });
-    const html: string = sendMock.mock.calls[0][0].html;
-    expect(html).toContain('href="https://app.test/IRON/login"');
-    expect(html).not.toContain('token=');
+  it('links the staff invitation to the accept page and escapes what the inviter typed', async () => {
+    await service.sendStaffInvitation({ to: 's@x.com', fullName: '<b>Sam</b>', gymName: 'Iron & Co', token: 'tok' });
+    const { html, subject } = sendMock.mock.calls[0][0];
+    expect(html).toContain('href="https://app.test/staff-invite/accept?token=tok"');
+    expect(html).not.toContain('<b>Sam</b>');
+    expect(html).toContain('Iron &amp; Co');
+    expect(subject).toBe("You've been invited to join Iron & Co on FitOps");
   });
 
   it('links the organisation owner invite to activation on WEB_URL', async () => {

@@ -230,7 +230,7 @@ Every session where meaningful work is done must produce or update a progress en
 docs/progress/YYYY-MM-DD-<stream>.md
 ```
 
-`<stream>` is the workstream you are in: `design`, `security`, `features` or `enhancements`. Work runs in parallel,
+`<stream>` is the workstream you are in: `design`, `security`, `features`, `enhancements` or `android`. Work runs in parallel,
 one git worktree per stream, and one file per stream per day keeps progress logs from conflicting at merge time.
 Work outside a stream uses `docs/progress/YYYY-MM-DD-progress.md`.
 
@@ -350,6 +350,36 @@ A task is not complete unless all relevant items below are satisfied:
 - Prisma schema is updated if DB structure changed
 - tests are added or updated where appropriate
 - documentation is updated if behavior, architecture, or workflow changed
+- a security review of the change has been done (below) and its real findings are fixed
+
+---
+
+## Security review before every PR
+
+The API is on a public URL and the repo is public. Every PR gets a security review of its changes before it is
+opened. A change is not done until an attacker can't bypass it.
+
+1. Run the `/security-review` skill on the branch (or a reviewer agent with the same brief) before `gh pr create`.
+2. For every route the change adds or touches, check:
+   - **Authentication:** the right guard is on the route. The global guards (`GymAccessGuard`,
+     `SubscriptionStatusGuard`) don't replace `JwtAuthGuard` or permission checks.
+   - **Authorization:** the use case asserts the permission the business rule needs (`assertPermission`), and
+     member-only data checks that the caller is that member.
+   - **Tenancy:** every id from the path, body or query is looked up together with the gym (and the caller, where
+     relevant). Never trust a `gymId`, `userId`, role or status from the body.
+   - **Input:** DTOs validate every field (whitelist, enums, lengths, numeric ranges). Uploads check size and content.
+     The server only fetches URLs it owns.
+   - **State and races:** status checks and the update happen together (a conditional update or a transaction), so
+     two requests at once can't both pass.
+   - **Output and logs:** responses don't include fields the caller can't see, and logs carry ids, not tokens,
+     passwords or personal data.
+3. Fix real findings before opening the PR. The PR body has a **Security review** section: what was checked, and what
+   was found and fixed.
+4. Findings that stay open go in `docs/private/` (git-excluded), never in the repo, an issue or a commit message.
+   Security fix commits use generic wording.
+5. CI also runs CodeQL code scanning on every PR (`.github/workflows/codeql.yml`); resolve its alerts the same way.
+
+A full-code scan runs before each environment gate (test environment, launch) and after large features.
 
 ---
 

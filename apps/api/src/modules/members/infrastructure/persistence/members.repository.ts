@@ -260,7 +260,8 @@ export class MembersRepository {
     if (!member) return null;
     const [otherMemberships, staffRoles, staffHere, orgRoles] = await Promise.all([
       this.prisma.gymMember.count({ where: { userId, id: { not: member.id }, status: { not: MemberStatus.DELETED } } }),
-      this.prisma.gymStaff.count({ where: { userId } }),
+      // Only active staff access keeps the login; a deactivated staff record doesn't.
+      this.prisma.gymStaff.count({ where: { userId, isActive: true } }),
       this.prisma.gymStaff.count({ where: { userId, gymId } }),
       this.prisma.organizationMember.count({ where: { userId } }),
     ]);

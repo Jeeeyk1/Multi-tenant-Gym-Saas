@@ -190,12 +190,12 @@ export default function CheckInScreen() {
         ) : (
           <Animated.View entering={FadeIn} style={styles.stack}>
             <View style={[styles.card, { backgroundColor: C.surface, borderColor: C.border }]}>
-              <View style={[styles.row, styles.between]}>
+              <View style={[styles.row, styles.between, styles.wrap]}>
                 <Text style={[styles.eyebrow, { color: C.textMuted }]}>Not checked in</Text>
                 {hereCount !== undefined ? (
-                  <View style={styles.row}>
+                  <View style={[styles.row, styles.shrink]}>
                     <View style={[styles.dot, { backgroundColor: C.success }]} />
-                    <Text variant="caption" style={{ color: C.textSecondary }}>
+                    <Text variant="caption" style={[styles.shrink, { color: C.textSecondary }]}>
                       {hereCount} here now
                     </Text>
                   </View>
@@ -207,7 +207,12 @@ export default function CheckInScreen() {
                   : 'Check in when you arrive to start a streak.'}
               </Text>
             </View>
-            <SlideToConfirm label="Slide to check in" onConfirm={handleCheckIn} loading={selfCheckIn.isPending} />
+            <SlideToConfirm
+              label="Slide to check in"
+              shortLabel="Slide"
+              onConfirm={handleCheckIn}
+              loading={selfCheckIn.isPending}
+            />
             <Button label="Show my QR instead" icon="qr-code-outline" variant="secondary" onPress={() => setQrOpen(true)} />
             <Text variant="caption" style={[styles.hint, { color: C.textMuted }]}>
               Staff can also scan your QR at the desk.
@@ -283,6 +288,8 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: RADIUS.xl, padding: SPACING.md, gap: SPACING.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   between: { justifyContent: 'space-between' },
+  wrap: { flexWrap: 'wrap' },
+  shrink: { flexShrink: 1 },
   flex: { flex: 1, minWidth: 0 },
   tick: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   stats: { flexDirection: 'row', borderTopWidth: 1, paddingTop: SPACING.sm + 4, marginTop: SPACING.xs },

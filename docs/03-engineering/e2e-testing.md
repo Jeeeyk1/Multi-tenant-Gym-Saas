@@ -1,6 +1,8 @@
 # End-to-end testing
 
-- **Member app:** Maestro flows on the iOS Simulator, run by QA agents (below).
+- **Member app:** Maestro flows on the iOS Simulator, run by QA agents (below). Android: set up with
+  [`android-setup.md`](android-setup.md); the plan for bringing the flows to Android is in
+  [`docs/implementation/android-plan.md`](../implementation/android-plan.md).
 - **Web staff portal and admin console:** Playwright smoke tests, run in CI
   ([Web and admin smoke tests](#web-and-admin-smoke-tests-playwright)).
 

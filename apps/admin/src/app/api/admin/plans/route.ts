@@ -1,21 +1,10 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { api } from '@/lib/api';
+import type { NextRequest } from 'next/server';
+import { forwardToApi } from '@/lib/admin-route';
 
-export async function GET() {
-  try {
-    const data = await api.get('/v1/admin/plans');
-    return NextResponse.json(data);
-  } catch (err: any) {
-    return NextResponse.json({ message: err.message }, { status: err.statusCode ?? 500 });
-  }
+export async function GET(req: NextRequest) {
+  return forwardToApi(req, 'GET', '/v1/admin/plans');
 }
 
 export async function POST(req: NextRequest) {
-  try {
-    const body = await req.json();
-    const data = await api.post('/v1/admin/plans', body);
-    return NextResponse.json(data, { status: 201 });
-  } catch (err: any) {
-    return NextResponse.json({ message: err.message }, { status: err.statusCode ?? 500 });
-  }
+  return forwardToApi(req, 'POST', '/v1/admin/plans', { body: true });
 }

@@ -71,6 +71,7 @@ export function paramValue(name: string, path: string, gym: GymWorld, world: Wor
     case 'key': return RoleSettingKey.STAFF_MANAGES_LEADERBOARD;
     case 'weekStart': return '2026-11-30';
     case 'actionId': return gym.pendingActionId;
+    case 'invitationId': return gym.staffInvitationId;
     default:
       throw new Error(`No fixture id for route parameter :${name} — add one in support/routes.ts`);
   }

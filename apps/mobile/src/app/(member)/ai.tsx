@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
-import { View, StyleSheet, ScrollView, Pressable, ActivityIndicator, TextInput, Modal, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, StyleSheet, ScrollView, Pressable, ActivityIndicator, TextInput, Modal, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
 import { Animated } from 'react-native';
@@ -38,6 +38,9 @@ const WORKOUT_LOADING_MESSAGES = [
   'Almost ready…',
 ];
 
+/** iOS's first accessibility text size (AX1) is about 1.65×. From there the Chat label would squeeze the screen title. */
+const ACCESSIBILITY_FONT_SCALE = 1.6;
+
 const MEAL_LOADING_MESSAGES = [
   'Checking your goals…',
   'Balancing your macros…',
@@ -51,6 +54,8 @@ export default function AIScreen() {
   const styles = useMemo(() => makeStyles(C, theme.onPrimary), [C, theme.onPrimary]);
   const { user } = useAuth();
   const router = useRouter();
+  const { fontScale } = useWindowDimensions();
+  const chatIconOnly = fontScale >= ACCESSIBILITY_FONT_SCALE;
   const [activeTab, setActiveTab] = useState<Tab>('workout');
   const memberQ = useMyMember();
   const memberId = memberQ.data?.id ?? null;
@@ -66,13 +71,13 @@ export default function AIScreen() {
           inactive ? undefined : (
             <Pressable
               onPress={() => router.push('/(member)/coach')}
-              style={[styles.chatLink, { backgroundColor: theme.primary }]}
+              style={[styles.chatLink, chatIconOnly && styles.chatLinkIconOnly, { backgroundColor: theme.primary }]}
               accessibilityRole="button"
               accessibilityLabel="Chat with your coach"
               testID="ai-coach-chat-link"
             >
               <Icon name="chatbubbles-outline" size={20} color={theme.onPrimary} />
-              <Text style={[styles.chatLinkText, { color: theme.onPrimary }]}>Chat</Text>
+              {chatIconOnly ? null : <Text style={[styles.chatLinkText, { color: theme.onPrimary }]}>Chat</Text>}
             </Pressable>
           )
         }
@@ -1564,6 +1569,11 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: SPACING.md,
     borderRadius: RADIUS.full,
+  },
+  chatLinkIconOnly: {
+    width: 44,
+    paddingHorizontal: 0,
+    justifyContent: 'center',
   },
   chatLinkText: {
     fontSize: 14,

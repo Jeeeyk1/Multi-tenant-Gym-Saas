@@ -33,7 +33,7 @@ export function ScreenHeader({ title, subtitle, onBack, right }: ScreenHeaderPro
         </PressableScale>
       ) : null}
       <View style={styles.titles}>
-        <Text variant={onBack ? 'h2' : 'h1'} style={{ color: C.text }} accessibilityRole="header" numberOfLines={1}>
+        <Text variant={onBack ? 'h2' : 'h1'} style={{ color: C.text }} accessibilityRole="header" numberOfLines={2}>
           {title}
         </Text>
         {subtitle ? (

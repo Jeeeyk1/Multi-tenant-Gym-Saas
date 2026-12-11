@@ -10,6 +10,7 @@ const limits = { run: jest.fn() } as unknown as jest.Mocked<MemberAiLimitsServic
 
 const ctx: MemberContext = {
   memberId: 'member-1',
+  memberStatus: 'ACTIVE',
   userId: 'user-1',
   fullName: 'Maria Santos',
   gymId: 'gym-1',

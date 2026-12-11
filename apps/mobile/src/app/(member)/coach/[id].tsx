@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { FlatList, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '../../../components/Text';
-import { Button, EmptyState, PressableScale, ScreenHeader, Skeleton, useToast } from '../../../components/ui';
+import { Button, EmptyState, Icon, PressableScale, ScreenHeader, Skeleton, useToast } from '../../../components/ui';
 import { CoachMessageBubble } from '../../../components/coach/CoachMessageBubble';
 import { CoachTypingIndicator } from '../../../components/coach/CoachTypingIndicator';
 import { CoachConversationSheet } from '../../../components/coach/CoachConversationSheet';
@@ -15,7 +14,9 @@ import {
   COACH_MESSAGE_MAX_LENGTH,
   COACH_SUGGESTIONS,
   allowanceLine,
+  coachErrorMessage,
   isCoachLimitError,
+  limitResetsAt,
 } from '../../../components/coach/coach-copy';
 import { useTheme } from '../../../context/ThemeContext';
 import {
@@ -26,8 +27,9 @@ import {
   useSendCoachMessage,
 } from '../../../hooks/coach';
 import { formatApiError, isRetryableError } from '../../../lib/format-error';
+import { formatResetDay } from '../../../lib/member-ai-errors';
 import { isUuid } from '../../../lib/client-id';
-import { AiCoachErrorCode, AiCoachRole } from '../../../constants/enums';
+import { AiCoachErrorCode, AiCoachRole, MemberAiErrorCode } from '../../../constants/enums';
 import { FONT, RADIUS, SPACING, type ColorPalette } from '../../../constants/theme';
 import type { CoachConversation, CoachMessage } from '../../../types';
 
@@ -64,18 +66,23 @@ export default function CoachChatScreen() {
   const [input, setInput] = useState('');
   const [pending, setPending] = useState<PendingMessage | null>(null);
   // Set by a limit error, so the composer pauses even if the allowance couldn't be loaded.
-  const [limitCode, setLimitCode] = useState<string | null>(null);
+  const [limit, setLimit] = useState<{ code: string; resetsAt?: string } | null>(null);
+  const limitCode = limit?.code ?? null;
   const [options, setOptions] = useState<CoachConversation | null>(null);
   const listRef = useRef<FlatList<Row>>(null);
 
   const paused = limitCode !== null || allowance.remaining === 0;
   const sending = send.isPending;
   const notFound = (messagesQ.error as { code?: string } | null)?.code === AiCoachErrorCode.COACH_CONVERSATION_NOT_FOUND;
-  const memberLimit = allowance.remaining === 0 || limitCode === AiCoachErrorCode.MEMBER_AI_LIMIT_REACHED;
+  const memberLimit = allowance.remaining === 0 || limitCode === MemberAiErrorCode.MEMBER_AI_LIMIT_REACHED;
+  const gymPaused = limitCode === MemberAiErrorCode.GYM_AI_ALLOWANCE_EXCEEDED && !memberLimit;
+  const gymBack = gymPaused ? formatResetDay(limit?.resetsAt) : null;
   const line =
-    limitCode === AiCoachErrorCode.GYM_AI_ALLOWANCE_EXCEEDED && !memberLimit
-      ? "Your gym's AI features are paused for now."
-      : allowanceLine(memberLimit ? 0 : allowance.remaining, allowance.resetsAt);
+    limitCode === MemberAiErrorCode.MEMBERSHIP_NOT_ACTIVE
+      ? 'Your membership has expired, so the coach is paused.'
+      : gymPaused
+        ? `Your gym's AI features are paused for now.${gymBack ? ` They come back on ${gymBack}.` : ''}`
+        : allowanceLine(memberLimit ? 0 : allowance.remaining, allowance.resetsAt ?? limit?.resetsAt);
   const low = allowance.remaining !== undefined && allowance.remaining <= COACH_LOW_ALLOWANCE;
 
   const rows = useMemo<Row[]>(() => {
@@ -111,12 +118,12 @@ export default function CoachChatScreen() {
             router.back();
             return;
           }
-          const limit = isCoachLimitError(err);
-          if (limit) setLimitCode(code ?? null);
+          const pause = isCoachLimitError(err);
+          if (pause && code) setLimit({ code, resetsAt: limitResetsAt(err) });
           setPending({
             text: message,
-            error: formatApiError(err, "The coach couldn't answer. Please try again."),
-            retryable: !limit && isRetryableError(err),
+            error: coachErrorMessage(err),
+            retryable: !pause && isRetryableError(err),
           });
         },
       },
@@ -161,10 +168,17 @@ export default function CoachChatScreen() {
     return <CoachMessageBubble fromCoach={item.message.role === AiCoachRole.ASSISTANT} content={item.message.content} />;
   };
 
+  // Scrolls when the keyboard leaves too little room, and a tap or drag outside the input closes the keyboard.
   const intro = (
-    <View style={styles.intro}>
+    <ScrollView
+      contentContainerStyle={styles.intro}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      showsVerticalScrollIndicator={false}
+      testID="coach-intro"
+    >
       <View style={[styles.introIcon, { backgroundColor: theme.primary + '1F' }]}>
-        <Ionicons name="sparkles" size={26} color={theme.primary} />
+        <Icon name="sparkles" size={24} color={theme.accentText} />
       </View>
       <Text variant="h3" style={{ color: C.text, textAlign: 'center' }} accessibilityRole="header">
         Ask your coach
@@ -190,7 +204,7 @@ export default function CoachChatScreen() {
           </PressableScale>
         ))}
       </View>
-    </View>
+    </ScrollView>
   );
 
   const renderBody = () => {
@@ -233,6 +247,7 @@ export default function CoachChatScreen() {
         renderItem={renderRow}
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
         ListHeaderComponent={
           messagesQ.hasNextPage ? (
@@ -268,7 +283,7 @@ export default function CoachChatScreen() {
               accessibilityLabel="Chat options"
               testID="coach-chat-options"
             >
-              <Ionicons name="ellipsis-horizontal" size={22} color={C.text} />
+              <Icon name="ellipsis-horizontal" size={24} color={C.text} />
             </PressableScale>
           ) : null
         }
@@ -309,7 +324,7 @@ export default function CoachChatScreen() {
           accessibilityState={{ disabled: !canSend, busy: sending }}
           testID="coach-send-button"
         >
-          <Ionicons name="arrow-up" size={20} color={theme.onPrimary} />
+          <Icon name="arrow-up" size={20} color={theme.onPrimary} />
         </PressableScale>
       </View>
 
@@ -330,7 +345,14 @@ function makeStyles(C: ColorPalette) {
     body: { flex: 1 },
     list: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.md, gap: SPACING.md },
     headerAction: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-    intro: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: SPACING.lg, gap: SPACING.sm },
+    intro: {
+      flexGrow: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: SPACING.lg,
+      paddingVertical: SPACING.md,
+      gap: SPACING.sm,
+    },
     introIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
     introText: { color: C.textMuted, textAlign: 'center' },
     suggestions: { alignSelf: 'stretch', gap: SPACING.sm, marginTop: SPACING.md },

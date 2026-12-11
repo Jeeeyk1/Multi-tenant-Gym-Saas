@@ -1,11 +1,10 @@
 import React, { useMemo, type ReactNode } from 'react';
 import { StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { exerciseMeta, formatRest, spokenRest } from '../../lib/exercise-format';
 import { Text } from '../Text';
-import { PressableScale } from '../ui';
+import { Icon, PressableScale } from '../ui';
 import { ExerciseThumbnail } from './ExerciseThumbnail';
 import type { RoutineDraftItem } from './routine-draft';
 
@@ -83,20 +82,38 @@ export function RoutineExerciseRow({ item, index, count, dragHandle, onEdit, onR
         </Text>
         {exercise ? (
           <View style={styles.chips}>
-            <PressableScale style={styles.chip} onPress={() => onEdit(item.key)} hitSlop={CHIP_HIT_SLOP}>
-              <Ionicons name="timer-outline" size={14} color={theme.primary} />
+            <PressableScale
+              style={styles.chip}
+              onPress={() => onEdit(item.key)}
+              hitSlop={CHIP_HIT_SLOP}
+              accessibilityRole="button"
+              accessibilityLabel={`Rest ${spokenRest(item.restSeconds)}`}
+            >
+              <Icon name="timer-outline" size={16} color={theme.accentText} />
               <Text style={styles.chipText}>{formatRest(item.restSeconds)}</Text>
             </PressableScale>
-            <PressableScale style={styles.chip} onPress={() => onEdit(item.key)} hitSlop={CHIP_HIT_SLOP}>
-              <Ionicons name="layers-outline" size={14} color={theme.primary} />
+            <PressableScale
+              style={styles.chip}
+              onPress={() => onEdit(item.key)}
+              hitSlop={CHIP_HIT_SLOP}
+              accessibilityRole="button"
+              accessibilityLabel={item.targetSets ? `${item.targetSets} target ${item.targetSets === 1 ? 'set' : 'sets'}` : 'Target sets'}
+            >
+              <Icon name="layers-outline" size={16} color={theme.accentText} />
               <Text style={styles.chipText}>{setsLabel}</Text>
             </PressableScale>
           </View>
         ) : null}
       </View>
 
-      <PressableScale style={styles.remove} onPress={() => onRemove(item.key)} hitSlop={4}>
-        <Ionicons name="close" size={20} color={C.textMuted} />
+      <PressableScale
+        style={styles.remove}
+        onPress={() => onRemove(item.key)}
+        hitSlop={4}
+        accessibilityRole="button"
+        accessibilityLabel={`Remove ${exercise ? exercise.name : 'exercise'}`}
+      >
+        <Icon name="close" size={20} color={C.textMuted} />
       </PressableScale>
     </View>
   );
@@ -107,7 +124,7 @@ export function RoutineDragHandle() {
   const { theme } = useTheme();
   return (
     <View style={handleStyles.grip}>
-      <Ionicons name="reorder-three" size={24} color={theme.colors.textMuted} />
+      <Icon name="reorder-three" size={24} color={theme.colors.textMuted} />
     </View>
   );
 }
@@ -133,7 +150,7 @@ function makeStyles(theme: GymTheme) {
     },
     handle: { marginLeft: SPACING.xs },
     body: { flex: 1, minWidth: 0, gap: 2 },
-    name: { fontSize: 15, lineHeight: 20, color: C.text, ...FONT.semibold },
+    name: { fontSize: 15, color: C.text, ...FONT.semibold },
     chips: { flexDirection: 'row', gap: SPACING.xs + 2, marginTop: SPACING.xs },
     chip: {
       flexDirection: 'row',

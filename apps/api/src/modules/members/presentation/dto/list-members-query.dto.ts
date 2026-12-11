@@ -29,4 +29,12 @@ export class ListMembersQueryDto {
   @IsOptional()
   @IsIn(LISTABLE_MEMBER_STATUSES)
   status?: MemberStatus;
+
+  /** Only active members whose membership ends in the next N days (gym's local dates, today included). members.details only. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(60)
+  expiringWithinDays?: number;
 }

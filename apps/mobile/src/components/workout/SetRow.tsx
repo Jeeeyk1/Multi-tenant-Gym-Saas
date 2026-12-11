@@ -8,7 +8,6 @@ import {
   View,
   type AccessibilityActionEvent,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
@@ -18,7 +17,7 @@ import { formatLoggedSet } from '../../lib/exercise-format';
 import { formatWeight, parseWeight, type WeightUnit } from '../../lib/units';
 import { haptic } from '../../lib/haptics';
 import { Text } from '../Text';
-import { PressableScale } from '../ui';
+import { Icon, PressableScale } from '../ui';
 import type { ActiveSet, SetMode, SetPatch } from './active-workout';
 import type { LoggedSet } from '../../types';
 
@@ -175,7 +174,7 @@ export const SetRow = memo(function SetRow({
           accessibilityRole="button"
           accessibilityLabel={`Delete set ${index + 1}`}
         >
-          <Ionicons name="trash-outline" size={20} color={theme.onPrimary} />
+          <Icon name="trash-outline" size={20} color={theme.onPrimary} />
         </PressableScale>
       )}
     >
@@ -187,7 +186,7 @@ export const SetRow = memo(function SetRow({
           accessibilityActions={[{ name: 'remove', label: 'Remove set' }]}
           onAccessibilityAction={handleAction}
         >
-          <Text style={[styles.setNumberText, set.done && { color: theme.primary }]}>{index + 1}</Text>
+          <Text style={[styles.setNumberText, set.done && { color: theme.accentText }]}>{index + 1}</Text>
         </View>
 
         <Text style={styles.last} numberOfLines={1} importantForAccessibility="no" accessibilityElementsHidden>
@@ -238,10 +237,10 @@ export const SetRow = memo(function SetRow({
         >
           {set.done ? (
             <Animated.View entering={ZoomIn.springify().damping(14)}>
-              <Ionicons name="checkmark" size={22} color={theme.onPrimary} />
+              <Icon name="checkmark" size={24} color={theme.onPrimary} />
             </Animated.View>
           ) : (
-            <Ionicons name="checkmark" size={22} color={C.textMuted} />
+            <Icon name="checkmark" size={24} color={C.textMuted} />
           )}
         </PressableScale>
       </View>
@@ -250,10 +249,10 @@ export const SetRow = memo(function SetRow({
         <InputAccessoryView nativeID={accessoryId}>
           <View style={styles.accessory}>
             <PressableScale onPress={() => step(-1)} style={styles.accessoryStep} accessibilityRole="button" accessibilityLabel="Decrease">
-              <Ionicons name="remove" size={22} color={C.text} />
+              <Icon name="remove" size={24} color={C.text} />
             </PressableScale>
             <PressableScale onPress={() => step(1)} style={styles.accessoryStep} accessibilityRole="button" accessibilityLabel="Increase">
-              <Ionicons name="add" size={22} color={C.text} />
+              <Icon name="add" size={24} color={C.text} />
             </PressableScale>
             <View style={styles.flex} />
             <PressableScale

@@ -2,9 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Text } from '../../components/Text';
 import * as ImagePicker from 'expo-image-picker';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import {
   useExercises,
@@ -21,6 +19,7 @@ import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { enumLabel } from '../../lib/enum-label';
 import { parseWeight } from '../../lib/units';
 import { PR_LIMITS } from '../../constants/workout-limits';
+import { Icon, ScreenHeader } from '../../components/ui';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -240,7 +239,7 @@ function SubmitPrModal({
           </Pressable>
           <Text style={styles.modalTitle}>Submit PR</Text>
           <Pressable onPress={busy ? undefined : handleSubmit} style={[styles.modalHeaderBtn, busy && { opacity: 0.5 }]}>
-            <Text style={[styles.modalSave, { color: theme.primary }]}>
+            <Text style={[styles.modalSave, { color: theme.accentText }]}>
               {step === 'uploading' ? 'Uploading…' : step === 'submitting' ? 'Sending…' : 'Submit'}
             </Text>
           </Pressable>
@@ -309,7 +308,7 @@ function SubmitPrModal({
           {/* 1RM Preview */}
           {w !== null && r !== null && (
             <View style={[styles.est1rmBadge, { backgroundColor: theme.primary + '15', borderColor: theme.primary + '40' }]}>
-              <Text style={[styles.est1rmText, { color: theme.primary }]}>
+              <Text style={[styles.est1rmText, { color: theme.accentText }]}>
                 Est. 1RM: {(w * (1 + r / 30)).toFixed(1)} kg
               </Text>
             </View>
@@ -337,7 +336,7 @@ function SubmitPrModal({
                 accessibilityRole="button"
                 accessibilityLabel="Remove photo"
               >
-                <Ionicons name="close-circle" size={24} color={C.error} />
+                <Icon name="close-circle" size={24} color={C.error} />
               </Pressable>
             </View>
           ) : (
@@ -348,8 +347,8 @@ function SubmitPrModal({
                 accessibilityRole="button"
                 accessibilityLabel="Camera"
               >
-                <Ionicons name="camera-outline" size={22} color={theme.primary} />
-                <Text style={[styles.photoBtnText, { color: theme.primary }]}>Camera</Text>
+                <Icon name="camera-outline" size={24} color={theme.accentText} />
+                <Text style={[styles.photoBtnText, { color: theme.accentText }]}>Camera</Text>
               </Pressable>
               <Pressable
                 onPress={pickPhoto}
@@ -357,7 +356,7 @@ function SubmitPrModal({
                 accessibilityRole="button"
                 accessibilityLabel="Gallery"
               >
-                <Ionicons name="image-outline" size={22} color={C.textSecondary} />
+                <Icon name="image-outline" size={24} color={C.textSecondary} />
                 <Text style={[styles.photoBtnText, { color: C.textSecondary }]}>Gallery</Text>
               </Pressable>
             </View>
@@ -374,7 +373,6 @@ export default function LeaderboardScreen() {
   const { theme } = useTheme();
   const C = theme.colors;
   const router = useRouter();
-  const insets = useSafeAreaInsets();
 
   const leaderboardQ = useLeaderboard();
   const exercisesQ = useExercises();
@@ -403,14 +401,6 @@ export default function LeaderboardScreen() {
         header: {
           paddingHorizontal: SPACING.md,
           paddingBottom: 0,
-        },
-        titleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: SPACING.md },
-        // 44pt tap area, pulled left so the chevron lines up with the content edge.
-        backBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 },
-        pageTitle: {
-          fontSize: 24,
-          ...FONT.bold,
-          color: C.text,
         },
         tabRow: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: C.border },
         tab: {
@@ -520,7 +510,7 @@ export default function LeaderboardScreen() {
   if (loading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator color={theme.primary} />
+        <ActivityIndicator color={theme.accentText} />
       </View>
     );
   }
@@ -529,26 +519,22 @@ export default function LeaderboardScreen() {
 
   return (
     <View style={styles.root}>
+      <ScreenHeader title="Leaderboard" onBack={() => router.back()} />
       <ScrollView
         style={{ flex: 1 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.accentText} />}
       >
-        {/* Header */}
-        <View style={[styles.header, { paddingTop: insets.top + SPACING.sm }]}>
-          <View style={styles.titleRow}>
-            <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Back" hitSlop={4}>
-              <Ionicons name="chevron-back" size={26} color={C.text} />
-            </Pressable>
-            <Text style={styles.pageTitle}>Leaderboard</Text>
-          </View>
+        <View style={styles.header}>
           <View style={styles.tabRow}>
             {(['board', 'mine'] as const).map((t) => (
               <Pressable
                 key={t}
                 onPress={() => setTab(t)}
                 style={[styles.tab, tab === t && { borderBottomColor: theme.primary }]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: tab === t }}
               >
-                <Text style={[styles.tabText, tab === t && { color: theme.primary, ...FONT.semibold }]}>
+                <Text style={[styles.tabText, tab === t && { color: theme.accentText, ...FONT.semibold }]}>
                   {t === 'board' ? 'Rankings' : 'My PRs'}
                 </Text>
               </Pressable>
@@ -603,7 +589,7 @@ export default function LeaderboardScreen() {
                         <View key={entry.id} style={styles.rankRow}>
                           <View style={styles.rankMedal}>
                             {entry.rank <= 3 ? (
-                              <Ionicons name="medal" size={20} color={MEDAL_COLORS[entry.rank - 1]} />
+                              <Icon name="medal" size={20} color={MEDAL_COLORS[entry.rank - 1]} />
                             ) : (
                               <Text style={styles.rankNumber}>#{entry.rank}</Text>
                             )}
@@ -618,7 +604,7 @@ export default function LeaderboardScreen() {
                             />
                           </View>
                           <View style={styles.rankStats}>
-                            <Text style={[styles.rankORM, { color: theme.primary }]}>
+                            <Text style={[styles.rankORM, { color: theme.accentText }]}>
                               {Number(entry.estimated1rm).toFixed(1)} kg
                             </Text>
                             <Text style={styles.rankLifted}>
@@ -652,7 +638,7 @@ export default function LeaderboardScreen() {
                     <Text style={styles.prDate}>{fmtDate(pr.submittedAt)}</Text>
                   </View>
                   <View style={styles.prCardRight}>
-                    <Text style={[styles.prORM, { color: theme.primary }]}>
+                    <Text style={[styles.prORM, { color: theme.accentText }]}>
                       {Number(pr.estimated1rm).toFixed(1)} kg
                     </Text>
                     <Text style={styles.prORMLabel}>Est. 1RM</Text>
@@ -672,7 +658,7 @@ export default function LeaderboardScreen() {
         accessibilityRole="button"
         accessibilityLabel="Submit a PR"
       >
-        <Ionicons name="add" size={28} color={theme.onPrimary} />
+        <Icon name="add" size={32} color={theme.onPrimary} />
       </Pressable>
 
       <SubmitPrModal

@@ -2,14 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import { View, TextInput, TouchableOpacity, FlatList, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, Alert } from 'react-native';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { io, Socket } from 'socket.io-client';
 import { useAuth } from '../../context/AuthContext';
 import { AppLoader } from '../../components/AppLoader';
 import { chatService } from '../../services/chat.service';
 import { getAccessToken } from '../../services/api';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT } from '../../constants/theme';
-import { useToast } from '../../components/ui';
+import { Icon, useToast } from '../../components/ui';
 import { formatApiError } from '../../lib/format-error';
 import { useEquippedBadgesMap } from '../../hooks/badges';
 import { BadgeStack } from '../../components/badges/BadgeStack';
@@ -18,6 +17,8 @@ import { useChannels, useInvalidateChannels } from '../../hooks/channels';
 import { EquippedBadgesSheet } from '../../components/badges/EquippedBadgesSheet';
 import type { ChatMessage, EquippedBadge } from '../../types';
 import { API_ORIGIN } from '../../constants/env';
+import { withStaffPermission } from '../../components/StaffPermissionGate';
+import { Permission } from '../../constants/enums';
 
 const WS_BASE_URL = API_ORIGIN;
 
@@ -65,7 +66,7 @@ function MessageBubble({
   );
 }
 
-export default function StaffChatScreen() {
+function StaffChatScreen() {
   const toast = useToast();
   const router = useRouter();
   const { user } = useAuth();
@@ -194,8 +195,14 @@ export default function StaffChatScreen() {
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} activeOpacity={0.7}>
-          <Ionicons name="arrow-back" size={22} color={COLORS.text} />
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backBtn}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
+          <Icon name="arrow-back" size={24} color={COLORS.text} />
         </TouchableOpacity>
         <View style={styles.headerTitle}>
           <Text style={styles.screenTitle}>Community chat</Text>
@@ -287,8 +294,11 @@ export default function StaffChatScreen() {
           style={[styles.sendBtn, { backgroundColor: COLORS.primary }, (!input.trim() || !isConnected) && styles.sendBtnDisabled]}
           onPress={sendMessage}
           disabled={!input.trim() || !isConnected}
+          accessibilityRole="button"
+          accessibilityLabel="Send"
+          accessibilityState={{ disabled: !input.trim() || !isConnected }}
         >
-          <Ionicons name="arrow-up" size={20} color={COLORS.onPrimary} />
+          <Icon name="arrow-up" size={20} color={COLORS.onPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -319,7 +329,8 @@ const styles = StyleSheet.create({
   screenTitle: { fontSize: 22, color: COLORS.text, ...FONT.bold },
   statusDot: { width: 8, height: 8, borderRadius: 4 },
 
-  chipsScroll: { flexGrow: 0, borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  // flexShrink 0: a long message list otherwise squeezes the row and clips the chip labels.
+  chipsScroll: { flexGrow: 0, flexShrink: 0, borderBottomWidth: 1, borderBottomColor: COLORS.border },
   chipsRow: { paddingHorizontal: SPACING.lg, paddingVertical: SPACING.sm, gap: SPACING.sm },
   chip: {
     flexDirection: 'row',
@@ -383,3 +394,5 @@ const styles = StyleSheet.create({
   sendBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   sendBtnDisabled: { opacity: 0.4 },
 });
+
+export default withStaffPermission(Permission.CHAT_MANAGE, 'Community chat', StaffChatScreen);

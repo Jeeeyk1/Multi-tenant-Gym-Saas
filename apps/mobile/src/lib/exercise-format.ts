@@ -7,9 +7,12 @@ const SECONDS_PER_MINUTE = 60;
 /** How many muscles a routine summary names before it stops. */
 const SUMMARY_MUSCLES = 3;
 
-/** "Chest · Barbell" — the dataset's lowercase muscle and equipment in sentence case. */
+/**
+ * "Side delts · Dumbbell": the muscle and equipment in sentence case. Common exercises name their detailed muscle
+ * group; the rest the dataset's broad muscle.
+ */
 export function exerciseMeta(exercise: LibraryExercise): string {
-  const muscle = exercise.primaryMuscles[0];
+  const muscle = exercise.muscleGroup ?? exercise.primaryMuscles[0];
   return [muscle && enumLabel(muscle), exercise.equipment && enumLabel(exercise.equipment)].filter(Boolean).join(' · ');
 }
 
@@ -31,6 +34,18 @@ export function spokenRest(seconds: number): string {
   if (minutes) parts.push(`${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`);
   if (rest) parts.push(`${rest} ${rest === 1 ? 'second' : 'seconds'}`);
   return parts.join(' ');
+}
+
+/** A plain count or range: "10", "8-12", "8–12". */
+const PLAIN_REPS = /^\d+(\s*[-–]\s*\d+)?$/;
+
+/**
+ * An AI plan's free-text reps with its unit: "8-12" → "8-12 reps", but "5 min", "30 sec" and "20 each side" already
+ * say what they are, so they stay as they are.
+ */
+export function formatPlanReps(reps: string): { value: string; unit: string | null } {
+  const value = reps.trim();
+  return { value, unit: PLAIN_REPS.test(value) ? (value === '1' ? 'rep' : 'reps') : null };
 }
 
 /** "5 exercises · Chest, shoulders, triceps" */

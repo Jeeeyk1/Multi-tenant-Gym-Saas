@@ -2,18 +2,17 @@ import React from 'react';
 import { View, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { Text } from '../../../components/Text';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../../context/AuthContext';
 import { AppLoader } from '../../../components/AppLoader';
 import { StaffHeader } from '../../../components/StaffHeader';
-import { useActiveCheckIns, useCheckOut, useStaffMembers } from '../../../hooks/staff';
+import { EXPIRING_SOON_DAYS, useActiveCheckIns, useCheckOut, useStaffMemberCount } from '../../../hooks/staff';
 import { usePendingSubmissions } from '../../../hooks/leaderboard';
 import { CheckinsTrendChart } from '../../../components/CheckinsTrendChart';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT, STAFF_SURFACE_RAISED } from '../../../constants/theme';
-import type { StaffCheckIn, MemberListItem } from '../../../types';
-import { MEMBER_ROLE, Permission } from '../../../constants/enums';
+import type { StaffCheckIn } from '../../../types';
+import { MEMBER_ROLE, MemberStatus, Permission } from '../../../constants/enums';
+import { Icon, type IconName } from '../../../components/ui';
 
-type IoniconsName = React.ComponentProps<typeof Ionicons>['name'];
 
 function getGreeting(): string {
   const h = new Date().getHours();
@@ -34,10 +33,6 @@ function formatElapsed(iso: string): string {
   return m > 0 ? `${h}h ${m}m` : `${h}h`;
 }
 
-function daysUntil(iso: string): number {
-  return Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000);
-}
-
 function getInitials(name: string): string {
   const parts = name.trim().split(' ');
   if (parts.length >= 2) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
@@ -55,8 +50,9 @@ function MetricTile({
   badge,
   onPress,
 }: {
-  icon: IoniconsName;
-  value: number;
+  icon: IconName;
+  /** undefined while loading or when it couldn't be loaded. */
+  value: number | undefined;
   label: string;
   /** Color for the value + icon chip. Falls back to neutral text when omitted. */
   accent?: string;
@@ -75,6 +71,10 @@ function MetricTile({
       activeOpacity={onPress ? 0.75 : 1}
       onPress={onPress}
       disabled={!onPress}
+      // One element for VoiceOver ("26, Total members"), so the icon glyph isn't read.
+      accessible
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={[badge, value ?? 'Not loaded', label].filter((part) => part !== undefined).join(', ')}
     >
       {badge ? (
         <View style={[styles.metricBadge, { backgroundColor: chipColor + '22' }]}>
@@ -82,9 +82,9 @@ function MetricTile({
         </View>
       ) : null}
       <View style={[styles.metricChip, { backgroundColor: chipColor + '1F' }]}>
-        <Ionicons name={icon} size={16} color={chipColor} />
+        <Icon name={icon} size={16} color={chipColor} />
       </View>
-      <Text style={[styles.metricValue, accent ? { color: accent } : null]}>{value}</Text>
+      <Text style={[styles.metricValue, accent ? { color: accent } : null]}>{value ?? '–'}</Text>
       <Text style={styles.metricLabel}>{label}</Text>
     </TouchableOpacity>
   );
@@ -136,27 +136,28 @@ export default function StaffDashboardScreen() {
   const router = useRouter();
   const { user, can } = useAuth();
   const activeCheckInsQ = useActiveCheckIns();
-  const membersQ = useStaffMembers();
   const checkOutMutation = useCheckOut();
   const pendingSubmissionsQ = usePendingSubmissions();
   const canViewReports = can(Permission.REPORTS_VIEW);
   // Trainers don't receive expiry dates; they get their review queue instead.
   const seesMemberDetails = can(Permission.MEMBERS_DETAILS);
 
+  // Counts are the API's totals (the same queries as the Members filter chips), so they cover the whole gym.
+  const totalMembersQ = useStaffMemberCount({});
+  const expiringSoonQ = useStaffMemberCount({ expiringWithinDays: EXPIRING_SOON_DAYS }, seesMemberDetails);
+  const expiredQ = useStaffMemberCount({ status: MemberStatus.EXPIRED });
+  const countQueries = seesMemberDetails ? [totalMembersQ, expiringSoonQ, expiredQ] : [totalMembersQ, expiredQ];
+
   const activeCheckIns: StaffCheckIn[] = activeCheckInsQ.data ?? [];
-  const members: MemberListItem[] = membersQ.data?.data ?? [];
-  const totalMembers = membersQ.data?.meta.total ?? members.length;
-  // Roster is capped at 150 on the Standard plan, well under the 200-member fetch
-  // limit, so deriving these counts client-side covers the whole gym.
-  const expiringSoon = members.filter(
-    (m) => m.status === 'ACTIVE' && daysUntil(m.expiryDate) >= 0 && daysUntil(m.expiryDate) <= 7,
-  ).length;
-  const expiredCount = members.filter((m) => m.status === 'EXPIRED').length;
   const pendingCount = pendingSubmissionsQ.data?.length ?? 0;
 
   const isLoading = activeCheckInsQ.isLoading;
-  const refreshing = activeCheckInsQ.isRefetching || membersQ.isRefetching;
-  const error = (activeCheckInsQ.error as { message?: string } | null)?.message ?? null;
+  const refreshing = activeCheckInsQ.isRefetching || countQueries.some((q) => q.isRefetching);
+  const error = activeCheckInsQ.isError
+    ? "Couldn't load who's checked in. Pull down to try again."
+    : countQueries.some((q) => q.isError)
+      ? "Couldn't load the member counts. Pull down to try again."
+      : null;
   const checkingOutId = checkOutMutation.isPending ? checkOutMutation.variables ?? null : null;
 
   const handleCheckOut = (checkinId: string) => {
@@ -198,7 +199,7 @@ export default function StaffDashboardScreen() {
             refreshing={refreshing}
             onRefresh={() => {
               activeCheckInsQ.refetch();
-              membersQ.refetch();
+              countQueries.forEach((q) => q.refetch());
             }}
             tintColor={COLORS.primary}
           />
@@ -223,17 +224,17 @@ export default function StaffDashboardScreen() {
           />
           <MetricTile
             icon="people-outline"
-            value={totalMembers}
+            value={totalMembersQ.data}
             label="Total members"
             onPress={() => goToMembers()}
           />
           {seesMemberDetails ? (
             <MetricTile
               icon="time-outline"
-              value={expiringSoon}
+              value={expiringSoonQ.data}
               label="Expiring soon"
               accent={COLORS.warning}
-              badge="7 days"
+              badge={`${EXPIRING_SOON_DAYS} days`}
               onPress={() => goToMembers('expiring')}
             />
           ) : (
@@ -247,7 +248,7 @@ export default function StaffDashboardScreen() {
           )}
           <MetricTile
             icon="alert-circle-outline"
-            value={expiredCount}
+            value={expiredQ.data}
             label="Expired"
             accent={COLORS.expired}
             onPress={() => goToMembers('expired')}
@@ -259,15 +260,18 @@ export default function StaffDashboardScreen() {
           style={[styles.cta, { backgroundColor: COLORS.primary }]}
           onPress={() => router.navigate('/(staff)/(tabs)/checkins')}
           activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel="Check in a member"
+          accessibilityHint="Scan a QR code or search by name"
         >
           <View style={styles.ctaIcon}>
-            <Ionicons name="person-add-outline" size={20} color={COLORS.onPrimary} />
+            <Icon name="person-add-outline" size={20} color={COLORS.onPrimary} />
           </View>
           <View style={styles.ctaText}>
             <Text style={styles.ctaTitle}>Check in a member</Text>
             <Text style={styles.ctaSub}>Scan QR or search by name</Text>
           </View>
-          <Ionicons name="chevron-forward" size={20} color={COLORS.onPrimary} />
+          <Icon name="chevron-forward" size={20} color={COLORS.onPrimary} />
         </TouchableOpacity>
 
         {/* Pending reviews — status-colored alert, not another gray row */}
@@ -277,12 +281,14 @@ export default function StaffDashboardScreen() {
             style={styles.alert}
             onPress={() => router.push('/(staff)/leaderboard')}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={`${pendingCount} PR ${pendingCount === 1 ? 'submission' : 'submissions'} pending review`}
           >
-            <Ionicons name="trophy-outline" size={18} color={COLORS.warning} />
+            <Icon name="trophy-outline" size={20} color={COLORS.warning} />
             <Text style={styles.alertText}>
               {pendingCount} PR {pendingCount === 1 ? 'submission' : 'submissions'} pending review
             </Text>
-            <Ionicons name="chevron-forward" size={16} color={COLORS.warning} />
+            <Icon name="chevron-forward" size={16} color={COLORS.warning} />
           </TouchableOpacity>
         )}
 
@@ -297,15 +303,21 @@ export default function StaffDashboardScreen() {
         <View style={styles.sectionRow}>
           <Text style={styles.sectionTitle}>Currently active</Text>
           {activeCheckIns.length > 5 && (
-            <TouchableOpacity onPress={() => router.navigate('/(staff)/(tabs)/checkins')}>
-              <Text style={[styles.seeAll, { color: COLORS.primary }]}>See all →</Text>
+            <TouchableOpacity
+              onPress={() => router.navigate('/(staff)/(tabs)/checkins')}
+              style={styles.seeAllButton}
+              accessibilityRole="button"
+              accessibilityLabel="See all"
+            >
+              <Text style={[styles.seeAll, { color: COLORS.primary }]}>See all</Text>
+              <Icon name="chevron-forward" size={16} color={COLORS.primary} />
             </TouchableOpacity>
           )}
         </View>
 
         {previewList.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Ionicons name="fitness-outline" size={32} color={COLORS.border} />
+            <Icon name="fitness-outline" size={32} color={COLORS.border} />
             <Text style={styles.emptyText}>No one is checked in yet</Text>
           </View>
         ) : (
@@ -441,6 +453,7 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
     ...FONT.semibold,
   },
+  seeAllButton: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 44 },
   seeAll: { fontSize: 13, color: COLORS.primary, ...FONT.medium },
 
   // Active list

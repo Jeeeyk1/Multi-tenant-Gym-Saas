@@ -1,16 +1,22 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, FlatList, TextInput, StyleSheet, RefreshControl, TouchableOpacity, ScrollView } from 'react-native';
+import { View, FlatList, TextInput, StyleSheet, RefreshControl, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
 import { Text } from '../../../components/Text';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { AppLoader } from '../../../components/AppLoader';
 import { StaffHeader } from '../../../components/StaffHeader';
-import { useStaffMembers } from '../../../hooks/staff';
+import {
+  EXPIRING_SOON_DAYS,
+  useStaffMemberCount,
+  useStaffMemberList,
+  type StaffMemberFilters,
+} from '../../../hooks/staff';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT } from '../../../constants/theme';
 import type { MemberListItem } from '../../../types';
 import { useAuth } from '../../../context/AuthContext';
-import { Permission } from '../../../constants/enums';
+import { MemberStatus, Permission } from '../../../constants/enums';
 import { enumLabel } from '../../../lib/enum-label';
+import { useDebouncedValue } from '../../../lib/use-debounced-value';
+import { Icon } from '../../../components/ui';
 
 const STATUS_COLOR: Record<string, string> = {
   ACTIVE: COLORS.active,
@@ -27,6 +33,16 @@ const FILTERS: { key: MemberFilter; label: string }[] = [
   { key: 'expired', label: 'Expired' },
 ];
 
+/** What each chip asks the API for. */
+const FILTER_QUERY: Record<MemberFilter, StaffMemberFilters> = {
+  all: {},
+  active: { status: MemberStatus.ACTIVE },
+  expiring: { expiringWithinDays: EXPIRING_SOON_DAYS },
+  expired: { status: MemberStatus.EXPIRED },
+};
+
+const SEARCH_DEBOUNCE_MS = 300;
+
 function getInitials(name: string): string {
   const parts = name.trim().split(' ');
   if (parts.length >= 2) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
@@ -37,19 +53,20 @@ function formatExpiry(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-function daysUntil(iso: string): number {
-  return Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000);
-}
-
-function isExpiring(m: MemberListItem): boolean {
-  return m.status === 'ACTIVE' && daysUntil(m.expiryDate) >= 0 && daysUntil(m.expiryDate) <= 7;
-}
-
 /** Without members.details (trainers) the API sends only name and status, so details are hidden. */
 function MemberRow({ item, showDetails, onPress }: { item: MemberListItem; showDetails: boolean; onPress: () => void }) {
   const statusColor = STATUS_COLOR[item.status] ?? COLORS.textMuted;
+  const details = showDetails
+    ? [`${item.membershipNumber}${item.membershipPlan ? ` · ${item.membershipPlan.name}` : ''}`, enumLabel(item.status), `Exp ${formatExpiry(item.expiryDate)}`]
+    : [enumLabel(item.status)];
   return (
-    <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.75}>
+    <TouchableOpacity
+      style={styles.row}
+      onPress={onPress}
+      activeOpacity={0.75}
+      accessibilityRole="button"
+      accessibilityLabel={[item.user.fullName, ...details].join(', ')}
+    >
       <View style={[styles.avatar, { backgroundColor: COLORS.primary + '18' }]}>
         <Text style={[styles.avatarText, { color: COLORS.primary }]}>{getInitials(item.user.fullName)}</Text>
       </View>
@@ -70,7 +87,7 @@ function MemberRow({ item, showDetails, onPress }: { item: MemberListItem; showD
         </View>
         {showDetails && <Text style={styles.expiryText}>Exp {formatExpiry(item.expiryDate)}</Text>}
       </View>
-      <Ionicons name="chevron-forward" size={15} color={COLORS.border} />
+      <Icon name="chevron-forward" size={16} color={COLORS.border} />
     </TouchableOpacity>
   );
 }
@@ -78,7 +95,6 @@ function MemberRow({ item, showDetails, onPress }: { item: MemberListItem; showD
 export default function MembersScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ filter?: string }>();
-  const membersQ = useStaffMembers();
   const { can } = useAuth();
   const showDetails = can(Permission.MEMBERS_DETAILS);
   // "Expiring" needs expiry dates, which only staff with members.details receive.
@@ -95,40 +111,40 @@ export default function MembersScreen() {
     }
   }, [params.filter, filters]);
 
-  const members: MemberListItem[] = membersQ.data?.data ?? [];
-  const total = membersQ.data?.meta.total ?? members.length;
-  const isLoading = membersQ.isLoading;
-  const refreshing = membersQ.isRefetching;
-  const error = (membersQ.error as { message?: string } | null)?.message ?? null;
+  // Search and filters run on the server, so they cover the whole gym and not just the loaded pages.
+  const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
+  const membersQ = useStaffMemberList({ ...FILTER_QUERY[filter], search: debouncedSearch || undefined });
+  const allCountQ = useStaffMemberCount(FILTER_QUERY.all);
+  const activeCountQ = useStaffMemberCount(FILTER_QUERY.active);
+  const expiringCountQ = useStaffMemberCount(FILTER_QUERY.expiring, showDetails);
+  const expiredCountQ = useStaffMemberCount(FILTER_QUERY.expired);
 
-  const counts = useMemo(
-    () => ({
-      all: total,
-      active: members.filter((m) => m.status === 'ACTIVE').length,
-      expiring: members.filter(isExpiring).length,
-      expired: members.filter((m) => m.status === 'EXPIRED').length,
-    }),
-    [members, total],
+  const members: MemberListItem[] = useMemo(
+    () => membersQ.data?.pages.flatMap((p) => p.data) ?? [],
+    [membersQ.data],
   );
+  const isLoading = membersQ.isLoading;
+  // Only a pull to refresh spins: not loading the next page, nor a new search showing the previous results meanwhile.
+  const refreshing = membersQ.isRefetching && !membersQ.isFetchingNextPage && !membersQ.isPlaceholderData;
+  const error = membersQ.isError ? "Couldn't load members. Pull down to try again." : null;
+  const counts: Record<MemberFilter, number | undefined> = {
+    all: allCountQ.data,
+    active: activeCountQ.data,
+    expiring: expiringCountQ.data,
+    expired: expiredCountQ.data,
+  };
 
-  const filtered = useMemo(() => {
-    let list = members;
-    if (filter === 'active') list = list.filter((m) => m.status === 'ACTIVE');
-    else if (filter === 'expiring') list = list.filter(isExpiring);
-    else if (filter === 'expired') list = list.filter((m) => m.status === 'EXPIRED');
+  const refresh = () => {
+    membersQ.refetch();
+    allCountQ.refetch();
+    activeCountQ.refetch();
+    if (showDetails) expiringCountQ.refetch();
+    expiredCountQ.refetch();
+  };
 
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      list = list.filter(
-        (m) =>
-          m.user.fullName.toLowerCase().includes(q) ||
-          // Trainers only receive name and status.
-          Boolean(m.membershipNumber?.toLowerCase().includes(q)) ||
-          Boolean(m.user.email?.toLowerCase().includes(q)),
-      );
-    }
-    return list;
-  }, [members, filter, search]);
+  const loadMore = () => {
+    if (membersQ.hasNextPage && !membersQ.isFetchingNextPage) membersQ.fetchNextPage();
+  };
 
   if (isLoading) {
     return (
@@ -140,14 +156,15 @@ export default function MembersScreen() {
 
   return (
     <View style={styles.container}>
-      <StaffHeader title="Members" subtitle={`${total} total`} />
+      <StaffHeader title="Members" subtitle={counts.all === undefined ? undefined : `${counts.all} total`} />
 
       {/* Search bar */}
       <View style={styles.searchWrapper}>
-        <Ionicons name="search-outline" size={15} color={COLORS.textMuted} />
+        <Icon name="search-outline" size={16} color={COLORS.textMuted} />
         <TextInput
           style={styles.searchInput}
-          placeholder="Search name, membership # or email"
+          // Trainers can only search by name (the API matches details only for members.details).
+          placeholder={showDetails ? 'Search name, membership # or email' : 'Search by name'}
           placeholderTextColor={COLORS.textMuted}
           value={search}
           onChangeText={setSearch}
@@ -188,7 +205,9 @@ export default function MembersScreen() {
                 ]}
               >
                 {f.label}
-                <Text style={active ? styles.chipCountActive : styles.chipCount}> {counts[f.key]}</Text>
+                {counts[f.key] !== undefined ? (
+                  <Text style={active ? styles.chipCountActive : styles.chipCount}> {counts[f.key]}</Text>
+                ) : null}
               </Text>
             </TouchableOpacity>
           );
@@ -203,10 +222,10 @@ export default function MembersScreen() {
 
       {/* Member list */}
       <FlatList
-        data={filtered}
+        data={members}
         keyExtractor={(item) => item.id}
         renderItem={({ item, index }) => (
-          <View style={index < filtered.length - 1 ? styles.rowBorder : undefined}>
+          <View style={index < members.length - 1 ? styles.rowBorder : undefined}>
             <MemberRow
               item={item}
               showDetails={showDetails}
@@ -215,19 +234,28 @@ export default function MembersScreen() {
           </View>
         )}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => membersQ.refetch()} tintColor={COLORS.primary} />
+          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={COLORS.primary} />
+        }
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
+        ListFooterComponent={
+          membersQ.isFetchingNextPage ? <ActivityIndicator style={styles.footerLoader} color={COLORS.primary} /> : null
         }
         ListEmptyComponent={
-          <View style={styles.empty}>
-            <Ionicons name="people-outline" size={36} color={COLORS.border} />
-            <Text style={styles.emptyText}>
-              {search.trim() || filter !== 'all' ? 'No members match this view' : 'No members yet'}
-            </Text>
-          </View>
+          error ? null : (
+            <View style={styles.empty}>
+              <Icon name="people-outline" size={48} color={COLORS.border} />
+              <Text style={styles.emptyText}>
+                {search.trim() || filter !== 'all' ? 'No members match this view' : 'No members yet'}
+              </Text>
+            </View>
+          )
         }
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        // Scrolling the results closes the search keyboard, which otherwise covers the tab bar.
+        keyboardDismissMode="on-drag"
         style={styles.list}
       />
     </View>
@@ -308,6 +336,8 @@ const styles = StyleSheet.create({
   statusBadge: { borderRadius: RADIUS.pill, paddingHorizontal: 8, paddingVertical: 3 },
   statusText: { fontSize: 10, ...FONT.semibold },
   expiryText: { fontSize: 11, color: COLORS.textMuted, ...FONT.regular },
+
+  footerLoader: { paddingVertical: SPACING.lg },
 
   // Empty
   empty: { alignItems: 'center', paddingTop: SPACING.xxl, gap: SPACING.sm },

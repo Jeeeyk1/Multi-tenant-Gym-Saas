@@ -21,7 +21,7 @@ export class CreateGymClientDto {
   @MaxLength(100)
   declare ownerFullName: string;
 
-  @IsUUID()
+  @IsUUID('loose')
   declare planId: string;
 
   @IsOptional()

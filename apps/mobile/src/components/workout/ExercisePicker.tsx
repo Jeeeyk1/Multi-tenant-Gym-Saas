@@ -1,6 +1,5 @@
-import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { memo, useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown, FadeOutDown, useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
@@ -11,8 +10,9 @@ import { useExerciseLibrarySearch } from '../../hooks/exercise-library';
 import { enumLabel } from '../../lib/enum-label';
 import { exerciseMeta } from '../../lib/exercise-format';
 import { haptic } from '../../lib/haptics';
+import { useDebouncedValue } from '../../lib/use-debounced-value';
 import { Text } from '../Text';
-import { Button, EmptyState, PressableScale, Skeleton } from '../ui';
+import { Button, EmptyState, Icon, PressableScale, Skeleton } from '../ui';
 import { PHOTO_ASPECT_RATIO } from './ExercisePhotos';
 import { ExerciseThumbnail } from './ExerciseThumbnail';
 import type { LibraryExercise } from '../../types';
@@ -21,16 +21,26 @@ const SEARCH_DEBOUNCE_MS = 300;
 const SEARCH_MAX_LENGTH = 80;
 const SKELETON_ROWS = 7;
 const THUMBNAIL_WIDTH = 66;
-const MUSCLES = Object.values(LibraryMuscle);
-
-function useDebouncedValue<T>(value: T, delayMs: number): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const id = setTimeout(() => setDebounced(value), delayMs);
-    return () => clearTimeout(id);
-  }, [value, delayMs]);
-  return debounced;
-}
+/** Muscle chips in the order people train them most: chest, back, shoulders, legs, arms, core, then the rest. */
+const MUSCLES: LibraryMuscle[] = [
+  LibraryMuscle.CHEST,
+  LibraryMuscle.LATS,
+  LibraryMuscle.MIDDLE_BACK,
+  LibraryMuscle.LOWER_BACK,
+  LibraryMuscle.SHOULDERS,
+  LibraryMuscle.TRAPS,
+  LibraryMuscle.QUADRICEPS,
+  LibraryMuscle.HAMSTRINGS,
+  LibraryMuscle.GLUTES,
+  LibraryMuscle.CALVES,
+  LibraryMuscle.BICEPS,
+  LibraryMuscle.TRICEPS,
+  LibraryMuscle.FOREARMS,
+  LibraryMuscle.ABDOMINALS,
+  LibraryMuscle.ABDUCTORS,
+  LibraryMuscle.ADDUCTORS,
+  LibraryMuscle.NECK,
+];
 
 interface ExercisePickerProps {
   visible: boolean;
@@ -188,7 +198,7 @@ function PickerContent({ onClose, onAdd, addedIds, remaining }: Omit<ExercisePic
         initialNumToRender={12}
         ListFooterComponent={
           libraryQ.isFetchingNextPage ? (
-            <ActivityIndicator style={styles.footerSpinner} color={theme.primary} />
+            <ActivityIndicator style={styles.footerSpinner} color={theme.accentText} />
           ) : libraryQ.isFetchNextPageError ? (
             <View style={styles.footerError}>
               <Text variant="label" style={{ color: C.textMuted }}>
@@ -209,12 +219,12 @@ function PickerContent({ onClose, onAdd, addedIds, remaining }: Omit<ExercisePic
           Add exercises
         </Text>
         <PressableScale onPress={onClose} style={styles.close} accessibilityRole="button" accessibilityLabel="Close">
-          <Ionicons name="close" size={24} color={C.text} />
+          <Icon name="close" size={24} color={C.text} />
         </PressableScale>
       </View>
 
       <View style={styles.searchBox}>
-        <Ionicons name="search" size={18} color={C.textMuted} />
+        <Icon name="search" size={20} color={C.textMuted} />
         <TextInput
           value={searchText}
           onChangeText={setSearchText}
@@ -230,7 +240,7 @@ function PickerContent({ onClose, onAdd, addedIds, remaining }: Omit<ExercisePic
         {libraryQ.isPlaceholderData ? <ActivityIndicator size="small" color={C.textMuted} /> : null}
         {searchText ? (
           <PressableScale onPress={() => setSearchText('')} style={styles.clear} accessibilityRole="button" accessibilityLabel="Clear search">
-            <Ionicons name="close-circle" size={18} color={C.textMuted} />
+            <Icon name="close-circle" size={20} color={C.textMuted} />
           </PressableScale>
         ) : null}
       </View>
@@ -303,7 +313,7 @@ function MuscleChip({ label, selected, onPress }: { label: string; selected: boo
 
 const chipStyles = StyleSheet.create({
   chip: {
-    height: 36,
+    height: SIZE.input,
     paddingHorizontal: SPACING.md - 2,
     borderRadius: RADIUS.pill,
     borderWidth: 1,
@@ -442,7 +452,7 @@ function makeStyles(theme: GymTheme) {
       backgroundColor: C.surface,
     },
     rowBody: { flex: 1, minWidth: 0, gap: 2 },
-    rowName: { fontSize: 15, lineHeight: 20, color: C.text, ...FONT.semibold },
+    rowName: { fontSize: 15, color: C.text, ...FONT.semibold },
     rowMetaLine: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
     addedTag: { paddingHorizontal: SPACING.sm - 2, paddingVertical: 1, borderRadius: RADIUS.pill, backgroundColor: theme.primaryMuted },
     addedText: { fontSize: 11, color: C.text, ...FONT.semibold },

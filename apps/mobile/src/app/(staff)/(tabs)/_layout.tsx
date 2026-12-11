@@ -1,15 +1,14 @@
 import { Tabs } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { STAFF_COLORS as COLORS } from '../../../constants/theme';
 import { DockTabBar, type DockPalette } from '../../../components/navigation/DockTabBar';
 import { useAuth } from '../../../context/AuthContext';
 import { Permission } from '../../../constants/enums';
+import { Icon, type IconName } from '../../../components/ui';
 
-type IoniconsName = React.ComponentProps<typeof Ionicons>['name'];
-
-function icon(focusedName: IoniconsName, outlineName: IoniconsName) {
-  return function TabIcon({ focused, color, size }: { focused: boolean; color: string; size: number }) {
-    return <Ionicons name={focused ? focusedName : outlineName} size={size} color={color} />;
+/** Outline glyph; the active tab gets the filled one. */
+function icon(name: IconName) {
+  return function TabIcon({ focused, color }: { focused: boolean; color: string }) {
+    return <Icon name={name} size={24} color={color} filled={focused} />;
   };
 }
 
@@ -35,7 +34,7 @@ export default function StaffTabsLayout() {
         name="dashboard"
         options={{
           title: 'Home',
-          tabBarIcon: icon('home', 'home-outline'),
+          tabBarIcon: icon('home'),
         }}
       />
       <Tabs.Screen
@@ -44,7 +43,7 @@ export default function StaffTabsLayout() {
           // Gyms are set up differently: a tab only shows when the person's role can use it.
           href: can(Permission.CHECKINS_VIEW) ? undefined : null,
           title: 'Check-ins',
-          tabBarIcon: icon('checkmark-circle', 'checkmark-circle-outline'),
+          tabBarIcon: icon('checkmark-circle'),
         }}
       />
       <Tabs.Screen
@@ -52,21 +51,21 @@ export default function StaffTabsLayout() {
         options={{
           href: can(Permission.MEMBERS_VIEW) ? undefined : null,
           title: 'Members',
-          tabBarIcon: icon('people', 'people-outline'),
+          tabBarIcon: icon('people'),
         }}
       />
       <Tabs.Screen
         name="announcements"
         options={{
           title: 'Announce',
-          tabBarIcon: icon('megaphone', 'megaphone-outline'),
+          tabBarIcon: icon('megaphone'),
         }}
       />
       <Tabs.Screen
         name="more"
         options={{
           title: 'More',
-          tabBarIcon: icon('menu', 'menu-outline'),
+          tabBarIcon: icon('menu'),
         }}
       />
     </Tabs>

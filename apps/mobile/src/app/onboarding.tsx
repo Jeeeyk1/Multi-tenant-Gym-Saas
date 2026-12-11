@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Animated,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -11,7 +12,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Text } from '../components/Text';
 import { useAuth } from '../context/AuthContext';
@@ -35,6 +35,7 @@ import { formatGoalDate } from '../components/onboarding/format';
 import { useInstantContent, useReduceMotion, useScreenReader } from '../components/onboarding/use-reduce-motion';
 import { cmToFeetInches, feetInchesToCm, formatWeight, lbToKg, parseWeight, toNumber } from '../lib/units';
 import { formatApiError } from '../lib/format-error';
+import { setPreferredView } from '../lib/preferred-view';
 import {
   ActivityLevel,
   DietType,
@@ -47,6 +48,7 @@ import {
 import { BODY_LIMITS } from '../constants/body-limits';
 import type { ApiErrorFields } from '../services/api';
 import type { DailyTargets } from '../types';
+import { Icon } from '../components/ui';
 
 const LIMITS = BODY_LIMITS;
 
@@ -121,7 +123,7 @@ function inRange(value: number | null, [min, max]: readonly [number, number]): b
 }
 
 export default function OnboardingScreen() {
-  const { user, gymInfo } = useAuth();
+  const { user, gymInfo, isStaff } = useAuth();
   const { theme } = useTheme();
   const colors = theme.colors;
   const reduceMotion = useReduceMotion();
@@ -212,27 +214,54 @@ export default function OnboardingScreen() {
   }, [target, targetKg, weightKg, goal]);
 
   // ── Unit switching keeps the numbers the member already typed ────────────────
+  // What each field showed before the last switch, and what the switch made of it. Switching back without an edit
+  // gives the member's own text back, instead of converting a rounded value again (84 kg → 185.2 lb → 84.01 kg).
+  const lastSwitch = useRef<Partial<Record<'weight' | 'target' | 'height', { from: string; to: string }>>>({});
+  function restoreOrConvert(key: 'weight' | 'target' | 'height', shown: string, convert: (text: string) => string) {
+    const last = lastSwitch.current[key];
+    const result = last && last.to === shown ? last.from : convert(shown);
+    lastSwitch.current[key] = { from: shown, to: result };
+    return result;
+  }
+
   function switchUnits(next: UnitSystem) {
     if (next === units) return;
+    const toImperial = next === UnitSystem.IMPERIAL;
     const convertWeight = (text: string) => {
       const n = toNumber(text);
       if (n === null) return text;
-      return next === UnitSystem.IMPERIAL ? formatWeight(n, 'lb') : String(lbToKg(n));
+      return toImperial ? formatWeight(n, 'lb') : String(lbToKg(n));
     };
-    setWeight(convertWeight(weight));
-    setTarget(convertWeight(target));
-    if (next === UnitSystem.IMPERIAL) {
+    setWeight(restoreOrConvert('weight', weight, convertWeight));
+    setTarget(restoreOrConvert('target', target, convertWeight));
+
+    // Height as one string per system: "180" in cm, "5 11" in feet and inches. Left as is when it isn't a number.
+    const feetAndInches = `${heightFt} ${heightIn}`;
+    const height = restoreOrConvert('height', toImperial ? heightCm : feetAndInches, () => {
+      if (!toImperial) return heightCmN !== null ? String(heightCmN) : heightCm;
       const cm = toNumber(heightCm);
-      if (cm !== null) {
-        const { feet, inches } = cmToFeetInches(cm);
-        setHeightFt(String(feet));
-        setHeightIn(String(inches));
-      }
-    } else if (heightCmN !== null) {
-      setHeightCm(String(heightCmN));
+      if (cm === null) return feetAndInches;
+      const { feet, inches } = cmToFeetInches(cm);
+      return `${feet} ${inches}`;
+    });
+    if (toImperial) {
+      const [feet = '', inches = ''] = height.split(' ');
+      setHeightFt(feet);
+      setHeightIn(inches);
+    } else {
+      setHeightCm(height);
     }
     setUnits(next);
   }
+
+  // ── Keyboard ─────────────────────────────────────────────────────────────────
+  // The keyboard pushes the footer up over the bottom of the form, so a field below the focused one (Current
+  // weight under Height) ends up behind Continue. Inputs sit at the end of each step: show the end.
+  const scrollRef = useRef<ScrollView>(null);
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidShow', () => scrollRef.current?.scrollToEnd({ animated: true }));
+    return () => sub.remove();
+  }, []);
 
   // ── Navigation ───────────────────────────────────────────────────────────────
   const fade = useRef(new Animated.Value(1)).current;
@@ -255,6 +284,12 @@ export default function OnboardingScreen() {
     if (step === 'plan') setPlanReady(false);
     goTo(STEPS[Math.max(0, index - 1)]);
   };
+
+  // Staff who are also members reach onboarding from "Switch to member view"; let them go back.
+  async function backToStaffView() {
+    await setPreferredView('staff');
+    router.replace('/(staff)/(tabs)/dashboard');
+  }
 
   async function skipForNow() {
     try {
@@ -360,6 +395,7 @@ export default function OnboardingScreen() {
   switch (step) {
     case 'welcome':
       action = { label: "Let's go", onPress: next };
+      if (isStaff) secondary = { label: 'Back to staff view', onPress: backToStaffView };
       break;
 
     case 'consent':
@@ -372,7 +408,7 @@ export default function OnboardingScreen() {
             ['refresh-outline', 'You can withdraw this anytime in your profile; your plan is then deleted'],
           ].map(([icon, text]) => (
             <View key={text} style={styles.consentRow}>
-              <Ionicons name={icon as 'body-outline'} size={18} color={theme.primary} />
+              <Icon name={icon as 'body-outline'} size={20} color={theme.accentText} />
               <Text variant="label" style={{ color: colors.text, flex: 1 }}>
                 {text}
               </Text>
@@ -543,13 +579,15 @@ export default function OnboardingScreen() {
           <Pressable
             onPress={() => setHealthCaution((v) => !v)}
             accessibilityRole="checkbox"
+            accessibilityLabel="I'm pregnant or have a medical condition"
             accessibilityState={{ checked: healthCaution }}
             style={[styles.checkRow, { borderColor: healthCaution ? theme.primary : colors.border, backgroundColor: colors.surface }]}
           >
-            <Ionicons
+            <Icon
               name={healthCaution ? 'checkbox' : 'square-outline'}
-              size={22}
-              color={healthCaution ? theme.primary : colors.textMuted}
+              size={24}
+              filled={healthCaution}
+              color={healthCaution ? theme.accentText : colors.textMuted}
             />
             <Text variant="label" style={{ color: colors.text, flex: 1 }}>
               I&apos;m pregnant or have a medical condition
@@ -569,7 +607,7 @@ export default function OnboardingScreen() {
           </View>
         ) : (
           <View style={styles.calculating}>
-            <Ionicons name="calculator-outline" size={28} color={theme.primary} />
+            <Icon name="calculator-outline" size={32} color={theme.accentText} />
             <Text variant="bodyMed" style={{ color: colors.textSecondary }}>
               Calculating your plan…
             </Text>
@@ -649,7 +687,7 @@ export default function OnboardingScreen() {
         <View style={styles.topBar}>
           {showBack ? (
             <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="Back" hitSlop={10}>
-              <Ionicons name="chevron-back" size={24} color={colors.text} />
+              <Icon name="chevron-back" size={24} color={colors.text} />
             </Pressable>
           ) : (
             <View style={styles.topBarSpacer} />
@@ -665,8 +703,10 @@ export default function OnboardingScreen() {
         </View>
 
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={[styles.content, step === 'welcome' && styles.contentCentered]}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
         >
           <Animated.View style={[styles.gap, { opacity: fade }]}>
             {step === 'welcome' ? (

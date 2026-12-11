@@ -3,7 +3,7 @@ import { Type } from 'class-transformer';
 
 export class RenewMembershipDto {
   @IsOptional()
-  @IsUUID()
+  @IsUUID('loose')
   planId?: string;
 
   @Type(() => Number)

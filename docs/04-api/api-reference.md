@@ -85,7 +85,27 @@ All errors follow this shape:
 
 `code` is the machine-readable error identifier — use it in frontend error handling, not `message`.
 
+Some errors also carry `details`, structured data for the client to write its own copy from (only present when set).
+For example the member AI limit errors send `"details": { "resetsAt": "2026-12-31T16:00:00.000Z" }`, which the app
+formats as a local date.
+
 ---
+
+## Safe retries (Idempotency-Key)
+
+Requests that log a meal, call the AI, or run an assistant action accept an optional `Idempotency-Key` header
+(8–128 letters, digits, `-` or `_`):
+
+- `POST .../food-logs`, `.../ai/analyse-meal`, `.../ai/meal-suggestion`, `.../ai/workout-suggestion`,
+  `.../ai/workout-exercise-swap`, `.../ai/coach/messages`
+- `POST /gyms/:gymId/insights/query` and `.../insights/actions/:actionId/confirm`
+
+A retry with the same key, by the same user on the same path, gets the first response replayed (same status and
+body) for 24 hours instead of running again, so a request that timed out on the phone but finished on the server is
+never done twice. A retry while the first request is still running gets `409 IDEMPOTENCY_REQUEST_IN_PROGRESS`.
+A request that failed frees its key, so a retry runs again. A malformed key is `422 IDEMPOTENCY_KEY_INVALID`.
+Without the header the request behaves as before. The mobile app sends one key per member action
+(`apps/mobile/src/lib/idempotency.ts`).
 
 ## Endpoints
 
@@ -609,6 +629,9 @@ Query params:
 - `status` — `ACTIVE` | `EXPIRED` | `SUSPENDED` (deleted members are never listed)
 - `search` — case-insensitive. Matches the member's name. For callers with `members.details`, it also matches
   email and membership number. Trainers see names only, so they can only search by name.
+- `expiringWithinDays` (1–60) — only `ACTIVE` members whose expiry date falls in the next N days, today included,
+  in the gym's timezone (the same window as `members/expiring`), soonest first. Needs `members.details` (trainers
+  get `403`, since filtering by expiry would reveal expiry dates).
 
 Response `200`:
 ```json
@@ -620,14 +643,15 @@ Response `200`:
       "status": "ACTIVE",
       "expiryDate": "2026-05-20",
       "user": { "id": "...", "email": "...", "fullName": "..." },
-      "plan": { "id": "...", "name": "Monthly Plan" }
+      "membershipPlan": { "id": "...", "name": "Monthly Plan", "type": "MONTHLY" }
     }
   ],
-  "total": 42,
-  "page": 1,
-  "limit": 20
+  "meta": { "total": 42, "page": 1, "limit": 20, "totalPages": 3 }
 }
 ```
+
+`meta.total` counts every match, not just this page: for a count alone, ask for `limit=1`. Clients page or search
+on the server; a `limit` over 100 is refused with `400`.
 
 ---
 
@@ -700,7 +724,7 @@ Response `200`:
 ---
 
 #### PATCH /gyms/:gymId/members/:id/reactivate
-Reactivate a suspended member.
+Reactivate a suspended (or expired) member whose expiry date hasn't passed.
 
 **Requires `members.manage` permission.**
 
@@ -708,6 +732,8 @@ Response `200`:
 ```json
 { "id": "...", "status": "ACTIVE" }
 ```
+Errors: `409 ALREADY_ACTIVE`, `409 MEMBERSHIP_EXPIRED` (the expiry date has passed; renew instead, which also
+makes the member active), `409 MEMBER_DELETED`.
 
 ---
 
@@ -872,7 +898,8 @@ Response `200`:
   ]
 }
 ```
-Every member AI route returns `429 MEMBER_AI_LIMIT_REACHED` once that feature's monthly limit is used up.
+Every member AI route returns `403 MEMBERSHIP_NOT_ACTIVE` when the membership isn't ACTIVE (e.g. EXPIRED), and
+`429 MEMBER_AI_LIMIT_REACHED` once that feature's monthly limit is used up (`details.resetsAt` is when it resets).
 A single-meal `ai/meal-suggestion` without explicit targets aims at what is left of today's plan,
 bounded between 200 kcal and 40% of the day.
 
@@ -911,8 +938,10 @@ Response `200`:
 Nothing is saved when the call fails, so the app can send the same text again. Errors:
 - `404 COACH_CONVERSATION_NOT_FOUND` — not this member's chat, or deleted (also while the coach was answering).
 - `429 RATE_LIMITED` — more than 10 messages in a minute.
-- `429 MEMBER_AI_LIMIT_REACHED` — this month's 100 messages are used; the message gives the reset date.
-- `429 GYM_AI_ALLOWANCE_EXCEEDED` — the gym's monthly members' AI pool (by plan) is used up.
+- `403 MEMBERSHIP_NOT_ACTIVE` — the membership is EXPIRED (or otherwise not ACTIVE); nothing is counted.
+- `429 MEMBER_AI_LIMIT_REACHED` — this month's 100 messages are used; `details.resetsAt` is when they reset.
+- `429 GYM_AI_ALLOWANCE_EXCEEDED` — the gym's monthly members' AI pool (by plan) is used up; `details.resetsAt` is when
+  it comes back (absent when the gym has no plan).
 - `502 AI_COACH_UNAVAILABLE` — the provider failed or took longer than 30 s (not counted). `502 AI_BAD_RESPONSE` —
   an empty reply (counted).
 
@@ -1212,12 +1241,16 @@ Response `200`:
     "publishAt": "2026-04-20T08:00:00Z",
     "expiresAt": null,
     "createdByUser": { "id": "...", "fullName": "Dev Manager" },
-    "createdAt": "2026-04-19T10:00:00Z"
+    "createdAt": "2026-04-19T10:00:00Z",
+    "readAt": "2026-04-20T09:12:00Z"
   }
 ]
 ```
 
 Pinned announcements always appear first.
+
+`readAt` is when the caller read the announcement (`POST …/:id/read`), or `null` if they haven't.
+`publishAt` is when it went (or goes) live; it is set for every published or scheduled announcement.
 
 ---
 
@@ -1238,10 +1271,18 @@ Request:
 ```
 
 `publishAt` rules:
-- `null` or past → status set to `PUBLISHED` immediately
+- `null` → status set to `PUBLISHED` immediately, and `publishAt` stored as now
+- Past → status set to `PUBLISHED` immediately
 - Future ISO date → status set to `SCHEDULED`
 
+The same rules apply when a PATCH includes `publishAt` (`null` publishes now).
+`expiresAt` must be in the future and after `publishAt`, or members would never see the post.
+
 Response `201`: created announcement object.
+
+Errors:
+- `422 ANNOUNCEMENT_EXPIRY_IN_PAST`
+- `422 ANNOUNCEMENT_EXPIRY_BEFORE_PUBLISH`
 
 ---
 
@@ -1263,8 +1304,11 @@ Request (all fields optional):
 
 Response `200`: updated announcement.
 
+A new `expiresAt` must be in the future, and changing either date must keep `expiresAt` after `publishAt`.
+
 Errors:
 - `409 ANNOUNCEMENT_NOT_EDITABLE`
+- `422 ANNOUNCEMENT_EXPIRY_IN_PAST`, `422 ANNOUNCEMENT_EXPIRY_BEFORE_PUBLISH`
 
 ---
 
@@ -1374,7 +1418,8 @@ Load message history (paginated, newest first).
 
 Query params:
 - `limit` — number of messages to return (default 50, max 100)
-- `before` — ISO-8601 timestamp; returns messages sent before this point (cursor)
+- `before` — ISO-8601 timestamp; returns messages sent before this point (cursor). The cursor's whole
+  millisecond is included, because `sent_at` is stored to the microsecond and returned to the millisecond
 
 Response `200`:
 ```json
@@ -1402,6 +1447,8 @@ Deleted messages still appear in history with `content: null` and `isDeleted: tr
 Render them as _"This message was deleted"_.
 
 Pagination: to load older messages, pass the `sentAt` of the oldest message in the current batch as `before`.
+The next page starts with that message (and any sent in the same millisecond) again, so drop messages you already
+have by `id`. A page shorter than `limit` is the last one.
 
 ---
 

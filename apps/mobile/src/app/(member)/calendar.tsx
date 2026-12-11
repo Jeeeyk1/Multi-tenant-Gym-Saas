@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,12 +7,12 @@ import { useTheme, type GymTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { useNutritionCalendar } from '../../hooks/fitness-plan';
 import { useWorkoutCalendar } from '../../hooks/workouts';
-import { monthLabel, monthOf, shiftMonth } from '../../lib/calendar-dates';
+import { isIsoDate, monthLabel, monthOf, shiftMonth } from '../../lib/calendar-dates';
 import { nutritionMarks, nutritionSummary, workoutMarks, workoutSummary } from '../../lib/progress-calendar';
 import { usePullToRefresh } from '../../lib/use-pull-to-refresh';
 import { dayKey } from '../../lib/day-streak';
 import { Text } from '../../components/Text';
-import { EmptyState, PressableScale, ScreenHeader } from '../../components/ui';
+import { EmptyState, Icon, PressableScale, ScreenHeader } from '../../components/ui';
 import { DaySessionsSheet } from '../../components/calendar/DaySessionsSheet';
 import { MonthGrid, MonthGridSkeleton } from '../../components/calendar/MonthGrid';
 
@@ -27,7 +26,8 @@ const TABS: { id: Tab; label: string }[] = [
 
 /**
  * Progress calendar: logged nutrition days coloured by how they went, and training days. Days with nothing logged
- * stay plain. Opened from Train (?tab=workouts) and the nutrition screen (?tab=nutrition&from=nutrition).
+ * stay plain. Opened from Train (?tab=workouts), the nutrition screen (?tab=nutrition&from=nutrition) and Home's
+ * week card (?tab=…&date=YYYY-MM-DD, which opens on that day's month with the day outlined).
  */
 export default function CalendarScreen() {
   const router = useRouter();
@@ -35,7 +35,8 @@ export default function CalendarScreen() {
   const { theme } = useTheme();
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(theme), [theme]);
-  const params = useLocalSearchParams<{ tab?: string; from?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; from?: string; date?: string }>();
+  const selectedDate = isIsoDate(params.date) ? params.date : undefined;
   const [tab, setTab] = useState<Tab>(params.tab === 'workouts' ? 'workouts' : 'nutrition');
 
   // Today in the gym's timezone comes with each calendar response. The first request uses this device's month;
@@ -43,7 +44,7 @@ export default function CalendarScreen() {
   const [deviceMonth] = useState(() => monthOf(dayKey(new Date())));
   const [today, setToday] = useState<string | undefined>(undefined);
   const currentMonth = today ? monthOf(today) : deviceMonth;
-  const [pickedMonth, setPickedMonth] = useState<string | null>(null);
+  const [pickedMonth, setPickedMonth] = useState<string | null>(selectedDate ? monthOf(selectedDate) : null);
   const month = pickedMonth ?? currentMonth;
   const isCurrentMonth = !today || month >= currentMonth;
   const [dayOpen, setDayOpen] = useState<string | null>(null);
@@ -111,7 +112,7 @@ export default function CalendarScreen() {
 
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + SPACING.xl }]}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accentText} />}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.monthRow}>
@@ -121,7 +122,7 @@ export default function CalendarScreen() {
             accessibilityRole="button"
             accessibilityLabel="Previous month"
           >
-            <Ionicons name="chevron-back" size={22} color={C.text} />
+            <Icon name="chevron-back" size={24} color={C.text} />
           </PressableScale>
           <Text variant="h3" style={{ color: C.text }} accessibilityRole="header">
             {monthLabel(month)}
@@ -134,7 +135,7 @@ export default function CalendarScreen() {
             accessibilityLabel="Next month"
             accessibilityState={{ disabled: isCurrentMonth }}
           >
-            <Ionicons name="chevron-forward" size={22} color={C.text} />
+            <Icon name="chevron-forward" size={24} color={C.text} />
           </PressableScale>
         </View>
 
@@ -155,6 +156,7 @@ export default function CalendarScreen() {
                 month={month}
                 today={today}
                 marks={marks}
+                selected={selectedDate}
                 onPressDay={openDay}
                 bandedWeeks={tab === 'workouts' ? { mondays: deloadMondays, label: 'deload week' } : undefined}
               />
@@ -211,7 +213,7 @@ function NutritionFooter({ days, styles }: { days: Parameters<typeof nutritionSu
         <Swatch color={C.warningBg} border={C.warning} label="Almost" styles={styles} />
         <Swatch color={C.errorBg} border={C.error} label="Off target" styles={styles} />
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: C.textMuted }]} />
+          <View style={[styles.legendDot, { backgroundColor: C.textSecondary }]} />
           <Text variant="caption" style={{ color: C.textSecondary }}>
             Logged, no target
           </Text>
@@ -246,10 +248,11 @@ function WorkoutFooter({
         accessible
         accessibilityLabel={`Legend: trained, ${hasDeload ? 'deload week, ' : ''}beat last time`}
       >
-        <Swatch color={theme.primaryMuted} label="Trained" styles={styles} />
-        {hasDeload ? <Swatch color={C.surfaceAlt} border={C.border} label="Deload week" styles={styles} /> : null}
+        <Swatch color={theme.primaryMuted} border={theme.accentText} label="Trained" styles={styles} />
+        {/* Same fill as the deload band; the legend sits on the page, not the card, so it needs a stronger edge to show. */}
+        {hasDeload ? <Swatch color={C.surfaceAlt} border={C.textMuted} label="Deload week" styles={styles} /> : null}
         <View style={styles.legendItem}>
-          <Ionicons name="trending-up" size={14} color={C.success} />
+          <Icon name="trending-up" size={16} color={theme.accentText} />
           <Text variant="caption" style={{ color: C.textSecondary }}>
             Beat last time
           </Text>
@@ -296,7 +299,7 @@ function makeStyles(theme: GymTheme) {
     footer: { gap: SPACING.sm },
     legend: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
     legendItem: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
-    swatch: { width: 14, height: 14, borderRadius: 4, borderWidth: 1 },
+    swatch: { width: 16, height: 16, borderRadius: 4, borderWidth: 1 },
     legendDot: { width: 6, height: 6, borderRadius: 3, marginHorizontal: 4 },
   });
 }

@@ -801,6 +801,7 @@ model Conversation {
   joinRequests ConversationJoinRequest[]
 
   // Channel names are unique per gym ignoring case: ux_conversations_channel_name (expression index, SQL only).
+  // One default conversation (General) per gym: ux_conversations_one_default (partial index, SQL only).
   @@index([gymId, type], map: "idx_conversations_gym_type")
   @@map("conversations")
 }
@@ -941,6 +942,7 @@ model Announcement {
   targetAudience String    @default("ALL") @map("target_audience")
   targetFilters  Json      @default("{}") @map("target_filters")
   isPinned       Boolean   @default(false) @map("is_pinned")
+  /// When it went (or goes) live. Set for every published or scheduled announcement; null only for drafts.
   publishAt      DateTime? @map("publish_at") @db.Timestamptz
   expiresAt      DateTime? @map("expires_at") @db.Timestamptz
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz

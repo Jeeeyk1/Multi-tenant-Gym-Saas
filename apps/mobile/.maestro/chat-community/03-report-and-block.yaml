@@ -1,0 +1,86 @@
+# The member reports someone else's message, blocks its sender (their messages disappear), then
+# unblocks them from Me → Blocked people. Data: the fixture member, staff and trainer. The trainer
+# posts "QA flow report me" in the member's General first. Afterwards the member unblocks the trainer
+# (in case the flow stopped early), and staff remove the reported message, which closes the report.
+appId: com.gymSaas.mobile
+name: 03-report-and-block
+tags: [chat-community]
+onFlowComplete:
+  - runScript:
+      file: scripts/chat-qa.js
+      env:
+        ACTION: cleanup-report
+---
+- runScript:
+    file: scripts/chat-qa.js
+    env:
+      ACTION: trainer-post
+- runFlow: ../subflows/sign-in.yaml
+- runFlow: ../subflows/open-chat.yaml
+- tapOn:
+    id: "chat-channel-row-${output.generalId}"
+- extendedWaitUntil:
+    visible: "QA flow report me.*"
+    timeout: 15000
+- longPressOn: "QA flow report me.*"
+- tapOn: "Report message"
+- extendedWaitUntil:
+    visible: "Why are you reporting this?"
+    timeout: 5000
+- tapOn: "Spam or scam"
+- extendedWaitUntil:
+    notVisible: "Why are you reporting this?"
+    timeout: 5000
+# The confirmation toast is brief, so check the report reached the staff queue instead.
+- runScript:
+    file: scripts/chat-qa.js
+    env:
+      ACTION: assert-reported
+- longPressOn: "QA flow report me.*"
+- tapOn: "Block Dev Trainer"
+- extendedWaitUntil:
+    visible: "Block Dev Trainer?"
+    timeout: 5000
+- tapOn: "Block"
+- extendedWaitUntil:
+    visible: "Blocked Dev Trainer"
+    timeout: 5000
+- assertNotVisible: "QA flow report me.*"
+- tapOn: "Back"
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Me"
+      - extendedWaitUntil:
+          visible: "Me|Profile"
+          timeout: 8000
+# scrollUntilVisible misses rows near the bottom of Me, so scroll a few times instead.
+- repeat:
+    times: 5
+    commands:
+      - swipe:
+          start: 50%, 75%
+          end: 50%, 20%
+          duration: 400
+- tapOn: ".*Blocked people.*"
+- extendedWaitUntil:
+    visible: "Dev Trainer"
+    timeout: 10000
+- tapOn: "Unblock"
+- extendedWaitUntil:
+    visible: "No one blocked"
+    timeout: 10000
+# Unblocking brings their messages back.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Back"
+      - extendedWaitUntil:
+          notVisible: "No one blocked"
+          timeout: 5000
+- runFlow: ../subflows/open-chat.yaml
+- tapOn:
+    id: "chat-channel-row-${output.generalId}"
+- extendedWaitUntil:
+    visible: "QA flow report me.*"
+    timeout: 15000

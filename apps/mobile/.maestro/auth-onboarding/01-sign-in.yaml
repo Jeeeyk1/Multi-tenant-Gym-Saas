@@ -1,0 +1,53 @@
+# Gym code -> sign in -> Home. Also checks that a wrong code is refused with plain words and that
+# the code is accepted in lowercase.
+# Data: any active member who has finished onboarding (the fixture member). EMAIL, PASSWORD, GYM_CODE.
+appId: com.gymSaas.mobile
+name: 01-sign-in
+tags: [auth-onboarding, smoke]
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    arguments:
+      RCT_jsLocation: localhost:9005
+- extendedWaitUntil:
+    visible: "Join your gym"
+    timeout: 30000
+# A code that doesn't exist stays on this screen with an error.
+- tapOn: "e.g. DEVGYM"
+- inputText: "QANOPE"
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Code not found|Invalid code.*|.*gym code.*"
+    timeout: 10000
+- assertVisible: "Join your gym"
+- takeScreenshot: auth-01-wrong-code
+- eraseText: 10
+# The field upper-cases what's typed, so lowercase works.
+- inputText: "devgym"
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 15000
+- tapOn: "your@email.com"
+- inputText: ${EMAIL}
+- tapOn: "••••••••"
+- inputText: ${PASSWORD}
+- tapOn: "Welcome back"
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Not Now|Home"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Not Now"
+    commands:
+      - tapOn: "Not Now"
+- runFlow: ../subflows/dismiss-badge-popup.yaml
+- extendedWaitUntil:
+    visible: "Home"
+    timeout: 15000
+- assertVisible: "Train"
+- assertVisible: "Me"
+- assertNotVisible: "Join your gym"
+- takeScreenshot: auth-01-home

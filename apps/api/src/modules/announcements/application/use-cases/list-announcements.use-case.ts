@@ -20,13 +20,15 @@ export class ListAnnouncementsUseCase {
       hasPermission(caller, Permission.ANNOUNCEMENTS_MANAGE);
 
     // Members (no manage permission) may only see PUBLISHED — the hot, cacheable path.
-    if (!canManage) {
-      return this.cache.wrap(publishedAnnouncementsCacheKey(gymId), ANNOUNCEMENTS_TTL_SECONDS, () =>
-        this.repo.listByGym(gymId, 'PUBLISHED'),
-      );
-    }
-
     // Managers get variable filters (low traffic) — not cached.
-    return this.repo.listByGym(gymId, statusFilter);
+    const announcements = canManage
+      ? await this.repo.listByGym(gymId, statusFilter)
+      : await this.cache.wrap(publishedAnnouncementsCacheKey(gymId), ANNOUNCEMENTS_TTL_SECONDS, () =>
+          this.repo.listByGym(gymId, 'PUBLISHED'),
+        );
+
+    // The list is shared by the whole gym (and cached), so the caller's own read state is added here.
+    const reads = await this.repo.readTimes(caller.sub, announcements.map((a) => a.id));
+    return announcements.map((a) => ({ ...a, readAt: reads.get(a.id) ?? null }));
   }
 }

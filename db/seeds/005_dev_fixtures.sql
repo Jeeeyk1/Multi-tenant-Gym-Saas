@@ -71,7 +71,8 @@ VALUES (
   'General',
   true
 )
-ON CONFLICT (id) DO NOTHING;
+-- No target: also skips it when the gym already has a General (ux_conversations_one_default).
+ON CONFLICT DO NOTHING;
 
 -- ─── Owner User ───────────────────────────────────────────────────────────────
 -- Password: Password123!  (bcrypt hash, cost 10)

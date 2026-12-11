@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useMemo } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { CoachMascot } from './onboarding/CoachMascot';
 import { useReduceMotion } from './onboarding/use-reduce-motion';
 import { FONT, SPACING, RADIUS } from '../constants/theme';
+import { Icon, type IconName } from './ui';
 
 interface GreetingBannerProps {
   name: string;
@@ -15,14 +15,21 @@ interface GreetingBannerProps {
   kcalLeft?: number | null;
 }
 
-type DayPart = { label: string; icon: React.ComponentProps<typeof Ionicons>['name']; motion: 'spin' | 'glow' };
+type DayPart = {
+  label: string;
+  /** The whole greeting as one sentence, for screen readers (the label and name are drawn on separate lines). */
+  spoken: (name: string) => string;
+  icon: IconName;
+  motion: 'spin' | 'glow';
+};
 
+/** Day parts and copy from member-features Feature 3 (Personalised greeting). */
 function getDayPart(): DayPart {
   const hour = new Date().getHours();
-  if (hour >= 5 && hour < 12) return { label: 'Good morning', icon: 'sunny', motion: 'spin' };
-  if (hour >= 12 && hour < 17) return { label: 'Good afternoon', icon: 'partly-sunny', motion: 'spin' };
-  if (hour >= 17 && hour < 21) return { label: 'Good evening', icon: 'moon', motion: 'glow' };
-  return { label: 'LATE SESSION?', icon: 'moon', motion: 'glow' };
+  if (hour >= 5 && hour < 12) return { label: 'Good morning', spoken: (n) => `Good morning, ${n}.`, icon: 'sunny', motion: 'spin' };
+  if (hour >= 12 && hour < 17) return { label: 'Good afternoon', spoken: (n) => `Good afternoon, ${n}.`, icon: 'partly-sunny', motion: 'spin' };
+  if (hour >= 17 && hour < 21) return { label: 'Good evening', spoken: (n) => `Good evening, ${n}.`, icon: 'moon', motion: 'glow' };
+  return { label: 'Still grinding?', spoken: (n) => `Still grinding, ${n}?`, icon: 'moon', motion: 'glow' };
 }
 
 function getSubtitle(streak: number, lastCheckInToday: boolean, kcalLeft: number | null | undefined): string {
@@ -71,7 +78,7 @@ function DayPartIcon({ part, color }: { part: DayPart; color: string }) {
 
   return (
     <Animated.View style={style}>
-      <Ionicons name={part.icon} size={14} color={color} />
+      <Icon name={part.icon} size={16} color={color} />
     </Animated.View>
   );
 }
@@ -103,8 +110,8 @@ export function GreetingBanner({ name, streak = 0, lastCheckInToday = false, kca
     textSide: { flex: 1, paddingRight: SPACING.sm, gap: 4 },
     dayPart: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     dayPartLabel: { fontSize: 11, color: C.textSecondary, ...FONT.semibold },
-    name: { fontSize: 28, ...FONT.display, color: C.text, lineHeight: 34 },
-    subtitle: { fontSize: 13, color: C.textSecondary, ...FONT.regular, lineHeight: 18 },
+    name: { fontSize: 28, ...FONT.display, color: C.text },
+    subtitle: { fontSize: 13, color: C.textSecondary, ...FONT.regular },
     streakChip: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -124,10 +131,10 @@ export function GreetingBanner({ name, streak = 0, lastCheckInToday = false, kca
       <Animated.View
         style={[s.textSide, { opacity: textOpacity, transform: [{ translateY: textTranslateY }] }]}
         accessible
-        accessibilityLabel={`${part.label.toLowerCase()}, ${name}. ${getSubtitle(streak, lastCheckInToday, kcalLeft)}`}
+        accessibilityLabel={`${part.spoken(name)} ${getSubtitle(streak, lastCheckInToday, kcalLeft)}`}
       >
         <View style={s.dayPart}>
-          <DayPartIcon part={part} color={theme.primary} />
+          <DayPartIcon part={part} color={theme.accentText} />
           <Text style={s.dayPartLabel}>{part.label}</Text>
         </View>
         <Text style={s.name} numberOfLines={1}>
@@ -136,7 +143,7 @@ export function GreetingBanner({ name, streak = 0, lastCheckInToday = false, kca
         <Text style={s.subtitle}>{getSubtitle(streak, lastCheckInToday, kcalLeft)}</Text>
         {streak >= 2 && (
           <View style={s.streakChip}>
-            <Ionicons name="flame" size={13} color={C.warning} />
+            <Icon name="flame" size={16} color={C.warning} />
             <Text style={s.streakText}>{streak}-day streak</Text>
           </View>
         )}

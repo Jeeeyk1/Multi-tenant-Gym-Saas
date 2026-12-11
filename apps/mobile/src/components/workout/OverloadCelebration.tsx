@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import Animated, {
   Easing,
   FadeIn,
@@ -16,6 +15,7 @@ import { useTheme, type GymTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SHADOW_1, SPACING } from '../../constants/theme';
 import { haptic } from '../../lib/haptics';
 import { Text } from '../Text';
+import { Icon } from '../ui';
 
 const AUTO_DISMISS_MS = 2500;
 const BURST_PIECES = 14;
@@ -75,7 +75,7 @@ export function OverloadCelebration({ celebration, onDismiss }: OverloadCelebrat
     return () => clearTimeout(id);
   }, [message, celebration.gain, onDismiss]);
 
-  const colors = [theme.primary, theme.gradient[1], C.success];
+  const colors = [theme.primary, theme.secondary, C.success];
 
   return (
     <Animated.View
@@ -101,7 +101,7 @@ export function OverloadCelebration({ celebration, onDismiss }: OverloadCelebrat
             accessibilityHint="Dismisses the message"
           >
           <View style={[styles.badge, { backgroundColor: theme.primary }]}>
-            <Ionicons name="trophy" size={32} color={theme.onPrimary} />
+            <Icon name="trophy" size={32} color={theme.onPrimary} />
           </View>
           <Text variant="h1" style={{ color: C.text }}>
             Great job!
@@ -111,7 +111,7 @@ export function OverloadCelebration({ celebration, onDismiss }: OverloadCelebrat
           </Text>
           {celebration.gain ? (
             <View style={[styles.gain, { backgroundColor: theme.primaryMuted }]}>
-              <Ionicons name="trending-up" size={16} color={C.text} />
+              <Icon name="trending-up" size={16} color={C.text} />
               <Text style={styles.gainText}>{celebration.gain}</Text>
             </View>
           ) : null}

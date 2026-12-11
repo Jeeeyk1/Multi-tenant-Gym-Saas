@@ -1,0 +1,11 @@
+# Staff screens in the mobile app. Each flow signs in as staff and cleans up after itself, so they don't depend on
+# each other. They need STAFF_EMAIL / STAFF_PASSWORD as EMAIL / PASSWORD; 03 also needs STAFF_EMAIL /
+# STAFF_PASSWORD and OWNER_EMAIL / OWNER_PASSWORD for its script, and 04 needs STAFF_EMAIL / STAFF_PASSWORD. The API
+# allows 10 sign-ins a minute per address, so if a run hits 429, wait a minute and run again.
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - 01-dashboard-and-tools
+    - 02-find-member
+    - 03-manual-check-in
+    - 04-post-announcement

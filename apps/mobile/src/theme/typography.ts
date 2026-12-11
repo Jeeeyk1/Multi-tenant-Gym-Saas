@@ -12,6 +12,15 @@ export const fonts = {
   bodySemibold: 'Inter_600SemiBold',
 } as const;
 
+/**
+ * Line height for a font size: 1.4x for body sizes, easing to 1.2x for titles and big numbers, so a
+ * size that is larger than the variant's line height never gets its top clipped (UX-002).
+ */
+export function lineHeightFor(fontSize: number): number {
+  const ratio = Math.min(1.4, Math.max(1.2, 1.4 - (fontSize - 12) * 0.0125));
+  return Math.round(fontSize * ratio);
+}
+
 export const type: Record<string, TextStyle> = {
   display: { fontFamily: fonts.headingExtra, fontSize: 30, lineHeight: 34, letterSpacing: -0.6 },
   h1: { fontFamily: fonts.headingExtra, fontSize: 26, lineHeight: 31, letterSpacing: -0.5 },

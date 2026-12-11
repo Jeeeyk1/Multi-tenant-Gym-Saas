@@ -29,6 +29,17 @@ describe('ListMessagesUseCase', () => {
     expect(repo.listMessages).toHaveBeenCalledWith('conv-1', { limit: 10, before: undefined, excludeSenderIds: ['u-b'] });
   });
 
+  it("includes the cursor's whole millisecond, so messages sharing it aren't skipped", async () => {
+    safety.blockedIds.mockResolvedValue([]);
+    repo.listMessages.mockResolvedValue([] as never);
+    await useCase().execute('gym-1', 'conv-1', caller, { limit: 50, before: '2026-12-01T10:00:00.123Z' });
+    expect(repo.listMessages).toHaveBeenCalledWith('conv-1', {
+      limit: 50,
+      before: new Date('2026-12-01T10:00:00.124Z'),
+      excludeSenderIds: [],
+    });
+  });
+
   it("hides a blocked person's text quoted in someone else's reply", async () => {
     safety.blockedIds.mockResolvedValue(['u-b']);
     repo.listMessages.mockResolvedValue([message('1', { senderId: 'u-b', content: 'blocked text' }), message('2', { senderId: 'u-c', content: 'fine' })] as never);

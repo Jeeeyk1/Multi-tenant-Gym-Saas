@@ -18,18 +18,19 @@ export const aiService = {
       `/gyms/${gymId}/members/${memberId}/ai/workout-plan`,
     ),
 
-  getWorkoutSuggestion: (gymId: string, memberId: string, params: WorkoutPlanRequest = {}) =>
-    api.post<WorkoutSuggestion>(`/gyms/${gymId}/members/${memberId}/ai/workout-suggestion`, params, SLOW_AI),
+  getWorkoutSuggestion: (gymId: string, memberId: string, params: WorkoutPlanRequest = {}, idempotencyKey?: string) =>
+    api.post<WorkoutSuggestion>(`/gyms/${gymId}/members/${memberId}/ai/workout-suggestion`, params, { ...SLOW_AI, idempotencyKey }),
 
   swapWorkoutExercise: (
     gymId: string,
     memberId: string,
     body: { day: string; sectionTitle: string; exerciseName: string; reason?: string },
+    idempotencyKey?: string,
   ) =>
     api.post<{ exercise: WorkoutExercise }>(
       `/gyms/${gymId}/members/${memberId}/ai/workout-exercise-swap`,
       body,
-      SLOW_AI,
+      { ...SLOW_AI, idempotencyKey },
     ),
 
   getLatestMealPlan: (gymId: string, memberId: string) =>
@@ -37,11 +38,15 @@ export const aiService = {
       `/gyms/${gymId}/members/${memberId}/ai/meal-plan`,
     ),
 
-  getMealSuggestion: (gymId: string, memberId: string, params: MealPlanRequest) =>
-    api.post<MealSuggestion>(`/gyms/${gymId}/members/${memberId}/ai/meal-suggestion`, params, SLOW_AI),
+  getMealSuggestion: (gymId: string, memberId: string, params: MealPlanRequest, idempotencyKey?: string) =>
+    api.post<MealSuggestion>(`/gyms/${gymId}/members/${memberId}/ai/meal-suggestion`, params, { ...SLOW_AI, idempotencyKey }),
 
-  analyseMeal: (gymId: string, memberId: string, options: { description?: string; photoUrl?: string }) =>
-    api.post<MealAnalysis>(`/gyms/${gymId}/members/${memberId}/ai/analyse-meal`, options, SLOW_AI),
+  analyseMeal: (
+    gymId: string,
+    memberId: string,
+    options: { description?: string; photoUrl?: string },
+    idempotencyKey?: string,
+  ) => api.post<MealAnalysis>(`/gyms/${gymId}/members/${memberId}/ai/analyse-meal`, options, { ...SLOW_AI, idempotencyKey }),
 
   uploadFoodPhoto: async (gymId: string, memberId: string, photoUri: string): Promise<{ url: string }> => {
     const formData = new FormData();
@@ -60,8 +65,8 @@ export const aiService = {
     gymId: string,
     memberId: string,
     data: FoodLogFields & { description: string; date?: string; photoUrl?: string },
-  ) =>
-    api.post<FoodLog>(`/gyms/${gymId}/members/${memberId}/food-logs`, data),
+    idempotencyKey?: string,
+  ) => api.post<FoodLog>(`/gyms/${gymId}/members/${memberId}/food-logs`, data, { idempotencyKey }),
 
   /** Only what's sent changes. Meals from today and the 30 days before only. */
   updateFoodLog: (gymId: string, memberId: string, logId: string, data: FoodLogFields & { description?: string }) =>

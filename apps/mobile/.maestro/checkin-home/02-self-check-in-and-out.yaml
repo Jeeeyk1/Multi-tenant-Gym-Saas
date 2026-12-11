@@ -1,0 +1,45 @@
+# The member slides to check in, sees it on the Check in tab and on Home, then holds to check out.
+# Data: the fixture member, not checked in. Any check-in left open is closed before and after.
+appId: com.gymSaas.mobile
+name: 02-self-check-in-and-out
+tags: [checkin-home]
+onFlowComplete:
+  - runScript:
+      file: scripts/checkin-qa.js
+      env:
+        ACTION: check-out
+---
+- runScript:
+    file: scripts/checkin-qa.js
+    env:
+      ACTION: check-out
+- runFlow: ../subflows/sign-in.yaml
+- runFlow: ../subflows/open-checkin.yaml
+- extendedWaitUntil:
+    visible: "Slide to check in"
+    timeout: 10000
+# A tap only nudges the knob; it takes a slide to the end. The track sits at 30% of the screen height.
+- tapOn: "Slide to check in"
+- assertVisible: "Not checked in"
+- swipe:
+    start: "11%, 30%"
+    end: "96%, 30%"
+- extendedWaitUntil:
+    visible: "Checked in at.*"
+    timeout: 10000
+- runFlow: ../subflows/dismiss-badge-popup.yaml
+- assertVisible: "Hold to check out"
+- assertVisible: "Check in, checked in now"
+- tapOn: "Home"
+- extendedWaitUntil:
+    visible: "Checked in"
+    timeout: 10000
+- tapOn: "Checked in"
+- extendedWaitUntil:
+    visible: "Hold to check out"
+    timeout: 10000
+- longPressOn: "Hold to check out"
+- extendedWaitUntil:
+    visible: "Slide to check in"
+    timeout: 10000
+- assertVisible: "Not checked in"

@@ -1,0 +1,60 @@
+# The member finds a channel in Browse channels, joins it, posts, and leaves it from Channel options.
+# Data: the fixture member and staff. Staff create the open channel "QA Flow channel" first; afterwards
+# it gets a unique name and is archived (the API can't delete channels), and the member's message goes
+# with it.
+appId: com.gymSaas.mobile
+name: 02-join-and-leave-channel
+tags: [chat-community]
+onFlowComplete:
+  - runScript:
+      file: scripts/chat-qa.js
+      env:
+        ACTION: retire-channel
+---
+- runScript:
+    file: scripts/chat-qa.js
+    env:
+      ACTION: open-channel
+- runFlow: ../subflows/sign-in.yaml
+- runFlow: ../subflows/open-chat.yaml
+- tapOn: "Browse channels"
+- extendedWaitUntil:
+    visible: "QA Flow channel"
+    timeout: 10000
+- tapOn:
+    id: "browse-join-${output.channelId}"
+- extendedWaitUntil:
+    visible: "Message QA Flow channel…"
+    timeout: 10000
+- tapOn: "Message QA Flow channel…"
+- inputText: "QA flow in a channel"
+- tapOn:
+    id: "chat-send"
+- runFlow:
+    when:
+      visible: "Community rules"
+    commands:
+      - tapOn: "Community rules"
+      - tapOn: "Accept and continue"
+- extendedWaitUntil:
+    visible: "QA flow in a channel.*"
+    timeout: 10000
+# The options sheet opens behind the keyboard, so close the keyboard first by tapping the empty
+# part of the message list.
+- tapOn:
+    point: 50%, 45%
+- waitForAnimationToEnd
+- tapOn: "Channel options"
+- extendedWaitUntil:
+    visible: "Leave channel"
+    timeout: 5000
+- tapOn: "Leave channel"
+- extendedWaitUntil:
+    visible: "Leave QA Flow channel?"
+    timeout: 5000
+- tapOn: "Leave"
+- extendedWaitUntil:
+    visible: "Browse channels"
+    timeout: 10000
+# The Chat tab row reads "QA Flow channel, 1 member".
+- assertNotVisible: "QA Flow channel, .*"

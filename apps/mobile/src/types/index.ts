@@ -1,14 +1,13 @@
-import type { AiCoachRole, BadgeCategory, BadgeRarity, BadgeTier, JoinRequestStatus, NutritionDayStatus, OverloadKind, OverloadResult } from '../constants/enums';
+import type { AiCoachRole, BadgeCategory, BadgeRarity, BadgeTier, JoinRequestStatus, NutritionDayStatus, OverloadKind, OverloadResult, ResolvedCodeType } from '../constants/enums';
 // Auth
 export interface ResolveCodeResponse {
-  type: 'GYM' | 'ORG';
-  gymId?: string;
-  name?: string;
+  type: ResolvedCodeType;
+  name: string;
+  /** Gym codes only. */
+  code?: string;
   logoUrl?: string | null;
   primaryColor?: string | null;
   secondaryColor?: string | null;
-  organizationId?: string;
-  organizationName?: string;
 }
 
 export interface LoginResponse {
@@ -64,7 +63,8 @@ export interface GymMember {
     email: string;
     fullName: string;
   };
-  plan: MembershipPlan;
+  /** Null for a member registered with an expiry date and no plan (manual registration). */
+  plan: MembershipPlan | null;
   renewals?: MembershipRenewal[];
   privacy?: MemberPrivacy | null;
 }
@@ -106,6 +106,8 @@ export interface CheckIn {
   checkedInAt: string;
   checkedOutAt: string | null;
   method: 'APP_SELF_CHECKIN' | 'MANUAL_STAFF' | 'QR_STAFF_SCAN' | 'QR_SELF_SCAN';
+  /** True when the gym's auto check-out closed the visit; its length is then the cut-off, not time trained. */
+  isAutoCheckout?: boolean;
   member?: {
     id: string;
     membershipNumber: string;
@@ -119,7 +121,9 @@ export interface Announcement {
   title: string;
   content: string;
   isPinned: boolean;
-  publishAt: string;
+  /** Null only on announcements published before the API stored the publish time. */
+  publishAt: string | null;
+  createdAt: string;
   expiresAt: string | null;
   status: 'PUBLISHED' | 'SCHEDULED' | 'EXPIRED' | 'ARCHIVED';
   createdByUser: {

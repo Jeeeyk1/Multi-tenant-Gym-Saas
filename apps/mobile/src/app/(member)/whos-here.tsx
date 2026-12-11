@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Text } from '../../components/Text';
-import { Stack } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { useActivePublicCheckins, useMyMember, useUpdateMyPrivacy } from '../../hooks/members';
 import { useEquippedBadgesMap } from '../../hooks/badges';
 import { BadgeStack } from '../../components/badges/BadgeStack';
@@ -11,6 +10,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { AppLoader } from '../../components/AppLoader';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import type { EquippedBadge, PublicActiveCheckin } from '../../types';
+import { Icon, ScreenHeader } from '../../components/ui';
 
 function relativeFromNow(iso: string): string {
   const minutes = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60_000));
@@ -23,6 +23,7 @@ function relativeFromNow(iso: string): string {
 }
 
 export default function WhosHereScreen() {
+  const router = useRouter();
   const { theme } = useTheme();
   const C = theme.colors;
 
@@ -41,7 +42,7 @@ export default function WhosHereScreen() {
           gap: SPACING.xs,
         },
         totalRow: { flexDirection: 'row', alignItems: 'flex-end', gap: SPACING.sm },
-        totalNum: { fontSize: 36, color: C.text, ...FONT.bold },
+        totalNum: { fontSize: 36, lineHeight: 44, color: C.text, ...FONT.bold },
         totalLabel: { fontSize: 14, color: C.textSecondary, paddingBottom: 6, flexShrink: 1 },
         privateNote: { fontSize: 12, color: C.textMuted, marginTop: SPACING.xs },
 
@@ -56,7 +57,7 @@ export default function WhosHereScreen() {
           gap: SPACING.md,
         },
         privacyTitle: { fontSize: 14, color: C.text, ...FONT.semibold },
-        privacySub: { fontSize: 12, color: C.textSecondary, marginTop: 2, lineHeight: 17 },
+        privacySub: { fontSize: 12, color: C.textSecondary, marginTop: 2 },
 
         list: {
           backgroundColor: C.surface,
@@ -89,7 +90,7 @@ export default function WhosHereScreen() {
           gap: SPACING.xs,
         },
         emptyTitle: { fontSize: 14, color: C.text, ...FONT.semibold },
-        emptySub: { fontSize: 12, color: C.textSecondary, textAlign: 'center', lineHeight: 17 },
+        emptySub: { fontSize: 12, color: C.textSecondary, textAlign: 'center' },
       }),
     [C],
   );
@@ -120,15 +121,7 @@ export default function WhosHereScreen() {
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          headerShown: true,
-          title: 'Who\'s here',
-          headerStyle: { backgroundColor: C.background },
-          headerTintColor: C.text,
-          headerTitleStyle: { color: C.text, ...FONT.semibold },
-        }}
-      />
+      <ScreenHeader title="Who's here" onBack={() => router.back()} />
       <ScrollView
         style={styles.root}
         contentContainerStyle={styles.content}
@@ -136,7 +129,7 @@ export default function WhosHereScreen() {
           <RefreshControl
             refreshing={activeQ.isRefetching}
             onRefresh={activeQ.refetch}
-            tintColor={theme.primary}
+            tintColor={theme.accentText}
           />
         }
       >
@@ -171,8 +164,11 @@ export default function WhosHereScreen() {
             value={!isHidden}
             onValueChange={onTogglePrivacy}
             disabled={privacyMutation.isPending}
+            accessibilityLabel="Show me in this list"
             trackColor={{ false: C.border, true: theme.primary }}
+            ios_backgroundColor={C.border}
             thumbColor="#fff"
+            style={{ alignSelf: 'center' }}
           />
         </View>
 
@@ -183,7 +179,7 @@ export default function WhosHereScreen() {
           </View>
         ) : sortedVisible.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Ionicons name="people-outline" size={32} color={C.textMuted} />
+            <Icon name="people-outline" size={32} color={C.textMuted} />
             <Text style={styles.emptyTitle}>
               {total === 0 ? 'No one is here right now' : 'Nobody is visible right now'}
             </Text>

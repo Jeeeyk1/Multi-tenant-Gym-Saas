@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
 import { Text } from '../Text';
@@ -8,12 +7,13 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAiUsage, useAnalyseMeal, useAnalyseMealPhoto, useLogFood, useRecentFoods } from '../../hooks/nutrition';
 import { useFetchTodayNutrition } from '../../hooks/fitness-plan';
 import { NumberField, Notice, PrimaryButton, TextButton } from '../onboarding/controls';
-import { formatApiError } from '../../lib/format-error';
+import { memberAiErrorMessage } from '../../lib/member-ai-errors';
 import { caloriesLimitError, foodLogErrorMessage, macroLimitError, mealLimitError } from '../../lib/food-log-errors';
 import { toNumber } from '../../lib/units';
 import { AiThinking } from './AiThinking';
 import { MealEstimateCard, type MealNumbers } from './MealEstimateCard';
 import { NutritionSheet } from './NutritionSheet';
+import { Icon, type IconName } from '../ui';
 
 // ai_usage_log feature keys (apps/api AiFeature)
 const FEATURE_MEAL_TEXT = 'analyse_meal_text';
@@ -40,7 +40,7 @@ function Tile({
   onPress,
   disabled,
 }: {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  icon: IconName;
   title: string;
   subtitle: string;
   onPress: () => void;
@@ -60,7 +60,7 @@ function Tile({
       ]}
     >
       <View style={[styles.tileIcon, { backgroundColor: theme.primaryMuted }]}>
-        <Ionicons name={icon} size={22} color={theme.primary} />
+        <Icon name={icon} size={24} color={theme.accentText} />
       </View>
       <Text variant="bodyMed" style={{ color: C.text }}>
         {title}
@@ -148,7 +148,7 @@ export function AddMealSheet({
       });
       setStep('result');
     } catch (err) {
-      setError(formatApiError(err, 'Could not estimate this meal.'));
+      setError(memberAiErrorMessage(err, 'Could not estimate this meal.'));
       setStep('describe');
     }
   }
@@ -177,7 +177,7 @@ export function AddMealSheet({
       });
       setStep('result');
     } catch (err) {
-      setError(formatApiError(err, 'Could not read this photo.'));
+      setError(memberAiErrorMessage(err, 'Could not read this photo.'));
       setStep('photo');
     }
   }

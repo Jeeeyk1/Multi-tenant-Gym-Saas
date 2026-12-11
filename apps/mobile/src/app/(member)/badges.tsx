@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Text } from '../../components/Text';
 import { useTheme } from '../../context/ThemeContext';
@@ -12,6 +10,7 @@ import { CATEGORY_HINT, CATEGORY_LABEL, progressLabel } from '../../components/b
 import { Notice, TextButton } from '../../components/onboarding/controls';
 import { formatApiError } from '../../lib/format-error';
 import type { CollectionBadge } from '../../types';
+import { Icon, ScreenHeader } from '../../components/ui';
 
 const SLOT_MEDAL_SIZE = 46;
 
@@ -32,7 +31,7 @@ function BadgeCell({ badge, onPress }: { badge: CollectionBadge; onPress: () => 
       <BadgeMedal category={badge.category} tier={badge.tier} color={badge.color} icon={badge.icon} size={58} locked={!earned} rarity={earned?.expired ? null : badge.rarity} alignWithRare>
         {earned?.isEquipped && (
           <View style={[styles.equippedDot, { backgroundColor: theme.primary, borderColor: C.background }]}>
-            <Ionicons name="checkmark" size={11} color={theme.onPrimary} />
+            <Icon name="checkmark" size={16} color={theme.onPrimary} />
           </View>
         )}
       </BadgeMedal>
@@ -62,23 +61,21 @@ export default function BadgesScreen() {
     : selected;
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: C.background }]} edges={['top']}>
-      <View style={styles.topBar}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" hitSlop={10}>
-          <Ionicons name="chevron-back" size={24} color={C.text} />
-        </Pressable>
-        <Text variant="h2" style={{ color: C.text, flex: 1 }}>
-          Badges
-        </Text>
-        {data && (
-          <Text variant="label" style={{ color: C.textSecondary }}>
-            {data.earnedCount} of {data.totalCount}
-          </Text>
-        )}
-      </View>
+    <View style={[styles.root, { backgroundColor: C.background }]}>
+      <ScreenHeader
+        title="Badges"
+        onBack={() => router.back()}
+        right={
+          data ? (
+            <Text variant="label" style={{ color: C.textSecondary }}>
+              {data.earnedCount} of {data.totalCount}
+            </Text>
+          ) : undefined
+        }
+      />
 
       {collectionQ.isLoading ? (
-        <ActivityIndicator style={{ marginTop: 48 }} color={theme.primary} />
+        <ActivityIndicator style={{ marginTop: 48 }} color={theme.accentText} />
       ) : collectionQ.isError || !data ? (
         <View style={styles.content}>
           <Notice tone="error">{formatApiError(collectionQ.error, 'Could not load your badges.')}</Notice>
@@ -87,7 +84,7 @@ export default function BadgesScreen() {
       ) : (
         <ScrollView
           contentContainerStyle={styles.content}
-          refreshControl={<RefreshControl refreshing={collectionQ.isRefetching} onRefresh={() => collectionQ.refetch()} tintColor={theme.primary} />}
+          refreshControl={<RefreshControl refreshing={collectionQ.isRefetching} onRefresh={() => collectionQ.refetch()} tintColor={theme.accentText} />}
         >
           <Text variant="label" style={{ color: C.textSecondary }}>
             EQUIPPED · ONE PER CATEGORY
@@ -119,7 +116,7 @@ export default function BadgesScreen() {
                 ) : (
                   <>
                     <View style={[styles.emptyMedal, rareMedalRoom(SLOT_MEDAL_SIZE), { borderColor: C.border }]}>
-                      <Ionicons name="add" size={20} color={C.textMuted} />
+                      <Icon name="add" size={20} color={C.textMuted} />
                     </View>
                     <Text variant="caption" style={{ color: C.textMuted, textAlign: 'center' }}>
                       Tap a badge below
@@ -153,13 +150,12 @@ export default function BadgesScreen() {
       )}
 
       <BadgeDetailSheet badge={selectedNow} onClose={() => setSelected(null)} />
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  topBar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8 },
   content: { padding: 16, paddingBottom: 40, gap: 14 },
   slots: { flexDirection: 'row', gap: 8 },
   slot: { flex: 1, borderWidth: 1.5, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 6, alignItems: 'center', gap: 6 },

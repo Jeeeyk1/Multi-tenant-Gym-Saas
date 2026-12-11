@@ -1,12 +1,20 @@
 import React from 'react';
-import { Text as RNText, type TextProps } from 'react-native';
-import { type as typeStyles } from '../theme/typography';
+import { StyleSheet, Text as RNText, useWindowDimensions, type TextProps } from 'react-native';
+import { lineHeightFor, type as typeStyles } from '../theme/typography';
 
 type Variant = keyof typeof typeStyles;
 
 /** Themed Text — always applies the correct font family via `variant` so nothing falls
  * back to the system font by accident. Wraps React Native's Text; usage is unchanged
- * (local `style` overrides win over the variant default, same as before). */
+ * (local `style` overrides win over the variant default, same as before).
+ * A local `fontSize` without its own `lineHeight` gets a proportional one instead of the
+ * variant's, which would clip larger text. */
 export function Text({ variant = 'body', style, ...props }: TextProps & { variant?: Variant }) {
-  return <RNText style={[typeStyles[variant], style]} {...props} />;
+  // Re-render when the system text size changes while the app is open, so every text lays out at the new size
+  // instead of only the screens that happen to re-render.
+  useWindowDimensions();
+  const local = StyleSheet.flatten(style);
+  const derived =
+    local?.fontSize != null && local.lineHeight == null ? { lineHeight: lineHeightFor(local.fontSize) } : null;
+  return <RNText style={[typeStyles[variant], style, derived]} {...props} />;
 }

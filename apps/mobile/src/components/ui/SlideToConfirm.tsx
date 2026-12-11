@@ -1,6 +1,5 @@
 import React, { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   ReduceMotion,
@@ -16,6 +15,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { fonts } from '../../theme/typography';
 import { SPRING } from '../../theme/motion';
 import { haptic } from '../../lib/haptics';
+import { Icon } from './Icon';
 
 const HEIGHT = 60;
 const PAD = 4;
@@ -113,7 +113,7 @@ export function SlideToConfirm({ label, onConfirm, loading = false, disabled = f
           {loading ? (
             <ActivityIndicator color={theme.onPrimary} />
           ) : (
-            <Ionicons name="arrow-forward" size={24} color={theme.onPrimary} />
+            <Icon name="arrow-forward" size={24} color={theme.onPrimary} />
           )}
         </Animated.View>
       </GestureDetector>

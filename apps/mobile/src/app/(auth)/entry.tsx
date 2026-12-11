@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Animated } from 'react-native';
 import { Text } from '../../components/Text';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Logo, Wordmark } from '../../components/Logo';
 import { authService } from '../../services/auth.service';
+import { gymCodeErrorMessage } from '../../lib/auth-errors';
+import { ResolvedCodeType } from '../../constants/enums';
 import { useTheme } from '../../context/ThemeContext';
 import { COLORS, SPACING, RADIUS, FONT, DEFAULT_ACCENT } from '../../constants/theme';
 
@@ -45,6 +46,11 @@ export default function EntryScreen() {
     setIsLoading(true);
     try {
       const result = await authService.resolveCode(trimmed);
+      // The app signs in to a gym only; the API says which kind of code this is.
+      if (result.type !== ResolvedCodeType.GYM) {
+        setError("That's an organisation code. Owners sign in on the web. Ask your gym for its gym code.");
+        return;
+      }
       await AsyncStorage.setItem('pending_gym_code', trimmed);
       await AsyncStorage.setItem('pending_gym_name', result.name ?? '');
       await AsyncStorage.setItem('pending_gym_logo', result.logoUrl ?? '');
@@ -53,8 +59,7 @@ export default function EntryScreen() {
       }
       router.push('/(auth)/login');
     } catch (err: unknown) {
-      const e = err as { message?: string };
-      setError(e?.message ?? 'Invalid code. Please try again.');
+      setError(gymCodeErrorMessage(err));
     } finally {
       setIsLoading(false);
     }
@@ -83,7 +88,7 @@ export default function EntryScreen() {
             { opacity: contentOpacity, transform: [{ translateY: contentY }] },
           ]}
         >
-          <Text style={styles.heading}>Join your gym</Text>
+          <Text variant="h2" style={styles.heading} accessibilityRole="header">Join your gym</Text>
           <Text style={styles.subheading}>
             Enter your gym code. Ask your gym staff if you don't have it yet.
           </Text>
@@ -111,18 +116,13 @@ export default function EntryScreen() {
             disabled={isLoading || !code.trim()}
             activeOpacity={0.85}
           >
-            <LinearGradient
-              colors={theme.gradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.button}
-            >
+            <View style={[styles.button, { backgroundColor: theme.primary }]}>
               {isLoading ? (
                 <ActivityIndicator color={theme.onPrimary} size="small" />
               ) : (
                 <Text style={[styles.buttonText, { color: theme.onPrimary }]}>Continue</Text>
               )}
-            </LinearGradient>
+            </View>
           </TouchableOpacity>
         </Animated.View>
       </View>
@@ -156,8 +156,6 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
   },
   heading: {
-    fontSize: 22,
-    ...FONT.bold,
     color: COLORS.text,
     marginBottom: 2,
   },

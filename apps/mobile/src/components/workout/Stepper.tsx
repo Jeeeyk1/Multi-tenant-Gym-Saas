@@ -1,10 +1,9 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { Text } from '../Text';
-import { PressableScale } from '../ui';
+import { Icon, PressableScale } from '../ui';
 
 interface StepperProps {
   label: string;
@@ -38,11 +37,11 @@ export function Stepper({ label, value, spokenValue, canDecrement, canIncrement,
       onAccessibilityAction={handleAction}
     >
       <PressableScale onPress={onDecrement} disabled={!canDecrement} style={[styles.stepButton, !canDecrement && styles.dimmed]}>
-        <Ionicons name="remove" size={22} color={C.text} />
+        <Icon name="remove" size={24} color={C.text} />
       </PressableScale>
       <Text style={styles.stepValue}>{value}</Text>
       <PressableScale onPress={onIncrement} disabled={!canIncrement} style={[styles.stepButton, !canIncrement && styles.dimmed]}>
-        <Ionicons name="add" size={22} color={C.text} />
+        <Icon name="add" size={24} color={C.text} />
       </PressableScale>
     </View>
   );

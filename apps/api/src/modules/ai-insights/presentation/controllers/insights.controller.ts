@@ -1,6 +1,7 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, UseGuards, UseInterceptors } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
+import { IdempotencyInterceptor } from '../../../../common/idempotency/idempotency.interceptor';
 import { AnswerQueryUseCase } from '../../application/use-cases/answer-query.use-case';
 import { GetAiUsageUseCase } from '../../application/use-cases/get-ai-usage.use-case';
 import { ConfirmActionUseCase } from '../../application/use-cases/confirm-action.use-case';
@@ -26,6 +27,7 @@ export class InsightsController {
 
   /** POST /gyms/:gymId/insights/query */
   @Post('query')
+  @UseInterceptors(IdempotencyInterceptor)
   query(
     @Param('gymId') gymId: string,
     @Body() dto: InsightsQueryDto,
@@ -37,6 +39,7 @@ export class InsightsController {
   /** POST /gyms/:gymId/insights/actions/:actionId/confirm — run an action the assistant proposed. */
   @Post('actions/:actionId/confirm')
   @HttpCode(HttpStatus.OK)
+  @UseInterceptors(IdempotencyInterceptor)
   confirmAction(
     @Param('gymId') gymId: string,
     @Param('actionId', ParseUUIDPipe) actionId: string,

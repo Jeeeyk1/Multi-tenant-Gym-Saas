@@ -1,7 +1,7 @@
 import { IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
 
 export class CreateMilestoneBadgeDto {
-  @IsUUID()
+  @IsUUID('loose')
   declare exerciseId: string;
 
   @IsString()

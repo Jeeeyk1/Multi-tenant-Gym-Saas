@@ -1,0 +1,44 @@
+# Staff open Members, find the fixture member by name and by membership number, and open their detail: status,
+# expiry, plan, the Renew and Suspend actions, and renewal history.
+# Data: the fixture staff account and the fixture member (Dev Member, MBR-DEV001). Nothing is changed.
+appId: com.gymSaas.mobile
+name: 02-find-member
+tags: [staff-mobile]
+---
+- runFlow: ../subflows/sign-in-staff.yaml
+# A tab tap right after sign-in is sometimes swallowed, so try again.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Members"
+      - extendedWaitUntil:
+          visible: "Search name, membership # or email"
+          timeout: 8000
+# The list must load: the fixture gym has 26 members.
+- assertNotVisible: "No members yet"
+- assertNotVisible: "0 total"
+- tapOn: "Search name, membership # or email"
+- inputText: "MBR-DEV001"
+# The search runs on the server after a short pause, so the full list shows until the results arrive.
+- extendedWaitUntil:
+    notVisible: "Alex Test"
+    timeout: 10000
+# Each row is one element labelled "<name>, <membership # · plan>, <status>, Exp <expiry>".
+- assertVisible: ".*Dev Member, MBR-DEV001.*"
+- eraseText: 12
+- inputText: "dev member"
+- extendedWaitUntil:
+    visible: ".*Dev Member, MBR-DEV001.*"
+    timeout: 5000
+- tapOn: ".*Dev Member, MBR-DEV001.*"
+- extendedWaitUntil:
+    visible: "MBR-DEV001"
+    timeout: 10000
+- assertVisible: "member@devgym.com"
+- assertVisible: "Status"
+- assertVisible: "Active"
+- assertVisible: "Expiry"
+- assertVisible: "Monthly Plan"
+- assertVisible: ".*Renew membership.*"
+- assertVisible: ".*Suspend member.*"
+- assertVisible: "Renewal history"

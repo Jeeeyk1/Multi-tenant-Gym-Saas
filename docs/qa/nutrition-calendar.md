@@ -7,7 +7,7 @@ How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro
 **explore** means exploratory testing by `qa-nutrition-calendar`, and **phone** means a manual check on a real
 device.
 
-Latest results are from `fix/qa-round-2@31c422c` (app code `e9e1911`; re-test on 2026-12-10, Run 2 in
+Latest results are from `ux/round-1@4185c1b` (2026-12-11, UX round, Run 1 in `runs/2026-12-11-nutrition-calendar.md`, not merged) where marked "2026-12-11 UX round"; before that, `fix/qa-round-3@d154133` (2026-12-11, regression pass in `runs/2026-12-11-regression.md`, not merged) where marked "2026-12-11 regression"; otherwise `fix/qa-round-2@31c422c` (app code `e9e1911`; re-test on 2026-12-10, Run 2 in
 `runs/2026-12-10-nutrition-calendar-retest.md`), `fix/qa-round-2@29a44c3` (Run 1 of the same file) or `develop@77e9f94` (re-test on 2026-12-09, Run 1 in
 `runs/2026-12-09-nutrition-calendar-retest.md`) where noted; other rows are from `test/qa-nutrition-calendar@b54e600`
 (Run 2 in `runs/2026-12-08-nutrition-calendar.md`).
@@ -16,11 +16,11 @@ Latest results are from `fix/qa-round-2@31c422c` (app code `e9e1911`; re-test on
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| NC-L01 | Quick add (name, calories, protein) logs a meal; today's total updates | flow 01 | pass (e9e1911) |
+| NC-L01 | Quick add (name, calories, protein) logs a meal; today's total updates | flow 01 | pass (4185c1b, 2026-12-11 UX round) |
 | NC-L02 | Quick add edge cases: calories only, 0, large numbers, decimals, empty name | explore | pass (BUG-0018, BUG-0019 fixed; re-tested on 77e9f94; calories only re-checked on e9e1911) |
 | NC-L03 | Text estimate: normal, vague and non-food descriptions | explore | pass (normal, non-food); vague not tested (AI budget) |
 | NC-L04 | Photo estimate from the library; the photo is kept on the meal | explore | pass (BUG-0026 fixed; end to end on 77e9f94; the local upload is intermittent) |
-| NC-L05 | Eat it again re-logs a recent meal | explore | pass (29a44c3, today and yesterday) |
+| NC-L05 | Eat it again re-logs a recent meal | explore | pass (d154133, 2026-12-11 regression: re-logged a meal; totals 600 → 1,200) |
 | NC-L06 | Meal idea uses what's left today | explore | pass |
 | NC-L07 | Photo upload after the login token expired (15 min idle on Snap it) | explore | pass (BUG-0025 fixed; 2 runs on 77e9f94) |
 | NC-L08 | Meal idea at or over today's target | explore | pass (BUG-0023 fixed; re-tested on 77e9f94) |
@@ -37,8 +37,8 @@ Latest results are from `fix/qa-round-2@31c422c` (app code `e9e1911`; re-test on
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| NC-E01 | Edit a meal's calories and protein; totals update on Nutrition and Home | explore | pass (77e9f94) |
-| NC-E02 | Delete a meal; totals update | flow 01, explore | pass (29a44c3) |
+| NC-E01 | Edit a meal's calories and protein; totals update on Nutrition and Home | explore | pass on Nutrition (d154133, 2026-12-11 regression: calories 600 → 300 with the keyboard open, totals 1,200 → 900; Home not re-checked) |
+| NC-E02 | Delete a meal; totals update | flow 01, explore | pass (4185c1b, 2026-12-11 UX round) |
 | NC-E03 | Add and edit meals on earlier days (Previous day) | explore | pass (adding re-checked on 29a44c3) |
 | NC-E04 | 30-day limit: day 30 allowed, day 31 not | explore | pass (77e9f94) |
 | NC-E05 | Next day stops at today | explore | pass |
@@ -57,9 +57,19 @@ Latest results are from `fix/qa-round-2@31c422c` (app code `e9e1911`; re-test on
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| NC-C01 | Nutrition tab: on-target days (calories ±10%, protein ≥90%) marked; others not | explore | pass (77e9f94) |
+| NC-C01 | Nutrition tab: on-target days (calories ±10%, protein ≥90%) marked; others not | explore | pass (d154133, 2026-12-11 regression: today off target with 900 of 2,310 kcal; earlier results stand for on-target days) |
 | NC-C02 | Month navigation; today and future days | explore | pass |
-| NC-C03 | Workouts tab: workout days, deload weeks, day sheet | explore | pass; day sheet time "08:18 PM" (BUG-0030, still open on 77e9f94) |
+| NC-C03 | Workouts tab: workout days, deload weeks, day sheet | explore | pass (d154133, 2026-12-11 regression: Workouts tab opens, "No workouts this month" after scenario clean; day sheet not re-run) |
 | NC-C04 | A meal near midnight counts on the gym's local day | explore | pass (device and gym both Asia/Manila) |
 | NC-C05 | Calendar boundaries: calories exactly ±10%, protein exactly and just under 90% | explore | pass via the API and app labels (BUG-0024 fixed; re-tested on 77e9f94) |
 | NC-C06 | Nutrition screen accessibility labels (Log a meal, meal rows) | explore | pass in the accessibility tree (BUG-0021 fixed; re-tested on 77e9f94) |
+
+## UX round 1 (2026-12-11)
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| NC-U01 | Nutrition is the one place to log meals: Log a meal sheet (Snap it, Describe it, Quick add, Eat it again); AI coach links to it ("Log meals in Nutrition") | explore | pass (4185c1b, 2026-12-11 UX round) |
+| NC-U02 | Calendar Nutrition tab legend (On target, Almost, Off target, Logged without a target) matches the cells; an on-target day is marked; dark and light | explore | pass (4185c1b, 2026-12-11 UX round: 2,300 of 2,310 kcal and 150 g protein → on target) |
+| NC-U03 | Calendar opened with a date from Home's week card outlines that day | explore | pass (4185c1b, 2026-12-11 UX round) |
+| NC-U04 | Nutrition, Log a meal and Quick add at XXL text (after a relaunch) | explore | pass (4185c1b, 2026-12-11 UX round; "Describe it" wraps to two lines) |
+

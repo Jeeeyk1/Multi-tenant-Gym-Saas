@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { MembersRepository } from '../../infrastructure/persistence/members.repository';
+import { MembersRepository, type MemberListFilters } from '../../infrastructure/persistence/members.repository';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertGymAccess, assertPermission, hasPermission } from '../../../../common/auth/authorization';
 import { MemberStatus, Permission } from '../../../../common/enums';
+import { addDays, localDate } from '../../../../common/time/local-date';
 import { visibleMember } from '../../domain/member-visibility';
 
 const DEFAULT_LIMIT = 20;
@@ -14,8 +15,9 @@ export class ListMembersUseCase {
 
   async execute(
     gymId: string,
-    query: { page?: number; limit?: number; search?: string; status?: MemberStatus },
+    query: { page?: number; limit?: number; search?: string; status?: MemberStatus; expiringWithinDays?: number },
     caller: AuthenticatedUser,
+    now: Date = new Date(),
   ) {
     assertGymAccess(caller, gymId);
     assertPermission(caller, Permission.MEMBERS_VIEW);
@@ -26,11 +28,22 @@ export class ListMembersUseCase {
 
     // Trainers (no members.details) only see names, so they may only search by name: matching
     // on email or membership number would reveal details they can't otherwise see.
-    const filters = {
+    const filters: MemberListFilters = {
       search: query.search,
       status: query.status,
       matchDetails: hasPermission(caller, Permission.MEMBERS_DETAILS),
     };
+
+    if (query.expiringWithinDays) {
+      // Filtering by expiry would reveal expiry dates, which only members.details may see.
+      assertPermission(caller, Permission.MEMBERS_DETAILS);
+      // Same window as GET members/expiring: the gym's local dates, today included.
+      const today = localDate(now, await this.repo.getGymTimezone(gymId));
+      filters.status = query.status ?? MemberStatus.ACTIVE;
+      filters.expiryFrom = today;
+      filters.expiryTo = addDays(today, query.expiringWithinDays - 1);
+    }
+
     const [data, total] = await Promise.all([
       this.repo.listMembers(gymId, skip, limit, filters),
       this.repo.countMembers(gymId, filters),

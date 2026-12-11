@@ -1,5 +1,6 @@
 import { GymLoginUseCase } from './gym-login.use-case';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
+import { GymCodeNotFoundError } from '../../domain/errors/gym-code-not-found.error';
 import type { AccessTokenService } from '../../../../common/auth/access-token.service';
 import type { ConfigService } from '@nestjs/config';
 import type { IdentityRepository } from '../../infrastructure/persistence/identity.repository';
@@ -158,12 +159,11 @@ describe('GymLoginUseCase', () => {
     await expect(useCase.execute('FITMNL', 'member@gym.com', 'password')).rejects.toThrow(InvalidCredentialsError);
   });
 
-  it('throws InvalidCredentialsError when gym is not found', async () => {
+  it('says the gym code is not found (not a wrong password) when the code is not a gym, e.g. an org slug', async () => {
     (mockRepo.findGymByCode as jest.Mock).mockResolvedValue(null);
 
-    await expect(useCase.execute('UNKNOWN', 'a@b.com', 'pw')).rejects.toThrow(
-      InvalidCredentialsError,
-    );
+    await expect(useCase.execute('DEV-ORG', 'a@b.com', 'pw')).rejects.toThrow(GymCodeNotFoundError);
+    expect(mockRepo.findUserByEmail).not.toHaveBeenCalled();
   });
 
   it('throws InvalidCredentialsError when user is not found', async () => {
@@ -230,7 +230,8 @@ describe('GymLoginUseCase', () => {
   });
 
   it('counts the attempt against the gym sign-in lockout for that email', async () => {
-    (mockRepo.findGymByCode as jest.Mock).mockResolvedValue(null);
+    (mockRepo.findGymByCode as jest.Mock).mockResolvedValue(validGym);
+    (mockRepo.findUserByEmail as jest.Mock).mockResolvedValue(null);
 
     await expect(useCase.execute('FITMNL', 'staff@gym.com', 'password')).rejects.toThrow(InvalidCredentialsError);
     expect(mockLockout.run).toHaveBeenCalledWith(LoginType.GYM, 'staff@gym.com', expect.any(Function));

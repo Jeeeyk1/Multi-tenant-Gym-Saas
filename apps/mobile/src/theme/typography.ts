@@ -32,3 +32,9 @@ export const type: Record<string, TextStyle> = {
   caption: { fontFamily: fonts.bodyRegular, fontSize: 12, lineHeight: 16 },
   metric: { fontFamily: fonts.headingExtra, fontSize: 24, lineHeight: 28, fontVariant: ['tabular-nums'] },
 };
+
+/**
+ * Largest text scale for initials inside a fixed avatar circle. The full name sits beside the avatar at full
+ * size, so capping the initials loses nothing and keeps them inside the circle at accessibility sizes.
+ */
+export const AVATAR_INITIALS_MAX_FONT_SCALE = 1.5;

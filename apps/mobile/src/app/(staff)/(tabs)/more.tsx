@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { Text } from '../../../components/Text';
+import { AVATAR_INITIALS_MAX_FONT_SCALE } from '../../../theme/typography';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../../context/AuthContext';
 import { StaffHeader } from '../../../components/StaffHeader';
@@ -55,7 +56,7 @@ export default function MoreScreen() {
       {/* Profile card */}
       <View style={styles.profileCard}>
         <View style={[styles.avatar, { borderColor: COLORS.primary }]}>
-          <Text style={[styles.avatarText, { color: COLORS.primary }]}>{initials}</Text>
+          <Text maxFontSizeMultiplier={AVATAR_INITIALS_MAX_FONT_SCALE} style={[styles.avatarText, { color: COLORS.primary }]}>{initials}</Text>
         </View>
         <View style={styles.profileInfo}>
           <Text style={styles.profileName}>{user?.fullName || firstName}</Text>

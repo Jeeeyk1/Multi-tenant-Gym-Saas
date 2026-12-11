@@ -1,6 +1,5 @@
 import React, { useCallback, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { Text } from '../../../components/Text';
@@ -14,7 +13,7 @@ import {
   useSelfCheckIn,
   useSelfCheckOut,
 } from '../../../hooks/members';
-import { Button, EmptyState, HoldButton, ScreenHeader, Skeleton, SlideToConfirm, useToast } from '../../../components/ui';
+import { Button, EmptyState, HoldButton, Icon, ScreenHeader, Skeleton, SlideToConfirm, useToast } from '../../../components/ui';
 import { CheckinQrSheet } from '../../../components/checkin/CheckinQrSheet';
 import { ElapsedTime } from '../../../components/checkin/ElapsedTime';
 import { formatApiError } from '../../../lib/format-error';
@@ -29,6 +28,14 @@ const RECENT_CHECKINS = 7;
 
 function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+}
+
+/** A visit's length: "45 min", "2 h", "9 h 30 min". */
+function formatVisitLength(minutes: number) {
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m === 0 ? `${h} h` : `${h} h ${m} min`;
 }
 
 function minutesSince(iso: string) {
@@ -86,7 +93,10 @@ export default function CheckInScreen() {
         const code = (err as { code?: string }).code;
         if (code === CheckInErrorCode.ALREADY_CHECKED_IN) {
           toast.show("You're already checked in.", { tone: 'info' });
+          // Checked in elsewhere (e.g. at the desk): refresh everything the checked-in card shows.
           checkInsQ.refetch();
+          hereQ.refetch();
+          streakQ.refetch();
         } else if (code === CheckInErrorCode.MEMBERSHIP_EXPIRED || code === CheckInErrorCode.MEMBER_NOT_ACTIVE) {
           setBlockedBy(code);
           memberQ.refetch();
@@ -102,7 +112,7 @@ export default function CheckInScreen() {
     if (!active) return;
     const minutes = minutesSince(active.checkedInAt);
     selfCheckOut.mutate(active.id, {
-      onSuccess: () => toast.show(`Checked out · ${minutes} min in the gym`),
+      onSuccess: () => toast.show(`Checked out · ${formatVisitLength(minutes)} in the gym`),
       onError: (err) => toast.show(formatApiError(err, "Couldn't check you out. Try again."), { tone: 'error' }),
     });
   };
@@ -114,7 +124,7 @@ export default function CheckInScreen() {
       <ScreenHeader title="Check in" subtitle={gymInfo?.gymName || undefined} />
       <ScrollView
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accentText} />}
       >
         {loading ? (
           <View style={styles.stack}>
@@ -134,8 +144,13 @@ export default function CheckInScreen() {
           <Animated.View entering={FadeInDown.springify().damping(18)} style={styles.stack}>
             <View style={[styles.card, { backgroundColor: C.surface, borderColor: C.border }]}>
               <View style={styles.row}>
-                <Animated.View entering={ZoomIn.springify().damping(12)} style={[styles.tick, { backgroundColor: theme.primary }]}>
-                  <Ionicons name="checkmark" size={28} color={theme.onPrimary} />
+                <Animated.View
+                  entering={ZoomIn.springify().damping(12)}
+                  style={[styles.tick, { backgroundColor: theme.primary }]}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                >
+                  <Icon name="checkmark" size={32} color={theme.onPrimary} />
                 </Animated.View>
                 <View style={styles.flex}>
                   <Text variant="h3" style={{ color: C.text }}>
@@ -235,8 +250,9 @@ function RecentVisits({ checkIns }: { checkIns: CheckIn[] }) {
                   {formatTime(v.checkedInAt)}
                 </Text>
               </View>
-              <Text variant="caption" style={{ color: C.textSecondary }}>
-                {minutes} min
+              {/* An auto check-out's length is the gym's cut-off, not time trained, so don't show it as one. */}
+              <Text variant="caption" style={{ color: v.isAutoCheckout ? C.textMuted : C.textSecondary }}>
+                {v.isAutoCheckout ? 'Auto checked out' : formatVisitLength(minutes)}
               </Text>
             </View>
           );

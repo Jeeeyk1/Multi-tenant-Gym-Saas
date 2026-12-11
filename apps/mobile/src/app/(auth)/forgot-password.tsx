@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { View, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../../components/Text';
-import { Button } from '../../components/ui';
+import { Button, Icon } from '../../components/ui';
 import { authService } from '../../services/auth.service';
 import { useTheme } from '../../context/ThemeContext';
+import { readableAccent } from '../../theme/accent';
 import { COLORS, SPACING, RADIUS, FONT } from '../../constants/theme';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -18,6 +18,8 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export default function ForgotPasswordScreen() {
   const router = useRouter();
   const { theme } = useTheme();
+  // Sign-in screens are always dark, so the link colour is checked against the dark background, not the member's mode.
+  const linkColor = readableAccent(theme.primary, [COLORS.background]);
   const params = useLocalSearchParams<{ email?: string }>();
   const [email, setEmail] = useState(params.email ?? '');
   const [isLoading, setIsLoading] = useState(false);
@@ -50,13 +52,14 @@ export default function ForgotPasswordScreen() {
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()} accessibilityRole="button">
-          <Text style={[styles.backText, { color: theme.primary }]}>← Back to sign in</Text>
+        <TouchableOpacity style={styles.backButton} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back to sign in">
+          <Icon name="chevron-back" size={16} color={linkColor} />
+          <Text style={[styles.backText, { color: linkColor }]}>Back to sign in</Text>
         </TouchableOpacity>
 
         {sentTo ? (
           <View style={styles.header} accessibilityLiveRegion="polite">
-            <Ionicons name="mail-outline" size={48} color={theme.primary} />
+            <Icon name="mail-outline" size={48} color={linkColor} />
             <Text style={styles.title} accessibilityRole="header">Check your email</Text>
             <Text style={styles.subtitle}>
               If an account exists for {sentTo}, we&apos;ve sent a link to reset your password. It expires in 1 hour.
@@ -124,6 +127,11 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.xxl,
   },
   backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    alignSelf: 'flex-start',
+    minHeight: 44,
     marginBottom: SPACING.xl,
   },
   backText: {

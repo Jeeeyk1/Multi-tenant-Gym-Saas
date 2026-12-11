@@ -1,11 +1,11 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Text } from '../../../components/Text';
-import { EmptyState, PressableScale, ScreenHeader, Skeleton } from '../../../components/ui';
+import { EmptyState, Icon, PressableScale, ScreenHeader, Skeleton } from '../../../components/ui';
 import { memberCountLabel, unreadBadgeLabel } from '../../../components/chat/channel-labels';
 import { useTheme } from '../../../context/ThemeContext';
+import { useAnnouncements } from '../../../hooks/announcements';
 import { useChannels } from '../../../hooks/channels';
 import { JoinRequestStatus } from '../../../constants/enums';
 import { FONT, RADIUS, SPACING, type ColorPalette } from '../../../constants/theme';
@@ -13,20 +13,34 @@ import type { ChannelView } from '../../../types';
 
 const SKELETON_ROWS = 3;
 
-/** The Chat tab: the member's channels (General first), requests waiting for staff, and Browse channels. */
+/**
+ * The Chat tab: Announcements pinned first, the member's channels (General first), requests waiting for staff, and
+ * Browse channels.
+ */
 export default function ChatScreen() {
   const router = useRouter();
   const { theme } = useTheme();
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(C), [C]);
   const channelsQ = useChannels();
+  // Only a pull shows the spinner: the refetch when Chat comes into focus used to drive it too, which left the
+  // list offset by the spinner's height.
+  const [pulling, setPulling] = useState(false);
+  const pullToRefresh = useCallback(async () => {
+    setPulling(true);
+    await channelsQ.refetch();
+    setPulling(false);
+  }, [channelsQ]);
+  const announcementsQ = useAnnouncements();
 
-  // Unread counts change while the member is away, and staff may have decided a request.
+  // Unread counts change while the member is away, staff may have decided a request or posted an announcement.
   const { refetch } = channelsQ;
+  const { refetch: refetchAnnouncements } = announcementsQ;
   useFocusEffect(
     useCallback(() => {
       void refetch();
-    }, [refetch]),
+      void refetchAnnouncements();
+    }, [refetch, refetchAnnouncements]),
   );
 
   const channels = channelsQ.data ?? [];
@@ -37,11 +51,16 @@ export default function ChatScreen() {
   const openChannel = (channel: ChannelView) =>
     router.push({ pathname: '/(member)/channels/[id]', params: { id: channel.id, name: channel.name } });
   const openBrowse = () => router.push('/(member)/channels/browse');
+  const newAnnouncements = (announcementsQ.data ?? []).filter((a) => !a.readAt).length;
+  const announcementsRow = (
+    <AnnouncementsRow newCount={newAnnouncements} onPress={() => router.push('/(member)/announcements')} />
+  );
 
   const renderBody = () => {
     if (channelsQ.isLoading) {
       return (
         <View style={styles.content}>
+          {announcementsRow}
           {Array.from({ length: SKELETON_ROWS }, (_, i) => (
             <Skeleton key={i} height={64} radius={RADIUS.xl} />
           ))}
@@ -50,23 +69,27 @@ export default function ChatScreen() {
     }
     if (channelsQ.isError) {
       return (
-        <EmptyState
-          icon="cloud-offline-outline"
-          tone="error"
-          title="Couldn't load chat"
-          message="Check your connection and try again."
-          action={{ label: 'Try again', onPress: () => channelsQ.refetch() }}
-        />
+        <>
+          <View style={styles.content}>{announcementsRow}</View>
+          <EmptyState
+            icon="cloud-offline-outline"
+            tone="error"
+            title="Couldn't load chat"
+            message="Check your connection and try again."
+            action={{ label: 'Try again', onPress: () => channelsQ.refetch() }}
+          />
+        </>
       );
     }
     return (
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={
-          <RefreshControl refreshing={channelsQ.isRefetching} onRefresh={() => channelsQ.refetch()} tintColor={theme.primary} />
+          <RefreshControl refreshing={pulling} onRefresh={pullToRefresh} tintColor={theme.accentText} />
         }
         showsVerticalScrollIndicator={false}
       >
+        {announcementsRow}
         {joined.map((channel) => (
           <ChannelRow key={channel.id} channel={channel} onPress={() => openChannel(channel)} />
         ))}
@@ -88,7 +111,7 @@ export default function ChatScreen() {
           testID="chat-browse-channels"
         >
           <View style={[styles.rowIcon, { backgroundColor: theme.primaryMuted }]}>
-            <Ionicons name="compass-outline" size={20} color={theme.primary} />
+            <Icon name="compass-outline" size={20} color={theme.accentText} />
           </View>
           <View style={styles.rowText}>
             <Text style={styles.rowTitle}>Browse channels</Text>
@@ -96,7 +119,7 @@ export default function ChatScreen() {
               {browsable > 0 ? `${browsable} more to join` : 'Find channels at your gym'}
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
+          <Icon name="chevron-forward" size={20} color={C.textMuted} />
         </PressableScale>
       </ScrollView>
     );
@@ -104,21 +127,44 @@ export default function ChatScreen() {
 
   return (
     <View style={styles.root}>
-      <ScreenHeader
-        title="Chat"
-        right={
-          <PressableScale
-            onPress={() => router.push('/(member)/announcements')}
-            style={styles.headerAction}
-            accessibilityRole="button"
-            accessibilityLabel="Announcements"
-          >
-            <Ionicons name="megaphone-outline" size={22} color={C.text} />
-          </PressableScale>
-        }
-      />
+      <ScreenHeader title="Chat" />
       {renderBody()}
     </View>
+  );
+}
+
+/** Gym news, styled like a channel. The label stays "Announcements"; the new count is read as its value. */
+function AnnouncementsRow({ newCount, onPress }: { newCount: number; onPress: () => void }) {
+  const { theme } = useTheme();
+  const C = theme.colors;
+  const styles = useMemo(() => makeStyles(C), [C]);
+  const newLabel = `${newCount} new`;
+
+  return (
+    <PressableScale
+      onPress={onPress}
+      style={styles.row}
+      accessibilityRole="button"
+      accessibilityLabel="Announcements"
+      accessibilityValue={newCount > 0 ? { text: newLabel } : undefined}
+      testID="chat-announcements-row"
+    >
+      <View style={[styles.rowIcon, { backgroundColor: theme.primaryMuted }]}>
+        <Icon name="megaphone-outline" size={20} color={theme.accentText} />
+      </View>
+      <View style={styles.rowText}>
+        <Text style={[styles.rowTitle, newCount > 0 && styles.rowTitleUnread]}>Announcements</Text>
+        <Text style={styles.rowMeta} numberOfLines={1}>
+          {newCount > 0 ? newLabel : 'News from your gym'}
+        </Text>
+      </View>
+      {newCount > 0 ? (
+        <View style={[styles.unreadBadge, { backgroundColor: theme.primary }]}>
+          <Text style={[styles.unreadText, { color: theme.onPrimary }]}>{unreadBadgeLabel(newCount)}</Text>
+        </View>
+      ) : null}
+      <Icon name="chevron-forward" size={20} color={C.textMuted} />
+    </PressableScale>
   );
 }
 
@@ -142,7 +188,7 @@ function ChannelRow({ channel, onPress }: { channel: ChannelView; onPress: () =>
       testID={`chat-channel-row-${channel.id}`}
     >
       <View style={[styles.rowIcon, { backgroundColor: C.background }]}>
-        <Ionicons
+        <Icon
           name={channel.isDefault ? 'chatbubbles-outline' : 'chatbubble-outline'}
           size={20}
           color={pending ? C.textMuted : C.text}
@@ -165,7 +211,7 @@ function ChannelRow({ channel, onPress }: { channel: ChannelView; onPress: () =>
           <Text style={[styles.unreadText, { color: theme.onPrimary }]}>{unreadBadgeLabel(unread)}</Text>
         </View>
       ) : null}
-      <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
+      <Icon name="chevron-forward" size={20} color={C.textMuted} />
     </PressableScale>
   );
 }
@@ -174,7 +220,6 @@ function makeStyles(C: ColorPalette) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: C.background },
     content: { paddingHorizontal: SPACING.md, paddingBottom: SPACING.xxl, gap: SPACING.sm },
-    headerAction: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     sectionLabel: { fontSize: 12, color: C.textMuted, ...FONT.semibold, marginTop: SPACING.sm },
     row: {
       flexDirection: 'row',

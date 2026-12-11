@@ -186,6 +186,9 @@ who never activated) gets the activation link.
 - Already-rotated refresh token reused → `401 TOKEN_INVALID`, and all the user's refresh tokens are revoked
 - Email not verified → reject login
 - Code not found (`/auth/resolve-code`) → 404
+- Gym sign-in with a code that isn't a gym's (unknown, or an organisation slug) → `404 GYM_CODE_NOT_FOUND`, before
+  any credential check, so it doesn't count toward the sign-in lockout. The member app also refuses organisation
+  codes on its code screen, using the `type` from `/auth/resolve-code`.
 - User has no account at the resolved gym/org → reject login
 - Invalid or expired refresh token → reject, require re-login
 

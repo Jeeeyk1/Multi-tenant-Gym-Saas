@@ -2,7 +2,7 @@
 
 import { addOutline } from 'ionicons/icons';
 import { Button, Dialog, Icon, StatusPill, buttonClasses } from '@gym-saas/ui';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { loadMembers, checkInMember } from '@/lib/actions/checkins';
 import { useToast } from '@/components/ui/toast-provider';
 import { cn, enumLabel } from '@/lib/utils';
@@ -36,39 +36,28 @@ export function CheckInDialog({ gymId }: Props) {
     setError(null);
     setSearch('');
     setSuccessId(null);
-    if (members.length === 0) {
-      setLoadingMembers(true);
-      try {
-        setMembers(await loadMembers(gymId));
-      } catch {
-        setError('Could not load members. Check your connection and try again.');
-      } finally {
-        setLoadingMembers(false);
-      }
-    }
   }
 
-  // The first page holds up to 100 members. A search also asks the server, so bigger gyms find everyone.
+  // The API searches name, email and membership number; a short pause keeps typing from sending a request per key.
   useEffect(() => {
-    const q = search.trim();
-    if (!open || !q) return;
-    let active = true;
-    const timer = setTimeout(() => {
-      loadMembers(gymId, q)
-        .then((found) => {
-          if (!active) return;
-          setMembers((current) => {
-            const known = new Set(current.map((m) => m.id));
-            return [...current, ...found.filter((m) => !known.has(m.id))];
-          });
-        })
-        .catch(() => undefined);
-    }, 250);
+    if (!open) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setLoadingMembers(true);
+      try {
+        const data = await loadMembers(gymId, search);
+        if (!cancelled) setMembers(data);
+      } catch {
+        if (!cancelled) setError('Could not load members. Please try again.');
+      } finally {
+        if (!cancelled) setLoadingMembers(false);
+      }
+    }, search ? 250 : 0);
     return () => {
-      active = false;
+      cancelled = true;
       clearTimeout(timer);
     };
-  }, [gymId, open, search]);
+  }, [open, search, gymId]);
 
   function handleClose() {
     clearTimeout(closeTimer.current);
@@ -77,16 +66,7 @@ export function CheckInDialog({ gymId }: Props) {
     setSuccessId(null);
   }
 
-  const filtered = useMemo(() => {
-    if (!search.trim()) return members;
-    const q = search.toLowerCase();
-    return members.filter(
-      (m) =>
-        m.user.fullName.toLowerCase().includes(q) ||
-        m.membershipNumber.toLowerCase().includes(q) ||
-        m.user.email.toLowerCase().includes(q),
-    );
-  }, [members, search]);
+  const filtered = members;
 
   async function handleCheckIn(member: MemberListItem) {
     if (member.status !== 'ACTIVE') {

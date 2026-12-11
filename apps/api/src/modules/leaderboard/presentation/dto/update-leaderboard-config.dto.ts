@@ -2,7 +2,7 @@ import { Type } from 'class-transformer';
 import { IsArray, IsBoolean, IsInt, IsUUID, Min, ValidateNested } from 'class-validator';
 
 export class LeaderboardConfigItemDto {
-  @IsUUID()
+  @IsUUID('loose')
   exerciseId!: string;
 
   @IsBoolean()

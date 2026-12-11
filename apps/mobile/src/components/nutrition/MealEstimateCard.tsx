@@ -103,7 +103,7 @@ export function MealEstimateCard({
       </View>
       <View style={styles.pills}>
         <MacroPill label="Protein" grams={scaled.proteinG} color={theme.primary} />
-        <MacroPill label="Carbs" grams={scaled.carbsG} color={theme.secondary} />
+        <MacroPill label="Carbs" grams={scaled.carbsG} color={C.macroCarbs} />
         <MacroPill label="Fat" grams={scaled.fatG} color={C.warning} />
       </View>
 
@@ -128,7 +128,7 @@ export function MealEstimateCard({
                 { borderColor: selected ? theme.primary : C.border, backgroundColor: selected ? theme.primaryMuted : 'transparent' },
               ]}
             >
-              <Text variant="label" style={{ color: selected ? theme.primary : C.textSecondary, fontFamily: 'Inter_600SemiBold' }}>
+              <Text variant="label" style={{ color: selected ? theme.accentText : C.textSecondary, fontFamily: 'Inter_600SemiBold' }}>
                 {PORTION_LABEL[p]}
               </Text>
             </Pressable>

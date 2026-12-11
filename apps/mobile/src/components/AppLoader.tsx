@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Animated, Easing, View } from 'react-native';
 import { useSegments } from 'expo-router';
 import { useTheme } from '../context/ThemeContext';
-import { BRAND, DEFAULT_ACCENT, STAFF_COLORS } from '../constants/theme';
+import { BRAND, STAFF_COLORS } from '../constants/theme';
 import { useReduceMotion } from './onboarding/use-reduce-motion';
 
 const STEP_MS = 260;
@@ -24,12 +24,11 @@ export function AppLoader({ size = 52 }: { size?: number }) {
   const { theme } = useTheme();
   const segments = useSegments();
   const reduceMotion = useReduceMotion();
-  // Staff screens are always dark. Member screens follow the color scheme; Volt is never drawn on a light surface.
+  // Staff screens are always dark. Member screens follow the color scheme; a light gym colour is darkened on a light surface.
   const isStaff = segments[0] === '(staff)';
   const onLight = !isStaff && theme.colorScheme === 'light';
   const tileColor = onLight ? BRAND.navy : BRAND.white;
-  const memberAccent = onLight && theme.primary === DEFAULT_ACCENT ? BRAND.navy : theme.primary;
-  const accent = isStaff ? STAFF_COLORS.primary : memberAccent;
+  const accent = isStaff ? STAFF_COLORS.primary : theme.accentText;
   const steps = useRef([...TILES, DOT].map(() => new Animated.Value(0))).current;
 
   useEffect(() => {

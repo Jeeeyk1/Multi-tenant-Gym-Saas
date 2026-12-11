@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { insightsService } from '../services/insights.service';
+import { useIdempotencyKey } from '../lib/idempotency';
 import type { AiUsageView, InsightsHistoryTurn } from '../types';
 
 export const insightsKeys = {
@@ -23,12 +24,14 @@ export function useInsightsQuery() {
   const { user } = useAuth();
   const gymId = user?.gymId;
   const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
 
   return useMutation({
     mutationFn: (vars: { message: string; history: InsightsHistoryTurn[] }) => {
       if (!gymId) throw new Error('Not authenticated');
-      return insightsService.query(gymId, vars.message, vars.history);
+      return insightsService.query(gymId, vars.message, vars.history, idem.keyFor(vars));
     },
+    onSuccess: idem.done,
     // Every answer, and every limit error, changes the meter.
     onSettled: () => queryClient.invalidateQueries({ queryKey: insightsKeys.usage(gymId) }),
   });
@@ -38,11 +41,13 @@ export function useInsightsQuery() {
 export function useInsightsActions() {
   const { user } = useAuth();
   const gymId = user?.gymId;
+  const idem = useIdempotencyKey();
   const confirm = useMutation({
     mutationFn: (actionId: string) => {
       if (!gymId) throw new Error('Not authenticated');
-      return insightsService.confirmAction(gymId, actionId);
+      return insightsService.confirmAction(gymId, actionId, idem.keyFor(actionId));
     },
+    onSuccess: idem.done,
   });
   // Best effort: an action that isn't confirmed expires on its own anyway.
   const cancel = (actionId: string) => {

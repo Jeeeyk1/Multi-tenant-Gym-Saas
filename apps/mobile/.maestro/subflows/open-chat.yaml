@@ -1,0 +1,12 @@
+# Opens the Chat tab (the member's channel list).
+appId: com.gymSaas.mobile
+---
+- runFlow: dismiss-badge-popup.yaml
+# A tab tap can be swallowed while a system prompt or transition is closing, so try again.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Chat"
+      - extendedWaitUntil:
+          visible: "Browse channels"
+          timeout: 8000

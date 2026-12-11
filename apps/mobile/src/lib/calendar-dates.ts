@@ -70,6 +70,17 @@ export function monthWeeks(month: string): (string | null)[][] {
   return Array.from({ length: cells.length / DAYS_PER_WEEK }, (_, w) => cells.slice(w * DAYS_PER_WEEK, (w + 1) * DAYS_PER_WEEK));
 }
 
+/** The Monday-to-Sunday week that holds `date`. */
+export function weekOf(date: string): string[] {
+  const monday = shiftDate(date, -((parse(date).getUTCDay() + 6) % DAYS_PER_WEEK));
+  return Array.from({ length: DAYS_PER_WEEK }, (_, i) => shiftDate(monday, i));
+}
+
+/** "Monday", for screen readers. */
+export function spokenWeekday(date: string): string {
+  return parse(date).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+}
+
 export const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 
 /** The Monday of a monthWeeks row (nulls outside the month), from the first day in the row. */

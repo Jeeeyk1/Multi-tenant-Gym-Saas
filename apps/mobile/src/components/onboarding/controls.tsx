@@ -1,11 +1,10 @@
-import type { ComponentProps, ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { useId, type ReactNode } from 'react';
+import { ActivityIndicator, InputAccessoryView, Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Text } from '../Text';
 import { useTheme } from '../../context/ThemeContext';
+import { Icon, type IconName } from '../ui';
 
-type IconName = ComponentProps<typeof Ionicons>['name'];
 
 export interface Option<T extends string | number> {
   value: T;
@@ -52,7 +51,7 @@ export function OptionList<T extends string | number>({
           >
             {option.icon && (
               <View style={[styles.optionIcon, { backgroundColor: selected ? theme.primary : theme.colors.background }]}>
-                <Ionicons name={option.icon} size={18} color={selected ? theme.onPrimary : theme.colors.textSecondary} />
+                <Icon name={option.icon} size={20} color={selected ? theme.onPrimary : theme.colors.textSecondary} />
               </View>
             )}
             <View style={styles.optionText}>
@@ -65,7 +64,7 @@ export function OptionList<T extends string | number>({
                 </Text>
               )}
             </View>
-            {selected && <Ionicons name="checkmark-circle" size={20} color={theme.primary} />}
+            {selected && <Icon name="checkmark-circle" size={20} color={theme.accentText} filled />}
           </Pressable>
         );
       })}
@@ -135,6 +134,8 @@ export function NumberField({
   error?: string | null;
 }) {
   const { theme } = useTheme();
+  // The iOS number pad has no return key, so a Done bar above it closes the keyboard.
+  const accessoryId = `number-field-${useId()}`;
   return (
     <View style={styles.field}>
       <Text variant="label" style={{ color: theme.colors.textSecondary }}>
@@ -154,6 +155,7 @@ export function NumberField({
           style={[styles.input, { color: theme.colors.text }]}
           placeholderTextColor={theme.colors.textMuted}
           accessibilityLabel={accessibilityLabel ?? label}
+          inputAccessoryViewID={Platform.OS === 'ios' ? accessoryId : undefined}
         />
         {suffix && (
           <Text variant="bodyMed" style={{ color: theme.colors.textMuted }}>
@@ -165,6 +167,17 @@ export function NumberField({
         <Text variant="caption" style={{ color: theme.colors.error }}>
           {error}
         </Text>
+      )}
+      {Platform.OS === 'ios' && (
+        <InputAccessoryView nativeID={accessoryId}>
+          <View style={[styles.accessory, { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border }]}>
+            <Pressable onPress={Keyboard.dismiss} accessibilityRole="button" hitSlop={8}>
+              <Text variant="bodyMed" style={{ color: theme.accentText }}>
+                Done
+              </Text>
+            </Pressable>
+          </View>
+        </InputAccessoryView>
       )}
     </View>
   );
@@ -227,18 +240,16 @@ export function TextButton({ label, onPress, disabled = false }: { label: string
 export function Notice({ tone, children }: { tone: 'info' | 'warning' | 'error'; children: ReactNode }) {
   const { theme } = useTheme();
   const palette = {
-    info: { bg: theme.primaryMuted, fg: theme.colors.text, icon: 'information-circle' as IconName, iconColor: theme.primary },
+    info: { bg: theme.primaryMuted, fg: theme.colors.text, icon: 'information-circle' as IconName, iconColor: theme.accentText },
     warning: { bg: theme.colors.warningBg, fg: theme.colors.text, icon: 'alert-circle' as IconName, iconColor: theme.colors.warning },
     error: { bg: theme.colors.errorBg, fg: theme.colors.text, icon: 'close-circle' as IconName, iconColor: theme.colors.error },
   }[tone];
   return (
     <View style={[styles.notice, { backgroundColor: palette.bg }]} accessibilityRole="alert">
-      <Ionicons
+      <Icon
         name={palette.icon}
-        size={18}
+        size={20}
         color={palette.iconColor}
-        accessibilityElementsHidden
-        importantForAccessibility="no"
       />
       <Text variant="label" style={{ color: palette.fg, flex: 1 }}>
         {children}
@@ -273,6 +284,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   input: { flex: 1, paddingVertical: 12, fontSize: 18, fontFamily: 'Inter_600SemiBold' },
+  accessory: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   primary: { height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   textButton: { alignSelf: 'center', paddingVertical: 10 },
   notice: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: 12, alignItems: 'flex-start' },

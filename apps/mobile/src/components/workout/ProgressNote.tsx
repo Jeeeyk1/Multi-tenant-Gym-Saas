@@ -1,6 +1,5 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { OverloadResult } from '../../constants/enums';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
@@ -8,6 +7,7 @@ import { formatOverloadGain } from '../../lib/exercise-format';
 import type { WeightUnit } from '../../lib/units';
 import { Text } from '../Text';
 import type { ExerciseProgress } from '../../types';
+import { Icon } from '../ui';
 
 interface ProgressNoteProps {
   /** The API's stored comparison. Not improved, or none (older sessions), shows nothing. */
@@ -37,7 +37,7 @@ export function ProgressNote({ progress, unit }: ProgressNoteProps) {
   const label = gain ? `Beat last time · ${gain}` : 'Beat last time';
   return (
     <View style={[styles.pill, { backgroundColor: theme.primaryMuted }]} accessible accessibilityLabel={label}>
-      <Ionicons name="trending-up" size={14} color={C.text} />
+      <Icon name="trending-up" size={16} color={C.text} />
       <Text style={[styles.text, { color: C.text }]}>{label}</Text>
     </View>
   );

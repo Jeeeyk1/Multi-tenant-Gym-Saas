@@ -1,0 +1,9 @@
+# AI coach flows. 01 makes no AI request; 02 makes exactly one (a chat message), so run it only when you mean
+# to spend it. Each flow deletes the member's "QA" chats before it starts (scripts/coach-qa.js), so they don't
+# depend on each other. They need the member (EMAIL / PASSWORD). The API allows 10 sign-ins a minute per address;
+# if a run hits 429, wait a minute and run again.
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - 01-open-coach
+    - 02-chat-message

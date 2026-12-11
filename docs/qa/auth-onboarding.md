@@ -1,0 +1,112 @@
+# Sign-in, account access and onboarding — test catalogue
+
+Gym code entry, sign-in, forgot password, account activation, staying signed in and signing out, the onboarding
+questionnaire and consent, units, and account deletion. Specs: `docs/00-product/core-flows.md` §4, §6 and §13,
+`docs/00-product/member-features.md` Features 1 and 2, `docs/02-domains/identity.md`, `docs/02-domains/member.md`
+and `docs/03-engineering/api-security.md`.
+
+How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro/auth-onboarding/`, **explore**
+means exploratory testing by `qa-auth-onboarding`, and **phone** means a manual check on a real device.
+
+Latest results are from `ux/round-1@4185c1b` (UX round check on 2026-12-11, Run 2 in
+`runs/2026-12-11-auth-onboarding.md`) for the flow rows and the UX round section; other rows keep their result from
+`fix/qa-round-3@0f6a17d` (Run 1) or `test/qa-new-areas@4710331` (2026-12-10).
+
+## Gym code
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| AO-G01 | A code that doesn't exist stays on the screen with an error | flow 01 | pass ("We couldn't find that gym code. Check it with your gym and try again.") |
+| AO-G02 | Lowercase code is accepted (the field upper-cases it) | flow 01 | pass |
+| AO-G03 | Spaces around the code are trimmed; an empty field keeps Continue disabled | explore | pass |
+| AO-G04 | A suspended gym's code is refused | explore | pass (API answers "Code not found" for ONEFITNESS) |
+| AO-G05 | An organisation code (owner portal slug) in the member app | explore | pass (BUG-0049 fixed: "That's an organisation code…" on the code screen; API gym sign-in with it is 404 GYM_CODE_NOT_FOUND and doesn't count toward lockout) |
+
+## Sign in
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| AO-S01 | Gym code → sign in → Home | flow 01 | pass |
+| AO-S02 | Wrong password and unknown email give the same plain message | explore | pass ("Wrong email or password. Please try again."; API 401 INVALID_CREDENTIALS for both) |
+| AO-S03 | Empty email or password | explore | pass ("Please fill in all fields", checked in the app before any request) |
+| AO-S04 | Email in capitals or with spaces signs in | explore | pass (app trims and lower-cases; the API also accepts capitals) |
+| AO-S05 | A 200-character password is refused like any wrong password | explore | pass (API 401, no raw text) |
+| AO-S06 | Staff account lands in the staff app | explore | pass (staff@devgym.com lands on the staff Dashboard) |
+| AO-S07 | Trainer can switch to the member view and back | explore | pass (BUG-0090 fixed: the onboarding welcome has "Back to staff view", which returns to the staff Dashboard; a relaunch stays in the staff app) |
+| AO-S08 | Sign in can't be submitted twice (button disabled while signing in) | explore | pass (code: disabled while loading; spinner seen) |
+| AO-S09 | Suspended membership: plain message, no session | explore | pass ("Your account has been suspended. Contact your gym."; API 403 MEMBERSHIP_SUSPENDED, a wrong password still gets 401) |
+| AO-S10 | Expired membership (§13): sign-in allowed, membership status visible, features blocked | explore | pass (BUG-0046 fixed: an expired member with no plan gets Home with "Expired", Check in says the membership has ended; relaunch OK) |
+| AO-S12 | A member with no plan (active, 7 days or less left) gets Home | explore | pass (Plan "—", days left shown; Membership screen "—" and "No renewals yet") |
+| AO-S11 | Unactivated account (no password yet) can't sign in | explore | pass (API 401 INVALID_CREDENTIALS) |
+
+## Forgot password and activation
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| AO-P01 | Forgot password answers the same for a known and an unknown email | explore | pass (API 204 for both; the app shows "If an account exists…") |
+| AO-P02 | A reset completes: new password works, old one doesn't, other sessions end | explore | pass (API only, token planted in the local DB; the reset page is on the web app) |
+| AO-P03 | A used reset token is refused | explore | pass (401 TOKEN_INVALID) |
+| AO-P04 | Owner registers a member; the invite is emailed, never returned | explore | pass (no token in the response; `emailSent: false` locally) |
+| AO-P05 | Activation in the app (deep link) with a valid password | explore | pass ("Account activated!") |
+| AO-P06 | Activation: under 8 characters, mismatch, over 72 characters | explore | pass (BUG-0050 fixed: "at least 8" / "at most 72 characters" checked in the app; mismatch pass on 2026-12-10) |
+| AO-P07 | A used or invalid activation token | explore | pass ("This activation link has expired or was already used. Ask your gym to send a new one."; "Already activated? Sign in" is the way out) |
+| AO-P08 | Sign in straight after activating | explore | pass (no stored code: goes to the code screen, then signs in) |
+| AO-P10 | "Already activated? Sign in", then Change code | explore | fail (BUG-0047 still open: with the app already on login when the link opens, Change code does nothing) |
+| AO-P11 | The login screen opened with no stored gym code goes to the code screen | explore | pass (by link) |
+| AO-P09 | Activate screens lay out cleanly | explore | pass (BUG-0052 fixed) |
+
+## Session
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| AO-T01 | Reopening the app stays signed in | flow 02 | pass |
+| AO-T02 | Sign out returns to the gym code screen and stays signed out after reopening | flow 02 | pass |
+| AO-T03 | Using the app after the 15-minute access token expires refreshes silently | explore | pass (17-minute idle, then Me and Home: the refresh token rotated, still signed in) |
+| AO-T04 | Opening the app offline with an expired access token (BUG-0013) | explore | not tested (needs the API stopped, which other sessions use) |
+| AO-T05 | A password reset elsewhere ends the app's session at its next refresh | explore | pass (API: the reset revoked every other refresh token) |
+
+## Onboarding
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| AO-O01 | A new member is sent to onboarding after signing in | flow 03 | pass |
+| AO-O02 | Every step forward to Home, with a plan and daily target | flow 03 | pass |
+| AO-O03 | Back keeps the answers | explore | pass (numbers step) |
+| AO-O04 | Age 13–100, height 120–230 cm, weight 30–300 kg | explore | pass for age (12, 101, 3030) and height (119, 299, 180181 cm); weight 8484 kg shows "That weight looks off"; Continue disabled for each |
+| AO-O05 | Units switch keeps the numbers (kg ↔ lb, cm ↔ ft/in) | flow 03, explore | pass (BUG-0051 fixed: 181 cm / 84 kg stay after lb · ft and back, and are saved as 181 / 84.00) |
+| AO-O06 | Goal weight must match the goal (below current to lose fat) | flow 03 | pass |
+| AO-O07 | Skipping consent ("Not now") finishes onboarding without health data | explore | pass for an active member (2026-12-10); the expired case was not re-run (BUG-0046's Home crash is fixed) |
+| AO-O08 | The keyboard doesn't cover the fields | explore | pass (BUG-0048 fixed: the form scrolls above the number pad, Done bar and drag close it) |
+| AO-O09 | Home after onboarding shows the name, kcal left and weight card | flow 03 | pass |
+
+## Delete account
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| AO-D01 | Delete account asks for the password and confirmation | explore | pass (lists what's deleted and kept, password field, "Delete your account?" confirm) |
+| AO-D02 | A wrong password gives a plain message | explore | pass ("That password isn’t right.") |
+| AO-D03 | After deleting, the app is signed out and signing in again fails | explore | pass (back at the gym code screen; sign-in 401; DB: login anonymised, membership DELETED, profile gone, no live sessions) |
+
+## Profile
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| AO-M01 | Me tab header (avatar, name, status) reads cleanly | explore | fail (BUG-0096: the avatar initials are clipped at the top) |
+
+## UX round (2026-12-11)
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| AO-U01 | "Join your gym" heading, gym logo tile on sign-in, "Change code" with a chevron icon and a clean label | explore | pass |
+| AO-U02 | Solid primary buttons on the code, sign-in, forgot password and activation screens | explore | pass |
+| AO-U03 | Auth screens readable in light mode (accent links, status bar) | explore | fail (BUG-0108) |
+| AO-U04 | Auth and onboarding screens at XXL text (after a relaunch) | explore | pass |
+| AO-U05 | Me regrouped: profile and membership, Fitness profile, Preferences, Account; QR and AI coach rows gone; logo tile; footer links | explore | pass |
+| AO-U06 | Me: Dark mode switch on in dark mode, aligned, visible when off in light mode | explore | fail (BUG-0109) |
+
+## Not testable on the simulator
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| AO-X01 | Invite and reset emails arrive and their links open the right screen | phone | not tested (no email locally) |
+| AO-X02 | iOS password autofill and Face ID | phone | not tested (simulator) |

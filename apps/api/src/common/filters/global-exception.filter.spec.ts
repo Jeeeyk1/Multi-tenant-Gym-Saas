@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { GlobalExceptionFilter } from './global-exception.filter';
 import { NotFoundError } from '../errors/not-found.error';
 import { ForbiddenError } from '../errors/forbidden.error';
+import { TooManyRequestsError } from '../errors/too-many-requests.error';
 import type { ArgumentsHost } from '@nestjs/common';
 import { reportServerError } from '../observability/sentry';
 
@@ -48,9 +49,20 @@ describe('GlobalExceptionFilter', () => {
   });
 
   it('maps a DomainError (ForbiddenError) correctly', () => {
-    const { host, status } = buildHost();
+    const { host, status, json } = buildHost();
     filter.catch(new ForbiddenError('Access denied'), host);
     expect(status).toHaveBeenCalledWith(403);
+    expect(json.mock.calls[0][0]).not.toHaveProperty('details');
+  });
+
+  it("passes a DomainError's details through for the client to format", () => {
+    const { host, status, json } = buildHost();
+    filter.catch(new TooManyRequestsError('Limit reached', 'MEMBER_AI_LIMIT_REACHED', { resetsAt: '2027-01-01T00:00:00.000Z' }), host);
+
+    expect(status).toHaveBeenCalledWith(429);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'MEMBER_AI_LIMIT_REACHED', details: { resetsAt: '2027-01-01T00:00:00.000Z' } }),
+    );
   });
 
   it('maps an HttpException to its status with null code', () => {

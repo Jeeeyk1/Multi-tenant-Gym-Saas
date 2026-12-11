@@ -1,0 +1,40 @@
+# Staff scan the member's QR at the desk; the member's Check in tab and Home show them checked in. Staff then
+# check them out and the Check in tab goes back to "Not checked in".
+# Data: the fixture member and staff. The member starts and ends checked out.
+appId: com.gymSaas.mobile
+name: 03-staff-check-in
+tags: [checkin-home]
+onFlowComplete:
+  - runScript:
+      file: scripts/checkin-qa.js
+      env:
+        ACTION: check-out
+---
+- runScript:
+    file: scripts/checkin-qa.js
+    env:
+      ACTION: check-out
+- runFlow: ../subflows/sign-in.yaml
+- runScript:
+    file: scripts/checkin-qa.js
+    env:
+      ACTION: staff-check-in
+# The Check in tab refetches whenever it's shown.
+- runFlow: ../subflows/open-checkin.yaml
+- extendedWaitUntil:
+    visible: "Checked in at.*"
+    timeout: 10000
+- runFlow: ../subflows/dismiss-badge-popup.yaml
+- tapOn: "Home"
+- extendedWaitUntil:
+    visible: "Checked in"
+    timeout: 10000
+- runScript:
+    file: scripts/checkin-qa.js
+    env:
+      ACTION: staff-check-out
+- runFlow: ../subflows/open-checkin.yaml
+- extendedWaitUntil:
+    visible: "Not checked in"
+    timeout: 10000
+- assertVisible: "Slide to check in"

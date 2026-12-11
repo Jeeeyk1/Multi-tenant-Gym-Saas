@@ -2,23 +2,16 @@ import React from 'react';
 import { View, StyleSheet, FlatList, RefreshControl } from 'react-native';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { AppLoader } from '../../components/AppLoader';
 import { StaffHeader } from '../../components/StaffHeader';
 import { useGymRenewals } from '../../hooks/staff';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT } from '../../constants/theme';
 import type { GymRenewal } from '../../types';
+import { formatMoney, paymentMethodLabel } from '../../lib/money';
+import { withStaffPermission } from '../../components/StaffPermissionGate';
+import { Permission } from '../../constants/enums';
+import { Icon } from '../../components/ui';
 
-const METHOD_LABEL: Record<string, string> = {
-  CASH: 'Cash',
-  GCASH: 'GCash',
-  BANK_TRANSFER: 'Bank transfer',
-  CREDIT_CARD: 'Card',
-};
-
-function formatMoney(n: number): string {
-  return `₱${Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -34,7 +27,7 @@ function RenewalRow({ item }: { item: GymRenewal }) {
       <View style={styles.rowMeta}>
         <Text style={styles.metaText} numberOfLines={1}>
           {item.member.membershipPlan?.name ?? 'No plan'}
-          {item.paymentMethod ? ` · ${METHOD_LABEL[item.paymentMethod] ?? item.paymentMethod}` : ''}
+          {item.paymentMethod ? ` · ${paymentMethodLabel(item.paymentMethod)}` : ''}
         </Text>
         <Text style={styles.metaText}>{formatDate(item.renewedAt)}</Text>
       </View>
@@ -46,7 +39,7 @@ function RenewalRow({ item }: { item: GymRenewal }) {
   );
 }
 
-export default function StaffRenewalsScreen() {
+function StaffRenewalsScreen() {
   const router = useRouter();
   const renewalsQ = useGymRenewals();
   const renewals = renewalsQ.data ?? [];
@@ -75,7 +68,7 @@ export default function StaffRenewalsScreen() {
           renderItem={({ item }) => <RenewalRow item={item} />}
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <Ionicons name="refresh-circle-outline" size={48} color={COLORS.border} />
+              <Icon name="refresh-circle-outline" size={48} color={COLORS.border} />
               <Text style={styles.emptyTitle}>No renewals yet</Text>
               <Text style={styles.emptySub}>Renewals are recorded from a member&apos;s profile.</Text>
             </View>
@@ -113,3 +106,5 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 16, color: COLORS.textSecondary, ...FONT.semibold, marginTop: 8 },
   emptySub: { fontSize: 13, color: COLORS.textMuted, ...FONT.regular, textAlign: 'center' },
 });
+
+export default withStaffPermission(Permission.MEMBERS_DETAILS, 'Renewals', StaffRenewalsScreen);

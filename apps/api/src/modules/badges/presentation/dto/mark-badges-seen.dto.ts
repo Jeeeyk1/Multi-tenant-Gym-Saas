@@ -4,6 +4,6 @@ export class MarkBadgesSeenDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(50)
-  @IsUUID('all', { each: true })
+  @IsUUID('loose', { each: true })
   declare badgeIds: string[];
 }

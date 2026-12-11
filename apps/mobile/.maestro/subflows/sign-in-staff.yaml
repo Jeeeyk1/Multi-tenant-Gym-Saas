@@ -1,0 +1,36 @@
+# Signs in as staff (owner, staff or trainer) from a fresh app state and waits for the staff dashboard.
+# Expects EMAIL, PASSWORD and GYM_CODE (pass the staff account's sign-in as EMAIL / PASSWORD).
+appId: com.gymSaas.mobile
+---
+# Same start as sign-in.yaml: clear the Keychain tokens and pass Metro's address back in.
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    arguments:
+      RCT_jsLocation: localhost:9005
+- extendedWaitUntil:
+    visible: "Join your gym"
+    timeout: 30000
+- tapOn: "e.g. DEVGYM"
+- inputText: ${GYM_CODE}
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 15000
+- tapOn: "your@email.com"
+- inputText: ${EMAIL}
+- tapOn: "••••••••"
+- inputText: ${PASSWORD}
+- tapOn: "Welcome back"
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Not Now|Dashboard"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Not Now"
+    commands:
+      - tapOn: "Not Now"
+- extendedWaitUntil:
+    visible: "Dashboard"
+    timeout: 15000

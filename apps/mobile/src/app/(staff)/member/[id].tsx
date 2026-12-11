@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { View, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, Modal, TextInput, KeyboardAvoidingView, Platform, Alert } from 'react-native';
 import { Text } from '../../../components/Text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { AppLoader } from '../../../components/AppLoader';
 import {
+  useGymPlans,
   useReactivateMember,
   useRenewMembership,
   useStaffMember,
@@ -12,14 +12,15 @@ import {
   useSuspendMember,
 } from '../../../hooks/staff';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT } from '../../../constants/theme';
-import { useToast } from '../../../components/ui';
+import { Icon, useToast } from '../../../components/ui';
 import { formatApiError } from '../../../lib/format-error';
-import type { RenewalRecord } from '../../../types';
+import type { MembershipPlan, RenewalRecord } from '../../../types';
 import { useAuth } from '../../../context/AuthContext';
-import { Permission } from '../../../constants/enums';
+import { MemberErrorCode, Permission, RenewalErrorCode } from '../../../constants/enums';
 import { useEquippedBadgesMap } from '../../../hooks/badges';
 import { BadgeStack } from '../../../components/badges/BadgeStack';
 import { enumLabel } from '../../../lib/enum-label';
+import { formatMoney, paymentMethodLabel } from '../../../lib/money';
 
 const STATUS_COLOR: Record<string, string> = {
   ACTIVE: COLORS.active,
@@ -53,6 +54,22 @@ function isExpired(iso: string): boolean {
   return new Date(iso) < new Date();
 }
 
+function formatPrice(n: number): string {
+  return `₱${Number(n).toLocaleString('en-PH', { maximumFractionDigits: 2 })}`;
+}
+
+/** What to tell staff when a renewal fails. */
+function renewErrorMessage(err: unknown): string {
+  switch ((err as { code?: string } | null)?.code) {
+    case RenewalErrorCode.MISSING_PLAN_ID:
+      return 'This member has no plan. Choose a plan for the renewal.';
+    case RenewalErrorCode.PLAN_NOT_FOUND:
+      return 'That plan is no longer offered. Choose another plan.';
+    default:
+      return formatApiError(err, 'Could not process renewal');
+  }
+}
+
 // ─── Renew Modal ─────────────────────────────────────────────────────────────
 
 interface RenewModalProps {
@@ -68,13 +85,29 @@ interface RenewModalProps {
   submitting: boolean;
 }
 
-function RenewModal({ visible, onClose, onSubmit, submitting }: RenewModalProps) {
+function RenewModal({ visible, onClose, onSubmit, currentPlanId, submitting }: RenewModalProps) {
   const [amount, setAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('');
   const [notes, setNotes] = useState('');
+  const [planId, setPlanId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // A renewal runs for a plan's duration. Without a plan, or when theirs is no longer offered, staff pick one;
+  // otherwise the API renews the member's own plan.
+  const plansQ = useGymPlans(visible);
+  const activePlans = (plansQ.data ?? []).filter((p) => p.isActive !== false);
+  const needsPlan =
+    !currentPlanId || (plansQ.isSuccess && !activePlans.some((p) => p.id === currentPlanId));
+
+  const pickPlan = (plan: MembershipPlan) => {
+    setPlanId(plan.id);
+    setError(null);
+    // The plan's price is the usual amount; staff can still change it.
+    if (!amount.trim()) setAmount(String(plan.price));
+  };
+
   const reset = () => {
+    setPlanId(null);
     setAmount('');
     setPaymentMethod('');
     setNotes('');
@@ -87,6 +120,10 @@ function RenewModal({ visible, onClose, onSubmit, submitting }: RenewModalProps)
   };
 
   const handleSubmit = async () => {
+    if (needsPlan && !planId) {
+      setError('Choose a plan for this renewal');
+      return;
+    }
     const parsed = parseFloat(amount);
     if (!amount.trim() || isNaN(parsed) || parsed <= 0) {
       setError('Enter a valid amount paid');
@@ -95,6 +132,7 @@ function RenewModal({ visible, onClose, onSubmit, submitting }: RenewModalProps)
     setError(null);
     await onSubmit({
       amountPaid: parsed,
+      planId: needsPlan && planId ? planId : undefined,
       paymentMethod: paymentMethod.trim() || undefined,
       notes: notes.trim() || undefined,
     });
@@ -118,6 +156,43 @@ function RenewModal({ visible, onClose, onSubmit, submitting }: RenewModalProps)
             <View style={styles.modalError}>
               <Text style={styles.modalErrorText}>{error}</Text>
             </View>
+          )}
+
+          {needsPlan && (
+            <>
+              <Text style={styles.fieldLabel}>Plan *</Text>
+              {plansQ.isLoading ? (
+                <ActivityIndicator color={COLORS.primary} style={styles.plansLoader} />
+              ) : plansQ.isError ? (
+                <TouchableOpacity onPress={() => plansQ.refetch()} accessibilityRole="button">
+                  <Text style={styles.planHint}>Couldn&apos;t load plans. Tap to try again.</Text>
+                </TouchableOpacity>
+              ) : activePlans.length === 0 ? (
+                <Text style={styles.planHint}>No active plans. Add one on the web dashboard first.</Text>
+              ) : (
+                <ScrollView style={styles.planScroll} contentContainerStyle={styles.planList} nestedScrollEnabled>
+                  {activePlans.map((plan) => {
+                    const selected = plan.id === planId;
+                    return (
+                      <TouchableOpacity
+                        key={plan.id}
+                        style={[styles.planOption, selected && { borderColor: COLORS.primary }]}
+                        onPress={() => pickPlan(plan)}
+                        activeOpacity={0.75}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: selected }}
+                        accessibilityLabel={`${plan.name}, ${plan.durationDays} days, ${formatPrice(plan.price)}`}
+                      >
+                        <Text style={styles.planName} numberOfLines={1}>{plan.name}</Text>
+                        <Text style={styles.planMeta}>
+                          {plan.durationDays} days · {formatPrice(plan.price)}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              )}
+            </>
           )}
 
           <Text style={styles.fieldLabel}>Amount paid *</Text>
@@ -183,8 +258,8 @@ function RenewalRow({ record }: { record: RenewalRecord }) {
     <View style={styles.renewalRow}>
       <View style={styles.renewalLeft}>
         <Text style={styles.renewalAmount}>
-          {record.amountPaid.toLocaleString()}
-          {record.paymentMethod ? ` · ${record.paymentMethod}` : ''}
+          {formatMoney(record.amountPaid)}
+          {record.paymentMethod ? ` · ${paymentMethodLabel(record.paymentMethod)}` : ''}
         </Text>
         <Text style={styles.renewalDates}>
           {formatShortDate(record.previousExpiry)} → {formatShortDate(record.newExpiry)}
@@ -216,7 +291,7 @@ function BasicMemberView({ name, userId, status, statusColor }: { name: string; 
           accessibilityRole="button"
           accessibilityLabel="Back to members"
         >
-          <Ionicons name="chevron-back" size={22} color={COLORS.text} />
+          <Icon name="chevron-back" size={24} color={COLORS.text} />
           <Text style={styles.backLabel}>Members</Text>
         </TouchableOpacity>
       </View>
@@ -290,7 +365,13 @@ export default function MemberDetailScreen() {
     if (!member) return;
     reactivateMutation.mutate(member.id, {
       onSuccess: () => toast.show(`${member.user.fullName} reactivated`),
-      onError: (err: unknown) => toast.show(formatApiError(err, 'Failed to reactivate member'), { tone: 'error' }),
+      onError: (err: unknown) => {
+        if ((err as { code?: string }).code === MemberErrorCode.MEMBERSHIP_EXPIRED) {
+          toast.show('Their membership has expired. Renew it to make them active again.', { tone: 'error' });
+          return;
+        }
+        toast.show(formatApiError(err, 'Failed to reactivate member'), { tone: 'error' });
+      },
     });
   };
 
@@ -307,7 +388,7 @@ export default function MemberDetailScreen() {
       toast.show('Membership renewed');
     } catch (err) {
       // The renewal sheet is still open here and would hide a toast, so this stays an alert.
-      Alert.alert('Renewal failed', formatApiError(err, 'Could not process renewal'));
+      Alert.alert('Renewal failed', renewErrorMessage(err));
       throw err;
     }
   };
@@ -323,7 +404,7 @@ export default function MemberDetailScreen() {
   if (error || !member) {
     return (
       <View style={styles.centered}>
-        <Ionicons name="alert-circle-outline" size={40} color={COLORS.error} />
+        <Icon name="alert-circle-outline" size={48} color={COLORS.error} />
         <Text style={styles.errorMsg}>{error ?? 'Member not found'}</Text>
         <TouchableOpacity onPress={() => router.back()} style={styles.backLink}>
           <Text style={[styles.backLinkText, { color: COLORS.primary }]}>Go back</Text>
@@ -352,8 +433,14 @@ export default function MemberDetailScreen() {
       >
         {/* Back header */}
         <View style={styles.topBar}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} hitSlop={8}>
-            <Ionicons name="chevron-back" size={22} color={COLORS.text} />
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={styles.backBtn}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Back to members"
+          >
+            <Icon name="chevron-back" size={24} color={COLORS.text} />
             <Text style={styles.backLabel}>Members</Text>
           </TouchableOpacity>
         </View>
@@ -420,12 +507,15 @@ export default function MemberDetailScreen() {
               onPress={() => setRenewModalOpen(true)}
               disabled={actionLoading}
               activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel="Renew membership"
+              accessibilityState={{ disabled: actionLoading }}
             >
               <View style={styles.actionIconWrap}>
-                <Ionicons name="refresh-outline" size={18} color={COLORS.primary} />
+                <Icon name="refresh-outline" size={20} color={COLORS.primary} />
               </View>
               <Text style={styles.actionText}>Renew membership</Text>
-              <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+              <Icon name="chevron-forward" size={16} color={COLORS.textMuted} />
             </TouchableOpacity>
           )}
 
@@ -437,16 +527,19 @@ export default function MemberDetailScreen() {
               onPress={handleSuspend}
               disabled={actionLoading}
               activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel="Suspend member"
+              accessibilityState={{ disabled: actionLoading }}
             >
               <View style={[styles.actionIconWrap, styles.actionIconWarning]}>
                 {actionLoading ? (
                   <ActivityIndicator size="small" color={COLORS.warning} />
                 ) : (
-                  <Ionicons name="pause-circle-outline" size={18} color={COLORS.warning} />
+                  <Icon name="pause-circle-outline" size={20} color={COLORS.warning} />
                 )}
               </View>
               <Text style={[styles.actionText, styles.actionTextWarning]}>Suspend member</Text>
-              <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+              <Icon name="chevron-forward" size={16} color={COLORS.textMuted} />
             </TouchableOpacity>
           )}
 
@@ -456,16 +549,19 @@ export default function MemberDetailScreen() {
               onPress={handleReactivate}
               disabled={actionLoading}
               activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel="Reactivate member"
+              accessibilityState={{ disabled: actionLoading }}
             >
               <View style={[styles.actionIconWrap, styles.actionIconActive]}>
                 {actionLoading ? (
                   <ActivityIndicator size="small" color={COLORS.primary} />
                 ) : (
-                  <Ionicons name="play-circle-outline" size={18} color={COLORS.primary} />
+                  <Icon name="play-circle-outline" size={20} color={COLORS.primary} />
                 )}
               </View>
               <Text style={styles.actionText}>Reactivate member</Text>
-              <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+              <Icon name="chevron-forward" size={16} color={COLORS.textMuted} />
             </TouchableOpacity>
           )}
         </View>
@@ -475,7 +571,7 @@ export default function MemberDetailScreen() {
         <Text style={styles.sectionLabel}>Renewal history</Text>
         {renewals.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Ionicons name="receipt-outline" size={28} color={COLORS.border} />
+            <Icon name="receipt-outline" size={32} color={COLORS.border} />
             <Text style={styles.emptyText}>No renewals yet</Text>
           </View>
         ) : (
@@ -756,6 +852,22 @@ const styles = StyleSheet.create({
   },
   submitBtnDisabled: { opacity: 0.6 },
   submitBtnText: { fontSize: 15, color: COLORS.onPrimary, ...FONT.semibold },
+
+  plansLoader: { paddingVertical: SPACING.sm },
+  planHint: { fontSize: 13, color: COLORS.textSecondary, ...FONT.regular, paddingVertical: SPACING.xs },
+  // A gym with many plans scrolls here instead of pushing Confirm off screen.
+  planScroll: { maxHeight: 180, flexGrow: 0 },
+  planList: { gap: SPACING.xs },
+  planOption: {
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.control,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 10,
+  },
+  planName: { fontSize: 14, color: COLORS.text, ...FONT.medium },
+  planMeta: { fontSize: 12, color: COLORS.textMuted, ...FONT.regular, marginTop: 2 },
 
   cancelBtn: {
     alignItems: 'center',

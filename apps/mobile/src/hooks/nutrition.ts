@@ -4,6 +4,7 @@ import { aiService } from '../services/ai.service';
 import { useMyMember } from './members';
 import { fitnessPlanKeys } from './fitness-plan';
 import { useRefreshEarnedBadges } from './badges';
+import { useIdempotencyKey } from '../lib/idempotency';
 import type { FoodLog, MealAnalysis, MealPlan, MealStyle } from '../types';
 
 export const nutritionKeys = {
@@ -71,9 +72,11 @@ function useRefreshAfterAi() {
 export function useAnalyseMeal() {
   const { gymId, memberId } = useIds();
   const refreshUsage = useRefreshAfterAi();
+  const idem = useIdempotencyKey();
   return useMutation({
     mutationFn: (description: string): Promise<MealAnalysis> =>
-      aiService.analyseMeal(gymId!, memberId!, { description }),
+      aiService.analyseMeal(gymId!, memberId!, { description }, idem.keyFor(description)),
+    onSuccess: idem.done,
     onSettled: refreshUsage,
   });
 }
@@ -85,11 +88,15 @@ export function useAnalyseMeal() {
 export function useAnalyseMealPhoto() {
   const { gymId, memberId } = useIds();
   const refreshUsage = useRefreshAfterAi();
+  // Keyed by the photo picked, not the upload: a retry uploads again (a new URL) but mustn't be charged twice.
+  const idem = useIdempotencyKey();
   return useMutation({
     mutationFn: async (photoUri: string): Promise<MealAnalysis & { photoUrl: string }> => {
+      const key = idem.keyFor(photoUri);
       const { url } = await aiService.uploadFoodPhoto(gymId!, memberId!, photoUri);
-      return { ...(await aiService.analyseMeal(gymId!, memberId!, { photoUrl: url })), photoUrl: url };
+      return { ...(await aiService.analyseMeal(gymId!, memberId!, { photoUrl: url }, key)), photoUrl: url };
     },
+    onSuccess: idem.done,
     onSettled: refreshUsage,
   });
 }
@@ -98,11 +105,14 @@ export function useAnalyseMealPhoto() {
 export function useMealIdea() {
   const { gymId, memberId } = useIds();
   const refreshUsage = useRefreshAfterAi();
+  const idem = useIdempotencyKey();
   return useMutation({
     mutationFn: async (style?: MealStyle): Promise<MealPlan> => {
-      const res = await aiService.getMealSuggestion(gymId!, memberId!, { mode: 'SINGLE_MEAL', style });
+      const params = { mode: 'SINGLE_MEAL' as const, style };
+      const res = await aiService.getMealSuggestion(gymId!, memberId!, params, idem.keyFor(params));
       return JSON.parse(res.suggestion) as MealPlan;
     },
+    onSuccess: idem.done,
     onSettled: refreshUsage,
   });
 }
@@ -151,10 +161,19 @@ export function useLogFood() {
   const refresh = useRefreshMeals();
   // Adding or editing a meal can award a nutrition badge before the API responds; deleting never takes one away.
   const refreshBadges = useRefreshEarnedBadges();
+  const idem = useIdempotencyKey();
   return useMutation<FoodLog, Error, MealInput & { date?: string; photoUrl?: string }>({
-    mutationFn: ({ date, photoUrl, ...data }) =>
-      aiService.logFood(gymId!, memberId!, { description: data.description, ...roundedNumbers(data), date, photoUrl }),
+    mutationFn: (vars) => {
+      const { date, photoUrl, ...data } = vars;
+      return aiService.logFood(
+        gymId!,
+        memberId!,
+        { description: data.description, ...roundedNumbers(data), date, photoUrl },
+        idem.keyFor(vars),
+      );
+    },
     onSuccess: () => {
+      idem.done();
       refresh();
       refreshBadges();
     },

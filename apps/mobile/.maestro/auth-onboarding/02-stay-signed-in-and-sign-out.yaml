@@ -1,0 +1,38 @@
+# Signed in, the app reopens on Home without asking again; Sign out on Me goes back to the gym code
+# screen, and reopening after that stays signed out.
+# Data: any active member who has finished onboarding (the fixture member). EMAIL, PASSWORD, GYM_CODE.
+appId: com.gymSaas.mobile
+name: 02-stay-signed-in-and-sign-out
+tags: [auth-onboarding, smoke]
+---
+- runFlow: ../subflows/sign-in.yaml
+- stopApp
+# No clearState: the session in the Keychain should carry over.
+- launchApp:
+    arguments:
+      RCT_jsLocation: localhost:9005
+# A new-badge sheet can cover Home on launch, so wait for either.
+- extendedWaitUntil:
+    visible: "Home|New .*badge"
+    timeout: 30000
+- runFlow: ../subflows/dismiss-badge-popup.yaml
+- assertVisible: "Home"
+- assertNotVisible: "Join your gym"
+- tapOn: "Me"
+# scrollUntilVisible never settles on this screen (the QR card re-renders), so scroll to the end and tap.
+- repeat:
+    times: 3
+    commands:
+      - scroll
+- tapOn: "Sign out"
+- extendedWaitUntil:
+    visible: "Join your gym"
+    timeout: 15000
+- takeScreenshot: auth-02-signed-out
+- stopApp
+- launchApp:
+    arguments:
+      RCT_jsLocation: localhost:9005
+- extendedWaitUntil:
+    visible: "Join your gym"
+    timeout: 30000

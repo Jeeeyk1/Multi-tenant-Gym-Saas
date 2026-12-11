@@ -40,6 +40,7 @@ interface RequestUser {
  *   statusCode: number,
  *   code:       string | null,   // machine-readable, from DomainError
  *   message:    string,
+ *   details?:   object,          // structured data from DomainError.details, only when set
  *   path:       string,
  *   timestamp:  string
  * }
@@ -56,11 +57,13 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     let statusCode: number;
     let code: string | null = null;
     let message: string;
+    let details: Record<string, unknown> | undefined;
 
     if (exception instanceof DomainError) {
       statusCode = exception.statusCode;
       code = exception.code;
       message = exception.message;
+      details = exception.details;
     } else if (exception instanceof HttpException) {
       statusCode = exception.getStatus();
       const res = exception.getResponse();
@@ -109,6 +112,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       statusCode,
       code,
       message,
+      ...(details ? { details } : {}),
       requestId,
       path: request.url,
       timestamp: new Date().toISOString(),

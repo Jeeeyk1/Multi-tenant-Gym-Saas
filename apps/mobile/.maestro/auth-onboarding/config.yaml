@@ -1,0 +1,9 @@
+# Auth and onboarding flows. 01 and 02 use the fixture member (EMAIL / PASSWORD). 03 needs a throwaway
+# member whose account is activated (ONB_EMAIL / ONB_PASSWORD, see its header); it resets that member's
+# onboarding through the API first. The flows don't depend on each other.
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - 01-sign-in
+    - 02-stay-signed-in-and-sign-out
+    - 03-onboarding

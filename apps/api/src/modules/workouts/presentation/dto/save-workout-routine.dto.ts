@@ -15,7 +15,7 @@ import {
 import { MAX_EXERCISES_PER_WORKOUT, MAX_SETS_PER_EXERCISE } from '../../domain/workout-limits';
 
 export class RoutineExerciseDto {
-  @IsUUID()
+  @IsUUID('loose')
   declare exerciseId: string;
 
   /** Rest between sets; defaults to 90 seconds. */

@@ -37,6 +37,6 @@ export class ListGymsQueryDto extends AdminPageQueryDto {
 /** GET /admin/users — search matches name or email. */
 export class ListUsersQueryDto extends AdminPageQueryDto {
   @IsOptional()
-  @IsUUID()
+  @IsUUID('loose')
   gymId?: string;
 }

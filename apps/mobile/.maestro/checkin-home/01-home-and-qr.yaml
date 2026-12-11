@@ -1,0 +1,32 @@
+# Home loads with the time-of-day greeting, the member's name and its cards, and the Check in tab shows the
+# member's QR with their membership number.
+# Data: the fixture member, not checked in (a check-in left open by an earlier run is closed first).
+appId: com.gymSaas.mobile
+name: 01-home-and-qr
+tags: [checkin-home]
+---
+- runScript:
+    file: scripts/checkin-qa.js
+    env:
+      ACTION: check-out
+- runFlow: ../subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible: "(Good morning, Dev\\.|Good afternoon, Dev\\.|Good evening, Dev\\.|Still grinding, Dev\\?).*"
+    timeout: 15000
+- assertVisible: "AI coach.*"
+- assertVisible: "Today: .* calories eaten"
+- assertVisible: "No one is here right now.*|.* here now.*"
+- runFlow: ../subflows/open-checkin.yaml
+- extendedWaitUntil:
+    visible: "Not checked in"
+    timeout: 10000
+- assertVisible: "Slide to check in"
+- tapOn: "Show my QR instead"
+- extendedWaitUntil:
+    visible: "Your check-in QR"
+    timeout: 5000
+- assertVisible: "Member #MBR-DEV001 · Staff scan this at the desk."
+- tapOn: "Done"
+- extendedWaitUntil:
+    notVisible: "Your check-in QR"
+    timeout: 5000

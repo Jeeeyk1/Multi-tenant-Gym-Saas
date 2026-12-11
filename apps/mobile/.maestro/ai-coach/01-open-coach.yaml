@@ -1,0 +1,60 @@
+# Home → AI coach → Chat: the chat list shows the monthly allowance and its empty state, and a new chat shows the
+# intro, the four suggestions and the composer. An empty or blank message can't be sent. Makes no AI request.
+# Data: the fixture member with no "QA" coach chats (any left by an earlier run are deleted first) and messages
+# left this month.
+appId: com.gymSaas.mobile
+name: 01-open-coach
+tags: [ai-coach]
+---
+- runScript:
+    file: scripts/coach-qa.js
+    env:
+      ACTION: cleanup-chats
+- runFlow: ../subflows/sign-in.yaml
+- tapOn: "AI coach.*"
+- extendedWaitUntil:
+    visible: "Meal plan"
+    timeout: 15000
+- assertVisible: "Workout"
+- tapOn:
+    id: "ai-coach-chat-link"
+- extendedWaitUntil:
+    visible: "Coach chats"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "\\d+ messages? left this month"
+    timeout: 10000
+# The fixture member has no other chats, so the list is empty.
+- assertVisible: "No chats yet"
+- tapOn: "New chat"
+- extendedWaitUntil:
+    visible: "Ask your coach"
+    timeout: 10000
+- assertVisible: "New chat"
+# The suggestions are buttons labelled "Ask: <question>".
+- assertVisible: "Ask: What should I eat after training\\?"
+- assertVisible: "Ask: How do I break through a plateau\\?"
+- assertVisible: "Ask: Am I on track with my goal this week\\?"
+- assertVisible: "Ask: Give me a 20-minute workout for today"
+- assertVisible: "\\d+ messages? left this month"
+# Empty and blank input: Send is disabled and nothing is sent.
+- assertVisible:
+    id: "coach-send-button"
+    enabled: false
+- tapOn:
+    id: "coach-message-input"
+- inputText: "   "
+- assertVisible:
+    id: "coach-send-button"
+    enabled: false
+- tapOn:
+    id: "coach-send-button"
+- assertNotVisible:
+    id: "coach-typing-indicator"
+- tapOn: "Ask your coach"
+- assertVisible: "Ask your coach"
+# Leaving an unsent chat creates nothing.
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "No chats yet"
+    timeout: 10000

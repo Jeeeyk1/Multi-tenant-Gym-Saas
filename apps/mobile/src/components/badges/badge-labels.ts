@@ -1,6 +1,6 @@
 import { BadgeCategory, BadgeCriteriaType, BadgeRarity, BadgeTier } from '../../constants/enums';
 import { BADGE_COLORS } from '../../constants/theme';
-import type { CollectionBadge, MemberBadge } from '../../types';
+import type { BadgeCollection, CollectionBadge, MemberBadge } from '../../types';
 
 export const CATEGORY_LABEL: Record<BadgeCategory, string> = {
   [BadgeCategory.CONSISTENCY]: 'Consistency',
@@ -65,4 +65,16 @@ export function badgeRuleHint(badge: Pick<CollectionBadge, 'criteriaType'>): str
 /** "2 of 3 consistent months" */
 export function progressLabel(progress: { current: number; target: number; unit: string }): string {
   return `${progress.current} of ${progress.target} ${progress.unit}`;
+}
+
+/**
+ * The member's overload streak in weeks, read from the overload badges' progress (the API counts it, capped at each
+ * badge's target, so the highest is the streak up to the top tier). Null when the gym offers no overload badge.
+ */
+export function overloadStreakWeeks(collection: BadgeCollection): number | null {
+  const counts = collection.categories
+    .flatMap((c) => c.badges)
+    .filter((b) => b.criteriaType === BadgeCriteriaType.OVERLOAD_WEEKS && b.progress)
+    .map((b) => b.progress?.current ?? 0);
+  return counts.length > 0 ? Math.max(...counts) : null;
 }

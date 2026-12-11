@@ -5,6 +5,7 @@ import { publishedAnnouncementsCacheKey } from '../announcements-cache';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
+import { assertValidExpiry } from '../../domain/announcement-dates';
 
 export interface CreateAnnouncementInput {
   title: string;
@@ -21,11 +22,14 @@ export class CreateAnnouncementUseCase {
     private readonly cache: CacheService,
   ) {}
 
-  async execute(gymId: string, input: CreateAnnouncementInput, caller: AuthenticatedUser) {
+  async execute(gymId: string, input: CreateAnnouncementInput, caller: AuthenticatedUser, now: Date = new Date()) {
     assertGymAccess(caller, gymId);
     assertPermission(caller, Permission.ANNOUNCEMENTS_MANAGE);
+    assertValidExpiry(input.expiresAt, input.publishAt, now);
 
     const status = resolveStatus(input.publishAt);
+    // publish_at is when it goes live, so "publish now" stores now: the apps date and order by it.
+    const publishAt = input.publishAt ?? new Date();
 
     const created = await this.repo.create({
       gymId,
@@ -34,7 +38,7 @@ export class CreateAnnouncementUseCase {
       content: input.content,
       status,
       isPinned: input.isPinned ?? false,
-      publishAt: input.publishAt,
+      publishAt,
       expiresAt: input.expiresAt,
     });
     await this.cache.del(publishedAnnouncementsCacheKey(gymId));

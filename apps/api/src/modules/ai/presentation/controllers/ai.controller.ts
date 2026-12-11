@@ -19,6 +19,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { MemberAccessGuard } from '../../../../common/guards/member-access.guard';
 import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
+import { IdempotencyInterceptor } from '../../../../common/idempotency/idempotency.interceptor';
 import { ImageFilePipe, imageMimeFilter, PHOTO_FORMATS } from '../../../../common/uploads/image-file';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { WorkoutSuggestionUseCase } from '../../application/use-cases/workout-suggestion.use-case';
@@ -95,6 +96,7 @@ export class AiController {
 
   @Post('ai/workout-suggestion')
   @HttpCode(HttpStatus.OK)
+  @UseInterceptors(IdempotencyInterceptor)
   workoutSuggestion(
     @Param('gymId') gymId: string,
     @Param('memberId') memberId: string,
@@ -105,6 +107,7 @@ export class AiController {
 
   @Post('ai/workout-exercise-swap')
   @HttpCode(HttpStatus.OK)
+  @UseInterceptors(IdempotencyInterceptor)
   swapWorkoutExercise(
     @Param('gymId') gymId: string,
     @Param('memberId') memberId: string,
@@ -115,6 +118,7 @@ export class AiController {
 
   @Post('ai/meal-suggestion')
   @HttpCode(HttpStatus.OK)
+  @UseInterceptors(IdempotencyInterceptor)
   mealSuggestion(
     @Param('gymId') gymId: string,
     @Param('memberId') memberId: string,
@@ -148,6 +152,7 @@ export class AiController {
   /** Analyse a meal — by photo URL (vision) or text description (text AI). */
   @Post('ai/analyse-meal')
   @HttpCode(HttpStatus.OK)
+  @UseInterceptors(IdempotencyInterceptor)
   analyseMeal(
     @Param('gymId') gymId: string,
     @Param('memberId') memberId: string,
@@ -164,6 +169,7 @@ export class AiController {
 
   @Post('food-logs')
   @HttpCode(HttpStatus.CREATED)
+  @UseInterceptors(IdempotencyInterceptor)
   logFood(
     @Param('gymId') gymId: string,
     @Param('memberId') memberId: string,

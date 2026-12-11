@@ -2,16 +2,15 @@ import React from 'react';
 import { View, StyleSheet, FlatList, RefreshControl, TouchableOpacity, Platform } from 'react-native';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { AppLoader } from '../../components/AppLoader';
 import { useGymPlans } from '../../hooks/staff';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT, STAFF_SURFACE_RAISED } from '../../constants/theme';
 import type { MembershipPlan } from '../../types';
 import { enumLabel } from '../../lib/enum-label';
-
-function formatMoney(n: number): string {
-  return `₱${Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
+import { formatMoney } from '../../lib/money';
+import { withStaffPermission } from '../../components/StaffPermissionGate';
+import { Permission } from '../../constants/enums';
+import { Icon } from '../../components/ui';
 
 function formatDuration(days: number): string {
   if (days % 365 === 0) return `${days / 365} year${days / 365 > 1 ? 's' : ''}`;
@@ -41,7 +40,7 @@ function PlanCard({ item }: { item: MembershipPlan }) {
   );
 }
 
-export default function StaffPlansScreen() {
+function StaffPlansScreen() {
   const router = useRouter();
   const plansQ = useGymPlans();
   const plans = plansQ.data ?? [];
@@ -49,8 +48,14 @@ export default function StaffPlansScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} activeOpacity={0.7}>
-          <Ionicons name="arrow-back" size={22} color={COLORS.text} />
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backBtn}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
+          <Icon name="arrow-back" size={24} color={COLORS.text} />
         </TouchableOpacity>
         <Text style={styles.screenTitle}>Membership plans</Text>
       </View>
@@ -74,7 +79,7 @@ export default function StaffPlansScreen() {
           }
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <Ionicons name="pricetags-outline" size={48} color={COLORS.border} />
+              <Icon name="pricetags-outline" size={48} color={COLORS.border} />
               <Text style={styles.emptyTitle}>No plans yet</Text>
             </View>
           }
@@ -135,3 +140,5 @@ const styles = StyleSheet.create({
   emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 80, gap: SPACING.sm },
   emptyTitle: { fontSize: 16, color: COLORS.textSecondary, ...FONT.semibold, marginTop: 8 },
 });
+
+export default withStaffPermission(Permission.PLANS_VIEW, 'Membership plans', StaffPlansScreen);

@@ -1,0 +1,54 @@
+# The member opens General, sends a message (accepting the community rules first if the app asks), and
+# the message is still there after the app is relaunched. Then it deletes the message through the API
+# (deleted messages stay as "This message was deleted").
+# Data: the fixture member. The flow opens General by the id the API lists for it.
+appId: com.gymSaas.mobile
+name: 01-send-message
+tags: [chat-community, smoke]
+onFlowComplete:
+  - runScript:
+      file: scripts/chat-qa.js
+      env:
+        ACTION: cleanup-messages
+---
+- runScript:
+    file: scripts/chat-qa.js
+    env:
+      ACTION: find-general
+- runFlow: ../subflows/sign-in.yaml
+- runFlow: ../subflows/open-chat.yaml
+- tapOn:
+    id: "chat-channel-row-${output.generalId}"
+- extendedWaitUntil:
+    visible: "Online"
+    timeout: 15000
+- tapOn: "Message General…"
+- inputText: "QA flow hello"
+- tapOn:
+    id: "chat-send"
+# Members who haven't accepted the rules see them before their first post. The keyboard covers the
+# sheet, so tap its title to close the keyboard first.
+- runFlow:
+    when:
+      visible: "Community rules"
+    commands:
+      - tapOn: "Community rules"
+      - tapOn: "Accept and continue"
+- extendedWaitUntil:
+    visible: "QA flow hello.*"
+    timeout: 10000
+- assertVisible: "Message General…"
+# Relaunch without clearing state: the member stays signed in and the message comes back from history.
+- stopApp
+- launchApp:
+    arguments:
+      RCT_jsLocation: localhost:9005
+- extendedWaitUntil:
+    visible: "Home|Train"
+    timeout: 30000
+- runFlow: ../subflows/open-chat.yaml
+- tapOn:
+    id: "chat-channel-row-${output.generalId}"
+- extendedWaitUntil:
+    visible: "QA flow hello.*"
+    timeout: 15000

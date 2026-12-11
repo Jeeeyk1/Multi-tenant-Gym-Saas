@@ -23,3 +23,8 @@ How the tests run: [`docs/03-engineering/e2e-testing.md`](../03-engineering/e2e-
 | Overload, deload weeks and badges | [overload-badges.md](./overload-badges.md) | `qa-overload-badges` |
 | Nutrition and progress calendar | [nutrition-calendar.md](./nutrition-calendar.md) | `qa-nutrition-calendar` |
 | Web portal and admin console (smoke) | [web-admin.md](./web-admin.md) | none (Playwright, runs in CI) |
+| Sign-in, account access and onboarding | [auth-onboarding.md](./auth-onboarding.md) | `qa-auth-onboarding` |
+| Community chat, channels and announcements | [chat-community.md](./chat-community.md) | `qa-chat-community` |
+| Check-in, presence and Home | [checkin-home.md](./checkin-home.md) | `qa-checkin-home` |
+| AI coach (coach chat, workout and meal plans, limits) | [ai-coach.md](./ai-coach.md) | `qa-ai-coach` |
+| Staff screens in the mobile app (owner, staff, trainer) | [staff-mobile.md](./staff-mobile.md) | `qa-staff-mobile` |

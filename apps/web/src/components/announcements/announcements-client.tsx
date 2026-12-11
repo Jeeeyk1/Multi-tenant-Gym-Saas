@@ -156,7 +156,11 @@ export function AnnouncementsClient({ gymId, announcements }: Props) {
                 </div>
                 <p className="text-sm text-muted-foreground truncate">{a.createdByUser.fullName}</p>
                 <div className="text-xs text-muted-foreground space-y-0.5">
-                  {a.publishAt && <p>Publishes {formatDate(a.publishAt)}</p>}
+                  {a.publishAt && (
+                    <p>
+                      {a.status === 'SCHEDULED' ? 'Publishes' : 'Published'} {formatDate(a.publishAt)}
+                    </p>
+                  )}
                   {a.expiresAt && <p>Expires {formatDate(a.expiresAt)}</p>}
                   {!a.publishAt && !a.expiresAt && <p>Created {formatDate(a.createdAt)}</p>}
                 </div>

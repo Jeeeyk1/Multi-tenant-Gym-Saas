@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle } from 'react-native-svg';
 import Animated, {
   Easing,
@@ -17,8 +16,9 @@ import { spokenRest } from '../../lib/exercise-format';
 import { haptic } from '../../lib/haptics';
 import type { AlertPermission } from '../../lib/rest-timer-notification';
 import { Text } from '../Text';
-import { PressableScale } from '../ui';
+import { Icon, PressableScale } from '../ui';
 import { restRemainingSeconds, type RestState } from './active-workout';
+import { useRestAlertNotice } from './use-rest-alert-notice';
 
 const RING_SIZE = 56;
 const RING_STROKE = 5;
@@ -28,6 +28,10 @@ const TICK_MS = 1000;
 const ADJUST_SECONDS = 15;
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+// Brings the small bell-off button up to a 44 pt target.
+const BELL_HIT_SLOP = 10;
+// The ring is the timer's one element for screen readers; these labels repeat it.
+const HIDDEN_FROM_READERS = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const;
 
 function formatClock(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
@@ -75,6 +79,13 @@ export function RestTimerBar({ rest, exerciseName, onAdjust, onSkip, alertPermis
   }, [fraction, progress]);
   const ringProps = useAnimatedProps(() => ({ strokeDashoffset: RING_LENGTH * (1 - progress.value) }));
 
+  const notice = useRestAlertNotice(alertPermission !== null && alertPermission !== 'granted');
+  const openAlerts = () => (alertPermission === 'askable' ? onRequestAlerts() : Linking.openSettings());
+  const alertsLabel =
+    alertPermission === 'askable'
+      ? 'Rest alerts are off. Turn on notifications.'
+      : 'Rest alerts are off. Open settings to turn on notifications.';
+
   const adjust = (delta: number) => {
     haptic.tap();
     onAdjust(delta);
@@ -109,15 +120,30 @@ export function RestTimerBar({ rest, exerciseName, onAdjust, onSkip, alertPermis
             />
           </Svg>
           {isOver ? (
-            <Ionicons name="checkmark" size={22} color={theme.primary} />
+            <Icon name="checkmark" size={24} color={theme.accentText} />
           ) : (
             <Text style={styles.clock}>{formatClock(remaining)}</Text>
           )}
         </View>
 
-        <View style={styles.labels} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-          <Text style={styles.title}>{isOver ? 'Rest over' : 'Rest'}</Text>
-          <Text variant="caption" style={{ color: C.textMuted }} numberOfLines={1}>
+        <View style={styles.labels}>
+          <View style={styles.titleRow}>
+            <Text style={styles.title} {...HIDDEN_FROM_READERS}>
+              {isOver ? 'Rest over' : 'Rest'}
+            </Text>
+            {notice === 'compact' ? (
+              <PressableScale
+                onPress={openAlerts}
+                hitSlop={BELL_HIT_SLOP}
+                style={styles.bell}
+                accessibilityRole="button"
+                accessibilityLabel={alertsLabel}
+              >
+                <Icon name="notifications-off" size={16} color={C.textMuted} />
+              </PressableScale>
+            ) : null}
+          </View>
+          <Text variant="caption" style={{ color: C.textMuted }} numberOfLines={1} {...HIDDEN_FROM_READERS}>
             {isOver ? 'Time for your next set' : exerciseName}
           </Text>
         </View>
@@ -149,22 +175,13 @@ export function RestTimerBar({ rest, exerciseName, onAdjust, onSkip, alertPermis
           accessibilityRole="button"
           accessibilityLabel="Skip rest"
         >
-          <Ionicons name="play-skip-forward" size={18} color={theme.onPrimary} />
+          <Icon name="play-skip-forward" size={20} color={theme.onPrimary} />
         </PressableScale>
       </View>
 
-      {alertPermission !== null && alertPermission !== 'granted' ? (
-        <PressableScale
-          onPress={() => (alertPermission === 'askable' ? onRequestAlerts() : Linking.openSettings())}
-          style={styles.alertsOff}
-          accessibilityRole="button"
-          accessibilityLabel={
-            alertPermission === 'askable'
-              ? 'Rest alerts are off. Turn on notifications.'
-              : 'Rest alerts are off. Open settings to turn on notifications.'
-          }
-        >
-          <Ionicons name="notifications-off-outline" size={14} color={C.textMuted} />
+      {notice === 'full' ? (
+        <PressableScale onPress={openAlerts} style={styles.alertsOff} accessibilityRole="button" accessibilityLabel={alertsLabel}>
+          <Icon name="notifications-off-outline" size={16} color={C.textMuted} />
           <Text variant="caption" style={{ color: C.textMuted }}>
             Alerts are off, so you won&apos;t be told when the phone is locked.
           </Text>
@@ -195,7 +212,9 @@ function makeStyles(theme: GymTheme) {
     ringSvg: { position: 'absolute' },
     clock: { fontSize: 14, color: C.text, ...FONT.bold, fontVariant: ['tabular-nums'] },
     labels: { flex: 1, minWidth: 0 },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
     title: { fontSize: 15, color: C.text, ...FONT.semibold },
+    bell: { padding: SPACING.xs },
     button: {
       width: 44,
       height: 44,

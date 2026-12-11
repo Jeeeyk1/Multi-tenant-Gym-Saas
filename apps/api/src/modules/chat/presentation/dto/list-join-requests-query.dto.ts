@@ -16,6 +16,6 @@ export class ListJoinRequestsQueryDto {
   limit?: number;
 
   @IsOptional()
-  @IsUUID()
+  @IsUUID('loose')
   channelId?: string;
 }

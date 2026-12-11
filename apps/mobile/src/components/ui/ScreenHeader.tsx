@@ -1,11 +1,11 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { SPACING } from '../../constants/theme';
 import { Text } from '../Text';
 import { PressableScale } from './PressableScale';
+import { Icon } from './Icon';
 
 interface ScreenHeaderProps {
   title: string;
@@ -29,11 +29,11 @@ export function ScreenHeader({ title, subtitle, onBack, right }: ScreenHeaderPro
     <View style={[styles.wrap, { paddingTop: insets.top + SPACING.sm }]}>
       {onBack ? (
         <PressableScale onPress={onBack} style={styles.back} accessibilityRole="button" accessibilityLabel="Back">
-          <Ionicons name="chevron-back" size={26} color={C.text} />
+          <Icon name="chevron-back" size={24} color={C.text} />
         </PressableScale>
       ) : null}
       <View style={styles.titles}>
-        <Text variant={onBack ? 'h2' : 'h1'} style={{ color: C.text }} accessibilityRole="header" numberOfLines={1}>
+        <Text variant={onBack ? 'h2' : 'h1'} style={{ color: C.text }} accessibilityRole="header" numberOfLines={2}>
           {title}
         </Text>
         {subtitle ? (

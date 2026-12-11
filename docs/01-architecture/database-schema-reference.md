@@ -150,12 +150,12 @@ Safe set: `ABCDEFGHJKMNPQRSTUVWXYZ23456789`
 | member_privacy | Members | Privacy settings. Auto-created on enrollment. |
 | membership_renewals | Members | Renewal audit log. Never delete. |
 | check_ins | Check-ins | Every gym visit. Has `is_out_of_hours` and `is_auto_checkout` flags. |
-| conversations | Chat | Chat containers. Community auto-created with gym. |
+| conversations | Chat | Chat containers. Community auto-created with gym. One default (General) per gym: `ux_conversations_one_default` (0074). |
 | conversation_members | Chat | Who is in each conversation. |
 | messages | Chat | Every message. Soft delete only. |
 | message_reads | Chat | Per-message read receipts. |
 | message_reactions | Chat | Emoji reactions. |
-| announcements | Announcements | Staff broadcasts to members. |
+| announcements | Announcements | Staff broadcasts to members. `publish_at` is when it went or goes live, set on publish (0074 backfilled it from `created_at`). |
 | announcement_reads | Announcements | Tracks who has read each announcement. |
 | ai_usage_log | AI | Token usage tracking per org. |
 | ai_coach_conversations | AI | A member's AI coach chat (0071): title (first message, ≤ 60 chars), `last_message_at` for the list and the 90-day retention sweep. Member only; deleted with the account. |

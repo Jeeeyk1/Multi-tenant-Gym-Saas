@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { STALE } from '../lib/query-client';
 import { staffService } from '../services/staff.service';
@@ -11,13 +11,31 @@ import type {
   StaffCheckIn,
   MembershipPlan,
 } from '../types';
+import type { MemberStatus } from '../constants/enums';
+
+/** Filters for the staff member list. The API applies them, so they cover the whole gym, not one page. */
+export interface StaffMemberFilters {
+  search?: string;
+  status?: MemberStatus;
+  /** Active members whose membership ends within this many days. Needs members.details. */
+  expiringWithinDays?: number;
+}
+
+/** "Expiring soon" on the dashboard and the Members filter, in days (today included). */
+export const EXPIRING_SOON_DAYS = 7;
+const MEMBERS_PAGE_SIZE = 30;
 
 export const staffKeys = {
   all: ['staff'] as const,
   activeCheckIns: (gymId: string | undefined) =>
     [...staffKeys.all, 'checkIns', 'active', gymId] as const,
-  members: (gymId: string | undefined, page: number, limit: number) =>
-    [...staffKeys.all, 'members', { gymId, page, limit }] as const,
+  // Everything under 'members' is invalidated together after a member changes.
+  memberList: (gymId: string | undefined, filters: StaffMemberFilters) =>
+    [...staffKeys.all, 'members', gymId, 'list', filters] as const,
+  memberCount: (gymId: string | undefined, filters: StaffMemberFilters) =>
+    [...staffKeys.all, 'members', gymId, 'count', filters] as const,
+  memberSearch: (gymId: string | undefined, search: string, limit: number) =>
+    [...staffKeys.all, 'members', gymId, 'search', { search, limit }] as const,
   member: (gymId: string | undefined, memberId: string) =>
     [...staffKeys.all, 'member', gymId, memberId] as const,
   renewals: (gymId: string | undefined, memberId: string) =>
@@ -104,13 +122,44 @@ export function useCheckOut() {
 
 // ── Members ──────────────────────────────────────────────────────────────────
 
-export function useStaffMembers(page = 1, limit = 200) {
+/** The Members tab: pages of members, loaded as the list scrolls. */
+export function useStaffMemberList(filters: StaffMemberFilters) {
+  const { user } = useAuth();
+  const gymId = user?.gymId;
+  return useInfiniteQuery<MembersPage>({
+    queryKey: staffKeys.memberList(gymId, filters),
+    queryFn: ({ pageParam }) =>
+      staffService.getMembers(gymId!, { ...filters, page: pageParam as number, limit: MEMBERS_PAGE_SIZE }),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) =>
+      lastPage.meta.page < lastPage.meta.totalPages ? lastPage.meta.page + 1 : undefined,
+    enabled: Boolean(gymId),
+    // Keep the last results on screen while a new search or filter loads, instead of flashing empty.
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** How many members match `filters`: the API's total, from a one-row page. */
+export function useStaffMemberCount(filters: StaffMemberFilters, enabled = true) {
+  const { user } = useAuth();
+  const gymId = user?.gymId;
+  return useQuery<MembersPage, Error, number>({
+    queryKey: staffKeys.memberCount(gymId, filters),
+    queryFn: () => staffService.getMembers(gymId!, { ...filters, page: 1, limit: 1 }),
+    select: (page) => page.meta.total,
+    enabled: enabled && Boolean(gymId),
+  });
+}
+
+/** The first `limit` members matching `search` (all members when it's empty), for pickers. */
+export function useStaffMemberSearch(search: string, { limit, enabled }: { limit: number; enabled: boolean }) {
   const { user } = useAuth();
   const gymId = user?.gymId;
   return useQuery<MembersPage>({
-    queryKey: staffKeys.members(gymId, page, limit),
-    queryFn: () => staffService.getMembers(gymId!, page, limit),
-    enabled: Boolean(gymId),
+    queryKey: staffKeys.memberSearch(gymId, search, limit),
+    queryFn: () => staffService.getMembers(gymId!, { search: search || undefined, page: 1, limit }),
+    enabled: enabled && Boolean(gymId),
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -145,13 +194,13 @@ export function useGymRenewals() {
   });
 }
 
-export function useGymPlans() {
+export function useGymPlans(enabled = true) {
   const { user } = useAuth();
   const gymId = user?.gymId;
   return useQuery<MembershipPlan[]>({
     queryKey: staffKeys.plans(gymId),
     queryFn: () => staffService.listPlans(gymId!),
-    enabled: Boolean(gymId),
+    enabled: enabled && Boolean(gymId),
     staleTime: STALE.static,
   });
 }
@@ -209,6 +258,8 @@ export function useRenewMembership(memberId: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: staffKeys.member(gymId, memberId) });
       queryClient.invalidateQueries({ queryKey: staffKeys.renewals(gymId, memberId) });
+      // Status and expiry changed, so the lists and the dashboard counts did too.
+      queryClient.invalidateQueries({ queryKey: [...staffKeys.all, 'members'] });
     },
   });
 }

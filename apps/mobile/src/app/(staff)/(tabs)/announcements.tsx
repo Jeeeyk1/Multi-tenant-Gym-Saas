@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { View, FlatList, StyleSheet, RefreshControl, TouchableOpacity, ActivityIndicator, Modal, TextInput, KeyboardAvoidingView, ScrollView, Platform, Alert } from 'react-native';
 import { Text } from '../../../components/Text';
-import { Ionicons } from '@expo/vector-icons';
 import { AppLoader } from '../../../components/AppLoader';
 import { StaffHeader } from '../../../components/StaffHeader';
 import {
@@ -10,11 +9,11 @@ import {
   useStaffAnnouncements,
 } from '../../../hooks/staff';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT } from '../../../constants/theme';
-import { useToast } from '../../../components/ui';
+import { Icon, useToast } from '../../../components/ui';
 import { formatApiError } from '../../../lib/format-error';
 import type { StaffAnnouncement } from '../../../types';
 import { useAuth } from '../../../context/AuthContext';
-import { Permission } from '../../../constants/enums';
+import { AnnouncementErrorCode, Permission } from '../../../constants/enums';
 import { enumLabel } from '../../../lib/enum-label';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -67,6 +66,21 @@ function parseScheduleInput(value: string): string | null {
   const d = new Date(trimmed);
   if (isNaN(d.getTime())) return null;
   return d.toISOString();
+}
+
+const EXPIRY_IN_PAST = 'The expiry date has already passed. Pick a later date, or leave it empty.';
+const EXPIRY_BEFORE_PUBLISH = 'The expiry date must be after the publish date.';
+
+/** What to tell staff when posting fails; the API refuses the same dates the form checks. */
+function createErrorMessage(err: unknown): string {
+  switch ((err as { code?: string } | null)?.code) {
+    case AnnouncementErrorCode.ANNOUNCEMENT_EXPIRY_IN_PAST:
+      return EXPIRY_IN_PAST;
+    case AnnouncementErrorCode.ANNOUNCEMENT_EXPIRY_BEFORE_PUBLISH:
+      return EXPIRY_BEFORE_PUBLISH;
+    default:
+      return formatApiError(err, 'Failed to create announcement');
+  }
 }
 
 // ─── Create Modal ─────────────────────────────────────────────────────────────
@@ -137,6 +151,15 @@ function CreateModal({ visible, onClose, onSubmit, submitting }: CreateModalProp
         return;
       }
       expiresAt = parsed;
+      // Members never see a post whose expiry has passed, so it can't be posted.
+      if (new Date(expiresAt) <= new Date()) {
+        setError(EXPIRY_IN_PAST);
+        return;
+      }
+      if (publishAt && new Date(expiresAt) <= new Date(publishAt)) {
+        setError(EXPIRY_BEFORE_PUBLISH);
+        return;
+      }
     }
 
     setError(null);
@@ -192,9 +215,13 @@ function CreateModal({ visible, onClose, onSubmit, submitting }: CreateModalProp
               style={styles.toggleRow}
               onPress={() => setIsPinned((v) => !v)}
               activeOpacity={0.75}
+              accessibilityRole="checkbox"
+              accessibilityLabel="Pin this announcement"
+              accessibilityHint="Pinned posts appear at the top of the list"
+              accessibilityState={{ checked: isPinned }}
             >
               <View style={[styles.checkbox, isPinned && styles.checkboxActive, isPinned && { backgroundColor: COLORS.primary, borderColor: COLORS.primary }]}>
-                {isPinned && <Ionicons name="checkmark" size={13} color={COLORS.onPrimary} />}
+                {isPinned && <Icon name="checkmark" size={16} color={COLORS.onPrimary} />}
               </View>
               <View>
                 <Text style={styles.toggleLabel}>Pin this announcement</Text>
@@ -207,9 +234,13 @@ function CreateModal({ visible, onClose, onSubmit, submitting }: CreateModalProp
               style={styles.toggleRow}
               onPress={() => setScheduleMode((v) => !v)}
               activeOpacity={0.75}
+              accessibilityRole="checkbox"
+              accessibilityLabel="Schedule for later"
+              accessibilityHint="Leave unchecked to publish immediately"
+              accessibilityState={{ checked: scheduleMode }}
             >
               <View style={[styles.checkbox, scheduleMode && styles.checkboxActive, scheduleMode && { backgroundColor: COLORS.primary, borderColor: COLORS.primary }]}>
-                {scheduleMode && <Ionicons name="checkmark" size={13} color={COLORS.onPrimary} />}
+                {scheduleMode && <Icon name="checkmark" size={16} color={COLORS.onPrimary} />}
               </View>
               <View>
                 <Text style={styles.toggleLabel}>Schedule for later</Text>
@@ -297,9 +328,9 @@ function AnnouncementCard({
       <View style={styles.cardHeader}>
         <View style={styles.cardHeaderLeft}>
           {item.isPinned && (
-            <Ionicons
+            <Icon
               name="pin"
-              size={13}
+              size={16}
               color={COLORS.primary}
               style={styles.pinIcon}
             />
@@ -339,12 +370,15 @@ function AnnouncementCard({
             onPress={() => onArchive?.(item.id)}
             disabled={archiving}
             activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel="Archive"
+            accessibilityState={{ disabled: archiving, busy: archiving }}
           >
             {archiving ? (
               <ActivityIndicator size="small" color={COLORS.textMuted} />
             ) : (
               <>
-                <Ionicons name="archive-outline" size={13} color={COLORS.textMuted} />
+                <Icon name="archive-outline" size={16} color={COLORS.textMuted} />
                 <Text style={styles.archiveBtnText}>Archive</Text>
               </>
             )}
@@ -396,7 +430,7 @@ export default function AnnouncementsScreen() {
       toast.show(dto.publishAt ? 'Announcement scheduled' : 'Announcement posted');
     } catch (err) {
       // The create sheet is still open here and would hide a toast, so this stays an alert.
-      Alert.alert('Error', formatApiError(err, 'Failed to create announcement'));
+      Alert.alert("Couldn't post the announcement", createErrorMessage(err));
       throw err;
     }
   };
@@ -442,8 +476,11 @@ export default function AnnouncementsScreen() {
                 style={[styles.newBtn, { backgroundColor: COLORS.primary }]}
                 onPress={() => setCreateOpen(true)}
                 activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="New"
+                accessibilityHint="Writes a new announcement"
               >
-                <Ionicons name="add" size={18} color={COLORS.onPrimary} />
+                <Icon name="add" size={20} color={COLORS.onPrimary} />
                 <Text style={styles.newBtnText}>New</Text>
               </TouchableOpacity>
             ) : undefined
@@ -501,7 +538,7 @@ export default function AnnouncementsScreen() {
           }
           ListEmptyComponent={
             <View style={styles.empty}>
-              <Ionicons name="megaphone-outline" size={36} color={COLORS.border} />
+              <Icon name="megaphone-outline" size={48} color={COLORS.border} />
               <Text style={styles.emptyText}>
                 {activeTab ? `No ${activeTab.toLowerCase()} announcements` : 'No announcements yet'}
               </Text>
@@ -556,7 +593,8 @@ const styles = StyleSheet.create({
   newBtnText: { fontSize: 14, color: COLORS.onPrimary, ...FONT.semibold },
 
   // Tabs
-  tabsScroll: { flexGrow: 0 },
+  // flexShrink 0: a long list below would otherwise squeeze the chip row's height and cut the labels.
+  tabsScroll: { flexGrow: 0, flexShrink: 0 },
   tabsRow: {
     paddingHorizontal: SPACING.lg,
     paddingBottom: SPACING.sm,

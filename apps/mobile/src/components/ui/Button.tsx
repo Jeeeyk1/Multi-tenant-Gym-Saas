@@ -17,7 +17,7 @@ interface ButtonProps {
   label: string;
   onPress: () => void;
   variant?: ButtonVariant;
-  /** large = member screens (52pt), compact = staff screens and inline actions (44pt). */
+  /** large = member screens (at least 52pt), compact = staff screens and inline actions (at least 44pt). */
   size?: 'large' | 'compact';
   status?: ButtonStatus;
   /** Label shown while status is success. Defaults to the normal label. */
@@ -70,7 +70,7 @@ export function Button({
       style={[
         styles.base,
         {
-          height: size === 'large' ? SIZE.buttonMember : SIZE.buttonStaff,
+          minHeight: size === 'large' ? SIZE.buttonMember : SIZE.buttonStaff,
           backgroundColor: palette.bg,
           borderColor: palette.border,
           opacity: disabled ? 0.5 : 1,
@@ -103,9 +103,11 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.button,
     borderWidth: 1,
     paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  label: { fontFamily: fonts.headingBold },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, flexShrink: 1 },
+  // Wraps at the largest accessibility text sizes instead of being cut off.
+  label: { fontFamily: fonts.headingBold, flexShrink: 1, textAlign: 'center' },
 });

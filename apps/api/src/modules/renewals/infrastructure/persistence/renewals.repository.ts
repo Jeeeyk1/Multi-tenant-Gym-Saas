@@ -78,6 +78,7 @@ export class RenewalsRepository {
    */
   async processRenewal(input: {
     memberId: string;
+    gymId: string;
     planId?: string;
     previousStatus: string;
     previousExpiry: Date;
@@ -89,7 +90,7 @@ export class RenewalsRepository {
   }) {
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.gymMember.updateMany({
-        where: { id: input.memberId, expiryDate: input.previousExpiry, status: input.previousStatus },
+        where: { id: input.memberId, gymId: input.gymId, expiryDate: input.previousExpiry, status: input.previousStatus },
         data: {
           expiryDate: input.newExpiry,
           status: 'ACTIVE',

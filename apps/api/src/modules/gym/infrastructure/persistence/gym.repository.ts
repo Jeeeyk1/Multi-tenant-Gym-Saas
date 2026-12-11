@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
-import { ConversationType } from '../../../../common/enums';
+import { ConversationType, SubscriptionStatus } from '../../../../common/enums';
 import { DEFAULT_CHANNEL_NAME } from '../../../chat/domain/channel-rules';
 
 /** Plan default (plans.max_gyms) for an organisation without a subscription. */
@@ -101,12 +101,12 @@ export class GymRepository {
    * - community conversation
    */
   /**
-   * How many gyms the organisation's plan allows: the plan of its newest subscription, or the plan
-   * default (1) when it has none.
+   * How many gyms the organisation's plan allows: the plan of its newest subscription that isn't
+   * cancelled, or the plan default (1) when it has none.
    */
   async findMaxGyms(organizationId: string): Promise<number> {
     const subscription = await this.prisma.subscription.findFirst({
-      where: { organizationId },
+      where: { organizationId, status: { not: SubscriptionStatus.CANCELLED } },
       orderBy: { createdAt: 'desc' },
       select: { plan: { select: { maxGyms: true } } },
     });

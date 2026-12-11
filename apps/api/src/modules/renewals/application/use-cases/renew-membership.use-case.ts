@@ -62,6 +62,7 @@ export class RenewMembershipUseCase {
 
     const renewal = await this.repo.processRenewal({
       memberId,
+      gymId,
       planId: resolvedPlanId,
       previousStatus: member.status,
       previousExpiry,

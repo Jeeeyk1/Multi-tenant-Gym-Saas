@@ -14,7 +14,6 @@ export class CreateGymClientDto {
   declare gymCode: string;
 
   @NormalizeEmail()
-
   @IsEmail()
   declare ownerEmail: string;
 

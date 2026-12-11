@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import {
   ACCOUNT_ATTEMPTS_PER_MINUTE,
   ACCOUNT_FAILURE_LIMIT,
+  ADMIN_ACCOUNT_FAILURE_LIMIT,
   LoginLockoutService,
   LOGIN_FAILURE_LIMIT,
 } from './login-lockout.service';
@@ -113,6 +114,14 @@ describe('LoginLockoutService', () => {
     await expect(service.run(LoginType.GYM, 'member@gym.com', IP, attempt)).rejects.toThrow(InvalidCredentialsError);
     expect(mockRateLimiter.block).toHaveBeenCalledWith(keys.accountLock, 900);
     expect(mockRateLimiter.block).not.toHaveBeenCalledWith(keys.ipLock, expect.anything());
+  });
+
+  it(`locks a system admin account for every IP after ${ADMIN_ACCOUNT_FAILURE_LIMIT} failures`, async () => {
+    counts(1, ADMIN_ACCOUNT_FAILURE_LIMIT);
+    const attempt = jest.fn().mockRejectedValue(new InvalidMfaCodeError());
+
+    await expect(service.run(LoginType.ADMIN, 'admin@x.com', IP, attempt)).rejects.toThrow(InvalidMfaCodeError);
+    expect(mockRateLimiter.block).toHaveBeenCalledWith(keysFor('admin', 'admin@x.com').accountLock, 900);
   });
 
   it('refuses an attempt over the limit without running it (parallel burst) and gives the reservation back', async () => {

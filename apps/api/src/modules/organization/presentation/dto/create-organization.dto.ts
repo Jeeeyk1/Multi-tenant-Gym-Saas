@@ -18,7 +18,6 @@ export class CreateOrganizationDto {
   slug!: string;
 
   @NormalizeEmail()
-
   @IsEmail()
   ownerEmail!: string;
 

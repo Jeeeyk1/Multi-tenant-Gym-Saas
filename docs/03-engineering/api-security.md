@@ -70,7 +70,8 @@ and roles in `docs/01-architecture/auth-and-rbac.md`.
   (org, gym, admin):
   - 10 failed logins for one account **from one IP** within 15 minutes: that IP waits 15 minutes for
     that account. Someone who knows an owner's email can't lock the owner out from elsewhere.
-  - 100 failed logins for one account from all IPs together within 15 minutes: the account waits
+  - 100 failed logins (20 for system admins, whose code step counts too) for one account from all IPs
+    together within 15 minutes: the account waits
     15 minutes for everyone (caps a spray from many IPs).
   - 30 attempts per account per minute, whatever the outcome.
   - Each attempt is counted before the password is checked (an atomic increment) and given back if it

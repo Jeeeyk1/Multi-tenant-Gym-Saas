@@ -7,7 +7,6 @@ export class GymLoginDto {
   gymCode!: string;
 
   @NormalizeEmail()
-
   @IsEmail()
   email!: string;
 

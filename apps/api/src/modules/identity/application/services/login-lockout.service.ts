@@ -10,6 +10,11 @@ import { InvalidMfaCodeError } from '../../domain/errors/invalid-mfa-code.error'
 export const LOGIN_FAILURE_LIMIT = 10;
 /** Failed sign-ins for one account from all IPs together before the account waits. */
 export const ACCOUNT_FAILURE_LIMIT = 100;
+/**
+ * The same cap for system admins. Lower, because the admin code step (a 6-digit code) counts here
+ * too: someone holding an admin password must not get many code guesses by changing IPs.
+ */
+export const ADMIN_ACCOUNT_FAILURE_LIMIT = 20;
 /** Sign-in attempts for one account per minute, whatever the outcome or IP. Well above what a person types. */
 export const ACCOUNT_ATTEMPTS_PER_MINUTE = 30;
 const FAILURE_WINDOW_SECONDS = 15 * 60;
@@ -24,7 +29,8 @@ const TOO_MANY = 'Too many attempts, try again later.';
  * - After LOGIN_FAILURE_LIMIT failed sign-ins for one email (per login type) from one IP within
  *   15 minutes, that IP waits 15 minutes for that account. Keying on email and IP means someone
  *   who knows an owner's email can't lock the owner out from their own IP.
- * - After ACCOUNT_FAILURE_LIMIT failures from all IPs together, the account itself waits, which
+ * - After ACCOUNT_FAILURE_LIMIT (admins: ADMIN_ACCOUNT_FAILURE_LIMIT) failures from all IPs together,
+ *   the account itself waits, which
  *   caps a spray from many IPs.
  * - At most ACCOUNT_ATTEMPTS_PER_MINUTE attempts per account per minute, whatever the outcome.
  *
@@ -53,6 +59,7 @@ export class LoginLockoutService {
     options: { clearOnSuccess?: boolean } = {},
   ): Promise<T> {
     const id = emailHash(email);
+    const accountLimit = type === LoginType.ADMIN ? ADMIN_ACCOUNT_FAILURE_LIMIT : ACCOUNT_FAILURE_LIMIT;
     const account = `login-lockout:${type}:${id}`;
     const fromIp = `${account}:ip:${clientIp}`;
     const keys = {
@@ -77,7 +84,7 @@ export class LoginLockoutService {
       await this.rateLimiter.undo(keys.ipFailures);
       await this.rateLimiter.undo(keys.accountFailures);
     };
-    if (ipFailures > LOGIN_FAILURE_LIMIT || accountFailures > ACCOUNT_FAILURE_LIMIT) {
+    if (ipFailures > LOGIN_FAILURE_LIMIT || accountFailures > accountLimit) {
       await giveBack();
       throw new TooManyRequestsError(TOO_MANY);
     }
@@ -91,7 +98,7 @@ export class LoginLockoutService {
           await this.lock(keys.ipLock, keys.ipFailures);
           this.logger.warn(`Sign-in locked for one IP after repeated failures (type=${type}, account=${id.slice(0, 12)})`);
         }
-        if (accountFailures >= ACCOUNT_FAILURE_LIMIT) {
+        if (accountFailures >= accountLimit) {
           await this.lock(keys.accountLock, keys.accountFailures);
           this.logger.warn(`Sign-in locked for every IP after repeated failures (type=${type}, account=${id.slice(0, 12)})`);
         }

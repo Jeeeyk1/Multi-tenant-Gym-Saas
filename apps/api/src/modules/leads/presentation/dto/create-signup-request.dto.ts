@@ -13,7 +13,6 @@ export class CreateSignupRequestDto {
   declare ownerName: string;
 
   @NormalizeEmail()
-
   @IsEmail()
   @MaxLength(200)
   declare email: string;

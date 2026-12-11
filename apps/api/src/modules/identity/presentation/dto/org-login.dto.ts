@@ -7,7 +7,6 @@ export class OrgLoginDto {
   orgSlug!: string;
 
   @NormalizeEmail()
-
   @IsEmail()
   email!: string;
 

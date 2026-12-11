@@ -110,15 +110,16 @@ Invite tokens are only ever sent by email, never returned in an API response. Li
 
 ### Staff onboarding
 
-1. Org owner or manager invites staff via the app
-2. System creates user account (no password yet)
-3. System generates invitation token (`user_tokens` with type `INVITE`)
-4. Email sent to staff with activation link
-5. Staff sets password → `email_verified_at` set → account active → web sign-in with the gym code
+1. The gym owner invites someone from the Staff page (`POST /gyms/:gymId/staff`)
+2. The API creates a pending staff invitation (`staff_invitations`, only the token's hash is stored). No user or
+   staff record is created yet
+3. Email with the invitation link (`/staff-invite/accept?token=…`)
+4. The person opens the link and accepts. A new person (or an account that never set a password) chooses a
+   password there; an existing account keeps its password
+5. They become staff with the invited role → web sign-in with the gym code
 
-If the email already belongs to a user who has a password, no token is created: they get an email saying they
-were added to the gym and sign in with their existing password. A user without a password (for example a member
-who never activated) gets the activation link.
+The email and the gym's view are the same whether or not the address already has an account. A signed-in session
+for a different account can't accept. See `docs/02-domains/staff-and-rbac.md` ("Invitations need accepting").
 
 ### Member onboarding
 

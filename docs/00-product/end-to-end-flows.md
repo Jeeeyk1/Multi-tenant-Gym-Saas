@@ -123,7 +123,8 @@ POST /gyms/:gymId/plans
 POST /gyms/:gymId/staff
 { "email": "frontdesk@mygym.com", "fullName": "Front Desk", "phone": "+639..." }
 ```
-An invitation email is sent. The staff member must activate their account (Flow 5).
+An invitation email is sent. The person becomes staff when they accept it from the link (and set a password if
+they don't have a FitOps account yet).
 
 ---
 

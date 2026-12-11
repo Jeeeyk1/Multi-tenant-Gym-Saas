@@ -25,12 +25,12 @@ async function fetchGymName(code: string): Promise<string | null> {
 
 interface Props {
   params: Promise<{ code: string }>;
-  searchParams: Promise<{ type?: string; name?: string; activated?: string }>;
+  searchParams: Promise<{ type?: string; name?: string; activated?: string; joined?: string }>;
 }
 
 export default async function LoginPage({ params, searchParams }: Props) {
   const { code } = await params;
-  const { type = 'gym', name, activated } = await searchParams;
+  const { type = 'gym', name, activated, joined } = await searchParams;
   const loginType = type === 'org' ? 'org' : 'gym';
 
   // Direct visits (e.g. a bookmark) have no query params, so ask the API.
@@ -50,6 +50,11 @@ export default async function LoginPage({ params, searchParams }: Props) {
           {activated === '1' && (
             <div className="mb-4 px-4 py-3 rounded-xl bg-success-bg border border-success/30 text-sm text-success text-center font-medium">
               ✓ Account activated! Sign in below to get started.
+            </div>
+          )}
+          {joined === '1' && (
+            <div className="mb-4 px-4 py-3 rounded-xl bg-success-bg border border-success/30 text-sm text-success text-center font-medium">
+              ✓ You&apos;ve joined the team. Sign in below to get started.
             </div>
           )}
 

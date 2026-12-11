@@ -22,11 +22,45 @@ A staff member is a user assigned to a gym (`gym_staff`). A user can be staff in
 different roles in each, and can also be a **member** of the same gym (see "Staff who are also members").
 
 Staff are invited with `POST /gyms/:gymId/staff` (`staff.manage`, so Owner only). The invite can carry the
-`role` (`OWNER`, `STAFF` or `TRAINER`), given in the same transaction. Only an owner can make someone an owner,
-and nobody can change their own roles. Roles can also be added or removed later
-(`POST/DELETE /gyms/:gymId/staff/:staffId/roles`). Invites and role changes are logged with who made them.
-The invite is emailed (an activation link, or a "you were added" notice for someone who already has a password);
-see `docs/02-domains/identity.md`.
+`role` (`OWNER`, `STAFF` or `TRAINER`). Only an owner can make someone an owner, and nobody can change their own
+roles. Roles can also be added or removed later (`POST/DELETE /gyms/:gymId/staff/:staffId/roles`). Invites and
+role changes are logged with who made them.
+
+### Invitations need accepting
+
+An invite does not make anyone staff. It creates a pending **staff invitation** (`staff_invitations`, migration
+0075) and emails the person a link (`WEB_URL/staff-invite/accept?token=…`, 7 days, one use). They become staff,
+with the invited role, only when they accept. The flow is the same whether or not the email already has a FitOps
+account, so an invite never tells the gym who has one:
+
+- The invite response is the same shape and status code either way (`invitationId`, `status: PENDING`,
+  `expiresAt`, `emailSent`). The API doesn't even look up the account when inviting.
+- Until the person accepts, the gym sees only what the inviter typed (email, name, phone, role) as an
+  "Invite pending" row (or "Invite expired" once the link has run out). Never the name or phone stored on an
+  account, or whether it has a password. No `gym_staff` row or role exists, so the invite gives no access.
+- Accepting (`POST /auth/staff-invite/accept`, public, per-IP throttled) needs the emailed token, which proves
+  the person reads that inbox. If the browser is signed in as a **different** account, accepting is refused
+  (`403 SIGNED_IN_AS_DIFFERENT_USER`); a stale session is refused too (`401 SESSION_INVALID`), never treated as
+  signed out. An existing account is linked as it is: its password and profile are not changed. A new person, or
+  an account that never set a password, chooses a password on the accept page; a new account is created from
+  the typed name and phone.
+- Accepting claims the invitation with a conditional update (open, unexpired, same token), so a link works once,
+  even with two clicks at the same time. The `gym_staff` row and role are created in the same transaction.
+- Declining is doing nothing: an ignored invitation leaves no record but the invitation itself, and it can't be
+  accepted after it expires.
+- The owner can **cancel** an open invitation (`DELETE /gyms/:gymId/staff/invitations/:invitationId`, the link
+  stops working) or **resend** it (`POST …/invitations/:invitationId/resend`: a new link and a new 7 days, the
+  old link stops working; also works for an expired one). Only an owner can cancel or resend an owner invite.
+- One open invitation per gym and email (`409 STAFF_INVITE_PENDING`); inviting someone already on the team is
+  `409 STAFF_ALREADY_EXISTS`.
+
+Accepting is web only: the link opens the web app on any device, and the mobile app has no invitation screen.
+
+Staff records created before migration 0075 keep working: a staff member who never set a password still shows
+"Invite pending" and can be sent a fresh activation link (`POST /gyms/:gymId/staff/:staffId/resend-invite`).
+
+Deleting a member account keeps the login only while the person still has an **active** staff record somewhere
+(or another membership, or an organisation role). A deactivated staff record or a pending invitation doesn't.
 
 ---
 

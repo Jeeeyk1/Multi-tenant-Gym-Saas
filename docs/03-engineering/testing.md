@@ -350,7 +350,8 @@ files: `setup/set-env.ts` sets throwaway secrets and blanks every provider key.
 - Sign in with `gymLogin` / `orgLogin` from `support/http.ts`. Every request gets its own client
   address (`X-Forwarded-For`), so the per-address sign-in limit only applies where a test pins one
   (`api(app, { ip })`).
-- Read emailed tokens from the fake: `t.email.lastToken('sendMemberInvite', email)`.
+- Read emailed tokens from the fake: `t.email.lastToken('sendMemberInvite', email)` (staff invitations:
+  `'sendStaffInvitation'`).
 - Use `uniqueEmail()` for anyone a test creates, so the per-account lockout never carries over.
 - Chat socket tests boot with `createTestApp({ listen: true })` (a real port) and connect with
   `socket.io-client` (`chat-socket.int-spec.ts`).

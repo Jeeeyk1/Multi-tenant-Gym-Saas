@@ -1,20 +1,19 @@
 'use server';
 
 import { cookies } from 'next/headers';
+import { SERVER_API_URL, proxyHeaders } from '@/lib/internal-api';
 import { api } from '@/lib/api';
 import { getSessionUser } from '@/lib/auth';
 import type { GymDetail, GymProfile } from '@/types/api';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:9001/api';
 
 export async function uploadGymLogo(gymId: string, formData: FormData): Promise<string> {
   const cookieStore = await cookies();
   const token = cookieStore.get('access_token')?.value;
   if (!token) throw new Error('Not authenticated');
 
-  const res = await fetch(`${API_URL}/gyms/${gymId}/profile/logo`, {
+  const res = await fetch(`${SERVER_API_URL}/gyms/${gymId}/profile/logo`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { ...(await proxyHeaders()), Authorization: `Bearer ${token}` },
     body: formData,
   });
 

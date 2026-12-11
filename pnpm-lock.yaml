@@ -283,6 +283,9 @@ importers:
 
   apps/landing:
     dependencies:
+      '@gym-saas/utils':
+        specifier: workspace:*
+        version: link:../../packages/utils
       autoprefixer:
         specifier: ^10.5.0
         version: 10.5.0(postcss@8.5.34)

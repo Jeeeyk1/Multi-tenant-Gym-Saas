@@ -192,7 +192,10 @@ function ExerciseConfigRow({
         value={isActive}
         onValueChange={(v) => onToggle(exercise.id, v)}
         trackColor={{ false: COLORS.border, true: COLORS.primary + '66' }}
+        ios_backgroundColor={COLORS.border}
         thumbColor={isActive ? COLORS.primary : COLORS.textMuted}
+        style={{ alignSelf: 'center' }}
+        accessibilityLabel={`Show ${exercise.name} on the leaderboard`}
       />
     </View>
   );

@@ -166,7 +166,9 @@ export default function WhosHereScreen() {
             disabled={privacyMutation.isPending}
             accessibilityLabel="Show me in this list"
             trackColor={{ false: C.border, true: theme.primary }}
+            ios_backgroundColor={C.border}
             thumbColor="#fff"
+            style={{ alignSelf: 'center' }}
           />
         </View>
 

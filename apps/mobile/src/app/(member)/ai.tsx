@@ -261,7 +261,7 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
                     <Text style={[styles.dayPillText, isActive && styles.dayPillTextActive]}>
                       {d.day.slice(0, 3)}
                     </Text>
-                    {isToday && <View style={[styles.todayDot, { backgroundColor: isActive ? theme.onPrimary : theme.primary }]} />}
+                    {isToday && <View style={[styles.todayDot, { backgroundColor: isActive ? theme.onPrimary : theme.accentText }]} />}
                   </Pressable>
                 );
               })}

@@ -671,6 +671,8 @@ export default function ProfileScreen() {
     emptyText: { color: C.textMuted, fontSize: 14, textAlign: 'center', paddingVertical: SPACING.sm },
     switchRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 52, paddingHorizontal: SPACING.md },
     switchLabel: { flex: 1, fontSize: 15, color: C.text, ...FONT.medium },
+    // RN's iOS Switch defaults to alignSelf: 'flex-start', which pins it to the top of the row.
+    switch: { alignSelf: 'center' },
     gymRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
     gymInitial: {
       width: SIZE.tile, height: SIZE.tile, borderRadius: RADIUS.md, backgroundColor: theme.primary,
@@ -791,6 +793,8 @@ export default function ProfileScreen() {
               value={theme.colorScheme === 'dark'}
               onValueChange={toggleColorScheme}
               trackColor={{ false: C.border, true: theme.primary }}
+              ios_backgroundColor={C.border}
+              style={s.switch}
               accessibilityLabel="Dark mode"
             />
           </View>

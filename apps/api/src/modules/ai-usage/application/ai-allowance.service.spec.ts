@@ -8,6 +8,9 @@ const repo = {
   sumCost: jest.fn(),
   countToday: jest.fn(),
   record: jest.fn(),
+  reserveDaily: jest.fn(),
+  completeReservation: jest.fn(),
+  releaseReservation: jest.fn(),
 } as unknown as jest.Mocked<AiUsageRepository>;
 
 const plan: GymAiPlan = {
@@ -73,11 +76,24 @@ describe('AiAllowanceService', () => {
     await expect(service().assertMemberPoolAvailable('gym-1')).rejects.toMatchObject({ code: 'GYM_AI_ALLOWANCE_EXCEEDED' });
   });
 
-  it('records an assistant question with its cost', async () => {
-    await service().recordAssistant(plan, 'gym-1', 'u-owner', { model: 'claude-haiku-4-5', inputTokens: 1000, outputTokens: 500 });
-    expect(repo.record).toHaveBeenCalledWith(
-      expect.objectContaining({ featureKey: 'ai_insights', organizationId: 'org-1', costUsdMicros: 3500 }),
-    );
+  it('records a reserved assistant question with its cost', async () => {
+    await service().recordAssistant({ plan, id: 'res-1' }, 'gym-1', 'u-owner', { model: 'claude-haiku-4-5', inputTokens: 1000, outputTokens: 500 });
+    expect(repo.completeReservation).toHaveBeenCalledWith('res-1', expect.objectContaining({ costUsdMicros: 3500, inputTokens: 1000 }));
+  });
+
+  it('reserves a question under the daily limit, and refuses once the reservation finds the limit reached', async () => {
+    repo.reserveDaily.mockResolvedValue('res-1');
+    await expect(service().reserveAssistant('gym-1', staff)).resolves.toEqual({ plan, id: 'res-1' });
+    expect(repo.reserveDaily).toHaveBeenCalledWith({ organizationId: 'org-1', gymId: 'gym-1', userId: 'u-staff' }, 'ai_insights', 15, 'Asia/Manila');
+
+    // A parallel request took the last question between the check and the reservation.
+    repo.reserveDaily.mockResolvedValue(null);
+    await expect(service().reserveAssistant('gym-1', staff)).rejects.toMatchObject({ code: 'AI_DAILY_LIMIT_REACHED' });
+  });
+
+  it('releases a reservation that made no model call', async () => {
+    await service().releaseAssistant({ plan, id: 'res-1' });
+    expect(repo.releaseReservation).toHaveBeenCalledWith('res-1');
   });
 
   it('reports usage as a share of the cap', async () => {

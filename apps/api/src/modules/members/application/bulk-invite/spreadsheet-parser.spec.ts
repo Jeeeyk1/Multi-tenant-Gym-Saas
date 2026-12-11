@@ -1,4 +1,5 @@
 import * as ExcelJS from 'exceljs';
+import { deflateRawSync } from 'node:zlib';
 import { MAX_IMPORT_COLUMNS, MAX_IMPORT_ROWS, MAX_XLSX_UNPACKED_BYTES, parseMemberSpreadsheet } from './spreadsheet-parser';
 
 async function xlsx(rows: unknown[][]): Promise<Buffer> {
@@ -6,6 +7,33 @@ async function xlsx(rows: unknown[][]): Promise<Buffer> {
   const sheet = workbook.addWorksheet('Members');
   rows.forEach((r) => sheet.addRow(r));
   return Buffer.from(await workbook.xlsx.writeBuffer());
+}
+
+/** A one-entry zip whose directory declares `declaredSize` bytes, whatever `content` really inflates to. */
+function zipWithOneEntry(content: Buffer, declaredSize: number): Buffer {
+  const name = Buffer.from('xl/worksheets/sheet1.xml');
+  const data = deflateRawSync(content);
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(8, 8);
+  local.writeUInt32LE(data.length, 18);
+  local.writeUInt32LE(declaredSize, 22);
+  local.writeUInt16LE(name.length, 26);
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt16LE(8, 10);
+  central.writeUInt32LE(data.length, 20);
+  central.writeUInt32LE(declaredSize, 24);
+  central.writeUInt16LE(name.length, 28);
+  central.writeUInt32LE(0, 42);
+  const centralOffset = local.length + name.length + data.length;
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(1, 8);
+  eocd.writeUInt16LE(1, 10);
+  eocd.writeUInt32LE(central.length + name.length, 12);
+  eocd.writeUInt32LE(centralOffset, 16);
+  return Buffer.concat([local, name, data, central, name, eocd]);
 }
 
 const csv = (lines: string[], eol = '\n') => Buffer.from(lines.join(eol));
@@ -46,6 +74,27 @@ describe('parseMemberSpreadsheet', () => {
       const central = file.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
       file.writeUInt32LE(MAX_XLSX_UNPACKED_BYTES + 1, central + 24);
       await expect(parseMemberSpreadsheet(file)).rejects.toMatchObject({ code: 'SPREADSHEET_TOO_LARGE' });
+    });
+
+    it('refuses a file that inflates past the limit even though it declares a small size', async () => {
+      const bomb = zipWithOneEntry(Buffer.alloc(MAX_XLSX_UNPACKED_BYTES + 1024), 1000);
+      expect(bomb.length).toBeLessThan(200 * 1024); // tiny on disk
+      await expect(parseMemberSpreadsheet(bomb)).rejects.toMatchObject({ code: 'SPREADSHEET_TOO_LARGE' });
+    });
+
+    it('refuses a zip whose directory holds more entries than it declares (the reader would inflate them all)', async () => {
+      const file = await xlsx([['Name', 'Email', 'Expiry']]);
+      const eocd = file.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+      const count = file.readUInt16LE(eocd + 10);
+      file.writeUInt16LE(count - 1, eocd + 8);
+      file.writeUInt16LE(count - 1, eocd + 10);
+      await expect(parseMemberSpreadsheet(file)).rejects.toMatchObject({ code: 'UNSUPPORTED_SPREADSHEET' });
+    });
+
+    it('refuses a zip with bytes before it (a shifted directory)', async () => {
+      const file = Buffer.concat([Buffer.alloc(64), await xlsx([['Name', 'Email', 'Expiry']])]);
+      file.writeUInt32LE(0x04034b50, 0); // still looks like a zip at the start
+      await expect(parseMemberSpreadsheet(file)).rejects.toMatchObject({ code: 'UNSUPPORTED_SPREADSHEET' });
     });
 
     it('refuses a zip that is not a spreadsheet', async () => {

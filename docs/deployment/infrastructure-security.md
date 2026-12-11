@@ -124,7 +124,8 @@ Ubuntu 24.04 LTS on every server.
 ### Redis
 
 - Bound to localhost (or the private network), `protected-mode yes`.
-- An ACL user for the API with `-flushall -flushdb -config -debug -keys` denied; the default user disabled.
+- An ACL user for the API with `+@all -@admin -@dangerous +info` (no flush, config, debug, keys, monitor,
+  shutdown or replication commands; INFO for the client's ready check); the default user disabled.
 - Redis holds cache, rate-limit counters, locks and socket state only. It is never the only copy of anything.
 
 ---
@@ -208,10 +209,15 @@ Every provider gets a separate project or key per environment, with the narrowes
 ## 8. CI/CD and supply chain
 
 - `main` and `develop` are protected; PRs need green checks (typecheck, lint, tests, migrations, security).
-- `pnpm audit --prod --audit-level high` **blocks** merges once the current backlog is triaged.
+- `scripts/audit-server-deps.mjs` **blocks** merges on any high or critical advisory in the production
+  dependencies of the API, web and admin servers; the full `pnpm audit --prod` (mobile and landing
+  included) runs as a non-blocking report.
 - gitleaks on every PR (already in place). Container images scanned with Trivy before deploy.
 - Renovate or Dependabot opens weekly grouped update PRs.
-- Third-party GitHub Actions are pinned to a commit SHA, not a tag.
+- Third-party GitHub Actions are pinned to a commit SHA, not a tag. Workflows run with a read-only
+  `GITHUB_TOKEN` by default (`permissions: contents: read`); a job that needs more asks for it.
+- The deploy workflow only accepts image tags shaped `develop-<7 hex>` or `vX.Y.Z`, and refuses to run
+  without a pinned `DEPLOY_KNOWN_HOSTS`.
 - Deploys: `develop` → test automatically, a tag on `main` → production after approval. The deploy
   credential is a dedicated SSH key (or Tailscale auth key) used only by the deploy job.
 

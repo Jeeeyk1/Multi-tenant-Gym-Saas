@@ -69,15 +69,17 @@ services:
     environment:
       REDIS_USER: ${REDIS_USER:-gym_api}
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in compose.env}
-    # The default user is switched off; the API logs in as REDIS_USER, which can't flush,
-    # reconfigure, debug or list keys. The ACL file is written at start so the password
-    # comes from the environment, not from a file in the repo.
+    # The default user is switched off; the API logs in as REDIS_USER with every command except the
+    # admin and dangerous ones (no flush, config, debug, keys, monitor, shutdown, replication…), plus
+    # INFO for the client's ready check. Enough for what the API uses: strings, EVAL scripts, pub/sub
+    # (Socket.IO adapter). The ACL file is written at start so the password comes from the
+    # environment, not from a file in the repo.
     command:
       - sh
       - -c
       - >-
         umask 077 &&
-        printf 'user default off\nuser %s on >%s ~* &* +@all -flushall -flushdb -config -debug -keys\n'
+        printf 'user default off\nuser %s on >%s ~* &* +@all -@admin -@dangerous +info\n'
         "$$REDIS_USER" "$$REDIS_PASSWORD" > /tmp/users.acl &&
         chown redis:redis /tmp/users.acl &&
         exec docker-entrypoint.sh redis-server --aclfile /tmp/users.acl --appendonly yes --protected-mode yes

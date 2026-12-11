@@ -1,3 +1,4 @@
+import { PageQueryDto } from '../../../../common/dto/pagination-query.dto';
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
@@ -75,10 +76,9 @@ export class WorkoutsController {
   @Get()
   async list(
     @Param('gymId') gymId: string,
-    @Query('page') page = '1',
-    @Query('limit') limit = '20',
+    @Query() query: PageQueryDto,
     @CurrentUser() caller: AuthenticatedUser,
   ) {
-    return this.listSessions.execute(gymId, Number(page), Number(limit), caller);
+    return this.listSessions.execute(gymId, query.page ?? 1, query.limit ?? 20, caller);
   }
 }

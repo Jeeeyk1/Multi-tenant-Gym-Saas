@@ -1,3 +1,4 @@
+import { LimitQueryDto } from '../../../../common/dto/pagination-query.dto';
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
@@ -16,9 +17,9 @@ export class GymRenewalsController {
   @Get()
   list(
     @Param('gymId') gymId: string,
-    @Query('limit') limit: string | undefined,
+    @Query() query: LimitQueryDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.listGymRenewalsUseCase.execute(gymId, user, limit ? Math.min(parseInt(limit, 10), 200) : 50);
+    return this.listGymRenewalsUseCase.execute(gymId, user, query.limit ?? 50);
   }
 }

@@ -3,6 +3,7 @@ import { ChatRepository } from '../../infrastructure/persistence/chat.repository
 import { ChatSafetyRepository } from '../../infrastructure/persistence/chat-safety.repository';
 import { COMMUNITY_RULES_VERSION } from '../../domain/community-rules';
 import { CommunityRulesPolicy } from '../community-rules.policy';
+import { ChatRateLimits } from '../chat-rate-limits';
 import { NotFoundError } from '../../../../common/errors/not-found.error';
 import { assertNotArchived, openConversation } from '../conversation-access';
 import { ForbiddenError } from '../../../../common/errors/forbidden.error';
@@ -18,6 +19,7 @@ export class SendMessageUseCase {
     private readonly repo: ChatRepository,
     private readonly safety: ChatSafetyRepository,
     private readonly rulesPolicy: CommunityRulesPolicy,
+    private readonly limits: ChatRateLimits,
   ) {}
 
   async execute(
@@ -29,6 +31,7 @@ export class SendMessageUseCase {
     if (caller.gymId !== gymId) {
       throw new ForbiddenError('Gym access denied', 'GYM_ACCESS_DENIED');
     }
+    await this.limits.assertCanSend(caller.sub);
 
     // General is open to everyone in the gym; other channels need membership (moderators get in automatically).
     const { conversation } = await openConversation(this.repo, gymId, conversationId, caller);

@@ -33,7 +33,7 @@ const proposal: PendingAction = {
   doneMessage: 'Suspended Juan Cruz.',
   expiresAt: '2026-11-27T10:10:00.000Z',
 };
-const allowance = { assertAssistantAvailable: jest.fn(), recordAssistant: jest.fn() } as unknown as jest.Mocked<AiAllowanceService>;
+const allowance = { reserveAssistant: jest.fn(), recordAssistant: jest.fn(), releaseAssistant: jest.fn() } as unknown as jest.Mocked<AiAllowanceService>;
 const rateLimiter = { hit: jest.fn() } as unknown as jest.Mocked<RateLimiterService>;
 const plan: GymAiPlan = {
   organizationId: 'org-1',
@@ -44,6 +44,7 @@ const plan: GymAiPlan = {
   assistantCapUsdMicros: 2_500_000,
   memberCapUsdMicros: 3_500_000,
 };
+const reservation = { plan, id: 'res-1' };
 const step = (content: LlmContent[], inputTokens: number, outputTokens: number): LlmResult => ({
   message: { role: 'assistant', content },
   stopReason: 'end_turn',
@@ -67,7 +68,8 @@ describe('AnswerQueryUseCase', () => {
     jest.clearAllMocks();
     useCase = new AnswerQueryUseCase(llm, tools, actions, pendingActions, allowance, rateLimiter);
     rateLimiter.hit.mockResolvedValue(true);
-    allowance.assertAssistantAvailable.mockResolvedValue(plan);
+    allowance.reserveAssistant.mockResolvedValue(reservation);
+    allowance.releaseAssistant.mockResolvedValue(undefined);
     tools.execute.mockResolvedValue({
       content: { type: 'tool_result', toolUseId: 't1', content: '{"value":5}' },
       data: { value: 5 },
@@ -93,7 +95,7 @@ describe('AnswerQueryUseCase', () => {
       steps: [{ tool: 'query_metric', label: 'Calculating metric', data: { value: 5 } }],
       pendingAction: null,
     });
-    expect(allowance.recordAssistant).toHaveBeenCalledWith(plan, 'gym-1', 'staff-1', {
+    expect(allowance.recordAssistant).toHaveBeenCalledWith(reservation, 'gym-1', 'staff-1', {
       model: 'claude-haiku-4-5',
       inputTokens: 16,
       outputTokens: 4,
@@ -121,7 +123,7 @@ describe('AnswerQueryUseCase', () => {
     await expect(useCase.execute('gym-1', { message: 'hi' }, frontDesk)).rejects.toMatchObject({
       code: 'PERMISSION_DENIED',
     });
-    expect(allowance.assertAssistantAvailable).not.toHaveBeenCalled();
+    expect(allowance.reserveAssistant).not.toHaveBeenCalled();
     expect(llm.complete).not.toHaveBeenCalled();
   });
 
@@ -130,12 +132,12 @@ describe('AnswerQueryUseCase', () => {
     await expect(useCase.execute('gym-1', { message: 'hi' }, manager)).rejects.toMatchObject({
       code: 'RATE_LIMITED',
     });
-    expect(allowance.assertAssistantAvailable).not.toHaveBeenCalled();
+    expect(allowance.reserveAssistant).not.toHaveBeenCalled();
     expect(llm.complete).not.toHaveBeenCalled();
   });
 
   it('does not call the model when the allowance check fails', async () => {
-    allowance.assertAssistantAvailable.mockRejectedValue(Object.assign(new Error('used up'), { code: 'AI_ALLOWANCE_EXCEEDED' }));
+    allowance.reserveAssistant.mockRejectedValue(Object.assign(new Error('used up'), { code: 'AI_ALLOWANCE_EXCEEDED' }));
     await expect(useCase.execute('gym-1', { message: 'hi' }, manager)).rejects.toThrow('used up');
     expect(llm.complete).not.toHaveBeenCalled();
   });
@@ -145,7 +147,14 @@ describe('AnswerQueryUseCase', () => {
       .mockResolvedValueOnce(step([{ type: 'tool_use', id: 't1', name: 'query_metric', input: {} }], 10, 2))
       .mockRejectedValueOnce(new Error('provider down'));
     await expect(useCase.execute('gym-1', { message: 'hi' }, manager)).rejects.toThrow('provider down');
-    expect(allowance.recordAssistant).toHaveBeenCalledWith(plan, 'gym-1', 'staff-1', expect.objectContaining({ inputTokens: 10 }));
+    expect(allowance.recordAssistant).toHaveBeenCalledWith(reservation, 'gym-1', 'staff-1', expect.objectContaining({ inputTokens: 10 }));
+  });
+
+  it("gives the reserved question back when the first model call fails (nothing was billed)", async () => {
+    llm.complete.mockRejectedValueOnce(new Error('provider down'));
+    await expect(useCase.execute('gym-1', { message: 'hi' }, manager)).rejects.toThrow('provider down');
+    expect(allowance.releaseAssistant).toHaveBeenCalledWith(reservation);
+    expect(allowance.recordAssistant).not.toHaveBeenCalled();
   });
 
   it('sends only the last six turns of history to the model', async () => {

@@ -1,3 +1,4 @@
+import { PageQueryDto } from '../../../../common/dto/pagination-query.dto';
 import {
   Body,
   Controller,
@@ -114,10 +115,9 @@ export class AdminController {
   /** GET /admin/invoices — the full invoice ledger, paginated, newest first. */
   @Get('invoices')
   invoices(
-    @Query('page') page = '1',
-    @Query('limit') limit = '20',
+    @Query() query: PageQueryDto,
   ) {
-    return this.billing.listAllInvoices(+page, +limit);
+    return this.billing.listAllInvoices(query.page ?? 1, query.limit ?? 20);
   }
 
   /** POST /admin/invoices/:id/verify — confirm payment → activate the subscription. */

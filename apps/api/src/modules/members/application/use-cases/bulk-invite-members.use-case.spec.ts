@@ -14,14 +14,16 @@ describe('BulkInviteMembersUseCase', () => {
   const repo = {
     findGymById: jest.fn(),
     bulkCreateMemberWithOutbox: jest.fn(),
+    findEmailsOfGymMembers: jest.fn(),
   } as unknown as jest.Mocked<MembersRepository>;
   let useCase: BulkInviteMembersUseCase;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new BulkInviteMembersUseCase(repo);
+    useCase = new BulkInviteMembersUseCase(repo, { assertCanImportBulk: jest.fn().mockResolvedValue(undefined) } as never);
     repo.findGymById.mockResolvedValue({ id: 'gym-1', name: 'Iron', code: 'IRON' } as never);
     repo.bulkCreateMemberWithOutbox.mockResolvedValue(undefined);
+    repo.findEmailsOfGymMembers.mockResolvedValue(new Set());
   });
 
   it('creates valid rows and skips invalid/duplicate ones', async () => {
@@ -64,6 +66,23 @@ describe('BulkInviteMembersUseCase', () => {
     );
 
     expect(result.created).toBe(1);
-    expect(result.skipped).toEqual([{ email: 'taken@example.com', reason: 'Already registered' }]);
+    expect(result.skipped).toEqual([{ email: 'taken@example.com', reason: 'Could not be invited' }]);
+  });
+
+  it("names people already in this gym, and gives everyone else's failure the same generic reason", async () => {
+    repo.findEmailsOfGymMembers.mockResolvedValue(new Set(['here@example.com']));
+    repo.bulkCreateMemberWithOutbox.mockRejectedValueOnce(new Error('unique constraint'));
+    const result = await useCase.execute(
+      'gym-1',
+      [
+        { email: 'here@example.com', fullName: 'Here', expiryDate: '2027-01-01' },
+        { email: 'elsewhere@example.com', fullName: 'Else', expiryDate: '2027-01-01' },
+      ],
+      caller,
+    );
+    expect(result.skipped).toEqual([
+      { email: 'here@example.com', reason: 'Already a member of this gym' },
+      { email: 'elsewhere@example.com', reason: 'Could not be invited' },
+    ]);
   });
 });

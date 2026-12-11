@@ -1,3 +1,5 @@
+import { RateLimiterService } from '../../common/rate-limiter/rate-limiter.service';
+import { UploadLimits } from '../../common/uploads/upload-limits';
 import { Module } from '@nestjs/common';
 import { StorageModule } from '../../common/adapters/storage/storage.module';
 import { BadgesModule } from '../badges/badges.module';
@@ -19,6 +21,8 @@ import { GetMyPrsUseCase } from './application/use-cases/get-my-prs.use-case';
   imports: [StorageModule, BadgesModule],
   controllers: [LeaderboardController],
   providers: [
+    RateLimiterService,
+    UploadLimits,
     LeaderboardRepository,
     ListExercisesUseCase,
     AddGymExerciseUseCase,

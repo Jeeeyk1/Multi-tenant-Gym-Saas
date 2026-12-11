@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Resend } from 'resend';
 import { normalizeHex, onAccent } from './accent';
 import { INVITE_EXPIRY_DAYS } from '../auth/invite-expiry';
+import { maskEmail } from '../logger/mask-email';
 
 @Injectable()
 export class EmailService {
@@ -355,12 +356,12 @@ export class EmailService {
         html: opts.html,
       });
       if (error) {
-        this.logger.error(`Failed to send email "${opts.subject}": ${error.message}`);
+        this.logger.error(`Failed to send email "${opts.subject}" to ${maskEmail(opts.to)}: ${error.message}`);
         return false;
       }
       return true;
     } catch (err) {
-      this.logger.error(`Failed to send email "${opts.subject}": ${(err as Error).message}`);
+      this.logger.error(`Failed to send email "${opts.subject}" to ${maskEmail(opts.to)}: ${(err as Error).message}`);
       return false;
     }
   }

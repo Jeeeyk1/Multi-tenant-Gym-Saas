@@ -1,3 +1,4 @@
+import { UploadLimits } from '../../common/uploads/upload-limits';
 import { Module } from '@nestjs/common';
 import { AiProviderModule } from '../../common/adapters/ai/ai-provider.module';
 import { VisionProviderModule } from '../../common/adapters/ai/vision-provider.module';
@@ -52,6 +53,7 @@ import { AiCoachController } from './presentation/controllers/ai-coach.controlle
     GetExerciseInstructionsUseCase,
     GetExerciseMediaUseCase,
     RateLimiterService,
+    UploadLimits,
     AiCoachRepository,
     SendCoachMessageUseCase,
     ListCoachConversationsUseCase,

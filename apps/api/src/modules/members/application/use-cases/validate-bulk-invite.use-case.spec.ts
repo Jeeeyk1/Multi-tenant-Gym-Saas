@@ -21,13 +21,15 @@ const CSV = [
 ].join('\n');
 
 describe('ValidateBulkInviteUseCase', () => {
-  const repo = { findExistingEmails: jest.fn() } as unknown as jest.Mocked<MembersRepository>;
+  const repo = { findEmailsOfGymMembers: jest.fn() } as unknown as jest.Mocked<MembersRepository>;
+  const limits = { assertCanValidateBulk: jest.fn() };
   let useCase: ValidateBulkInviteUseCase;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new ValidateBulkInviteUseCase(repo);
-    repo.findExistingEmails.mockResolvedValue(new Set(['exists@example.com']));
+    useCase = new ValidateBulkInviteUseCase(repo, limits as never);
+    limits.assertCanValidateBulk.mockResolvedValue(undefined);
+    repo.findEmailsOfGymMembers.mockResolvedValue(new Set(['exists@example.com']));
   });
 
   it('classifies each row: ready / invalid / duplicate / already-registered', async () => {
@@ -51,5 +53,11 @@ describe('ValidateBulkInviteUseCase', () => {
   it('denies a caller without members.create', async () => {
     const noPerm = { ...caller, permissions: [] };
     await expect(useCase.execute('gym-1', Buffer.from(CSV), noPerm)).rejects.toThrow(/permission/i);
+  });
+
+  it("flags only people already in this gym, and is rate limited per gym", async () => {
+    await useCase.execute('gym-1', Buffer.from(CSV), caller);
+    expect(repo.findEmailsOfGymMembers).toHaveBeenCalledWith('gym-1', expect.arrayContaining(['exists@example.com']));
+    expect(limits.assertCanValidateBulk).toHaveBeenCalledWith('gym-1');
   });
 });

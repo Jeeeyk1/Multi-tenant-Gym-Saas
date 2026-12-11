@@ -208,7 +208,7 @@ Environment secrets (the deploy job skips with a notice until the first three ar
 | `DEPLOY_HOST` | `<tailnet-host>` (e.g. `gym-test`) |
 | `DEPLOY_USER` | `deploy` |
 | `DEPLOY_SSH_KEY` | Private half of a key used only for deploys: `ssh-keygen -t ed25519 -f deploy_test -C gha-deploy-test`; append `deploy_test.pub` to `/home/deploy/.ssh/authorized_keys` |
-| `DEPLOY_KNOWN_HOSTS` | Output of `ssh-keyscan <tailnet-host>` run from a machine on the tailnet. Without it the job trusts the first key it sees (and warns) |
+| `DEPLOY_KNOWN_HOSTS` | Output of `ssh-keyscan <tailnet-host>` run from a machine on the tailnet, checked by hand. Required: without it the deploy job fails (it never trusts a key it sees for the first time) |
 | `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | Tailscale OAuth client with the `auth_keys` scope and tag `tag:ci`. The tailnet ACL must let `tag:ci` reach `tag:server` on port 22 |
 
 Optional environment variables: `DEPLOY_PATH` (default `/opt/gym-saas`), `DEPLOY_PORT` (default `22`).

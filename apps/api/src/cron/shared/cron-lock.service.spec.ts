@@ -3,7 +3,7 @@ import type { RedisService } from '../../common/redis/redis.service';
 
 function makeRedis(acquired = true): jest.Mocked<Pick<RedisService, 'acquireLock' | 'releaseLock'>> {
   return {
-    acquireLock: jest.fn().mockResolvedValue(acquired),
+    acquireLock: jest.fn().mockResolvedValue(acquired ? 'owner-token' : null),
     releaseLock: jest.fn().mockResolvedValue(undefined),
   };
 }
@@ -17,7 +17,7 @@ describe('CronLockService', () => {
 
     expect(redis.acquireLock).toHaveBeenCalledWith('lock:cron:x', 60);
     expect(fn).toHaveBeenCalledTimes(1);
-    expect(redis.releaseLock).toHaveBeenCalledWith('lock:cron:x');
+    expect(redis.releaseLock).toHaveBeenCalledWith('lock:cron:x', 'owner-token');
   });
 
   it('skips the work when another instance holds the lock', async () => {
@@ -49,6 +49,6 @@ describe('CronLockService', () => {
     await expect(
       new CronLockService(redis as unknown as RedisService).withLock('lock:cron:x', 60, fn),
     ).rejects.toThrow('boom');
-    expect(redis.releaseLock).toHaveBeenCalledWith('lock:cron:x');
+    expect(redis.releaseLock).toHaveBeenCalledWith('lock:cron:x', 'owner-token');
   });
 });

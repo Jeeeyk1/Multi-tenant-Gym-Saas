@@ -5,6 +5,7 @@ import { MembersRepository } from '../../infrastructure/persistence/members.repo
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
+import { MemberInviteLimits } from '../member-invite-limits';
 
 export interface RegisterMemberInput {
   email: string;
@@ -20,11 +21,14 @@ export class RegisterMemberUseCase {
   constructor(
     private readonly repo: MembersRepository,
     private readonly email: EmailService,
+    private readonly limits: MemberInviteLimits,
   ) {}
 
   async execute(gymId: string, input: RegisterMemberInput, caller: AuthenticatedUser) {
     assertGymAccess(caller, gymId);
     assertPermission(caller, Permission.MEMBERS_CREATE);
+    // The answer says whether the email has an account, so it is rate limited per gym.
+    await this.limits.assertCanRegister(gymId);
 
     const gym = await this.repo.findGymById(gymId);
     if (!gym) throw new NotFoundError('Gym not found', 'GYM_NOT_FOUND');

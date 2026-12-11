@@ -55,3 +55,4 @@ export { LeaderboardErrorCode } from './leaderboard-error-code.enum';
 export { MemberAiErrorCode } from './member-ai-error-code.enum';
 export { IdempotencyErrorCode } from './idempotency-error-code.enum';
 export { AnnouncementErrorCode } from './announcement-error-code.enum';
+export { ChatLimitErrorCode } from './chat-limit-error-code.enum';

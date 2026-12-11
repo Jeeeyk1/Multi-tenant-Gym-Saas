@@ -1,4 +1,5 @@
 import * as ExcelJS from 'exceljs';
+import { inflateRawSync } from 'node:zlib';
 import { DomainError } from '../../../../common/errors/domain.error';
 
 export interface ParsedMemberRow {
@@ -14,7 +15,10 @@ export interface ParsedMemberRow {
 export const MAX_IMPORT_ROWS = 2000;
 /** Most columns the header row may have. The import reads three. */
 export const MAX_IMPORT_COLUMNS = 50;
-/** Most bytes the .xlsx may unpack to, by its own zip directory; refused before it is opened. */
+/**
+ * Most bytes the .xlsx may unpack to. Checked twice before it is opened: the sizes its zip directory
+ * declares, then the bytes its entries actually inflate to (declared sizes can lie).
+ */
 export const MAX_XLSX_UNPACKED_BYTES = 50 * 1024 * 1024;
 
 export class SpreadsheetError extends DomainError {
@@ -78,8 +82,11 @@ async function readXlsx(buffer: Buffer): Promise<Sheet> {
   if (unpacked === null) {
     throw new SpreadsheetError('The file could not be read as an .xlsx spreadsheet', 'UNSUPPORTED_SPREADSHEET');
   }
-  if (unpacked > MAX_XLSX_UNPACKED_BYTES) {
-    throw new SpreadsheetError('The spreadsheet is too large; split it into smaller files', 'SPREADSHEET_TOO_LARGE');
+  if (unpacked > MAX_XLSX_UNPACKED_BYTES) throw tooLarge();
+  const inflated = inflatedSize(buffer, MAX_XLSX_UNPACKED_BYTES);
+  if (inflated === 'too-large') throw tooLarge();
+  if (inflated === null) {
+    throw new SpreadsheetError('The file could not be read as an .xlsx spreadsheet', 'UNSUPPORTED_SPREADSHEET');
   }
 
   const workbook = new ExcelJS.Workbook();
@@ -103,11 +110,57 @@ async function readXlsx(buffer: Buffer): Promise<Sheet> {
   return sheet;
 }
 
+function tooLarge(): SpreadsheetError {
+  return new SpreadsheetError('The spreadsheet is too large; split it into smaller files', 'SPREADSHEET_TOO_LARGE');
+}
+
 /**
- * Total uncompressed size the zip's central directory declares, or null when the file is not a zip we can read
- * (no end-of-directory record, or zip64, which a member import never needs).
+ * Bytes the zip's entries really inflate to, stopping as soon as the total passes `limit` ('too-large').
+ * Null when an entry can't be read (bad header, or a compression method other than stored/deflate).
  */
-function declaredUnpackedSize(buffer: Buffer): number | null {
+function inflatedSize(buffer: Buffer, limit: number): number | 'too-large' | null {
+  const entries = centralEntries(buffer);
+  if (!entries) return null;
+  let total = 0;
+  for (const entry of entries) {
+    const local = entry.localHeaderOffset;
+    if (local + 30 > buffer.length || buffer.readUInt32LE(local) !== 0x04034b50) return null;
+    const start = local + 30 + buffer.readUInt16LE(local + 26) + buffer.readUInt16LE(local + 28);
+    const end = start + entry.compressedSize;
+    if (end > buffer.length) return null;
+    const data = buffer.subarray(start, end);
+    if (entry.method === 0) {
+      total += data.length;
+    } else if (entry.method === 8) {
+      try {
+        // maxOutputLength makes zlib stop (ERR_BUFFER_TOO_LARGE) instead of filling memory.
+        total += inflateRawSync(data, { maxOutputLength: limit - total + 1 }).length;
+      } catch (err) {
+        return (err as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE' ? 'too-large' : null;
+      }
+    } else {
+      return null;
+    }
+    if (total > limit) return 'too-large';
+  }
+  return total;
+}
+
+interface CentralEntry {
+  method: number;
+  compressedSize: number;
+  uncompressedSize: number;
+  localHeaderOffset: number;
+}
+
+/**
+ * The zip's central directory entries, or null when it can't be read (or is zip64, never needed here).
+ * Strict, so it sees exactly the entries the real reader (JSZip, inside exceljs) will inflate: the
+ * directory must end right where the end-of-directory record starts, its size must match, and it must
+ * hold exactly the number of entries the record declares. Anything looser (extra records after the
+ * declared count, a shifted directory, bytes before the zip) is refused.
+ */
+function centralEntries(buffer: Buffer): CentralEntry[] | null {
   const EOCD = 0x06054b50;
   const CENTRAL = 0x02014b50;
   let eocd = -1;
@@ -118,19 +171,38 @@ function declaredUnpackedSize(buffer: Buffer): number | null {
     }
   }
   if (eocd < 0) return null;
-  const entries = buffer.readUInt16LE(eocd + 10);
+  const count = buffer.readUInt16LE(eocd + 10);
+  const directorySize = buffer.readUInt32LE(eocd + 12);
   let offset = buffer.readUInt32LE(eocd + 16);
-  if (entries === 0xffff || offset === 0xffffffff) return null;
+  if (count === 0xffff || offset === 0xffffffff || directorySize === 0xffffffff) return null;
+  if (buffer.readUInt16LE(eocd + 8) !== count || offset + directorySize !== eocd) return null;
 
-  let total = 0;
-  for (let n = 0; n < entries; n++) {
+  const entries: CentralEntry[] = [];
+  for (let n = 0; n < count; n++) {
     if (offset + 46 > buffer.length || buffer.readUInt32LE(offset) !== CENTRAL) return null;
-    const size = buffer.readUInt32LE(offset + 24);
-    if (size === 0xffffffff) return null;
-    total += size;
+    const entry = {
+      method: buffer.readUInt16LE(offset + 10),
+      compressedSize: buffer.readUInt32LE(offset + 20),
+      uncompressedSize: buffer.readUInt32LE(offset + 24),
+      localHeaderOffset: buffer.readUInt32LE(offset + 42),
+    };
+    if (entry.compressedSize === 0xffffffff || entry.uncompressedSize === 0xffffffff || entry.localHeaderOffset === 0xffffffff) {
+      return null;
+    }
+    entries.push(entry);
     offset += 46 + buffer.readUInt16LE(offset + 28) + buffer.readUInt16LE(offset + 30) + buffer.readUInt16LE(offset + 32);
   }
-  return total;
+  // The declared entries must fill the directory exactly: no extra records after them.
+  return offset === eocd ? entries : null;
+}
+
+/**
+ * Total uncompressed size the zip's central directory declares, or null when the file is not a zip we can read
+ * (no end-of-directory record, or zip64, which a member import never needs).
+ */
+function declaredUnpackedSize(buffer: Buffer): number | null {
+  const entries = centralEntries(buffer);
+  return entries ? entries.reduce((sum, entry) => sum + entry.uncompressedSize, 0) : null;
 }
 
 /** RFC 4180 CSV: comma separated, double-quoted fields may hold commas, quotes ("") and line breaks. */

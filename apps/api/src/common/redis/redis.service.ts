@@ -6,6 +6,15 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
+import { randomBytes } from 'node:crypto';
+
+/** Deletes the lock only while it still holds the caller's token. */
+const RELEASE_LOCK_SCRIPT = `
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+  return redis.call('DEL', KEYS[1])
+end
+return 0
+`;
 
 @Injectable()
 export class RedisService implements OnModuleInit, OnModuleDestroy {
@@ -40,25 +49,26 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Acquire a distributed lock using Redis SET NX EX.
-   * Returns true if the lock was acquired, false if already held.
+   * Acquire a distributed lock using Redis SET NX EX with a random owner token.
+   * Returns the token if the lock was acquired (pass it to releaseLock), null if already held.
    *
    * Used by cron jobs to prevent duplicate execution across instances.
    *
    * @param key   Lock key — use format 'lock:cron:<job-name>'
    * @param ttl   Lock TTL in seconds (must exceed max expected job duration)
    */
-  async acquireLock(key: string, ttl: number): Promise<boolean> {
-    const result = await this.client.set(key, '1', 'EX', ttl, 'NX');
-    return result === 'OK';
+  async acquireLock(key: string, ttl: number): Promise<string | null> {
+    const token = randomBytes(16).toString('hex');
+    const result = await this.client.set(key, token, 'EX', ttl, 'NX');
+    return result === 'OK' ? token : null;
   }
 
   /**
-   * Release a distributed lock.
-   * Safe to call even if lock has already expired.
+   * Release a distributed lock, only if `token` still owns it (compare-and-delete in one script).
+   * If the lock expired and another instance took it, that instance's lock is left alone.
    */
-  async releaseLock(key: string): Promise<void> {
-    await this.client.del(key);
+  async releaseLock(key: string, token: string): Promise<void> {
+    await this.client.eval(RELEASE_LOCK_SCRIPT, 1, key, token);
   }
 
   /**
@@ -69,18 +79,14 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
    * @param ttl   Lock TTL in seconds
    * @param fn    Work to perform under the lock
    */
-  async withLock(
-    key: string,
-    ttl: number,
-    fn: () => Promise<void>,
-  ): Promise<void> {
-    const acquired = await this.acquireLock(key, ttl);
-    if (!acquired) return;
+  async withLock(key: string, ttl: number, fn: () => Promise<void>): Promise<void> {
+    const token = await this.acquireLock(key, ttl);
+    if (!token) return;
 
     try {
       await fn();
     } finally {
-      await this.releaseLock(key);
+      await this.releaseLock(key, token);
     }
   }
 }

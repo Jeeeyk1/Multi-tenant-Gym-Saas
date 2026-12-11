@@ -1,3 +1,4 @@
+import type { ConfigService } from '@nestjs/config';
 import { LandingChatUseCase, pricingSection } from './landing-chat.use-case';
 import type { AiProviderPort } from '../../../../common/adapters/ai/ai-provider.port';
 import type { RateLimiterService } from '../../../../common/rate-limiter/rate-limiter.service';
@@ -31,7 +32,7 @@ describe('LandingChatUseCase', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new LandingChatUseCase(ai, rateLimiter, plans);
+    useCase = new LandingChatUseCase(ai, rateLimiter, plans, { get: jest.fn().mockReturnValue(50) } as unknown as ConfigService);
     rateLimiter.hit.mockResolvedValue(true);
     ai.chat.mockResolvedValue({ text: ' Hi! ' } as never);
   });
@@ -64,6 +65,20 @@ describe('LandingChatUseCase', () => {
   it('rejects with 429 once the IP is rate-limited', async () => {
     rateLimiter.hit.mockResolvedValue(false);
     await expect(useCase.execute('Hi', [], '1.2.3.4')).rejects.toMatchObject({ statusCode: 429 });
+    expect(ai.chat).not.toHaveBeenCalled();
+  });
+
+  it('counts an IPv6 /64 as one visitor', async () => {
+    plans.execute.mockResolvedValue([] as never);
+    await useCase.execute('hi', [], '2001:db8:1:2::abcd');
+    expect(rateLimiter.hit).toHaveBeenCalledWith('landing-chat:burst:2001:db8:1:2::/64', expect.any(Number), expect.any(Number));
+  });
+
+  it('answers 429 once the daily budget across all visitors is used, without calling the AI', async () => {
+    plans.execute.mockResolvedValue([] as never);
+    rateLimiter.hit.mockImplementation(async (key: string) => !key.startsWith('landing-chat:global:'));
+    await expect(useCase.execute('hi', [], '203.0.113.9')).rejects.toMatchObject({ statusCode: 429, code: 'LANDING_CHAT_BUDGET_REACHED' });
+    expect(rateLimiter.hit).toHaveBeenCalledWith(expect.stringMatching(/^landing-chat:global:\d{4}-\d{2}-\d{2}$/), 50, 86400);
     expect(ai.chat).not.toHaveBeenCalled();
   });
 });

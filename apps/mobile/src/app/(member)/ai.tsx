@@ -1467,7 +1467,7 @@ function MealPlanView({
           <View style={styles.mealItems}>
             {meal.items.map((item, j) => (
               <View key={j} style={styles.mealItemRow}>
-                <View style={[styles.mealItemDot, { backgroundColor: theme.primary }]} />
+                <View style={[styles.mealItemDot, { backgroundColor: theme.accentText }]} />
                 <Text style={styles.mealItemText}>{item}</Text>
               </View>
             ))}

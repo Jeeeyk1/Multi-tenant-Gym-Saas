@@ -129,6 +129,71 @@ tokens or keys; run anything that needs fixture logins through db/qa/with-fixtur
 or a decision only the project owner can give (Firebase, Google Play, package name), stop and say what's needed.
 ```
 
+## Unattended runs (overnight or 24 hours)
+
+Claude Code can keep working while nobody is at the computer: run QA flows, file bugs, fix them, review security
+and open PRs. It can't merge, check iOS, or make account or product decisions, so a person reviews what it produced
+each morning.
+
+### Before leaving it running
+
+1. **Keep the Mac awake.** Plug it in. In System Settings → Battery (or Energy), stop it sleeping when the display is
+   off. Start `caffeinate -dimsu &` in a terminal. Close the lid only if an external display is attached.
+2. **Start the stack once by hand**, to know it works: Docker running, `pnpm --filter @gym-saas/api dev`, the
+   emulator, both `adb reverse` lines, and Metro on 9005. The prompt below restarts any of these that fall over.
+3. **Avoid permission prompts.** A prompt waiting for a click stops the whole run. Use Claude Code's **auto mode**
+   (Shift+Tab cycles the modes), which allows routine commands and still blocks risky ones. You can also allow the
+   project's routine commands in advance with `/permissions` (pnpm, npx, adb, maestro, git, gh, docker). Don't use
+   a mode that skips all checks.
+4. **AI spend:** the Groq key has a monthly spend limit, and the AI area may make at most 8 AI requests per run.
+5. **Run it as a loop:** start Claude Code in the repo folder and send `/loop` followed by the prompt below. `/loop`
+   re-runs the prompt by itself: Claude picks the next task, finishes it, records it, and continues. Stop it any
+   time with Esc, or tell it to stop the loop.
+
+### The unattended prompt
+
+```text
+You're the Android stream for FitOps, working unattended (nobody will answer questions for hours). Follow
+CLAUDE.md, docs/implementation/android-plan.md and docs/03-engineering/android-setup.md.
+
+Each time you run:
+1. Health check. Docker containers up, the API answering at http://localhost:9001/api/v1/health, the emulator in
+   `adb devices`, `adb reverse` for 9001 and 9005, Metro on 9005. Restart whatever is down. If the same part fails
+   three times in a row, write it under "Blocked" in today's docs/progress/<today>-android.md and stop the loop.
+2. Pick the next task, in this order:
+   a. CI failing on one of your open PRs: fix it.
+   b. A crash or blocking problem on Android (plan Phase 2).
+   c. Making the next Maestro area work on both platforms (Phase 3).
+   d. A QA run of the next area not yet run on Android (Phase 4). Use that area's qa-<area> agent with
+      `maestro --device <emulator id>`. Bugs go on the bug board, marked Android.
+   e. Fixing the most severe open Android bug on the board (Phase 5).
+   Skip anything that needs an account or a decision from the project owner (Firebase, Google Play, package name,
+   design changes to shared components). List it under "Needs the owner" in the progress log.
+3. Do the task with the plan's workflow: a branch per topic from a fresh develop; fix; re-run the area's flows on
+   Android; mobile typecheck and lint, plus the API tests if the API changed; `/security-review` on the branch;
+   then a PR into develop. The PR says "Tested on Android only — Needs an iOS check" when shared code changed. Wait
+   for CI and fix it until it's green.
+4. Limits:
+   - At most 2 attempts at the same bug; then write it up for a person and move on.
+   - At most 6 open PRs of yours at a time. When there are 6, keep doing QA runs and filing bugs, and open no more
+     PRs.
+   - At most 8 AI requests per run of the AI area.
+5. Never merge a PR, push to develop or main, force-push, delete branches you didn't create, rewrite history, or
+   change CI, secrets, the iOS project or `.env` files. Never print passwords, tokens or keys (use
+   db/qa/with-fixture-env.sh). Bug board (private, never write it into the repo): <bug board link>
+6. After each task, append to today's docs/progress/<today>-android.md: the task, its result, the PR or bug, and
+   anything blocked. Keep a "Morning summary" section at the top of the file up to date: PRs waiting for review
+   (with CI status), bugs filed by severity, areas run, and what needs a person.
+```
+
+### In the morning
+
+1. Read the "Morning summary" at the top of today's progress log.
+2. Review the PRs (most important first) and send them to the integrator. PRs marked "Needs an iOS check" get an iOS
+   run before merging.
+3. Answer anything listed under "Needs the owner", or pass it on.
+4. Delete branches of PRs that were rejected, and start the loop again.
+
 ## Open decisions (project owner)
 
 1. **Final package name.** It replaces `com.gymSaas.mobile`. Needed before Phase 7; changing it after a Play upload

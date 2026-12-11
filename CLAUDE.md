@@ -230,7 +230,7 @@ Every session where meaningful work is done must produce or update a progress en
 docs/progress/YYYY-MM-DD-<stream>.md
 ```
 
-`<stream>` is the workstream you are in: `design`, `security`, `features` or `enhancements`. Work runs in parallel,
+`<stream>` is the workstream you are in: `design`, `security`, `features`, `enhancements` or `android`. Work runs in parallel,
 one git worktree per stream, and one file per stream per day keeps progress logs from conflicting at merge time.
 Work outside a stream uses `docs/progress/YYYY-MM-DD-progress.md`.
 

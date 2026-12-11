@@ -4,7 +4,10 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Req,
 } from '@nestjs/common';
+import type { Request } from 'express';
+import { ClientIpService } from '../../../../common/rate-limiter/client-ip.service';
 import { AuthThrottle } from '../guards/auth-throttle.guard';
 
 /** Token refresh and the login-page lookup run on every app start, so they get more room than sign-in. */
@@ -46,6 +49,7 @@ export class AuthController {
     private readonly setupAdminMfa: SetupAdminMfaUseCase,
     private readonly enableAdminMfa: EnableAdminMfaUseCase,
     private readonly verifyAdminMfa: VerifyAdminMfaUseCase,
+    private readonly clientIp: ClientIpService,
   ) {}
 
   /**
@@ -66,8 +70,8 @@ export class AuthController {
   @Post('org/login')
   @AuthThrottle()
   @HttpCode(HttpStatus.OK)
-  async orgLogin(@Body() dto: OrgLoginDto) {
-    return this.orgLoginUseCase.execute(dto.orgSlug, dto.email, dto.password);
+  async orgLogin(@Body() dto: OrgLoginDto, @Req() req: Request) {
+    return this.orgLoginUseCase.execute(dto.orgSlug, dto.email, dto.password, this.clientIp.resolve(req));
   }
 
   /**
@@ -77,8 +81,8 @@ export class AuthController {
   @Post('gym/login')
   @AuthThrottle()
   @HttpCode(HttpStatus.OK)
-  async gymLogin(@Body() dto: GymLoginDto) {
-    return this.gymLoginUseCase.execute(dto.gymCode, dto.email, dto.password);
+  async gymLogin(@Body() dto: GymLoginDto, @Req() req: Request) {
+    return this.gymLoginUseCase.execute(dto.gymCode, dto.email, dto.password, this.clientIp.resolve(req));
   }
 
   /**
@@ -122,8 +126,8 @@ export class AuthController {
   @Post('admin/login')
   @AuthThrottle()
   @HttpCode(HttpStatus.OK)
-  async adminLoginEndpoint(@Body() dto: AdminLoginDto) {
-    return this.adminLogin.execute(dto.email, dto.password);
+  async adminLoginEndpoint(@Body() dto: AdminLoginDto, @Req() req: Request) {
+    return this.adminLogin.execute(dto.email, dto.password, this.clientIp.resolve(req));
   }
 
   /**
@@ -144,8 +148,8 @@ export class AuthController {
   @Post('admin/mfa/enable')
   @AuthThrottle()
   @HttpCode(HttpStatus.OK)
-  enableAdminMfaEndpoint(@Body() dto: EnableAdminMfaDto) {
-    return this.enableAdminMfa.execute(dto.mfaToken, dto.code);
+  enableAdminMfaEndpoint(@Body() dto: EnableAdminMfaDto, @Req() req: Request) {
+    return this.enableAdminMfa.execute(dto.mfaToken, dto.code, this.clientIp.resolve(req));
   }
 
   /**
@@ -155,8 +159,12 @@ export class AuthController {
   @Post('admin/mfa/verify')
   @AuthThrottle()
   @HttpCode(HttpStatus.OK)
-  verifyAdminMfaEndpoint(@Body() dto: VerifyAdminMfaDto) {
-    return this.verifyAdminMfa.execute(dto.mfaToken, { code: dto.code, backupCode: dto.backupCode });
+  verifyAdminMfaEndpoint(@Body() dto: VerifyAdminMfaDto, @Req() req: Request) {
+    return this.verifyAdminMfa.execute(
+      dto.mfaToken,
+      { code: dto.code, backupCode: dto.backupCode },
+      this.clientIp.resolve(req),
+    );
   }
 
   /**
@@ -166,8 +174,8 @@ export class AuthController {
   @Post('forgot-password')
   @AuthThrottle()
   @HttpCode(HttpStatus.NO_CONTENT)
-  async forgotPassword(@Body() dto: RequestPasswordResetDto) {
-    await this.requestPasswordReset.execute(dto.email);
+  forgotPassword(@Body() dto: RequestPasswordResetDto): void {
+    this.requestPasswordReset.execute(dto.email);
   }
 
   /**

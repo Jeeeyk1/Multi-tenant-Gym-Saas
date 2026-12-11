@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import * as bcrypt from 'bcrypt';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
 import { IdentityRepository } from '../../infrastructure/persistence/identity.repository';
 import { LoginLockoutService } from '../services/login-lockout.service';
 import { LoginType } from '../../../../common/enums';
 import { AccessTokenService } from '../../../../common/auth/access-token.service';
+import { passwordMatches } from '../../domain/password-check';
 
 /**
  * The password step. No admin token yet: the admin continues with an authenticator code
@@ -23,17 +23,15 @@ export class AdminLoginUseCase {
     private readonly lockout: LoginLockoutService,
   ) {}
 
-  async execute(email: string, password: string): Promise<AdminLoginResult> {
+  async execute(email: string, password: string, clientIp: string): Promise<AdminLoginResult> {
     // A correct password doesn't clear the failure count; finishing the code step does.
-    return this.lockout.run(LoginType.ADMIN, email, () => this.attempt(email, password), { clearOnSuccess: false });
+    return this.lockout.run(LoginType.ADMIN, email, clientIp, () => this.attempt(email, password), { clearOnSuccess: false });
   }
 
   private async attempt(email: string, password: string): Promise<AdminLoginResult> {
     const admin = await this.repo.findSystemAdminByEmail(email);
-    if (!admin) throw new InvalidCredentialsError();
-
-    const valid = await bcrypt.compare(password, admin.passwordHash);
-    if (!valid) throw new InvalidCredentialsError();
+    const valid = await passwordMatches(password, admin?.passwordHash);
+    if (!admin || !valid) throw new InvalidCredentialsError();
 
     const mfaToken = this.tokens.signAdminMfa(admin.id);
     return admin.mfaEnabledAt ? { mfaRequired: true, mfaToken } : { mfaSetupRequired: true, mfaToken };

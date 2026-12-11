@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
-import { View, StyleSheet, ScrollView, Pressable, ActivityIndicator, TextInput, Modal, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, ScrollView, Pressable, ActivityIndicator, TextInput, Modal, KeyboardAvoidingView, Platform, type ViewStyle } from 'react-native';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
 import { Animated } from 'react-native';
@@ -22,6 +22,7 @@ import { Button, EmptyState, Icon, type IconName, ScreenHeader, useToast } from 
 import { MemberStatus } from '../../constants/enums';
 import { formatPlanReps, spokenRest } from '../../lib/exercise-format';
 import { useStartWorkout } from '../../components/workout/useStartWorkout';
+import { useIsLargeText } from '../../hooks/large-text';
 import { parseWorkoutPlan, todaysPlanDay, useLatestWorkoutPlan, useSetLatestWorkoutPlan } from '../../hooks/ai-workout-plan';
 import { MuscleMapClip } from '../../components/workout/MuscleMapClip';
 import { ExercisePhotos } from '../../components/workout/ExercisePhotos';
@@ -38,9 +39,6 @@ const WORKOUT_LOADING_MESSAGES = [
   'Almost ready…',
 ];
 
-/** iOS's first accessibility text size (AX1) is about 1.65×. From there the Chat label would squeeze the screen title. */
-const ACCESSIBILITY_FONT_SCALE = 1.6;
-
 const MEAL_LOADING_MESSAGES = [
   'Checking your goals…',
   'Balancing your macros…',
@@ -54,8 +52,8 @@ export default function AIScreen() {
   const styles = useMemo(() => makeStyles(C, theme.onPrimary), [C, theme.onPrimary]);
   const { user } = useAuth();
   const router = useRouter();
-  const { fontScale } = useWindowDimensions();
-  const chatIconOnly = fontScale >= ACCESSIBILITY_FONT_SCALE;
+  // From the accessibility sizes the Chat label would squeeze the screen title.
+  const chatIconOnly = useIsLargeText();
   const [activeTab, setActiveTab] = useState<Tab>('workout');
   const memberQ = useMyMember();
   const memberId = memberQ.data?.id ?? null;
@@ -128,6 +126,11 @@ const MUSCLE_CLIP_HEIGHT = 240;
 function WorkoutTab({ gymId, memberId, theme }: TabProps) {
   const toast = useToast();
   const { startAiDay, isPreparing, isReady } = useStartWorkout();
+  // At the accessibility sizes the day pills wrap and the exercise cards stack full width, since a 200 pt card
+  // breaks exercise names mid-word.
+  const largeText = useIsLargeText();
+  // Width of the Swap button in a card's top-right corner, so the exercise name wraps before it.
+  const [swapWidth, setSwapWidth] = useState(0);
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(C, theme.onPrimary), [C, theme.onPrimary]);
   const profileQ = useMyProfile();
@@ -241,8 +244,7 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
 
         {weekPlan && !initialising && !loading && (
           <>
-            {/* Day selector pills */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayPillRow}>
+            <DayPillRow wrap={largeText} style={styles.dayPillRow} wrapStyle={styles.dayPillWrap}>
               {weekPlan.weekPlan.map((d) => {
                 const isActive = d.day === selectedDay;
                 const isToday = d.day === TODAY_NAME;
@@ -265,7 +267,7 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
                   </Pressable>
                 );
               })}
-            </ScrollView>
+            </DayPillRow>
 
             {/* Active day header */}
             {activeDay && (
@@ -299,31 +301,56 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
                 />
 
                 {/* Exercise sections */}
-                {activeDay.sections.map((section) => (
-                  <View key={section.title} style={styles.sectionBlock}>
-                    <Text style={styles.sectionTitle}>{section.title}</Text>
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      style={styles.exerciseCarousel}
-                      contentContainerStyle={styles.exerciseRow}
-                    >
-                      {section.exercises.map((ex, i) => (
+                {activeDay.sections.map((section) => {
+                  const cards = section.exercises.map((ex, i) => {
+                    const openDetails = () => setSelectedExercise(ex);
+                    const swapKey = `${activeDay.day}|${section.title}|${ex.name}`;
+                    // Swap is a sibling of the card's button, not inside it, so VoiceOver and Maestro can reach it.
+                    // iOS reads elements top to bottom, then left to right. In the side-by-side carousel Swap sits
+                    // in the top-right corner, level with the card's top, so it's read right after its own card
+                    // rather than after every card in the row (BUG-0123). Stacked cards keep it in the footer.
+                    const swapButton = (
+                      <Pressable
+                        onLayout={largeText ? undefined : (e) => setSwapWidth(e.nativeEvent.layout.width)}
+                        onPress={() => setSwapTarget({ day: activeDay.day, sectionTitle: section.title, ex })}
+                        disabled={swappingKey !== null}
+                        hitSlop={8}
+                        style={largeText ? undefined : styles.swapCorner}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Swap ${ex.name}`}
+                        accessibilityState={{ disabled: swappingKey !== null, busy: swappingKey === swapKey }}
+                      >
+                        <View style={[styles.swapBtn, { backgroundColor: theme.primary + '15' }]}>
+                          {swappingKey === swapKey ? (
+                            <ActivityIndicator size="small" color={theme.accentText} />
+                          ) : (
+                            <>
+                              <Icon name="swap-horizontal" size={16} color={theme.accentText} />
+                              <Text style={[styles.swapBtnText, { color: theme.accentText }]}>Swap</Text>
+                            </>
+                          )}
+                        </View>
+                      </Pressable>
+                    );
+                    return (
+                      <View
+                        key={i}
+                        style={[
+                          styles.exerciseCard,
+                          largeText && styles.exerciseCardStacked,
+                          { borderColor: theme.primary + '30' },
+                        ]}
+                      >
                         <Pressable
-                          key={i}
-                          style={[styles.exerciseCard, { borderColor: theme.primary + '30' }]}
-                          onPress={() => setSelectedExercise(ex)}
+                          style={styles.exerciseCardBody}
+                          onPress={openDetails}
                           accessibilityRole="button"
                           accessibilityLabel={exerciseCardLabel(ex)}
                           accessibilityHint="Shows how to do it"
-                          accessibilityActions={swappingKey === null ? [{ name: 'swap', label: 'Swap exercise' }] : []}
-                          onAccessibilityAction={(e) => {
-                            if (e.nativeEvent.actionName === 'swap') {
-                              setSwapTarget({ day: activeDay.day, sectionTitle: section.title, ex });
-                            }
-                          }}
                         >
-                          <Text style={styles.exerciseName}>{ex.name}</Text>
+                          <Text style={[styles.exerciseName, !largeText && { paddingRight: Math.max(0, swapWidth - SPACING.md) }]}>
+                            {ex.name}
+                          </Text>
                           <View style={styles.exerciseStats}>
                             {ex.sets != null && (
                               <View style={[styles.statPill, { backgroundColor: theme.primary + '15' }]}>
@@ -353,34 +380,42 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
                               <Text style={styles.tipText}>{ex.tip}</Text>
                             </View>
                           )}
-                          <View style={styles.cardFooter}>
-                            <View style={styles.cardTapHint}>
-                              <Icon name="chevron-forward" size={16} color={C.textMuted} />
-                              <Text style={styles.cardTapHintText}>How to do it</Text>
-                            </View>
-                            <Pressable
-                              onPress={() => setSwapTarget({ day: activeDay.day, sectionTitle: section.title, ex })}
-                              disabled={swappingKey !== null}
-                              hitSlop={8}
-                              style={[styles.swapBtn, { backgroundColor: theme.primary + '15' }]}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Swap ${ex.name}`}
-                            >
-                              {swappingKey === `${activeDay.day}|${section.title}|${ex.name}` ? (
-                                <ActivityIndicator size="small" color={theme.accentText} />
-                              ) : (
-                                <>
-                                  <Icon name="swap-horizontal" size={16} color={theme.accentText} />
-                                  <Text style={[styles.swapBtnText, { color: theme.accentText }]}>Swap</Text>
-                                </>
-                              )}
-                            </Pressable>
-                          </View>
                         </Pressable>
-                      ))}
-                    </ScrollView>
-                  </View>
-                ))}
+                        <View style={styles.cardFooter}>
+                          {/* The card's button already offers this to screen readers. */}
+                          <Pressable
+                            onPress={openDetails}
+                            style={styles.cardTapHint}
+                            accessibilityElementsHidden
+                            importantForAccessibility="no-hide-descendants"
+                          >
+                            <Icon name="chevron-forward" size={16} color={C.textMuted} />
+                            <Text style={styles.cardTapHintText}>How to do it</Text>
+                          </Pressable>
+                          {largeText && swapButton}
+                        </View>
+                        {!largeText && swapButton}
+                      </View>
+                    );
+                  });
+                  return (
+                    <View key={section.title} style={styles.sectionBlock}>
+                      <Text style={styles.sectionTitle}>{section.title}</Text>
+                      {largeText ? (
+                        <View style={styles.exerciseList}>{cards}</View>
+                      ) : (
+                        <ScrollView
+                          horizontal
+                          showsHorizontalScrollIndicator={false}
+                          style={styles.exerciseCarousel}
+                          contentContainerStyle={styles.exerciseRow}
+                        >
+                          {cards}
+                        </ScrollView>
+                      )}
+                    </View>
+                  );
+                })}
               </>
             )}
           </>
@@ -437,6 +472,26 @@ function WorkoutTab({ gymId, memberId, theme }: TabProps) {
         }}
       />
     </>
+  );
+}
+
+/** A horizontal scroller of day pills, or rows that wrap when large text would push most pills off the screen. */
+function DayPillRow({
+  wrap,
+  style,
+  wrapStyle,
+  children,
+}: {
+  wrap: boolean;
+  style: ViewStyle;
+  wrapStyle: ViewStyle;
+  children: React.ReactNode;
+}) {
+  if (wrap) return <View style={[style, wrapStyle]}>{children}</View>;
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={style}>
+      {children}
+    </ScrollView>
   );
 }
 
@@ -1790,18 +1845,22 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     color: C.textMuted,
     ...FONT.regular,
   },
-  // Exercise card tap hint
+  // Exercise card footer: the tap hint, then (for stacked cards) Swap, which drops below it when both don't fit.
   cardFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: SPACING.sm,
-    marginTop: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.md,
+    paddingBottom: SPACING.md,
   },
   cardTapHint: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
+    flexShrink: 1,
   },
   cardTapHintText: {
     fontSize: 10,
@@ -1814,8 +1873,9 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     justifyContent: 'center',
     gap: 4,
     minWidth: 62,
-    height: 26,
+    minHeight: 26,
     paddingHorizontal: 8,
+    paddingVertical: 2,
     borderRadius: RADIUS.pill,
   },
   swapBtnText: {
@@ -2013,6 +2073,10 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     gap: SPACING.sm,
     paddingVertical: 2,
   },
+  dayPillWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
   dayPill: {
     paddingVertical: 6,
     paddingHorizontal: SPACING.md,
@@ -2101,7 +2165,25 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     backgroundColor: C.surface,
     borderRadius: RADIUS.xl,
     borderWidth: 1,
-    padding: SPACING.md,
+  },
+  exerciseList: {
+    gap: SPACING.sm,
+  },
+  exerciseCardStacked: {
+    width: '100%',
+  },
+  // Starts level with the card's top edge (see BUG-0123 in the card); the padding insets the pill.
+  swapCorner: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    padding: SPACING.sm,
+  },
+  // Grows so the footer sits at the bottom when a neighbouring card is taller.
+  exerciseCardBody: {
+    flexGrow: 1,
+    paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.md,
     gap: SPACING.sm,
   },
   exerciseName: {

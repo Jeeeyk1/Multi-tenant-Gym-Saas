@@ -6,11 +6,15 @@ import { VerSolutionsEndorsement } from '@/components/brand/versolutions-endorse
 export const metadata: Metadata = { title: 'Forgot password' };
 
 interface Props {
-  searchParams: Promise<{ code?: string }>;
+  searchParams: Promise<{ code?: string | string[] }>;
 }
 
+/** Gym codes and organization slugs. Anything else gets no back link to a login page. */
+const LOGIN_CODE = /^[A-Za-z0-9-]{1,32}$/;
+
 export default async function ForgotPasswordPage({ searchParams }: Props) {
-  const { code } = await searchParams;
+  const { code: raw } = await searchParams;
+  const code = typeof raw === 'string' && LOGIN_CODE.test(raw) ? raw : undefined;
 
   return (
     <main className="min-h-screen flex items-center justify-center bg-background px-4">

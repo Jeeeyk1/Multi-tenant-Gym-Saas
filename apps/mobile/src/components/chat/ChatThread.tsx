@@ -1,6 +1,7 @@
 /* eslint-disable no-console */
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { View, TextInput, TouchableOpacity, FlatList, StyleSheet, KeyboardAvoidingView, Platform, Alert, Pressable, Keyboard, ActivityIndicator } from 'react-native';
+import { View, TouchableOpacity, FlatList, StyleSheet, KeyboardAvoidingView, Platform, Alert, Pressable, Keyboard, ActivityIndicator, useWindowDimensions } from 'react-native';
+import { TextInput } from '../TextInput';
 import { Text } from '../Text';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -135,6 +136,9 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
   const queryClient = useQueryClient();
   const invalidateChannels = useInvalidateChannels();
   const insets = useSafeAreaInsets();
+  const { fontScale, height: windowHeight } = useWindowDimensions();
+  // About four lines at any text size (BUG-0127), but never more than a third of the screen.
+  const composerMaxHeight = Math.min(COMPOSER_MAX_HEIGHT * fontScale, windowHeight / 3);
   const { theme } = useTheme();
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(C, theme.onPrimary), [C, theme.onPrimary]);
@@ -612,7 +616,7 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
 
       <View style={[styles.inputBar, { paddingBottom: SPACING.sm + (keyboardShown ? 0 : insets.bottom) }]}>
         <TextInput
-          style={styles.inputField}
+          style={[styles.inputField, { maxHeight: composerMaxHeight }]}
           placeholder={`Message ${title}…`}
           placeholderTextColor={C.textMuted}
           value={input}
@@ -660,6 +664,8 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
     </KeyboardAvoidingView>
   );
 }
+
+const COMPOSER_MAX_HEIGHT = 100;
 
 const makeStyles = (C: ColorPalette, onPrimary: string) => StyleSheet.create({
   container: { flex: 1, backgroundColor: C.background },
@@ -744,7 +750,6 @@ const makeStyles = (C: ColorPalette, onPrimary: string) => StyleSheet.create({
     paddingVertical: Platform.OS === 'ios' ? 10 : 8,
     color: C.text,
     fontSize: 14,
-    maxHeight: 100,
   },
   sendBtn: {
     width: 40,

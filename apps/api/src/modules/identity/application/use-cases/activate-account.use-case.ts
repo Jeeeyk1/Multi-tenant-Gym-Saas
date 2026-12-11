@@ -26,7 +26,9 @@ export class ActivateAccountUseCase {
     if (!inviteToken) throw new TokenInvalidError();
 
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
-    await this.repo.activateAccount(inviteToken.userId, passwordHash, inviteToken.id);
+    // Conditional: a link used by a parallel request in the meantime is refused here.
+    const activated = await this.repo.activateAccount(inviteToken.userId, passwordHash, inviteToken.id);
+    if (!activated) throw new TokenInvalidError();
 
     if (inviteToken.type === UserTokenType.MEMBER_INVITE) {
       void this.sendMemberWelcomeEmail(inviteToken.userId);

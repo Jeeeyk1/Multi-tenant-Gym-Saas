@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AccessTokenService } from '../../../../common/auth/access-token.service';
-import * as bcrypt from 'bcrypt';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
 import { IdentityRepository } from '../../infrastructure/persistence/identity.repository';
 import { LoginLockoutService } from '../services/login-lockout.service';
 import { LoginType } from '../../../../common/enums';
 import type { OrgAuthUser } from '../../../../common/types/auth.types';
+import { passwordMatches } from '../../domain/password-check';
 
 export interface OrgLoginResult {
   accessToken: string;
@@ -27,24 +27,22 @@ export class OrgLoginUseCase {
     orgSlug: string,
     email: string,
     password: string,
+    clientIp: string,
   ): Promise<OrgLoginResult> {
-    return this.lockout.run(LoginType.ORG, email, () => this.attempt(orgSlug, email, password));
+    return this.lockout.run(LoginType.ORG, email, clientIp, () => this.attempt(orgSlug, email, password));
   }
 
   private async attempt(orgSlug: string, email: string, password: string): Promise<OrgLoginResult> {
+    // bcrypt runs on every path (unknown organisation, unknown email, not a member), so timing
+    // doesn't reveal which emails have accounts or belong to the organisation.
     const org = await this.repo.findOrgBySlug(orgSlug);
-    if (!org) throw new InvalidCredentialsError();
-
     const user = await this.repo.findUserByEmail(email);
-    if (!user || !user.isActive || !user.emailVerifiedAt || !user.passwordHash) {
-      throw new InvalidCredentialsError();
-    }
+    const canSignIn = Boolean(user?.isActive && user.emailVerifiedAt);
+    const passwordValid = await passwordMatches(password, canSignIn ? user?.passwordHash : null);
+    if (!org || !user || !passwordValid) throw new InvalidCredentialsError();
 
     const member = await this.repo.findOrgMember(user.id, org.id);
     if (!member) throw new InvalidCredentialsError();
-
-    const passwordValid = await bcrypt.compare(password, user.passwordHash);
-    if (!passwordValid) throw new InvalidCredentialsError();
 
     const payload: OrgAuthUser = {
       sub: user.id,

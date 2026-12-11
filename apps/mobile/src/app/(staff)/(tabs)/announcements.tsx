@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { View, FlatList, StyleSheet, RefreshControl, TouchableOpacity, ActivityIndicator, Modal, TextInput, KeyboardAvoidingView, ScrollView, Platform, Alert } from 'react-native';
+import { View, FlatList, StyleSheet, RefreshControl, TouchableOpacity, ActivityIndicator, Modal, KeyboardAvoidingView, ScrollView, Platform, Alert } from 'react-native';
+import { TextInput } from '../../../components/TextInput';
 import { Text } from '../../../components/Text';
 import { AppLoader } from '../../../components/AppLoader';
 import { StaffHeader } from '../../../components/StaffHeader';

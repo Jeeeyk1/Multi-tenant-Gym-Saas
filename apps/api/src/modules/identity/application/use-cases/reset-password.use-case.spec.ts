@@ -20,6 +20,7 @@ describe('ResetPasswordUseCase', () => {
 
   it("stores a bcrypt hash for the token's user and uses up that token", async () => {
     repo.findResetToken.mockResolvedValue({ id: 'tok-1', userId: 'user-1' } as never);
+    repo.resetPassword.mockResolvedValue(true);
 
     await expect(useCase.execute('raw-token', 'NewPassword1!')).resolves.toBeUndefined();
     expect(repo.findResetToken).toHaveBeenCalledWith('raw-token');
@@ -35,5 +36,12 @@ describe('ResetPasswordUseCase', () => {
     await expect(attempt).rejects.toMatchObject({ code: 'TOKEN_INVALID', statusCode: 401 });
     expect(bcrypt.hash).not.toHaveBeenCalled();
     expect(repo.resetPassword).not.toHaveBeenCalled();
+  });
+
+  it('refuses a link that a parallel request used first', async () => {
+    repo.findResetToken.mockResolvedValue({ id: 'tok-1', userId: 'user-1' } as never);
+    repo.resetPassword.mockResolvedValue(false);
+
+    await expect(useCase.execute('raw-token', 'NewPassword1!')).rejects.toBeInstanceOf(TokenInvalidError);
   });
 });

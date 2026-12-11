@@ -56,14 +56,29 @@ and roles in `docs/01-architecture/auth-and-rbac.md`.
 ### Passwords
 
 - 8–72 characters (bcrypt ignores bytes past 72; `ActivateAccountDto` and `ResetPasswordDto` refuse
-  longer), checked against a short list of common passwords.
+  longer).
+- Not a common password: every DTO that sets a password uses `@IsNotCommonPassword()`
+  (`identity/presentation/dto/password-rules.ts`), which refuses, case-insensitively, the 8+ character
+  entries of SecLists' `10k-most-common.txt` (MIT licensed, bundled in `common-passwords.ts`).
 - bcrypt cost 12.
 - Login errors are uniform: the same message and similar timing for a wrong email and a wrong password.
-- After 10 failed logins for one account within 15 minutes, that account waits 15 minutes,
-  whatever IP the attempts come from. Counted per email (stored as a hash) and per login type
-  (org, gym, admin); a successful login clears the count. While locked, every attempt gets
-  **429 "Too many attempts, try again later."**, even with the right password, and an email with
-  no account is treated the same way (`LoginLockoutService`).
+  When there is no account (or no organisation, or no password yet), the password is still compared
+  against a dummy bcrypt hash (`identity/domain/password-check.ts`). Organisation membership is checked
+  after the password. `POST /auth/forgot-password` answers before the lookup, token and email run (they
+  continue in the background and log failures), so known and unknown emails answer alike.
+- Per-account limits (`LoginLockoutService`), counted per email (stored as a hash) and per login type
+  (org, gym, admin):
+  - 10 failed logins for one account **from one IP** within 15 minutes: that IP waits 15 minutes for
+    that account. Someone who knows an owner's email can't lock the owner out from elsewhere.
+  - 100 failed logins (20 for system admins, whose code step counts too) for one account from all IPs
+    together within 15 minutes: the account waits
+    15 minutes for everyone (caps a spray from many IPs).
+  - 30 attempts per account per minute, whatever the outcome.
+  - Each attempt is counted before the password is checked (an atomic increment) and given back if it
+    turns out not to be a failure, so a burst of parallel requests can't get past the limit.
+  - A successful login clears the IP's count. While locked, every attempt gets
+    **429 "Too many attempts, try again later."**, even with the right password, and an email with
+    no account is treated the same way.
 - **MFA (TOTP)** is required for system admins (offering it to gym owners is a later step). The admin
   password step returns a 5-minute `mfaToken` (`aud: "admin-mfa"`, admin secret), never an admin token;
   the admin token comes from `/auth/admin/mfa/verify` (or `/enable` on first sign-in). Secrets are
@@ -75,6 +90,9 @@ and roles in `docs/01-architecture/auth-and-rbac.md`.
 ### One-time tokens (invite, activation, password reset)
 
 - `randomBytes(32)`, stored hashed, single use, short life (reset 1 h, invite 7 days — `INVITE_EXPIRY_DAYS` in `common/auth/invite-expiry.ts`).
+- Using a link is a conditional update (`is_used = false`, not expired) that must change exactly one row,
+  in the same transaction as the password change, so two requests with one link can't both succeed. The
+  same transaction cancels the user's other open invite and reset links.
 - **Sent by email only. Never returned in an API response**, not even to the admin or staff member who
   triggered it. If someone needs to resend, they call a resend endpoint that emails again.
 
@@ -124,6 +142,9 @@ Adding a public route means adding it to this table in the same PR.
   runs with `whitelist` and `forbidNonWhitelisted`, so unknown fields are rejected.
 - Every string has a `@MaxLength`, every array an `@ArrayMaxSize`, every number a `@Min` / `@Max`.
 - Enums use `@IsEnum()` with the enum from `common/enums/` (see CLAUDE.md).
+- Emails are trimmed and lower-cased: `@NormalizeEmail()` on every DTO field that takes one and
+  `normalizeEmail()` in every repository lookup or write (`common/dto/normalize-email.ts`). The
+  database enforces one account per email whatever its case (unique index on `lower(email)`, migration 0076).
 - **WebSocket events validate too.** Gateway handlers take DTO classes and use
   `@UsePipes(new ValidationPipe(...))`; a TypeScript interface does not validate anything at runtime.
 - Raw SQL uses Prisma's tagged templates (`$queryRaw\`...\``) only. `$queryRawUnsafe` is not allowed.
@@ -136,12 +157,19 @@ Adding a public route means adding it to this table in the same PR.
   the app: `req.ip` with Express `trust proxy` set for that hop, or `CF-Connecting-IP` when
   `TRUST_CF_CONNECTING_IP=true` (the API is reachable through the Cloudflare tunnel only). Never read
   the first value of a client-supplied `X-Forwarded-For`.
+- **Internal callers.** The web and admin servers call the API server-side for visitors (sign-in,
+  refresh). They send `X-FitOps-Client-IP: <visitor IP>` and `X-FitOps-Internal: <INTERNAL_PROXY_SECRET>`.
+  The API uses `X-FitOps-Client-IP` only when `X-FitOps-Internal` matches the secret (constant-time
+  compare) and the value is a valid IP; otherwise the rules above apply. `INTERNAL_PROXY_SECRET` is
+  optional (at least 32 characters); when unset both headers are ignored.
 - Auth routes (`@AuthThrottle()`): 10 attempts per minute per IP and route, plus the per-account
-  lockout above. `/auth/refresh` and `/auth/resolve-code` allow 30 per minute, because real clients
-  call them on every app start.
+  limits above. `/auth/refresh` and `/auth/resolve-code` allow 30 per minute, because real clients
+  call them on every app start. The bucket is keyed by the route handler (controller and method), not
+  the request path, and Express matches paths exactly (`case sensitive routing` and `strict routing`
+  in `configure-app.ts`), so another spelling of a path never gets a fresh bucket.
 - Expensive routes (AI, uploads, bulk import, insights): a limit per user (`caller.sub`), plus the
   monthly AI allowance.
-- A global default limit (e.g. 300 requests per minute per user) catches everything else.
+- There is no global default limit across all routes; each sensitive route has its own.
 - Counters use an atomic Redis operation (`INCR` + `EXPIRE` in one Lua script, see `RateLimiterService`).
 
 ---

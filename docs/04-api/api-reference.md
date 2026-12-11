@@ -256,6 +256,59 @@ with no gym get their organisation slug; member invites get `null` (members use 
 
 ---
 
+#### POST /auth/staff-invite/preview
+What the staff invitation page shows before accepting (the link is `WEB_URL/staff-invite/accept?token=…`).
+
+**Public**, rate limited per IP (10 a minute). An `Authorization` header is optional: when sent it must be a valid
+session for the invited account (see accept).
+
+Request: `{ "token": "<64 hex characters from the email>" }`
+
+Response `200`:
+```json
+{
+  "gymName": "Iron Gym",
+  "email": "sam@example.com",
+  "fullName": "Sam Santos",
+  "role": "TRAINER",
+  "expiresAt": "2026-12-18T06:00:00.000Z",
+  "passwordRequired": false
+}
+```
+`fullName` is what the inviter typed. `passwordRequired` is true when the email has no account yet, or one that
+never set a password.
+
+Errors: same as accept, except the accept-only ones.
+
+---
+
+#### POST /auth/staff-invite/accept
+Accept a staff invitation: the invited account becomes staff at the gym with the invited role, in one
+transaction. The link works once.
+
+**Public**, rate limited per IP (10 a minute). With an `Authorization` header, the session must belong to the
+invited account.
+
+Request:
+```json
+{ "token": "<64 hex characters from the email>", "password": "only-when-passwordRequired" }
+```
+`password` (8–72 characters) is required only when `passwordRequired` is true and is ignored otherwise: an
+existing password is never changed from an invitation. A new account is created from the typed name and phone.
+
+Response `200`:
+```json
+{ "gymName": "Iron Gym", "signIn": { "type": "gym", "code": "IRONGYM" } }
+```
+
+Errors: `404 STAFF_INVITE_INVALID` (unknown, cancelled or replaced link) · `409 STAFF_INVITE_EXPIRED` ·
+`409 STAFF_INVITE_USED` · `403 SIGNED_IN_AS_DIFFERENT_USER` · `401 SESSION_INVALID` (an expired or invalid
+`Authorization` header: refresh or sign out first) · `403 ACCOUNT_INACTIVE` · `422 PASSWORD_REQUIRED` ·
+`409 STAFF_INACTIVE` (their staff access at this gym was turned off) · `409 ACCOUNT_CHANGED` (the account changed
+while accepting; try again).
+
+---
+
 #### Admin sign-in (password, then authenticator code)
 
 System admins sign in in two steps. The password step returns a short-lived `mfaToken` (5 minutes, accepted only
@@ -423,26 +476,44 @@ Response `200`: updated schedule array.
 ### Staff
 
 #### GET /gyms/:gymId/staff
-List all staff in a gym.
+The gym's staff records, then its open invitations (people who haven't accepted yet).
 
-**Requires `staff.manage` permission.**
+**Requires `staff.view` or `staff.manage` permission.**
 
 Response `200`:
 ```json
 [
   {
+    "kind": "STAFF",
     "id": "<gymStaffId>",
     "isActive": true,
-    "user": { "id": "<userId>", "email": "...", "fullName": "..." },
-    "roles": ["STAFF"]
+    "joinedAt": "…",
+    "user": { "id": "<userId>", "email": "...", "fullName": "...", "phone": null },
+    "roles": [{ "id": "…", "assignedAt": "…", "role": { "id": "…", "name": "STAFF" } }],
+    "activationPending": false
+  },
+  {
+    "kind": "INVITATION",
+    "id": "<invitationId>",
+    "email": "sam@example.com",
+    "fullName": "Sam Santos",
+    "phone": null,
+    "role": "TRAINER",
+    "expiresAt": "…",
+    "createdAt": "…",
+    "expired": false
   }
 ]
 ```
+An invitation entry holds only what the inviter typed, never details stored on an account. `expired: true` once
+the link has run out (resend it). `activationPending` is true for a staff record created before invitations needed
+accepting (migration 0075) whose person never set a password.
 
 ---
 
 #### POST /gyms/:gymId/staff
-Invite a user as staff.
+Invite someone to the team. Creates a pending invitation and emails the link; nobody becomes staff until they
+accept (`POST /auth/staff-invite/accept`).
 
 **Requires `staff.manage` permission.**
 
@@ -455,28 +526,54 @@ Request:
   "role": "STAFF"
 }
 ```
-`role` (`OWNER`, `STAFF` or `TRAINER`) is optional and given in the same transaction. Only an owner can invite
-an owner (`403 OWNER_ROLE_PROTECTED`).
+`role` (`OWNER`, `STAFF` or `TRAINER`) is optional and given when they accept. Only an owner can invite an owner
+(`403 OWNER_ROLE_PROTECTED`).
 
-Response `201`:
+Response `201`, the same whether or not the email already has a FitOps account:
 ```json
 {
-  "staffId": "<gymStaffId>",
-  "userId": "<userId>",
-  "activationRequired": true,
+  "invitationId": "<invitationId>",
+  "status": "PENDING",
+  "expiresAt": "2026-12-18T06:00:00.000Z",
   "emailSent": true
 }
 ```
 
-The person is emailed. A new user, or an existing user who has never set a password, gets an activation link
-(`WEB_URL/activate?token=…`, 7 days). Someone who already has a password gets a "you were added to <gym>" email with
-a sign-in link and no token (`activationRequired: false`). `emailSent: false` means the email provider refused the
-message; the staff record is still created. The activation token is never in the response.
+`emailSent: false` means the email provider refused the message; the invitation exists and can be resent. The
+token is never in the response.
+
+Errors: `409 STAFF_ALREADY_EXISTS` (already on this gym's team) · `409 STAFF_INVITE_PENDING` (an open invitation
+for this email; resend it instead).
+
+---
+
+#### POST /gyms/:gymId/staff/invitations/:invitationId/resend
+Email an open invitation again with a new link and a new 7 days (also for an expired one). The earlier link stops
+working.
+
+**Requires `staff.manage` permission.** Only an owner can resend an owner invitation.
+
+Response `200`:
+```json
+{ "email": "sam@example.com", "expiresAt": "…", "emailSent": true }
+```
+
+Errors: `404 STAFF_INVITE_NOT_FOUND` (not an open invitation of this gym).
+
+---
+
+#### DELETE /gyms/:gymId/staff/invitations/:invitationId
+Cancel an open invitation. Its link stops working.
+
+**Requires `staff.manage` permission.** Only an owner can cancel an owner invitation.
+
+Response `204`. Errors: `404 STAFF_INVITE_NOT_FOUND`.
 
 ---
 
 #### POST /gyms/:gymId/staff/:staffId/resend-invite
-Email a fresh activation link to a staff member who hasn't activated yet. Earlier links stop working.
+For staff records created before invitations needed accepting (migration 0075): email a fresh activation link to
+a staff member who hasn't set a password. Earlier links stop working.
 
 **Requires `staff.manage` permission.** Only an owner can resend to an owner.
 
@@ -486,8 +583,6 @@ Response `200`:
 ```
 
 Errors: `404` not in this gym · `409 ALREADY_ACTIVATED` · `409 STAFF_INACTIVE`.
-
-`GET /gyms/:gymId/staff` rows include `activationPending: true` until the person sets a password.
 
 ---
 
@@ -1126,10 +1221,13 @@ saved overload result (see POST above), or null for sessions saved before progre
 #### GET /gyms/:gymId/workout-sessions/calendar?month=YYYY-MM
 The caller's training days in a month (gym timezone), for the progress calendar:
 `{ month, today, days: [{ date, sessions, minutes, improvedExercises, sessionList: [{ id, workoutType, startedAt,
-localTime, durationMinutes }] }], deloadWeeks }`. `today` is the gym's date; `localTime` is HH:MM in the gym's timezone;
-`deloadWeeks` are the Mondays of deload weeks overlapping the month. Days without a session are left out. `improvedExercises` counts exercises that beat last
-time (progressive overload). `sessionList` is the day's sessions, oldest first, so the app can list a day without
-knowing the gym's timezone.
+localTime, durationMinutes }] }], deloadWeeks, overloadWeekStreak }`. `today` is the gym's date; `localTime` is HH:MM
+in the gym's timezone; `deloadWeeks` are the Mondays of deload weeks overlapping the month. Days without a session are
+left out. `improvedExercises` counts exercises that beat last time (progressive overload). `sessionList` is the day's
+sessions, oldest first, so the app can list a day without knowing the gym's timezone. `overloadWeekStreak` is the
+member's current progressive-overload streak in weeks, as of `today` whatever the month asked for, by the same rule
+as the overload badges (`badges/domain/streaks.ts`, looking back 16 weeks). It is read-only: unlike the badge
+collection, this endpoint judges and awards no badges.
 
 #### GET /gyms/:gymId/deload-weeks · POST /gyms/:gymId/deload-weeks · DELETE /gyms/:gymId/deload-weeks/:weekStart
 Deload weeks: planned lighter weeks (Monday–Sunday, gym timezone) that pause the progressive-overload streak.

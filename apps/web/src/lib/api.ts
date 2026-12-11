@@ -1,7 +1,6 @@
 import axios, { AxiosError, type AxiosInstance } from 'axios';
 import { cookies } from 'next/headers';
-
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:9001/api';
+import { SERVER_API_URL, proxyHeaders } from './internal-api';
 
 export interface ApiError {
   message: string;
@@ -33,9 +32,10 @@ async function createClient(): Promise<AxiosInstance> {
   const token = cookieStore.get('access_token')?.value;
 
   return axios.create({
-    baseURL: BASE_URL,
+    baseURL: SERVER_API_URL,
     headers: {
       'Content-Type': 'application/json',
+      ...(await proxyHeaders()),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
@@ -112,6 +112,12 @@ export async function getOr<T, F = T>(endpoint: string, fallback: F): Promise<T 
 
 /** Unauthenticated axios instance for auth-related calls (login, resolve-code, logout). */
 export const authClient = axios.create({
-  baseURL: BASE_URL,
+  baseURL: SERVER_API_URL,
   headers: { 'Content-Type': 'application/json' },
+});
+
+// Login, refresh and the other auth calls are rate limited per visitor, so they carry the visitor IP.
+authClient.interceptors.request.use(async (config) => {
+  config.headers.set(await proxyHeaders());
+  return config;
 });

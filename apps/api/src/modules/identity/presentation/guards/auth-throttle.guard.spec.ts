@@ -9,11 +9,18 @@ const rateLimiter = { hit: jest.fn() };
 const clientIp = { resolve: jest.fn().mockReturnValue('203.0.113.7') };
 const reflector = { getAllAndOverride: jest.fn() };
 
-const context = {
-  switchToHttp: () => ({ getRequest: () => ({ path: '/api/v1/auth/refresh' }) }),
-  getHandler: () => undefined,
-  getClass: () => undefined,
-} as unknown as ExecutionContext;
+class AuthController {
+  refresh(): void {}
+}
+
+const makeContext = (path: string) =>
+  ({
+    switchToHttp: () => ({ getRequest: () => ({ path }) }),
+    getHandler: () => AuthController.prototype.refresh,
+    getClass: () => AuthController,
+  }) as unknown as ExecutionContext;
+
+const context = makeContext('/api/v1/auth/refresh');
 
 describe('AuthThrottleGuard', () => {
   let guard: AuthThrottleGuard;
@@ -33,10 +40,20 @@ describe('AuthThrottleGuard', () => {
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
     expect(rateLimiter.hit).toHaveBeenCalledWith(
-      'throttle:auth:/api/v1/auth/refresh:203.0.113.7',
+      'throttle:auth:AuthController.refresh:203.0.113.7',
       DEFAULT_AUTH_THROTTLE_LIMIT,
       60,
     );
+  });
+
+  it('shares one bucket between spellings of the same route', async () => {
+    reflector.getAllAndOverride.mockReturnValue(undefined);
+    rateLimiter.hit.mockResolvedValue(true);
+
+    await guard.canActivate(makeContext('/api/v1/auth/refresh'));
+    await guard.canActivate(makeContext('/API/V1/AUTH/Refresh/'));
+    const [first, second] = rateLimiter.hit.mock.calls.map((call: unknown[]) => call[0]);
+    expect(second).toBe(first);
   });
 
   it('uses the per-route limit when one is set', async () => {

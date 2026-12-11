@@ -1,8 +1,13 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
 import type { RoleOverride } from '../../../../common/auth/role-settings';
 import { UserTokenType } from '../../../../common/enums';
 import { hashToken, issueOneTimeToken, issueToken } from '../../../../common/auth/token-hash';
+import { normalizeEmail } from '../../../../common/dto/normalize-email';
+
+/** Links that let someone set the account's password. Using one cancels the others. */
+const ONE_TIME_LINK_TYPES = [UserTokenType.INVITE, UserTokenType.MEMBER_INVITE, UserTokenType.PASSWORD_RESET];
 
 export interface RefreshTokenContext {
   type: 'org' | 'gym';
@@ -40,7 +45,7 @@ export class IdentityRepository {
 
   findUserByEmail(email: string) {
     return this.prisma.user.findUnique({
-      where: { email: email.toLowerCase() },
+      where: { email: normalizeEmail(email) },
       select: {
         id: true,
         email: true,
@@ -308,42 +313,60 @@ export class IdentityRepository {
     return token.raw;
   }
 
-  async resetPassword(userId: string, passwordHash: string, tokenId: string): Promise<void> {
-    await this.prisma.$transaction([
-      this.prisma.user.update({
+  /**
+   * Uses the reset link and sets the password, in one transaction. The link is marked used with a
+   * conditional update, so of two requests with the same link only one succeeds. The user's other
+   * open invite and reset links are cancelled and every session is signed out.
+   * False (nothing changed) when the link was already used or has expired.
+   */
+  async resetPassword(userId: string, passwordHash: string, tokenId: string): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      if (!(await this.useOneTimeToken(tx, userId, tokenId))) return false;
+      await tx.user.update({
         where: { id: userId },
         data: { passwordHash, updatedAt: new Date() },
-      }),
-      this.prisma.userToken.update({
-        where: { id: tokenId },
-        data: { isUsed: true },
-      }),
-      this.prisma.refreshToken.updateMany({
+      });
+      await tx.refreshToken.updateMany({
         where: { userId, isRevoked: false },
         data: { isRevoked: true },
-      }),
-    ]);
+      });
+      return true;
+    });
   }
 
-  async activateAccount(
-    userId: string,
-    passwordHash: string,
-    tokenId: string,
-  ): Promise<void> {
-    await this.prisma.$transaction([
-      this.prisma.user.update({
+  /**
+   * Uses the invite link, sets the password and marks the email verified, in one transaction.
+   * Same conditional use and cancelling of the other open links as `resetPassword`.
+   * False (nothing changed) when the link was already used or has expired.
+   */
+  async activateAccount(userId: string, passwordHash: string, tokenId: string): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      if (!(await this.useOneTimeToken(tx, userId, tokenId))) return false;
+      await tx.user.update({
         where: { id: userId },
         data: {
           passwordHash,
           emailVerifiedAt: new Date(),
           updatedAt: new Date(),
         },
-      }),
-      this.prisma.userToken.update({
-        where: { id: tokenId },
-        data: { isUsed: true },
-      }),
-    ]);
+      });
+      return true;
+    });
+  }
+
+  /** Marks the link used only if it still is unused and unexpired; then cancels the user's other open links. */
+  private async useOneTimeToken(tx: Prisma.TransactionClient, userId: string, tokenId: string): Promise<boolean> {
+    const now = new Date();
+    const { count } = await tx.userToken.updateMany({
+      where: { id: tokenId, userId, isUsed: false, expiresAt: { gt: now } },
+      data: { isUsed: true },
+    });
+    if (count !== 1) return false;
+    await tx.userToken.updateMany({
+      where: { userId, isUsed: false, type: { in: ONE_TIME_LINK_TYPES } },
+      data: { isUsed: true },
+    });
+    return true;
   }
 
   findUserById(userId: string) {
@@ -355,7 +378,7 @@ export class IdentityRepository {
 
   findSystemAdminByEmail(email: string) {
     return this.prisma.systemAdmin.findUnique({
-      where: { email: email.toLowerCase() },
+      where: { email: normalizeEmail(email) },
       select: { id: true, email: true, passwordHash: true, mfaEnabledAt: true },
     });
   }

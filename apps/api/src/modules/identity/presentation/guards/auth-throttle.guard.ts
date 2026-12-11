@@ -21,7 +21,9 @@ const AUTH_THROTTLE_LIMIT = 'auth-throttle:limit';
  * Per-IP fixed-window throttle for brute-force-sensitive auth routes (login,
  * password reset). Backed by the shared Redis `RateLimiterService`, so the limit
  * is enforced across all PM2 workers — an in-memory throttler would count per
- * worker and let 2× through. Each route path gets its own bucket.
+ * worker and let 2× through. Each route handler gets its own bucket, keyed by the
+ * controller and method rather than the request path, so a variant spelling of the
+ * path (case, trailing slash) can never open a fresh bucket.
  *
  * Apply with `@AuthThrottle()` (default limit) or `@AuthThrottle(30)` for routes
  * real clients call often, such as token refresh.
@@ -42,7 +44,7 @@ export class AuthThrottleGuard implements CanActivate {
         context.getClass(),
       ]) ?? DEFAULT_AUTH_THROTTLE_LIMIT;
 
-    const key = `throttle:auth:${req.path}:${this.clientIp.resolve(req)}`;
+    const key = `throttle:auth:${routeKey(context)}:${this.clientIp.resolve(req)}`;
     const withinLimit = await this.rateLimiter.hit(key, limit, WINDOW_SECONDS);
     if (!withinLimit) {
       throw new HttpException(
@@ -52,6 +54,11 @@ export class AuthThrottleGuard implements CanActivate {
     }
     return true;
   }
+}
+
+/** The handler the request reached, e.g. `AuthController.gymLogin`. Independent of the path's spelling. */
+function routeKey(context: ExecutionContext): string {
+  return `${context.getClass().name}.${context.getHandler().name}`;
 }
 
 /** Per-IP throttle for a public auth route: `limit` attempts per minute. */

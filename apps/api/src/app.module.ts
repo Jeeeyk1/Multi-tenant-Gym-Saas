@@ -60,6 +60,9 @@ import { TokenAudience } from './common/enums';
         PORT: Joi.number().default(9001),
         CORS_ORIGINS: Joi.string().optional(),
         TRUST_CF_CONNECTING_IP: Joi.boolean().default(false),
+        // Shared with the web and admin servers so their X-FitOps-Client-IP header is trusted.
+        // Optional; at least 32 characters (openssl rand -base64 48). Empty means unset.
+        INTERNAL_PROXY_SECRET: Joi.string().min(32).allow('').optional(),
         DATABASE_URL: Joi.string().required(),
         REDIS_URL: Joi.string().required(),
         // Gym and organization tokens. At least 32 characters (openssl rand -base64 48).

@@ -13,6 +13,14 @@ end
 return count
 `;
 
+/** Takes one back, but never creates the key (an expired window stays gone) or goes below zero. */
+const UNDO_SCRIPT = `
+if redis.call('EXISTS', KEYS[1]) == 1 and tonumber(redis.call('GET', KEYS[1])) > 0 then
+  return redis.call('DECR', KEYS[1])
+end
+return 0
+`;
+
 @Injectable()
 export class RateLimiterService {
   constructor(private readonly redis: RedisService) {}
@@ -27,6 +35,11 @@ export class RateLimiterService {
   async increment(key: string, windowSeconds: number): Promise<number> {
     const count = await this.redis.getClient().eval(INCREMENT_SCRIPT, 1, key, windowSeconds);
     return Number(count);
+  }
+
+  /** Takes back one `increment` (e.g. a reserved attempt that turned out not to count). */
+  async undo(key: string): Promise<void> {
+    await this.redis.getClient().eval(UNDO_SCRIPT, 1, key);
   }
 
   /** Marks `key` as blocked for `seconds`. */

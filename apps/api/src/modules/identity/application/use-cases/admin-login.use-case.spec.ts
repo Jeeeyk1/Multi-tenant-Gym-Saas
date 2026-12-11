@@ -11,7 +11,7 @@ jest.mock('bcrypt');
 const mockRepo = { findSystemAdminByEmail: jest.fn() };
 const mockTokens = { signAdminMfa: jest.fn().mockReturnValue('mfa-step-token'), signAdmin: jest.fn() };
 const mockLockout = {
-  run: jest.fn((_t: LoginType, _e: string, attempt: () => Promise<unknown>) => attempt()),
+  run: jest.fn((_t: LoginType, _e: string, _ip: string, attempt: () => Promise<unknown>) => attempt()),
 };
 
 const admin = { id: 'admin-1', email: 'admin@example.com', passwordHash: 'hash', mfaEnabledAt: null as Date | null };
@@ -32,7 +32,7 @@ describe('AdminLoginUseCase', () => {
   it('asks an admin without an authenticator to set one up; no admin token yet', async () => {
     mockRepo.findSystemAdminByEmail.mockResolvedValue(admin);
 
-    const result = await useCase.execute('admin@example.com', 'pw');
+    const result = await useCase.execute('admin@example.com', 'pw', '203.0.113.7');
 
     expect(result).toEqual({ mfaSetupRequired: true, mfaToken: 'mfa-step-token' });
     expect(mockTokens.signAdminMfa).toHaveBeenCalledWith('admin-1');
@@ -42,25 +42,26 @@ describe('AdminLoginUseCase', () => {
   it('asks an enrolled admin for their code', async () => {
     mockRepo.findSystemAdminByEmail.mockResolvedValue({ ...admin, mfaEnabledAt: new Date() });
 
-    await expect(useCase.execute('admin@example.com', 'pw')).resolves.toEqual({ mfaRequired: true, mfaToken: 'mfa-step-token' });
+    await expect(useCase.execute('admin@example.com', 'pw', '203.0.113.7')).resolves.toEqual({ mfaRequired: true, mfaToken: 'mfa-step-token' });
   });
 
   it('rejects a wrong password', async () => {
     mockRepo.findSystemAdminByEmail.mockResolvedValue(admin);
     (bcrypt.compare as jest.Mock).mockResolvedValue(false);
 
-    await expect(useCase.execute('admin@example.com', 'bad')).rejects.toThrow(InvalidCredentialsError);
+    await expect(useCase.execute('admin@example.com', 'bad', '203.0.113.7')).rejects.toThrow(InvalidCredentialsError);
     expect(mockTokens.signAdminMfa).not.toHaveBeenCalled();
   });
 
   it('rejects an unknown email the same way', async () => {
     mockRepo.findSystemAdminByEmail.mockResolvedValue(null);
-    await expect(useCase.execute('nobody@example.com', 'pw')).rejects.toThrow(InvalidCredentialsError);
+    await expect(useCase.execute('nobody@example.com', 'pw', '203.0.113.7')).rejects.toThrow(InvalidCredentialsError);
+    expect(bcrypt.compare).toHaveBeenCalledTimes(1);
   });
 
   it('runs under the admin lockout without clearing the count on a correct password', async () => {
     mockRepo.findSystemAdminByEmail.mockResolvedValue(admin);
-    await useCase.execute('admin@example.com', 'pw');
-    expect(mockLockout.run).toHaveBeenCalledWith(LoginType.ADMIN, 'admin@example.com', expect.any(Function), { clearOnSuccess: false });
+    await useCase.execute('admin@example.com', 'pw', '203.0.113.7');
+    expect(mockLockout.run).toHaveBeenCalledWith(LoginType.ADMIN, 'admin@example.com', '203.0.113.7', expect.any(Function), { clearOnSuccess: false });
   });
 });

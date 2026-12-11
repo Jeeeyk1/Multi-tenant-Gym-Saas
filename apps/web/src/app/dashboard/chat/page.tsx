@@ -1,6 +1,5 @@
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
-import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { cloudOfflineOutline } from 'ionicons/icons';
 import { EmptyState, buttonClasses } from '@gym-saas/ui';
@@ -23,8 +22,6 @@ export default async function CommunityChatPage({ searchParams }: Props) {
   if (!user.permissions.includes('chat.manage')) redirect('/dashboard');
   const canManageChannels = user.permissions.includes('chat.channels.manage');
 
-  const cookieStore = await cookies();
-  const token = cookieStore.get('access_token')?.value ?? '';
   const { channel: channelParam } = await searchParams;
 
   const [channels, archived, equippedRows, reportsPage, requestsPage] = await Promise.all([
@@ -94,7 +91,6 @@ export default async function CommunityChatPage({ searchParams }: Props) {
           <div className="flex-1 min-h-0 min-w-0">
             <ChatFeed
               key={selected.id}
-              token={token}
               gymId={user.gymId}
               conversationId={selected.id}
               initialMessages={messages}

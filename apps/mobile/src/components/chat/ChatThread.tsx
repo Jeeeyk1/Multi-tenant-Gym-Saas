@@ -2,12 +2,11 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { View, TextInput, TouchableOpacity, FlatList, StyleSheet, KeyboardAvoidingView, Platform, Alert, Pressable, Keyboard, ActivityIndicator } from 'react-native';
 import { Text } from '../Text';
-import { io, Socket } from 'socket.io-client';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { AppLoader } from '../AppLoader';
 import { chatService } from '../../services/chat.service';
-import { getAccessToken } from '../../services/api';
+import { connectChatSocket, isSessionError, type ChatConnection } from '../../services/chat-socket';
 import { useEquippedBadgesMap } from '../../hooks/badges';
 import { BadgeStack } from '../badges/BadgeStack';
 import { EquippedBadgesSheet } from '../badges/EquippedBadgesSheet';
@@ -23,10 +22,9 @@ import { chatSafetyKeys } from '../../hooks/chat-safety';
 import { useInvalidateChannels } from '../../hooks/channels';
 import { SPACING, RADIUS, type ColorPalette } from '../../constants/theme';
 import type { ChatMessage, CommunityRules, EquippedBadge } from '../../types';
-import { API_ORIGIN } from '../../constants/env';
 
-// Socket.io connects to the server root, without the /api/v1 REST prefix.
-const WS_BASE_URL = API_ORIGIN;
+/** How long to wait for the server to answer a send before telling the person it didn't go through. */
+const SEND_TIMEOUT_MS = 10_000;
 
 /** Messages per history page. A shorter page means there's nothing older. */
 const PAGE_SIZE = 50;
@@ -163,7 +161,7 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
   // With the keyboard up, the composer sits on it, so it drops the home-indicator padding.
   const [keyboardShown, setKeyboardShown] = useState(false);
 
-  const socketRef = useRef<Socket | null>(null);
+  const connectionRef = useRef<ChatConnection | null>(null);
   const flatListRef = useRef<FlatList>(null);
   const conversationIdRef = useRef<string | null>(null);
 
@@ -193,15 +191,15 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
         setRules(rulesView);
         setBlockedIds(new Set(blocks.map((b) => b.userId)));
 
-        // 2. Connect WebSocket
-        const token = await getAccessToken();
+        // 2. Connect WebSocket (reconnects with a fresh token when the server closes it)
         if (!mounted) return;
-
-        const socket = io(`${WS_BASE_URL}/chat`, {
-          auth: { token },
-          transports: ['websocket'],
+        const connection = connectChatSocket({
+          onGiveUp: () => {
+            if (mounted) setError('Lost the connection to chat. Leave this channel and open it again.');
+          },
         });
-        socketRef.current = socket;
+        connectionRef.current = connection;
+        const { socket } = connection;
 
         socket.on('connect', () => {
           if (!mounted) { socket.disconnect(); return; }
@@ -241,7 +239,8 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
 
         socket.on('error', (payload: { code: string; message: string }) => {
           if (__DEV__) console.warn('[Chat] server error event:', payload.code);
-          if (mounted) setError(payload.message);
+          // An expired or refused token is handled by reconnecting with a fresh one.
+          if (mounted && !isSessionError(payload.code)) setError(payload.message);
         });
 
         socket.on('message.new', (msg: ChatMessage) => {
@@ -303,8 +302,8 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
 
     return () => {
       mounted = false;
-      socketRef.current?.disconnect();
-      socketRef.current = null;
+      connectionRef.current?.close();
+      connectionRef.current = null;
       conversationIdRef.current = null;
       // Messages that arrived while the channel was open count as read too.
       if (joined) {
@@ -356,21 +355,34 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
 
   const emitMessage = (content: string) => {
     const convId = conversationIdRef.current;
-    const socket = socketRef.current;
-    if (!content || !convId || !socket?.connected) return;
+    const connection = connectionRef.current;
+    if (!content || !convId) return;
+    if (!connection?.socket.connected) {
+      toast.show('Not connected. Try again in a moment.', { tone: 'error' });
+      return;
+    }
 
     setInput('');
-    socket.emit(
+    connection.socket.timeout(SEND_TIMEOUT_MS).emit(
       'message.send',
       { conversationId: convId, content },
-      (ack: { ok?: boolean; message?: ChatMessage; error?: string }) => {
-        if (!ack?.error) return;
-        setInput(content); // restore input on failure
-        if (ack.error === ChatSafetyErrorCode.COMMUNITY_RULES_NOT_ACCEPTED) {
+      (err: Error | null, ack?: { ok?: boolean; message?: ChatMessage | string; error?: string }) => {
+        if (!err && !ack?.error) return;
+        // Not sent: the text goes back in the box, and the person is told why.
+        setInput(content);
+        if (err) {
+          toast.show("Your message wasn't sent: no answer from the server. Try again.", { tone: 'error' });
+        } else if (connection.handleAckError(ack?.error)) {
+          toast.show('Reconnecting to chat. Send your message again in a moment.', { tone: 'info' });
+        } else if (ack?.error === ChatSafetyErrorCode.COMMUNITY_RULES_NOT_ACCEPTED) {
           setRules((prev) => (prev ? { ...prev, accepted: false } : prev));
+          toast.show('Accept the community rules to post.', { tone: 'info' });
           showRules();
-        } else if (ack.error === ChannelErrorCode.CHANNEL_ARCHIVED) {
+        } else if (ack?.error === ChannelErrorCode.CHANNEL_ARCHIVED) {
           toast.show('This channel was archived. No one can post in it now.', { tone: 'info' });
+        } else {
+          const reason = typeof ack?.message === 'string' && ack.message ? ack.message : 'Try again.';
+          toast.show(`Your message wasn't sent. ${reason}`, { tone: 'error' });
         }
       },
     );
@@ -447,8 +459,9 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
 
   // Over the socket, so everyone with the channel open sees it change to "This message was deleted".
   const deleteMessage = (msg: ChatMessage) => {
-    const socket = socketRef.current;
-    if (!socket?.connected) {
+    const connection = connectionRef.current;
+    const socket = connection?.socket;
+    if (!connection || !socket?.connected) {
       toast.show('Not connected. Try again in a moment.', { tone: 'error' });
       return;
     }
@@ -457,7 +470,8 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
       { conversationId, messageId: msg.id },
       (ack: { ok?: boolean; error?: string }) => {
         if (!ack?.error) return;
-        if (ack.error === ChatSafetyErrorCode.MESSAGE_NOT_FOUND) toast.show('That message was already removed.', { tone: 'info' });
+        if (connection.handleAckError(ack.error)) toast.show('Reconnecting to chat. Try again in a moment.', { tone: 'info' });
+        else if (ack.error === ChatSafetyErrorCode.MESSAGE_NOT_FOUND) toast.show('That message was already removed.', { tone: 'info' });
         else if (ack.error === ChannelErrorCode.CHANNEL_ARCHIVED) toast.show('This channel was archived.', { tone: 'info' });
         else toast.show('Could not delete the message. Try again.', { tone: 'error' });
       },

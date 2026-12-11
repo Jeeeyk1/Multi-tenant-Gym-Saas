@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { io, type Socket } from 'socket.io-client';
 import { deleteMessage } from '@/lib/actions/chat';
+import { connectChatSocket, isSessionError, type ChatConnection } from '@/lib/chat-socket';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { useToast } from '@/components/ui/toast-provider';
 import { BadgeStack } from '@/components/badges/badge-stack';
@@ -33,7 +33,6 @@ function formatDate(iso: string): string {
 }
 
 interface Props {
-  token: string;
   gymId: string;
   conversationId: string;
   initialMessages: ChatMessage[];
@@ -43,20 +42,22 @@ interface Props {
   archived?: boolean;
 }
 
-export function ChatFeed({ token, gymId, conversationId, initialMessages, currentUserId, equippedBadges, archived = false }: Props) {
+export function ChatFeed({ gymId, conversationId, initialMessages, currentUserId, equippedBadges, archived = false }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([...initialMessages].reverse());
   const messagesRef = useRef(messages);
   useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
   const [connected, setConnected] = useState(false);
+  /** Reconnecting failed repeatedly; the page needs a reload. */
+  const [gaveUp, setGaveUp] = useState(false);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const toast = useToast();
   const confirm = useConfirm();
-  const socketRef = useRef<Socket | null>(null);
+  const connectionRef = useRef<ChatConnection | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -64,12 +65,14 @@ export function ChatFeed({ token, gymId, conversationId, initialMessages, curren
   }, [messages]);
 
   useEffect(() => {
-    const socket = io(`${WS_URL}/chat`, {
-      auth: { token },
-      transports: ['websocket'],
+    const connection = connectChatSocket({
+      url: `${WS_URL}/chat`,
+      // Same as an expired session anywhere else in the portal: back to sign-in.
+      onSignedOut: () => window.location.assign('/'),
+      onGiveUp: () => setGaveUp(true),
     });
-
-    socketRef.current = socket;
+    const { socket } = connection;
+    connectionRef.current = connection;
 
     // Staff are reading the open channel, so keep its unread count at zero.
     const markRead = () => {
@@ -78,6 +81,7 @@ export function ChatFeed({ token, gymId, conversationId, initialMessages, curren
 
     socket.on('connect', () => {
       setConnected(true);
+      setGaveUp(false);
       socket.emit('join', { conversationId });
       markRead();
     });
@@ -97,26 +101,35 @@ export function ChatFeed({ token, gymId, conversationId, initialMessages, curren
       );
     });
 
+    // Session errors (expired token) are handled by the reconnect; others are shown under the input.
+    socket.on('error', (payload: { code?: string; message?: string }) => {
+      if (!isSessionError(payload?.code)) setSendError(payload?.message ?? 'Live chat error.');
+    });
+
     return () => {
-      socket.disconnect();
+      connection.close();
+      connectionRef.current = null;
     };
-  }, [token, conversationId, archived]);
+  }, [conversationId, archived]);
 
   const handleSend = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
       const content = input.trim();
-      if (!content || sending || !socketRef.current?.connected) return;
+      const connection = connectionRef.current;
+      if (!content || sending || !connection?.socket.connected) return;
 
       setSendError(null);
       setSending(true);
 
-      socketRef.current.emit(
+      connection.socket.emit(
         'message.send',
         { conversationId, content },
         (ack: { ok?: boolean; error?: string; message?: string }) => {
           setSending(false);
-          if (ack?.error) {
+          if (connection.handleAckError(ack?.error)) {
+            setSendError('Reconnecting to live chat. Send again in a moment.');
+          } else if (ack?.error) {
             setSendError(ack.message ?? 'Failed to send message.');
           } else {
             setInput('');
@@ -137,8 +150,9 @@ export function ChatFeed({ token, gymId, conversationId, initialMessages, curren
     if (!ok || messagesRef.current.find((m) => m.id === msgId)?.isDeleted) return;
     setDeletingId(msgId);
     try {
-      const socket = socketRef.current;
-      if (socket?.connected) {
+      const connection = connectionRef.current;
+      const socket = connection?.socket;
+      if (connection && socket?.connected) {
         // The result comes back in the ack.
         await new Promise<void>((resolve) => {
           socket
@@ -146,6 +160,7 @@ export function ChatFeed({ token, gymId, conversationId, initialMessages, curren
             .emit('message.delete', { conversationId, messageId: msgId }, (err: Error | null, ack?: { error?: string; message?: string }) => {
               // No reply: it may still have been deleted.
               if (err) toast.warning('No response from the server. Refresh to check whether the message was deleted.');
+              else if (connection.handleAckError(ack?.error)) toast.warning('Reconnecting to live chat. Try again in a moment.');
               else if (ack?.error) toast.error(ack.message ?? 'Failed to delete message.');
               else toast.success('Message deleted.');
               resolve();
@@ -185,7 +200,7 @@ export function ChatFeed({ token, gymId, conversationId, initialMessages, curren
       {/* Connection status bar */}
       {!connected && (
         <div className="px-5 py-1.5 text-xs text-center bg-warning-bg text-warning border-b border-warning/20 shrink-0">
-          Connecting to live chat…
+          {gaveUp ? 'Live chat disconnected. Refresh the page to reconnect.' : 'Connecting to live chat…'}
         </div>
       )}
 

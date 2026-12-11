@@ -2,11 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import { View, TextInput, TouchableOpacity, FlatList, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, Alert } from 'react-native';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
-import { io, Socket } from 'socket.io-client';
 import { useAuth } from '../../context/AuthContext';
 import { AppLoader } from '../../components/AppLoader';
 import { chatService } from '../../services/chat.service';
-import { getAccessToken } from '../../services/api';
+import { connectChatSocket, type ChatConnection } from '../../services/chat-socket';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT } from '../../constants/theme';
 import { Icon, useToast } from '../../components/ui';
 import { formatApiError } from '../../lib/format-error';
@@ -16,11 +15,11 @@ import { unreadBadgeLabel } from '../../components/chat/channel-labels';
 import { useChannels, useInvalidateChannels } from '../../hooks/channels';
 import { EquippedBadgesSheet } from '../../components/badges/EquippedBadgesSheet';
 import type { ChatMessage, EquippedBadge } from '../../types';
-import { API_ORIGIN } from '../../constants/env';
 import { withStaffPermission } from '../../components/StaffPermissionGate';
 import { Permission } from '../../constants/enums';
 
-const WS_BASE_URL = API_ORIGIN;
+/** How long to wait for the server to answer a send before telling the person it didn't go through. */
+const SEND_TIMEOUT_MS = 10_000;
 
 function MessageBubble({
   msg,
@@ -87,7 +86,7 @@ function StaffChatScreen() {
   const [isConnected, setIsConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const socketRef = useRef<Socket | null>(null);
+  const connectionRef = useRef<ChatConnection | null>(null);
   const listRef = useRef<FlatList>(null);
   const conversationIdRef = useRef<string | null>(null);
 
@@ -104,11 +103,16 @@ function StaffChatScreen() {
         if (!mounted) return;
         setMessages([...msgs].reverse());
 
-        const token = await getAccessToken();
         if (!mounted) return;
 
-        const socket = io(`${WS_BASE_URL}/chat`, { auth: { token }, transports: ['websocket'] });
-        socketRef.current = socket;
+        // Reconnects with a fresh token when the server closes the socket.
+        const connection = connectChatSocket({
+          onGiveUp: () => {
+            if (mounted) setError('Lost the connection to chat. Leave this screen and open it again.');
+          },
+        });
+        connectionRef.current = connection;
+        const { socket } = connection;
 
         socket.on('connect', () => {
           if (!mounted) { socket.disconnect(); return; }
@@ -146,8 +150,8 @@ function StaffChatScreen() {
     setup();
     return () => {
       mounted = false;
-      socketRef.current?.disconnect();
-      socketRef.current = null;
+      connectionRef.current?.close();
+      connectionRef.current = null;
       conversationIdRef.current = null;
     };
   }, [userId, gymId, conversationId, invalidateChannels]);
@@ -163,12 +167,28 @@ function StaffChatScreen() {
   const sendMessage = () => {
     const content = input.trim();
     const convId = conversationIdRef.current;
-    const socket = socketRef.current;
-    if (!content || !convId || !socket?.connected) return;
+    const connection = connectionRef.current;
+    if (!content || !convId) return;
+    if (!connection?.socket.connected) {
+      toast.show('Not connected. Try again in a moment.', { tone: 'error' });
+      return;
+    }
     setInput('');
-    socket.emit('message.send', { conversationId: convId, content }, (ack: { error?: string }) => {
-      if (ack?.error) setInput(content);
-    });
+    connection.socket
+      .timeout(SEND_TIMEOUT_MS)
+      .emit('message.send', { conversationId: convId, content }, (err: Error | null, ack?: { error?: string; message?: unknown }) => {
+        if (!err && !ack?.error) return;
+        // Not sent: the text goes back in the box, and the person is told why.
+        setInput(content);
+        if (err) {
+          toast.show("Your message wasn't sent: no answer from the server. Try again.", { tone: 'error' });
+        } else if (connection.handleAckError(ack?.error)) {
+          toast.show('Reconnecting to chat. Send your message again in a moment.', { tone: 'info' });
+        } else {
+          const reason = typeof ack?.message === 'string' && ack.message ? ack.message : 'Try again.';
+          toast.show(`Your message wasn't sent. ${reason}`, { tone: 'error' });
+        }
+      });
   };
 
   const confirmDelete = (msg: ChatMessage) => {

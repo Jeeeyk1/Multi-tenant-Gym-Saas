@@ -4,6 +4,7 @@ import { TokenInvalidError } from '../../domain/errors/token-invalid.error';
 import type { AccessTokenService } from '../../../../common/auth/access-token.service';
 import type { ConfigService } from '@nestjs/config';
 import type { IdentityRepository } from '../../infrastructure/persistence/identity.repository';
+import type { SessionRevocationService } from '../services/session-revocation.service';
 
 const mockRepo = {
   hashToken: jest.fn().mockReturnValue('hashed'),
@@ -13,7 +14,8 @@ const mockRepo = {
   findGymStaffWithPermissions: jest.fn(),
   findGymMember: jest.fn(),
   findGymRoleOverrides: jest.fn(),
-  findGymCode: jest.fn(),
+  findActiveGymCode: jest.fn(),
+  isOrganizationActive: jest.fn(),
   revokeRefreshTokenById: jest.fn(),
   revokeAllRefreshTokens: jest.fn(),
   rotateRefreshToken: jest.fn(),
@@ -21,6 +23,8 @@ const mockRepo = {
 };
 
 const mockJwt = { signUser: jest.fn() };
+const mockSessions = { disconnectChatEverywhere: jest.fn() };
+const DAY = 86_400_000;
 const mockConfig = { getOrThrow: jest.fn().mockReturnValue('7d') } as unknown as ConfigService;
 
 const FUTURE = new Date(Date.now() + 86_400_000);
@@ -48,7 +52,8 @@ describe('RefreshTokenUseCase', () => {
     mockRepo.findGymStaffWithPermissions.mockResolvedValue(null);
     mockRepo.findGymMember.mockResolvedValue(null);
     mockRepo.findGymRoleOverrides.mockResolvedValue([]);
-    mockRepo.findGymCode.mockResolvedValue('FITMNL');
+    mockRepo.findActiveGymCode.mockResolvedValue('FITMNL');
+    mockRepo.isOrganizationActive.mockResolvedValue(true);
     mockRepo.rotateRefreshToken.mockResolvedValue(true);
     mockRepo.revokeAllRefreshTokens.mockResolvedValue(3);
     mockRepo.generateRefreshTokenPair.mockReturnValue({ raw: 'new-raw', hash: 'new-hash' });
@@ -57,6 +62,7 @@ describe('RefreshTokenUseCase', () => {
       mockRepo as unknown as IdentityRepository,
       mockJwt as unknown as AccessTokenService,
       mockConfig,
+      mockSessions as unknown as SessionRevocationService,
     );
   });
 
@@ -70,7 +76,7 @@ describe('RefreshTokenUseCase', () => {
         userId: 'user-1',
         tokenHash: 'new-hash',
         expiresAt: expect.any(Date),
-        context: { type: 'org', organizationId: 'org-1' },
+        context: { type: 'org', organizationId: 'org-1', sessionStartedAt: expect.any(String) },
       });
       expect(mockJwt.signUser).toHaveBeenCalledWith({ sub: 'user-1', type: 'org', organizationId: 'org-1', orgRole: 'OWNER' });
     });
@@ -113,6 +119,7 @@ describe('RefreshTokenUseCase', () => {
 
       await expect(useCase.execute('raw')).rejects.toThrow(TokenInvalidError);
       expect(mockRepo.revokeAllRefreshTokens).toHaveBeenCalledWith('user-1');
+      expect(mockSessions.disconnectChatEverywhere).toHaveBeenCalledWith('user-1', 'SESSIONS_REVOKED');
       expect(Logger.prototype.warn).toHaveBeenCalledWith(expect.stringContaining('user=user-1'));
       expect(mockRepo.rotateRefreshToken).not.toHaveBeenCalled();
     });
@@ -180,10 +187,54 @@ describe('RefreshTokenUseCase', () => {
       expect(mockJwt.signUser).toHaveBeenCalledWith(expect.objectContaining({ roles: ['STAFF'] }));
     });
 
+    it('refuses a gym that is no longer active (suspended)', async () => {
+      mockRepo.findGymStaffWithPermissions.mockResolvedValue(staffRecord);
+      mockRepo.findActiveGymCode.mockResolvedValue(null);
+      await expectRefused();
+    });
+
+    it('refuses an organisation that is no longer active', async () => {
+      mockRepo.findRefreshToken.mockResolvedValue(stored({ deviceInfo: { type: 'org', organizationId: 'org-1' } }));
+      mockRepo.findOrgMember.mockResolvedValue({ role: 'OWNER' });
+      mockRepo.isOrganizationActive.mockResolvedValue(false);
+      await expectRefused();
+    });
+
     it('refuses an org owner no longer in the organization', async () => {
       mockRepo.findRefreshToken.mockResolvedValue(stored({ deviceInfo: { type: 'org', organizationId: 'org-1' } }));
       mockRepo.findOrgMember.mockResolvedValue(null);
       await expectRefused();
+    });
+  });
+
+  describe('absolute session lifetime', () => {
+    beforeEach(() => mockRepo.findGymMember.mockResolvedValue({ id: 'm-1', status: 'ACTIVE' }));
+
+    it('carries the sign-in time through rotation and never extends the token past 30 days from it', async () => {
+      const startedAt = new Date(Date.now() - 27 * DAY).toISOString();
+      mockRepo.findRefreshToken.mockResolvedValue(stored({ deviceInfo: { type: 'gym', gymId: 'gym-1', sessionStartedAt: startedAt } }));
+
+      await useCase.execute('raw');
+      const next = mockRepo.rotateRefreshToken.mock.calls[0][1];
+      expect(next.context.sessionStartedAt).toBe(startedAt);
+      expect(next.expiresAt.getTime()).toBe(new Date(startedAt).getTime() + 30 * DAY);
+    });
+
+    it('refuses and revokes a session older than 30 days', async () => {
+      const startedAt = new Date(Date.now() - 31 * DAY).toISOString();
+      mockRepo.findRefreshToken.mockResolvedValue(stored({ deviceInfo: { type: 'gym', gymId: 'gym-1', sessionStartedAt: startedAt } }));
+
+      await expect(useCase.execute('raw')).rejects.toThrow(TokenInvalidError);
+      expect(mockRepo.revokeRefreshTokenById).toHaveBeenCalledWith('rt-1');
+      expect(mockRepo.rotateRefreshToken).not.toHaveBeenCalled();
+    });
+
+    it('starts the 30 days at the first refresh for a token issued before sessions had a start time', async () => {
+      mockRepo.findRefreshToken.mockResolvedValue(stored());
+
+      await useCase.execute('raw');
+      const started = Date.parse(mockRepo.rotateRefreshToken.mock.calls[0][1].context.sessionStartedAt);
+      expect(Math.abs(started - Date.now())).toBeLessThan(5_000);
     });
   });
 });

@@ -26,6 +26,7 @@ export class CreateGymUseCase {
       );
     }
 
+    const maxGyms = await this.repo.findMaxGyms(caller.organizationId);
     const code = await this.generateUniqueCode(input.name);
 
     const gym = await this.repo.createWithDefaults({
@@ -36,7 +37,14 @@ export class CreateGymUseCase {
       address: input.address,
       city: input.city,
       country: input.country,
+      maxGyms,
     });
+    if (!gym) {
+      throw new ForbiddenError(
+        `Your plan allows ${maxGyms} gym${maxGyms === 1 ? '' : 's'}. Upgrade to add another.`,
+        'GYM_LIMIT_REACHED',
+      );
+    }
 
     return gym;
   }

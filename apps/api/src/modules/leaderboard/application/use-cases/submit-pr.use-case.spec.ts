@@ -39,6 +39,26 @@ describe('SubmitPrUseCase — staff submission', () => {
     expect(mockRepo.findMemberInGym).toHaveBeenCalledWith('member-other-gym', 'gym-1');
     expect(mockRepo.findExerciseById).not.toHaveBeenCalled();
   });
+
+  it('refuses a target member who is not active (the PR would be approved straight away)', async () => {
+    mockRepo.findMemberInGym.mockResolvedValue({ id: 'member-2', status: 'SUSPENDED', userId: 'user-2' } as never);
+
+    const uc = new SubmitPrUseCase(mockRepo, mockCache, mockStorage);
+    await expect(uc.execute('gym-1', { ...input, targetMemberId: 'member-2' }, staff)).rejects.toMatchObject({
+      code: 'MEMBER_NOT_ACTIVE',
+    });
+    expect(mockRepo.createSubmission).not.toHaveBeenCalled();
+  });
+
+  it('refuses staff recording an approved PR for themselves', async () => {
+    mockRepo.findMemberInGym.mockResolvedValue({ id: 'member-2', status: 'ACTIVE', userId: staff.sub } as never);
+
+    const uc = new SubmitPrUseCase(mockRepo, mockCache, mockStorage);
+    await expect(uc.execute('gym-1', { ...input, targetMemberId: 'member-2' }, staff)).rejects.toMatchObject({
+      code: 'SELF_REVIEW_NOT_ALLOWED',
+    });
+    expect(mockRepo.createSubmission).not.toHaveBeenCalled();
+  });
 });
 
 describe('SubmitPrUseCase — member self-submission', () => {

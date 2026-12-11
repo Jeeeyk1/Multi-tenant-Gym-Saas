@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
-import { ConversationType } from '../../../../common/enums';
+import { ConversationType, GymStatus, MemberStatus } from '../../../../common/enums';
 
 const MESSAGE_SELECT = {
   id: true,
@@ -70,6 +70,24 @@ export class ChatRepository {
       update: {},
       select: { id: true, role: true, lastReadAt: true, isMuted: true },
     });
+  }
+
+  /**
+   * Whether the person may still use this gym's chat: an active gym, an active login with active staff access or a
+   * membership that still signs in (active or expired). Checked when a socket connects, because the
+   * access token can outlive a suspension or removal by up to 15 minutes.
+   */
+  async hasGymAccess(gymId: string, userId: string): Promise<boolean> {
+    const [gym, user, staff, member] = await Promise.all([
+      this.prisma.gym.findFirst({ where: { id: gymId, status: GymStatus.ACTIVE }, select: { id: true } }),
+      this.prisma.user.findFirst({ where: { id: userId, isActive: true, deletedAt: null }, select: { id: true } }),
+      this.prisma.gymStaff.findFirst({ where: { gymId, userId, isActive: true }, select: { id: true } }),
+      this.prisma.gymMember.findFirst({
+        where: { gymId, userId, status: { in: [MemberStatus.ACTIVE, MemberStatus.EXPIRED] } },
+        select: { id: true },
+      }),
+    ]);
+    return Boolean(gym && user && (staff || member));
   }
 
   findGymMemberStatus(gymId: string, userId: string) {

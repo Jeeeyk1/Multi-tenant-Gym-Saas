@@ -1302,6 +1302,10 @@ Response `201`:
 }
 ```
 
+`amountPaid` is at most 10,000,000; `paymentMethod` at most 50 characters, `notes` at most 500.
+Accepts an `Idempotency-Key` header: a retry with the same key replays the first answer. Two renewals of the
+same member at once: one is recorded, the other answers `409 RENEWAL_CONFLICT` (nothing recorded).
+
 ---
 
 #### GET /gyms/:gymId/members/:id/renewals
@@ -1667,7 +1671,14 @@ socket.on('error', (err) => console.error(err)); // { code, message }
 socket.on('disconnect', () => console.log('Disconnected'));
 ```
 
-If the token is invalid or expired, the server emits `error` and disconnects.
+If the token is invalid or expired, or the person no longer has active staff access or a membership that signs in
+at the token's gym, the server emits `error` (`{ code: 'UNAUTHORIZED' }`) and disconnects.
+
+A socket lives only as long as the access token it connected with. At the token's expiry the server emits
+`error` with `{ code: 'TOKEN_EXPIRED' }` and disconnects; an event sent after expiry is answered
+`{ error: 'TOKEN_EXPIRED' }`. Clients refresh the access token and reconnect. Sockets are also closed on sign-out,
+when the person's sessions are revoked, when their staff roles or their role's settings change, and when the gym
+is suspended; clients reconnect with a current token (and stop if refresh fails).
 
 ---
 

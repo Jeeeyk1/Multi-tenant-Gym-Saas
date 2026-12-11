@@ -1,7 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { STORAGE_PORT, StoragePort } from '../../../../common/adapters/storage/storage.port';
 import { ForbiddenError, NotFoundError } from '../../../../common/errors';
-import { PrSubmissionStatus, PrSubmissionType, Permission } from '../../../../common/enums';
+import { LeaderboardErrorCode, MemberStatus, PrSubmissionStatus, PrSubmissionType, Permission } from '../../../../common/enums';
+import { withoutMemberDetails } from '../../../../common/auth/member-details';
 import { calculateEstimated1rm } from '../../domain/pr-calculator';
 import { LeaderboardRepository } from '../../infrastructure/persistence/leaderboard.repository';
 import { CacheService } from '../../../../common/cache/cache.service';
@@ -49,6 +50,13 @@ export class SubmitPrUseCase {
       // The id comes from the request body — it must be a member of this gym.
       const target = await this.repo.findMemberInGym(input.targetMemberId!, gymId);
       if (!target) throw new NotFoundError('Member not found', 'MEMBER_NOT_FOUND');
+      // Auto-approved, so only for an active member, and never for yourself (that would skip review).
+      if (target.status !== MemberStatus.ACTIVE) {
+        throw new ForbiddenError('Only active members can have PRs recorded', LeaderboardErrorCode.MEMBER_NOT_ACTIVE);
+      }
+      if (target.userId === caller.sub) {
+        throw new ForbiddenError('You can\'t record your own PR', LeaderboardErrorCode.SELF_REVIEW_NOT_ALLOWED);
+      }
       memberId = target.id;
     } else {
       const member = await this.repo.findMemberByUserId(caller.sub, gymId);
@@ -99,6 +107,9 @@ export class SubmitPrUseCase {
       await this.cache.del(leaderboardCacheKey(gymId));
     }
 
-    return submission;
+    // Staff without members.details (trainers) don't get the member's membership number.
+    if (!isStaffSubmission) return submission;
+    const [visible] = withoutMemberDetails([submission], caller);
+    return visible;
   }
 }

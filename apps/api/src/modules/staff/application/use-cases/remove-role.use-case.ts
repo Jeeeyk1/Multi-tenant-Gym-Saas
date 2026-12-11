@@ -38,6 +38,11 @@ export class RemoveRoleUseCase {
 
     // With no role left their staff access is gone; end the sessions that still carry the old permissions.
     const rolesLeft = staff.roles.filter((r) => r.roleId !== roleId).length;
-    if (rolesLeft === 0) await this.sessions.endGymSessions(staff.userId, gymId, SessionEndReason.STAFF_NO_ROLES);
+    if (rolesLeft === 0) {
+      await this.sessions.endGymSessions(staff.userId, gymId, SessionEndReason.STAFF_NO_ROLES);
+    } else {
+      // Still staff, with fewer permissions: open chat sockets carry the old ones, so close them.
+      this.sessions.disconnectChat(gymId, staff.userId, SessionEndReason.ROLE_CHANGED);
+    }
   }
 }

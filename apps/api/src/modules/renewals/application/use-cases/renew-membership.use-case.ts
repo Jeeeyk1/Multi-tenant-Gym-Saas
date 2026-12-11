@@ -60,9 +60,11 @@ export class RenewMembershipUseCase {
     const previousExpiry = member.expiryDate;
     const newExpiry = computeNewExpiry(member.status, member.expiryDate, durationDays);
 
-    return this.repo.processRenewal({
+    const renewal = await this.repo.processRenewal({
       memberId,
+      gymId,
       planId: resolvedPlanId,
+      previousStatus: member.status,
       previousExpiry,
       newExpiry,
       amountPaid: input.amountPaid,
@@ -70,6 +72,11 @@ export class RenewMembershipUseCase {
       notes: input.notes,
       renewedBy: caller.sub,
     });
+    // Another renewal (or change) of this member landed first: nothing was recorded.
+    if (!renewal) {
+      throw new ConflictError('This membership was just changed. Reload and try again.', 'RENEWAL_CONFLICT');
+    }
+    return renewal;
   }
 }
 

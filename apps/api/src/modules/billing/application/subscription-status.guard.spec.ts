@@ -5,12 +5,12 @@ import type { PrismaService } from '../../../common/prisma/prisma.service';
 import type { CacheService } from '../../../common/cache/cache.service';
 import { SubscriptionStatus } from '../../../common/enums';
 
-function makeContext(authorization?: string): ExecutionContext {
+function makeContext(authorization?: string, params: Record<string, string> = {}): ExecutionContext {
   return {
     getHandler: () => ({}),
     getClass: () => ({}),
     getType: () => 'http',
-    switchToHttp: () => ({ getRequest: () => ({ headers: { authorization } }) }),
+    switchToHttp: () => ({ getRequest: () => ({ headers: { authorization }, params }) }),
   } as unknown as ExecutionContext;
 }
 
@@ -49,10 +49,23 @@ describe('SubscriptionStatusGuard', () => {
     await expect(guard.canActivate(makeContext(undefined))).resolves.toBe(true);
   });
 
-  it('allows non-gym tokens (org/admin not gated here)', async () => {
+  it('lets org tokens through on routes without a gym (billing, creating a gym)', async () => {
     jwt.verify.mockReturnValue({ type: 'org', organizationId: 'o1' } as never);
     await expect(guard.canActivate(makeContext('Bearer t'))).resolves.toBe(true);
     expect(cache.wrap).not.toHaveBeenCalled();
+  });
+
+  it("checks the subscription of the URL's gym for org tokens on gym routes", async () => {
+    jwt.verify.mockReturnValue({ type: 'org', organizationId: 'o1' } as never);
+    cache.wrap.mockResolvedValue(SubscriptionStatus.SUSPENDED as never);
+    await expect(guard.canActivate(makeContext('Bearer t', { gymId: 'gym-9' }))).rejects.toMatchObject({ statusCode: 402 });
+    expect(cache.wrap).toHaveBeenCalledWith('sub:status:gym-9', expect.any(Number), expect.any(Function));
+  });
+
+  it('allows org tokens on the gym routes of an active subscription', async () => {
+    jwt.verify.mockReturnValue({ type: 'org', organizationId: 'o1' } as never);
+    cache.wrap.mockResolvedValue(SubscriptionStatus.ACTIVE as never);
+    await expect(guard.canActivate(makeContext('Bearer t', { gymId: 'gym-9' }))).resolves.toBe(true);
   });
 
   it('allows an ACTIVE gym', async () => {

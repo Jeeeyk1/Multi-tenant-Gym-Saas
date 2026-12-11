@@ -85,3 +85,75 @@ describe('ChatGateway join', () => {
     await expect(gateway().handleJoin(socketFor(member) as never, { conversationId })).resolves.toMatchObject({ error: 'CONVERSATION_NOT_FOUND' });
   });
 });
+
+// Connect: access is re-checked, and the socket lives only as long as its token.
+describe('ChatGateway connection', () => {
+  const repo = { hasGymAccess: jest.fn() };
+  const tokens = { verifyUser: jest.fn() };
+  const user = { type: 'gym', sub: 'u-1', gymId: 'gym-1', roles: ['MEMBER'], permissions: [] };
+  const socketWith = () => ({
+    id: 's-1',
+    handshake: { auth: { token: 'jwt' } },
+    data: {} as Record<string, unknown>,
+    join: jest.fn().mockResolvedValue(undefined),
+    emit: jest.fn(),
+    disconnect: jest.fn(),
+  });
+  const gateway = () =>
+    new ChatGateway(tokens as never, repo as never, {} as never, {} as never, {} as never, {} as never, { attach: jest.fn() } as never, {} as never);
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.clearAllMocks();
+    jest.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('joins the person, gym and user rooms when access is still active', async () => {
+    tokens.verifyUser.mockReturnValue({ ...user, exp: Math.floor(Date.now() / 1000) + 600 });
+    repo.hasGymAccess.mockResolvedValue(true);
+    const socket = socketWith();
+
+    await gateway().handleConnection(socket as never);
+    expect(repo.hasGymAccess).toHaveBeenCalledWith('gym-1', 'u-1');
+    expect(socket.join).toHaveBeenCalledWith(['gym-user:gym-1:u-1', 'gym:gym-1', 'user:u-1']);
+    expect(socket.disconnect).not.toHaveBeenCalled();
+  });
+
+  it('refuses a token whose holder was suspended or removed since it was issued', async () => {
+    tokens.verifyUser.mockReturnValue({ ...user, exp: Math.floor(Date.now() / 1000) + 600 });
+    repo.hasGymAccess.mockResolvedValue(false);
+    const socket = socketWith();
+
+    await gateway().handleConnection(socket as never);
+    expect(socket.emit).toHaveBeenCalledWith('error', expect.objectContaining({ code: 'UNAUTHORIZED' }));
+    expect(socket.disconnect).toHaveBeenCalled();
+    expect(socket.join).not.toHaveBeenCalled();
+  });
+
+  it('tells the client the token expired, then closes the socket at expiry', async () => {
+    tokens.verifyUser.mockReturnValue({ ...user, exp: Math.floor(Date.now() / 1000) + 60 });
+    repo.hasGymAccess.mockResolvedValue(true);
+    const socket = socketWith();
+    const g = gateway();
+
+    await g.handleConnection(socket as never);
+    jest.advanceTimersByTime(59_000);
+    expect(socket.disconnect).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(2_000);
+    expect(socket.emit).toHaveBeenCalledWith('error', expect.objectContaining({ code: 'TOKEN_EXPIRED' }));
+    expect(socket.disconnect).toHaveBeenCalledWith(true);
+  });
+
+  it('cancels the expiry timer when the socket disconnects first', async () => {
+    tokens.verifyUser.mockReturnValue({ ...user, exp: Math.floor(Date.now() / 1000) + 60 });
+    repo.hasGymAccess.mockResolvedValue(true);
+    const socket = socketWith();
+    const g = gateway();
+
+    await g.handleConnection(socket as never);
+    g.handleDisconnect(socket as never);
+    jest.advanceTimersByTime(120_000);
+    expect(socket.emit).not.toHaveBeenCalled();
+  });
+});

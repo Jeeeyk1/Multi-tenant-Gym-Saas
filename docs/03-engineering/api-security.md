@@ -42,14 +42,27 @@ and roles in `docs/01-architecture/auth-and-rbac.md`.
   the user id is logged, and the answer is the usual `401 TOKEN_INVALID`. Within 30 seconds it is
   treated as the same client refreshing twice and only refused. Tokens revoked by sign-out, a password
   reset or a deactivation are simply refused.
-- Refresh re-reads the user's current state: an inactive or deleted user, deactivated staff, and a
-  suspended, deleted or removed membership get no new access token (staff whose own membership is
-  suspended still get a staff token, without the member role). A gym whose subscription is locked
-  gets 402 on its routes from `SubscriptionStatusGuard`.
+- Refresh re-reads the user's current state: an inactive or deleted user, deactivated staff, a
+  suspended, deleted or removed membership, a gym that isn't `ACTIVE` and an organisation that isn't
+  `ACTIVE` get no new access token (staff whose own membership is suspended still get a staff token,
+  without the member role).
+- **Absolute session lifetime:** a session ends 30 days after its sign-in, however often it is
+  refreshed. The sign-in time travels with each rotated refresh token (`sessionStartedAt` in its
+  context), and a rotated token never expires later than that (`identity/domain/session-lifetime.ts`).
+- **Subscription lock:** a gym whose subscription is locked gets 402 on its routes from
+  `SubscriptionStatusGuard`: gym tokens for the token's gym, organisation tokens on routes with
+  `:gymId` for the gym in the URL. Routes marked `@AllowInactiveSubscription` (billing) stay open, and so
+  do organisation routes without a gym.
+- Suspending a gym (admin) revokes every refresh token issued for it and closes all its chat sockets.
 - Deactivating staff, removing a staff member's last role, suspending or removing a member, and a
   member deleting their account revoke that person's refresh tokens for that gym
   (`SessionRevocationService`) and disconnect their chat sockets for that gym on every instance. The
   access token they hold lasts at most 15 more minutes.
+- **Chat sockets** are authenticated when they connect, so they get extra rules: at connect the person
+  must still have active staff access or a membership that signs in at the token's gym; the socket is
+  closed at the token's expiry (`error` `{ code: 'TOKEN_EXPIRED' }` first) and events after expiry are
+  refused (`SocketSessionGuard`). Sockets are also closed on sign-out, when refresh-token reuse revokes a
+  user's sessions (all gyms), when any staff role is removed, and when a role's settings change.
 - Gym sign-in with the right password but only a suspended membership answers
   `403 MEMBERSHIP_SUSPENDED`; a wrong password never reveals the suspension.
 

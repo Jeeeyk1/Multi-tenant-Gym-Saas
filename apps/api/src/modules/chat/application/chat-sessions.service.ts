@@ -6,6 +6,16 @@ export function gymUserRoom(gymId: string, userId: string): string {
   return `gym-user:${gymId}:${userId}`;
 }
 
+/** Every socket of one gym joins this room, so a suspended gym's sockets can all be ended. */
+export function gymRoom(gymId: string): string {
+  return `gym:${gymId}`;
+}
+
+/** Every socket of one person, whatever the gym, joins this room. */
+export function userRoom(userId: string): string {
+  return `user:${userId}`;
+}
+
 /** Sockets that opened a conversation join this room. */
 export function conversationRoom(conversationId: string): string {
   return `conversation:${conversationId}`;
@@ -33,6 +43,26 @@ export class ChatSessionsService {
     }
     this.server.in(gymUserRoom(gymId, userId)).disconnectSockets(true);
     this.logger.log(`chat sockets ended gym=${gymId} user=${userId}`);
+  }
+
+  /** Ends every chat socket of one gym (e.g. the gym was suspended). */
+  disconnectGym(gymId: string): void {
+    if (!this.server) {
+      this.logger.warn(`chat server not ready; sockets not ended gym=${gymId}`);
+      return;
+    }
+    this.server.in(gymRoom(gymId)).disconnectSockets(true);
+    this.logger.log(`chat sockets ended gym=${gymId}`);
+  }
+
+  /** Ends every chat socket of one person at every gym (e.g. all their sessions were revoked). */
+  disconnectUserEverywhere(userId: string): void {
+    if (!this.server) {
+      this.logger.warn(`chat server not ready; sockets not ended user=${userId}`);
+      return;
+    }
+    this.server.in(userRoom(userId)).disconnectSockets(true);
+    this.logger.log(`chat sockets ended user=${userId} (all gyms)`);
   }
 
   /** Takes a person's open sockets out of a channel they left, so they stop getting its live messages. */

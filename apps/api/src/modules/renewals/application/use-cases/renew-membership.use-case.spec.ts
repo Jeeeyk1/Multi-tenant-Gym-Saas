@@ -63,6 +63,16 @@ describe('RenewMembershipUseCase', () => {
     );
   });
 
+  it('answers 409 when another renewal of the member landed first', async () => {
+    mockRepo.processRenewal.mockResolvedValue(null);
+    await expect(
+      useCase.execute('gym-1', 'member-1', { planId: 'plan-1', amountPaid: 1500 }, staffCaller),
+    ).rejects.toMatchObject({ code: 'RENEWAL_CONFLICT', statusCode: 409 });
+    expect(mockRepo.processRenewal).toHaveBeenCalledWith(
+      expect.objectContaining({ previousStatus: expiredMember.status, previousExpiry: expiredMember.expiryDate }),
+    );
+  });
+
   it('renews using the member existing plan when no planId is provided', async () => {
     await useCase.execute('gym-1', 'member-1', { amountPaid: 1500 }, staffCaller);
     expect(mockRepo.findPlanById).toHaveBeenCalledWith('plan-1', 'gym-1');

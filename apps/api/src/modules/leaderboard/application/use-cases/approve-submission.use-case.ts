@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { ForbiddenError, NotFoundError } from '../../../../common/errors';
-import { PrSubmissionStatus, Permission } from '../../../../common/enums';
+import { NotFoundError } from '../../../../common/errors';
+import { Permission } from '../../../../common/enums';
+import { withoutMemberDetails } from '../../../../common/auth/member-details';
+import { assertCanReview, notPendingAnymore } from '../review-rules';
 import { LeaderboardRepository } from '../../infrastructure/persistence/leaderboard.repository';
 import { BadgesService } from '../../../badges/badges.service';
 import { CacheService } from '../../../../common/cache/cache.service';
@@ -24,11 +26,10 @@ export class ApproveSubmissionUseCase {
     if (!submission) {
       throw new NotFoundError('Submission not found', 'SUBMISSION_NOT_FOUND');
     }
-    if (submission.status !== PrSubmissionStatus.PENDING) {
-      throw new ForbiddenError('Submission is not pending', 'SUBMISSION_NOT_PENDING');
-    }
+    assertCanReview(submission, caller);
 
-    const approved = await this.repo.approveSubmission(submissionId, caller.sub);
+    const approved = await this.repo.approveSubmission(submissionId, gymId, caller.sub);
+    if (!approved) throw notPendingAnymore();
 
     // An approval changes the best-1RM ranking — bust the cached board for this gym.
     await this.cache.del(leaderboardCacheKey(gymId));
@@ -41,6 +42,7 @@ export class ApproveSubmissionUseCase {
       Number(approved.weightKg),
     );
 
-    return approved;
+    const [visible] = withoutMemberDetails([approved], caller);
+    return visible;
   }
 }

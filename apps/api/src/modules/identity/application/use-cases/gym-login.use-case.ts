@@ -70,6 +70,7 @@ export class GymLoginUseCase {
     await this.repo.saveRefreshToken(user.id, hash, expiresAt, {
       type: 'gym',
       gymId: gym.id,
+      sessionStartedAt: new Date().toISOString(),
     });
 
     return {

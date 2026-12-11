@@ -10,7 +10,10 @@ const mockRepo = {
   findStaffRoleAssignment: jest.fn(),
   removeRole: jest.fn(),
 } as unknown as StaffRepository;
-const mockSessions = { endGymSessions: jest.fn().mockResolvedValue(undefined) } as unknown as SessionRevocationService;
+const mockSessions = {
+  endGymSessions: jest.fn().mockResolvedValue(undefined),
+  disconnectChat: jest.fn(),
+} as unknown as SessionRevocationService;
 
 const orgCaller: OrgAuthUser = {
   sub: 'user-org',
@@ -56,7 +59,7 @@ describe('RemoveRoleUseCase', () => {
     expect(mockSessions.endGymSessions).toHaveBeenCalledWith('user-2', 'gym-1', SessionEndReason.STAFF_NO_ROLES);
   });
 
-  it('keeps sessions when the staff member still has another role', async () => {
+  it('keeps the refresh tokens when the staff member still has another role', async () => {
     (mockRepo.findStaffById as jest.Mock).mockResolvedValue({
       ...stubStaff,
       roles: [...stubStaff.roles, { id: 'sr-2', roleId: 'role-2', role: { id: 'role-2', name: 'STAFF' } }],
@@ -67,6 +70,8 @@ describe('RemoveRoleUseCase', () => {
     await useCase.execute('gym-1', 'staff-1', 'role-1', orgCaller);
 
     expect(mockSessions.endGymSessions).not.toHaveBeenCalled();
+    // Their chat sockets carry the old permissions, so they are closed.
+    expect(mockSessions.disconnectChat).toHaveBeenCalledWith('gym-1', 'user-2', SessionEndReason.ROLE_CHANGED);
   });
 
   it('throws NotFoundError when staff does not exist in the gym', async () => {

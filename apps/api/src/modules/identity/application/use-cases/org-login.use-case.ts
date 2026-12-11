@@ -60,6 +60,7 @@ export class OrgLoginUseCase {
     await this.repo.saveRefreshToken(user.id, hash, expiresAt, {
       type: 'org',
       organizationId: org.id,
+      sessionStartedAt: new Date().toISOString(),
     });
 
     return {

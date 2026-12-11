@@ -13,6 +13,8 @@ export interface RefreshTokenContext {
   type: 'org' | 'gym';
   organizationId?: string;
   gymId?: string;
+  /** ISO time of the sign-in this token descends from; carried through every rotation (absolute session life). */
+  sessionStartedAt?: string;
 }
 
 @Injectable()
@@ -26,9 +28,18 @@ export class IdentityRepository {
     });
   }
 
-  async findGymCode(gymId: string): Promise<string | null> {
-    const gym = await this.prisma.gym.findUnique({ where: { id: gymId }, select: { code: true } });
+  /** The gym's code while it is active; null for a suspended or unknown gym. */
+  async findActiveGymCode(gymId: string): Promise<string | null> {
+    const gym = await this.prisma.gym.findFirst({ where: { id: gymId, status: 'ACTIVE' }, select: { code: true } });
     return gym?.code ?? null;
+  }
+
+  async isOrganizationActive(organizationId: string): Promise<boolean> {
+    const org = await this.prisma.organization.findFirst({
+      where: { id: organizationId, status: 'ACTIVE' },
+      select: { id: true },
+    });
+    return Boolean(org);
   }
 
   findGymByCode(code: string) {
@@ -205,6 +216,24 @@ export class IdentityRepository {
       data: { isRevoked: true },
     });
     return count;
+  }
+
+  /** Every active refresh token issued for this gym, whoever holds it. Returns how many. */
+  async revokeAllGymRefreshTokens(gymId: string): Promise<number> {
+    const { count } = await this.prisma.refreshToken.updateMany({
+      where: { isRevoked: false, deviceInfo: { path: ['gymId'], equals: gymId } },
+      data: { isRevoked: true },
+    });
+    return count;
+  }
+
+  /** Users with active staff access at the gym who hold the role. */
+  async findActiveStaffUserIdsWithRole(gymId: string, roleName: string): Promise<string[]> {
+    const rows = await this.prisma.gymStaff.findMany({
+      where: { gymId, isActive: true, roles: { some: { role: { name: roleName } } } },
+      select: { userId: true },
+    });
+    return rows.map((r) => r.userId);
   }
 
   async revokeRefreshToken(tokenHash: string): Promise<void> {

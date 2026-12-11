@@ -71,12 +71,16 @@ export class RenewalsRepository {
 
   /**
    * Processes a renewal in a single transaction:
-   * 1. Update gym_member: new expiryDate + status = ACTIVE
+   * 1. Update gym_member: new expiryDate + status = ACTIVE — only if the expiry and status are still
+   *    the ones the renewal was computed from. Of two renewals at once, one wins.
    * 2. Insert membership_renewals audit record
+   * Returns null (nothing written) when the member changed in the meantime.
    */
   async processRenewal(input: {
     memberId: string;
+    gymId: string;
     planId?: string;
+    previousStatus: string;
     previousExpiry: Date;
     newExpiry: Date;
     amountPaid: number;
@@ -85,8 +89,8 @@ export class RenewalsRepository {
     renewedBy: string;
   }) {
     return this.prisma.$transaction(async (tx) => {
-      await tx.gymMember.update({
-        where: { id: input.memberId },
+      const { count } = await tx.gymMember.updateMany({
+        where: { id: input.memberId, gymId: input.gymId, expiryDate: input.previousExpiry, status: input.previousStatus },
         data: {
           expiryDate: input.newExpiry,
           status: 'ACTIVE',
@@ -94,6 +98,7 @@ export class RenewalsRepository {
           updatedAt: new Date(),
         },
       });
+      if (count !== 1) return null;
 
       const renewal = await tx.membershipRenewal.create({
         data: {

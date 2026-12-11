@@ -6,6 +6,7 @@ import type { OrgAuthUser, GymAuthUser } from '../../../../common/types/auth.typ
 const mockRepo = {
   isCodeTaken: jest.fn(),
   createWithDefaults: jest.fn(),
+  findMaxGyms: jest.fn(),
 } as unknown as GymRepository;
 
 const orgCaller: OrgAuthUser = {
@@ -30,6 +31,7 @@ describe('CreateGymUseCase', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    (mockRepo.findMaxGyms as jest.Mock).mockResolvedValue(3);
     useCase = new CreateGymUseCase(mockRepo);
   });
 
@@ -46,8 +48,17 @@ describe('CreateGymUseCase', () => {
 
     expect(result.id).toBe('gym-new');
     expect(mockRepo.createWithDefaults).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: 'org-1', name: 'Iron Gym Manila' }),
+      expect.objectContaining({ organizationId: 'org-1', name: 'Iron Gym Manila', maxGyms: 3 }),
     );
+  });
+
+  it("refuses a gym past the plan's limit", async () => {
+    (mockRepo.isCodeTaken as jest.Mock).mockResolvedValue(false);
+    (mockRepo.findMaxGyms as jest.Mock).mockResolvedValue(1);
+    (mockRepo.createWithDefaults as jest.Mock).mockResolvedValue(null);
+
+    await expect(useCase.execute(validInput, orgCaller)).rejects.toMatchObject({ code: 'GYM_LIMIT_REACHED', statusCode: 403 });
+    expect(mockRepo.findMaxGyms).toHaveBeenCalledWith('org-1');
   });
 
   it('throws ForbiddenError when called with a gym-level token', async () => {

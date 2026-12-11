@@ -16,9 +16,10 @@ const members = {
   listPendingInvites: jest.fn(),
   markInviteSent: jest.fn(),
   markInviteFailed: jest.fn(),
+  isInvitePending: jest.fn(),
 } as unknown as jest.Mocked<MembersRepository>;
 
-const redisClient = { set: jest.fn() };
+const redisClient = { set: jest.fn(), del: jest.fn() };
 const redis = { getClient: () => redisClient } as unknown as RedisService;
 
 const email = { sendMemberInvite: jest.fn().mockResolvedValue(true) } as unknown as jest.Mocked<EmailService>;
@@ -34,6 +35,7 @@ describe('SendMemberInvitesJob', () => {
     jest.clearAllMocks();
     email.sendMemberInvite.mockResolvedValue(true);
     redisClient.set.mockResolvedValue('OK');
+    members.isInvitePending.mockResolvedValue(true);
     job = new SendMemberInvitesJob(members, email, makeLock(), redis);
   });
 
@@ -94,5 +96,17 @@ describe('SendMemberInvitesJob', () => {
     expect(email.sendMemberInvite).toHaveBeenCalledTimes(1);
     expect(email.sendMemberInvite).toHaveBeenCalledWith(expect.objectContaining({ token: 'tok-b' }));
     expect(redisClient.set).toHaveBeenCalledWith('invite-outbox:claim:a', '1', 'EX', 600, 'NX');
+  });
+
+  it('does not send an invite another run already sent, and frees a failed one for the retry', async () => {
+    members.listPendingInvites.mockResolvedValue([invite('a'), invite('b')] as never);
+    members.isInvitePending.mockImplementation(async (id: string) => id !== 'a');
+    email.sendMemberInvite.mockResolvedValue(false);
+
+    await job.run();
+
+    expect(email.sendMemberInvite).toHaveBeenCalledTimes(1);
+    expect(redisClient.del).toHaveBeenCalledWith('invite-outbox:claim:a');
+    expect(redisClient.del).toHaveBeenCalledWith('invite-outbox:claim:b');
   });
 });

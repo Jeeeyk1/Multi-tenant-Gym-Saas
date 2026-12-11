@@ -193,8 +193,9 @@ Adding a public route means adding it to this table in the same PR.
   budget across all visitors (`LANDING_CHAT_DAILY_BUDGET`, default 2000 replies, then 429). Each reply's
   token use is logged with a short hash of the visitor, not the address.
 - Routes that reveal whether an email has an account are limited per gym: registering a member
-  (100 an hour) and the spreadsheet preview (20 an hour). The preview only flags people already in this
-  gym; an account elsewhere shows as invitable.
+  (100 an hour), the spreadsheet preview (20 an hour) and the spreadsheet import (5 an hour). Preview and
+  import only name people already in this gym; a row that fails for any other reason gets the same generic
+  reason, so an account at another gym isn't revealed.
 - There is no global default limit across all routes; each sensitive route has its own.
 - Counters use an atomic Redis operation (`INCR` + `EXPIRE` in one Lua script, see `RateLimiterService`).
 
@@ -211,7 +212,8 @@ Adding a public route means adding it to this table in the same PR.
   import (`members/application/bulk-invite/spreadsheet-parser.ts`) reads .xlsx with `exceljs` and .csv
   with its own RFC 4180 reader; at most 2,000 members and 50 columns, and an .xlsx that unpacks to more than 50 MB is refused before it
   is opened: both the sizes its zip directory declares and the bytes its entries really inflate to are
-  checked (inflation stops at the limit). Old binary .xls is not accepted.
+  checked (inflation stops at the limit), and the zip directory must be exactly what it declares (no extra
+  or shifted entries the reader would see but the check wouldn't). Old binary .xls is not accepted.
 - Each upload route checks the caller's permission like any other write.
 
 ---

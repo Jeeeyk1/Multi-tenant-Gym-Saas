@@ -6,6 +6,7 @@ import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
 import { maskEmail } from '../../../../common/logger/mask-email';
+import { MemberInviteLimits } from '../member-invite-limits';
 
 export interface BulkInviteMemberInput {
   email: string;
@@ -29,7 +30,10 @@ export interface BulkInviteResult {
 export class BulkInviteMembersUseCase {
   private readonly logger = new Logger(BulkInviteMembersUseCase.name);
 
-  constructor(private readonly repo: MembersRepository) {}
+  constructor(
+    private readonly repo: MembersRepository,
+    private readonly limits: MemberInviteLimits,
+  ) {}
 
   async execute(
     gymId: string,
@@ -37,9 +41,15 @@ export class BulkInviteMembersUseCase {
     caller: AuthenticatedUser,
   ): Promise<BulkInviteResult> {
     assertPermission(caller, Permission.MEMBERS_CREATE);
+    await this.limits.assertCanImportBulk(gymId);
 
     const gym = await this.repo.findGymById(gymId);
     if (!gym) throw new NotFoundError('Gym not found', 'GYM_NOT_FOUND');
+
+    // People already in this gym are named as such; for anyone else a failed row gets the same generic
+    // reason, so the import doesn't say whether an email has an account at another gym.
+    const candidates = members.map((m) => m.email?.trim().toLowerCase() ?? '').filter((e) => EMAIL_RE.test(e));
+    const alreadyHere = candidates.length ? await this.repo.findEmailsOfGymMembers(gymId, candidates) : new Set<string>();
 
     const skipped: BulkInviteResult['skipped'] = [];
     let created = 0;
@@ -56,14 +66,15 @@ export class BulkInviteMembersUseCase {
       if (Number.isNaN(expiry.getTime())) { skipped.push({ email, reason: 'Invalid expiry date' }); continue; }
       if (seen.has(email)) { skipped.push({ email, reason: 'Duplicate in request' }); continue; }
       seen.add(email);
+      if (alreadyHere.has(email)) { skipped.push({ email, reason: 'Already a member of this gym' }); continue; }
 
       try {
         await this.repo.bulkCreateMemberWithOutbox({ gymId, email, fullName, expiryDate: expiry });
         created++;
       } catch (err) {
-        // Most likely an email taken between validation and now (unique constraint).
+        // Most likely the email has an account (unique constraint). Not said, see above.
         this.logger.warn(`bulk invite skipped ${maskEmail(email)} gym=${gymId}: ${err instanceof Error ? err.message : String(err)}`);
-        skipped.push({ email, reason: 'Already registered' });
+        skipped.push({ email, reason: 'Could not be invited' });
       }
     }
 

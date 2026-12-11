@@ -28,9 +28,21 @@ export class SendMemberInvitesJob {
     private readonly redis: RedisService,
   ) {}
 
-  /** Claims one outbox row (Redis SET NX) so it is sent once even if two runs overlap. */
+  /**
+   * Claims one outbox row (Redis SET NX) so it is sent once even if two runs overlap, then re-reads it:
+   * a run holding an old list must not send an invite another run already sent.
+   */
   private async claim(inviteId: string): Promise<boolean> {
-    return (await this.redis.getClient().set(`invite-outbox:claim:${inviteId}`, '1', 'EX', CLAIM_SECONDS, 'NX')) === 'OK';
+    const key = claimKey(inviteId);
+    if ((await this.redis.getClient().set(key, '1', 'EX', CLAIM_SECONDS, 'NX')) !== 'OK') return false;
+    if (await this.members.isInvitePending(inviteId)) return true;
+    await this.release(inviteId);
+    return false;
+  }
+
+  /** A failed send frees the row for the next tick's retry. */
+  private async release(inviteId: string): Promise<void> {
+    await this.redis.getClient().del(claimKey(inviteId));
   }
 
   @Cron(CRON_SCHEDULE.MEMBER_INVITE_SEND)
@@ -59,12 +71,14 @@ export class SendMemberInvitesJob {
           });
           if (!delivered) {
             await this.members.markInviteFailed(invite.id);
+            await this.release(invite.id);
             continue;
           }
           await this.members.markInviteSent(invite.id);
           sent++;
         } catch (err) {
           await this.members.markInviteFailed(invite.id);
+          await this.release(invite.id);
           this.logger.warn(`invite send failed invite=${invite.id}: ${err instanceof Error ? err.message : String(err)}`);
         }
       }
@@ -72,4 +86,8 @@ export class SendMemberInvitesJob {
       this.logger.log(`sent ${sent}/${pending.length} member invites in ${Date.now() - start}ms`);
     });
   }
+}
+
+function claimKey(inviteId: string): string {
+  return `invite-outbox:claim:${inviteId}`;
 }

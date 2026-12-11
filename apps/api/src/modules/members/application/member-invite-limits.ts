@@ -4,6 +4,8 @@ import { TooManyRequestsError } from '../../../common/errors';
 
 /** Members one gym can register one at a time per hour. Far above a front desk's pace. */
 export const REGISTRATIONS_PER_HOUR = 100;
+/** Spreadsheet imports one gym can send per hour (each up to 2,000 rows). */
+export const BULK_IMPORTS_PER_HOUR = 5;
 /** Spreadsheet previews one gym can run per hour. */
 export const BULK_VALIDATIONS_PER_HOUR = 20;
 const HOUR = 60 * 60;
@@ -19,6 +21,12 @@ export class MemberInviteLimits {
   async assertCanRegister(gymId: string): Promise<void> {
     if (!(await this.rateLimiter.hit(`members:register:${gymId}`, REGISTRATIONS_PER_HOUR, HOUR))) {
       throw new TooManyRequestsError('Too many new members in a short time. Try again later.', 'INVITE_RATE_LIMITED');
+    }
+  }
+
+  async assertCanImportBulk(gymId: string): Promise<void> {
+    if (!(await this.rateLimiter.hit(`members:bulk-import:${gymId}`, BULK_IMPORTS_PER_HOUR, HOUR))) {
+      throw new TooManyRequestsError('Too many imports in a short time. Try again later.', 'INVITE_RATE_LIMITED');
     }
   }
 

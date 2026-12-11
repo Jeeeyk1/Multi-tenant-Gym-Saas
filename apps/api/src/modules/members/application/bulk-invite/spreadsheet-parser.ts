@@ -153,7 +153,13 @@ interface CentralEntry {
   localHeaderOffset: number;
 }
 
-/** The zip's central directory entries, or null when it can't be read (or is zip64, never needed here). */
+/**
+ * The zip's central directory entries, or null when it can't be read (or is zip64, never needed here).
+ * Strict, so it sees exactly the entries the real reader (JSZip, inside exceljs) will inflate: the
+ * directory must end right where the end-of-directory record starts, its size must match, and it must
+ * hold exactly the number of entries the record declares. Anything looser (extra records after the
+ * declared count, a shifted directory, bytes before the zip) is refused.
+ */
 function centralEntries(buffer: Buffer): CentralEntry[] | null {
   const EOCD = 0x06054b50;
   const CENTRAL = 0x02014b50;
@@ -166,8 +172,10 @@ function centralEntries(buffer: Buffer): CentralEntry[] | null {
   }
   if (eocd < 0) return null;
   const count = buffer.readUInt16LE(eocd + 10);
+  const directorySize = buffer.readUInt32LE(eocd + 12);
   let offset = buffer.readUInt32LE(eocd + 16);
-  if (count === 0xffff || offset === 0xffffffff) return null;
+  if (count === 0xffff || offset === 0xffffffff || directorySize === 0xffffffff) return null;
+  if (buffer.readUInt16LE(eocd + 8) !== count || offset + directorySize !== eocd) return null;
 
   const entries: CentralEntry[] = [];
   for (let n = 0; n < count; n++) {
@@ -184,7 +192,8 @@ function centralEntries(buffer: Buffer): CentralEntry[] | null {
     entries.push(entry);
     offset += 46 + buffer.readUInt16LE(offset + 28) + buffer.readUInt16LE(offset + 30) + buffer.readUInt16LE(offset + 32);
   }
-  return entries;
+  // The declared entries must fill the directory exactly: no extra records after them.
+  return offset === eocd ? entries : null;
 }
 
 /**

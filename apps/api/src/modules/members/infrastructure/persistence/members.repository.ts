@@ -630,6 +630,12 @@ export class MembersRepository {
     });
   }
 
+  /** Still waiting to be sent (re-checked after claiming, in case another run sent it meanwhile). */
+  async isInvitePending(id: string): Promise<boolean> {
+    const row = await this.prisma.memberInviteOutbox.findFirst({ where: { id, sentAt: null, token: { not: null } }, select: { id: true } });
+    return row !== null;
+  }
+
   /** The raw link is only kept until the email goes out. */
   markInviteSent(id: string) {
     return this.prisma.memberInviteOutbox.update({ where: { id }, data: { sentAt: new Date(), token: null } });

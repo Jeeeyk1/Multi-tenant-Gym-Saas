@@ -82,6 +82,21 @@ describe('parseMemberSpreadsheet', () => {
       await expect(parseMemberSpreadsheet(bomb)).rejects.toMatchObject({ code: 'SPREADSHEET_TOO_LARGE' });
     });
 
+    it('refuses a zip whose directory holds more entries than it declares (the reader would inflate them all)', async () => {
+      const file = await xlsx([['Name', 'Email', 'Expiry']]);
+      const eocd = file.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+      const count = file.readUInt16LE(eocd + 10);
+      file.writeUInt16LE(count - 1, eocd + 8);
+      file.writeUInt16LE(count - 1, eocd + 10);
+      await expect(parseMemberSpreadsheet(file)).rejects.toMatchObject({ code: 'UNSUPPORTED_SPREADSHEET' });
+    });
+
+    it('refuses a zip with bytes before it (a shifted directory)', async () => {
+      const file = Buffer.concat([Buffer.alloc(64), await xlsx([['Name', 'Email', 'Expiry']])]);
+      file.writeUInt32LE(0x04034b50, 0); // still looks like a zip at the start
+      await expect(parseMemberSpreadsheet(file)).rejects.toMatchObject({ code: 'UNSUPPORTED_SPREADSHEET' });
+    });
+
     it('refuses a zip that is not a spreadsheet', async () => {
       const notXlsx = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(200, 7)]);
       await expect(parseMemberSpreadsheet(notXlsx)).rejects.toMatchObject({ code: 'UNSUPPORTED_SPREADSHEET' });

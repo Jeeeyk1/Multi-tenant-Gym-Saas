@@ -8,8 +8,9 @@ and `docs/03-engineering/api-security.md`.
 How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro/auth-onboarding/`, **explore**
 means exploratory testing by `qa-auth-onboarding`, and **phone** means a manual check on a real device.
 
-Latest results are from `fix/qa-round-3@0f6a17d` (re-test on 2026-12-11, Run 1 in
-`runs/2026-12-11-auth-onboarding.md`); rows that run didn't touch are from `test/qa-new-areas@4710331` (2026-12-10).
+Latest results are from `ux/round-1@4185c1b` (UX round check on 2026-12-11, Run 2 in
+`runs/2026-12-11-auth-onboarding.md`) for the flow rows and the UX round section; other rows keep their result from
+`fix/qa-round-3@0f6a17d` (Run 1) or `test/qa-new-areas@4710331` (2026-12-10).
 
 ## Gym code
 
@@ -91,6 +92,17 @@ Latest results are from `fix/qa-round-3@0f6a17d` (re-test on 2026-12-11, Run 1 i
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
 | AO-M01 | Me tab header (avatar, name, status) reads cleanly | explore | fail (BUG-0096: the avatar initials are clipped at the top) |
+
+## UX round (2026-12-11)
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| AO-U01 | "Join your gym" heading, gym logo tile on sign-in, "Change code" with a chevron icon and a clean label | explore | pass |
+| AO-U02 | Solid primary buttons on the code, sign-in, forgot password and activation screens | explore | pass |
+| AO-U03 | Auth screens readable in light mode (accent links, status bar) | explore | fail (BUG-0108) |
+| AO-U04 | Auth and onboarding screens at XXL text (after a relaunch) | explore | pass |
+| AO-U05 | Me regrouped: profile and membership, Fitness profile, Preferences, Account; QR and AI coach rows gone; logo tile; footer links | explore | pass |
+| AO-U06 | Me: Dark mode switch on in dark mode, aligned, visible when off in light mode | explore | fail (BUG-0109) |
 
 ## Not testable on the simulator
 

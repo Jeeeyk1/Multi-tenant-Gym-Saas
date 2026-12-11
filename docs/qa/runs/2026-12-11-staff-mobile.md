@@ -93,3 +93,60 @@ Docker and the API stopped before clean-up, so these are still in the local data
 
 - With the keyboard up, a staff tab tap lands on the keyboard; ad-hoc flows press Enter first.
 - The announcement form's number and date fields sit under the keyboard; press Enter before tapping Publish now.
+
+## Run 2: UX round check and BUG-0100 re-test
+
+- **Build:** `ux/round-1@4185c1b` (UX round, not merged yet; Metro on 9005 from this worktree, API on 9001)
+- **Device:** iPhone 17 Pro simulator "FitOps UX", iOS 26.4, with a second QA agent on the other simulator
+- **Who:** `qa-staff-mobile` agent, 2026-12-11 between 8:55 and 9:35 am device time
+
+Accounts: the fixture staff and owner, and the fixture member (checked in by staff for the Out button, checked out
+at the end). Throwaway "QA Desk Member" came from flow 03's script and was removed by it. Seven archived
+"QA Flow staff notice" announcements were purged from the local database at the end. The staff app has no light
+mode (it uses the static dark palette), so screens were checked in dark mode and at extra-extra-large text.
+
+### Flows
+
+Flow change for a label changed by BUG-0100: in 04 the card's Archive button is now labelled just "Archive", so two
+elements match when the confirm dialog is open. `below: "Archive announcement"` (and `rightOf: "Cancel"`) tapped
+without reaching the iOS 26 alert button; the confirm tap is now `text: "Archive", index: 1`.
+
+| Flow | Result |
+|------|--------|
+| 01-dashboard-and-tools | pass |
+| 02-find-member | pass |
+| 03-manual-check-in | pass |
+| 04-post-announcement | pass after the selector fix (failed 4 times on the old selector; the app archives fine) |
+
+All four passed together in 2 min 42 s after the fix.
+
+### Checks
+
+| Check | Result |
+|-------|--------|
+| BUG-0100: Out, check-in sheet tabs and rows, member rows, search field, badge rows, New, checkboxes, empty state | pass (hierarchy) |
+| More: "Signed in to" section | pass |
+| Owner dashboard: check-ins trend Y axis in whole-number steps (0–25 by 5), 7d and 30d | pass |
+| Trend chart empty state | not tested (the gym has check-ins in the last 7 and 30 days) |
+| Staff role: no trend chart on the dashboard (no reports permission) | pass |
+| Tab headers consistent (large title, count below, action right) | pass |
+| Announce filter chips with 5+ announcements | fail (BUG-0114) |
+| XXL text after a relaunch: Dashboard, Check-ins, Members, More, owner chart | pass |
+| XXL text: Announce title | fail (BUG-0115) |
+
+### Bug verdicts
+
+| Id | Verdict |
+|----|---------|
+| BUG-0100 | fixed (in the PR) |
+
+### Bugs found
+
+| Id | Severity | Title |
+|----|----------|-------|
+| BUG-0114 | low | Staff Announce: with five or more announcements the status filter chips are squeezed and their labels cut in half |
+| BUG-0115 | low | Staff Announce at large text sizes: the 'Announcements' title breaks mid-word beside the New button |
+
+### Notes
+
+- A dev "Open debugger to view warnings" LogBox banner appeared once on the dashboard; not an app bug.

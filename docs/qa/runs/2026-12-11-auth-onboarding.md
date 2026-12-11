@@ -71,3 +71,62 @@ land on Home. All four were removed through the owner API at the end. The fixtur
   appended to them (3030, 180181 cm, 8484 kg), and the limit messages showed correctly for each.
 - Secure text fields can't be found by their label once filled, so the activation check restarted the screen
   rather than editing them.
+
+## Run 2: UX round check
+
+- **Build:** `ux/round-1@4185c1b` (UX round, not merged yet; Metro on 9005 from this worktree, API on 9001)
+- **Device:** iPhone 17 Pro simulator "FitOps UX", iOS 26.4. A second QA agent used the other simulator at the
+  same time.
+- **Who:** `qa-auth-onboarding` agent, 2026-12-11 between 7:40 and 8:15 am device time
+
+Accounts: the fixture member (flows 01, 02, the Me page), the fixture owner (API only) and two throwaway members
+registered by the owner with an expiry date and no plan: `qa+uxonb` (flow 03 and onboarding in light mode at XXL,
+activated through the API with a planted token) and `qa+uxact` (activation in the app via
+`gymsaasmobile://activate?token=…`, token planted in the local DB). Both were removed through the owner API at the
+end. Screens were checked in dark and light mode and at extra-extra-large text after a relaunch.
+
+### Flows
+
+No flow changes were needed.
+
+| Flow | Result |
+|------|--------|
+| 01-sign-in | pass |
+| 02-stay-signed-in-and-sign-out | pass |
+| 03-onboarding | pass |
+
+All three passed together in 5 min 23 s.
+
+### Checks
+
+| Check | Result |
+|-------|--------|
+| "Join your gym" heading (h2, text colour) | pass |
+| Sign-in: gym logo on a white 64 pt tile, gym name below | pass |
+| Solid primary buttons: Continue, Sign in, Send reset link, Activate account, Account activated → Sign in | pass |
+| "Change code": chevron `Icon`, label "Change code" without a glyph | pass |
+| Activation in the app (token link) → "Account activated!" with a solid Sign in | pass |
+| Code, sign-in and activate screens at XXL (dark) | pass |
+| Onboarding welcome, consent, goal and numbers in light mode at XXL | pass |
+| Auth screens in light mode (signed out after choosing light) | fail (BUG-0108) |
+| Me: regrouped (profile and membership, Fitness profile, Preferences, Account) | pass |
+| Me: gym logo tile (48 pt) and name; QR and AI coach rows gone | pass |
+| Me: Dark mode switch on in dark mode, off in light | pass |
+| Me: Dark mode switch alignment and light-mode off state | fail (BUG-0109) |
+| Me: Sign out a plain red row, Delete account a quiet row; footer links separate 44 pt targets | pass |
+| Me: VoiceOver labels (hierarchy) without glyphs, Membership card spelled out | pass |
+
+### Bugs found
+
+| Id | Severity | Title |
+|----|----------|-------|
+| BUG-0108 | medium | Light mode, signed out: accent links on the sign-in screens are dark olive on the dark background and the status bar is dark on dark |
+| BUG-0109 | low | Me: the Dark mode switch sits too high in its row, and in light mode its off state is almost invisible |
+
+### Notes
+
+- `maestro hierarchy` sometimes returned the other simulator's screen (a progress calendar). Every hierarchy read
+  used here was matched against a screenshot of this device.
+- Deep links need the lowercase scheme with `simctl openurl` (`gymsaasmobile://`); iOS asks "Open in FitOps?" first.
+- The shared `.qa-output/shot.sh` helper was overwritten by the other agent mid-run (different UDID); this run's
+  helpers moved to the session scratchpad.

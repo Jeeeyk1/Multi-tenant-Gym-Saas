@@ -17,7 +17,8 @@ const PENDING_COOKIE = 'admin_pending_token';
 const COOKIE_OPTS = {
   httpOnly: true,
   secure: process.env.NODE_ENV === 'production',
-  sameSite: 'lax' as const,
+  // Never sent on requests started by another site, including top-level links into the console.
+  sameSite: 'strict' as const,
   path: '/',
   // Matches the API's admin token life (JWT_ADMIN_EXPIRES_IN, 1 hour).
   maxAge: 60 * 60,

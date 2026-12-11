@@ -1,7 +1,6 @@
 import axios, { AxiosError, type AxiosInstance } from 'axios';
 import { cookies } from 'next/headers';
-
-const BASE_URL = `${process.env.API_URL ?? 'http://localhost:9001'}/api`;
+import { SERVER_API_URL, proxyHeaders } from './internal-api';
 
 export interface ApiError {
   message: string;
@@ -28,9 +27,10 @@ async function createClient(): Promise<AxiosInstance> {
   const token = store.get('admin_token')?.value;
 
   return axios.create({
-    baseURL: BASE_URL,
+    baseURL: SERVER_API_URL,
     headers: {
       'Content-Type': 'application/json',
+      ...(await proxyHeaders()),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
@@ -38,8 +38,14 @@ async function createClient(): Promise<AxiosInstance> {
 
 /** Unauthenticated client for the admin login endpoint. */
 export const authClient = axios.create({
-  baseURL: BASE_URL,
+  baseURL: SERVER_API_URL,
   headers: { 'Content-Type': 'application/json' },
+});
+
+// Admin sign-in is rate limited per visitor, so these calls carry the visitor IP.
+authClient.interceptors.request.use(async (config) => {
+  config.headers.set(await proxyHeaders());
+  return config;
 });
 
 export const api = {

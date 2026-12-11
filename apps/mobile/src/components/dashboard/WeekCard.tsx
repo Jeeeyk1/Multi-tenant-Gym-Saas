@@ -11,6 +11,7 @@ import { NutritionDayStatus } from '../../constants/enums';
 import { RADIUS, SPACING } from '../../constants/theme';
 import type { NutritionCalendarDay, WorkoutCalendarDay } from '../../types';
 import { Icon, PressableScale, Skeleton } from '../ui';
+import { useIsLargeText } from '../../hooks/large-text';
 
 /** On-target days a week that count toward the nutrition badges (the API's badges/domain/streaks.ts). */
 const WEEKLY_ON_TARGET_GOAL = 5;
@@ -207,6 +208,7 @@ function DayColumn({
 }) {
   const { theme } = useTheme();
   const C = theme.colors;
+  const largeText = useIsLargeText();
   const ringColor: Record<NutritionLook, string> = {
     onTarget: C.success,
     almost: C.warning,
@@ -223,32 +225,36 @@ function DayColumn({
     .filter(Boolean)
     .join(', ');
 
+  const letterText = (
+    <Text
+      variant="caption"
+      style={{ color: isToday ? theme.accentText : C.textSecondary, fontFamily: isToday ? 'Inter_600SemiBold' : undefined }}
+    >
+      {letter}
+    </Text>
+  );
+  // At the accessibility sizes the letter no longer fits inside the ring, so it sits above it.
   const body = (
     <>
-      <View style={[styles.ring, { borderColor: ringColor[day.nutrition] }]}>
-        <Text
-          variant="caption"
-          style={{ color: isToday ? theme.accentText : C.textSecondary, fontFamily: isToday ? 'Inter_600SemiBold' : undefined }}
-        >
-          {letter}
-        </Text>
-      </View>
+      {largeText && letterText}
+      <View style={[styles.ring, { borderColor: ringColor[day.nutrition] }]}>{!largeText && letterText}</View>
       <View style={styles.marks}>
         {day.trained ? <View style={[styles.trainedDot, { backgroundColor: theme.accentText }]} /> : null}
         {day.beatLastTime ? <Icon name="trending-up" size={16} color={C.success} /> : null}
       </View>
     </>
   );
+  const dayStyle = largeText ? styles.dayLarge : styles.day;
 
   if (isFuture) {
     return (
-      <View style={[styles.day, styles.future]} accessible accessibilityLabel={label}>
+      <View style={[dayStyle, styles.future]} accessible accessibilityLabel={label}>
         {body}
       </View>
     );
   }
   return (
-    <PressableScale style={styles.day} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
+    <PressableScale style={dayStyle} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
       {body}
     </PressableScale>
   );
@@ -267,6 +273,7 @@ const styles = StyleSheet.create({
   summary: { flex: 1 },
   days: { flexDirection: 'row', justifyContent: 'space-between' },
   day: { width: DAY_SIZE, height: DAY_SIZE, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  dayLarge: { flex: 1, minWidth: DAY_SIZE, minHeight: DAY_SIZE, alignItems: 'center', justifyContent: 'center', gap: 2 },
   future: { opacity: 0.35 },
   ring: {
     width: RING_SIZE,

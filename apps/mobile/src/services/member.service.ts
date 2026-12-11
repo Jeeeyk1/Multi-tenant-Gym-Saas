@@ -41,6 +41,10 @@ export const memberService = {
   registerDeviceToken: (gymId: string, token: string, platform: 'ios' | 'android') =>
     api.post<void>(`/gyms/${gymId}/members/me/device-token`, { token, platform }),
 
+  /** Stops pushes to this device for this member (on sign-out). Short timeout: sign-out must not wait on it. */
+  unregisterDeviceToken: (gymId: string, token: string) =>
+    api.delete<void>(`/gyms/${gymId}/members/me/device-token`, { timeoutMs: 5_000 }, { token }),
+
   getMyBadges: (gymId: string) =>
     api.get<MemberBadge[]>(`/gyms/${gymId}/badges/my`),
 

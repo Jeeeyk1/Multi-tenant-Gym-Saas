@@ -134,6 +134,12 @@ export function setSubscriptionInactiveHandler(handler: () => void) {
   subscriptionInactiveHandler = handler;
 }
 
+/** The refresh token was refused: clear the session and let AuthContext send the person to sign-in. */
+export async function endExpiredSession(): Promise<void> {
+  await clearTokens();
+  unauthorizedHandler?.();
+}
+
 const UNAUTHORIZED = 401;
 const FORBIDDEN = 403;
 
@@ -214,8 +220,7 @@ async function request<T>(endpoint: string, init: RequestInit = {}, options: Int
     return request<T>(endpoint, init, { ...options, isRetry: true });
   }
   // The refresh token was rejected — signal AuthContext to sign the user out.
-  await clearTokens();
-  unauthorizedHandler?.();
+  await endExpiredSession();
   const err = new Error('Session expired. Please log in again.') as Error & { statusCode?: number };
   err.statusCode = UNAUTHORIZED;
   throw err;
@@ -238,8 +243,8 @@ export const api = {
   patch: <T>(endpoint: string, body?: unknown, options?: RequestOptions) =>
     request<T>(endpoint, { method: 'PATCH', body: jsonBody(body) }, options),
 
-  delete: <T>(endpoint: string, options?: RequestOptions) =>
-    request<T>(endpoint, { method: 'DELETE' }, options),
+  delete: <T>(endpoint: string, options?: RequestOptions, body?: unknown) =>
+    request<T>(endpoint, { method: 'DELETE', body: jsonBody(body) }, options),
 
   // Through request() so an expired access token is refreshed and the upload retried once, like any other call.
   upload: <T>(endpoint: string, formData: FormData, { timeoutMs = SLOW_REQUEST_TIMEOUT_MS }: RequestOptions = {}) =>

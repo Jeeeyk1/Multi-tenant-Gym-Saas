@@ -77,7 +77,8 @@ async function loadNutritionMonths(nutrition: NutritionHistory, memberId: string
   return nutritionMonthStreak(await nutrition.onTargetDaysSince(memberId, since, timeZone), today);
 }
 
-async function loadOverloadWeeks(repo: BadgesRepository, memberId: string, timeZone: string, today: string) {
+/** Reads only: also used by BadgesService.overloadWeekStreak, which shows the streak without judging badges. */
+export async function loadOverloadWeeks(repo: BadgesRepository, memberId: string, timeZone: string, today: string) {
   const sinceMonday = addDays(mondayOf(today), -7 * OVERLOAD_LOOKBACK_WEEKS);
   // A day before the Monday in UTC covers the start of that week in any gym timezone; the query buckets by local week.
   const since = new Date(`${addDays(sinceMonday, -1)}T00:00:00Z`);

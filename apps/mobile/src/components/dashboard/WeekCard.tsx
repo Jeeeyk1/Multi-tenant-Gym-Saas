@@ -82,7 +82,9 @@ function useThisWeek() {
       };
     });
     const sessions = dates.reduce((n, date) => n + (workouts.get(date)?.sessions ?? 0), 0);
-    return { days, sessions };
+    // Every month's response carries the same current streak; the later month is the fresher one.
+    const overloadStreak = (workoutLast.data ?? workoutFirst.data)?.overloadWeekStreak ?? 0;
+    return { days, sessions, overloadStreak };
   }, [dates, spansTwoMonths, nutritionFirst.data, nutritionLast.data, workoutFirst.data, workoutLast.data]);
 
   return {
@@ -94,13 +96,21 @@ function useThisWeek() {
   };
 }
 
-function summaryLine(onTarget: number, sessions: number): string {
-  if (onTarget === 0 && sessions === 0) return 'Nothing logged yet';
-  const nutrition =
-    onTarget >= WEEKLY_ON_TARGET_GOAL
-      ? `${onTarget} on-target days, goal met`
-      : `${onTarget} of ${WEEKLY_ON_TARGET_GOAL} on-target days`;
-  return `${nutrition} · ${sessions} ${sessions === 1 ? 'workout' : 'workouts'}`;
+function summaryLine(onTarget: number, sessions: number, overloadStreak: number): string {
+  const parts: string[] = [];
+  if (onTarget === 0 && sessions === 0) {
+    parts.push('Nothing logged yet');
+  } else {
+    parts.push(
+      onTarget >= WEEKLY_ON_TARGET_GOAL
+        ? `${onTarget} on-target days, goal met`
+        : `${onTarget} of ${WEEKLY_ON_TARGET_GOAL} on-target days`,
+      `${sessions} ${sessions === 1 ? 'workout' : 'workouts'}`,
+    );
+  }
+  // A streak carries over from earlier weeks, so it shows even before anything is logged this week.
+  if (overloadStreak >= 1) parts.push(`overload streak ${overloadStreak} ${overloadStreak === 1 ? 'week' : 'weeks'}`);
+  return parts.join(' · ');
 }
 
 /** This week at a glance on Home: nutrition and training per day, opening the progress calendar. */
@@ -142,7 +152,7 @@ export function WeekCard() {
   }
 
   const onTarget = week.days.filter((d) => d.nutrition === 'onTarget').length;
-  const summary = summaryLine(onTarget, week.sessions);
+  const summary = summaryLine(onTarget, week.sessions, week.overloadStreak);
 
   // The whole card opens the calendar on touch. The outer pressable isn't an accessibility element, so screen
   // readers reach each day on its own, and the summary row carries the card's label and action.

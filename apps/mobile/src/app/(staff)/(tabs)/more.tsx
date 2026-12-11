@@ -2,14 +2,13 @@ import React from 'react';
 import { View, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { Text } from '../../../components/Text';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../../context/AuthContext';
 import { StaffHeader } from '../../../components/StaffHeader';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT, STAFF_SURFACE_RAISED } from '../../../constants/theme';
 import { setPreferredView } from '../../../lib/preferred-view';
 import { MEMBER_ROLE, Permission } from '../../../constants/enums';
+import { Icon, type IconName } from '../../../components/ui';
 
-type IoniconsName = React.ComponentProps<typeof Ionicons>['name'];
 
 function formatRole(role: string): string {
   return role.charAt(0) + role.slice(1).toLowerCase().replace(/_/g, ' ');
@@ -38,7 +37,7 @@ export default function MoreScreen() {
   const initials = user?.fullName ? getInitials(user.fullName) : '??';
   const gymLabel = gymInfo?.gymName || gymInfo?.gymCode || '—';
 
-  const allTools: { label: string; icon: IoniconsName; route: string; permission?: Permission }[] = [
+  const allTools: { label: string; icon: IconName; route: string; permission?: Permission }[] = [
     // The gym's payment history: the API needs members.details for it.
     { label: 'Renewals', icon: 'refresh-outline', route: '/(staff)/renewals', permission: Permission.MEMBERS_DETAILS },
     { label: 'Chat', icon: 'chatbubbles-outline', route: '/(staff)/chat', permission: Permission.CHAT_MANAGE },
@@ -84,18 +83,18 @@ export default function MoreScreen() {
             accessibilityRole="button"
             accessibilityLabel={tool.label}
           >
-            <Ionicons name={tool.icon} size={18} color={COLORS.textMuted} />
+            <Icon name={tool.icon} size={20} color={COLORS.textMuted} />
             <Text style={styles.navLabel}>{tool.label}</Text>
-            <Ionicons name="chevron-forward" size={15} color={COLORS.border} />
+            <Icon name="chevron-forward" size={16} color={COLORS.border} />
           </TouchableOpacity>
         ))}
       </View>
 
       {/* Gym */}
       <View style={styles.section}>
-        <Text style={styles.sectionLabel}>Session</Text>
+        <Text style={styles.sectionLabel}>Signed in to</Text>
         <View style={[styles.infoRow, { borderBottomWidth: 0 }]} accessible accessibilityLabel={`Gym, ${gymLabel}`}>
-          <Ionicons name="fitness-outline" size={18} color={COLORS.textMuted} />
+          <Icon name="fitness-outline" size={20} color={COLORS.textMuted} />
           <Text style={styles.infoLabel}>Gym</Text>
           <Text style={styles.infoValue} numberOfLines={1}>{gymLabel}</Text>
         </View>
@@ -112,9 +111,9 @@ export default function MoreScreen() {
             accessibilityLabel="Switch to member view"
             accessibilityHint="Opens the member app: your workouts, check-in and membership"
           >
-            <Ionicons name="swap-horizontal-outline" size={18} color={COLORS.textMuted} />
+            <Icon name="swap-horizontal-outline" size={20} color={COLORS.textMuted} />
             <Text style={styles.navLabel}>Switch to member view</Text>
-            <Ionicons name="chevron-forward" size={15} color={COLORS.border} />
+            <Icon name="chevron-forward" size={16} color={COLORS.border} />
           </TouchableOpacity>
         </View>
       )}
@@ -127,7 +126,7 @@ export default function MoreScreen() {
         accessibilityRole="button"
         accessibilityLabel="Sign out"
       >
-        <Ionicons name="log-out-outline" size={20} color={COLORS.error} />
+        <Icon name="log-out-outline" size={20} color={COLORS.error} />
         <Text style={styles.logoutText}>Sign out</Text>
       </TouchableOpacity>
       </ScrollView>

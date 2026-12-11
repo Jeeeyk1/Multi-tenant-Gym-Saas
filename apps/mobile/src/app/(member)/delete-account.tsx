@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../../components/Text';
-import { Button, ScreenHeader, useToast } from '../../components/ui';
+import { Button, Icon, ScreenHeader, useToast } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { memberService } from '../../services/member.service';
@@ -81,7 +80,7 @@ export default function DeleteAccountScreen() {
             <Text style={styles.heading}>What gets deleted</Text>
             {DELETED.map((line) => (
               <View key={line} style={styles.bulletRow}>
-                <Ionicons name="close-circle-outline" size={18} color={C.error} />
+                <Icon name="close-circle-outline" size={20} color={C.error} />
                 <Text style={styles.body}>{line}</Text>
               </View>
             ))}

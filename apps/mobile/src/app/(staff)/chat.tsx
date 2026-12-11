@@ -2,14 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import { View, TextInput, TouchableOpacity, FlatList, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, Alert } from 'react-native';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { io, Socket } from 'socket.io-client';
 import { useAuth } from '../../context/AuthContext';
 import { AppLoader } from '../../components/AppLoader';
 import { chatService } from '../../services/chat.service';
 import { getAccessToken } from '../../services/api';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT } from '../../constants/theme';
-import { useToast } from '../../components/ui';
+import { Icon, useToast } from '../../components/ui';
 import { formatApiError } from '../../lib/format-error';
 import { useEquippedBadgesMap } from '../../hooks/badges';
 import { BadgeStack } from '../../components/badges/BadgeStack';
@@ -203,7 +202,7 @@ function StaffChatScreen() {
           accessibilityRole="button"
           accessibilityLabel="Back"
         >
-          <Ionicons name="arrow-back" size={22} color={COLORS.text} />
+          <Icon name="arrow-back" size={24} color={COLORS.text} />
         </TouchableOpacity>
         <View style={styles.headerTitle}>
           <Text style={styles.screenTitle}>Community chat</Text>
@@ -295,8 +294,11 @@ function StaffChatScreen() {
           style={[styles.sendBtn, { backgroundColor: COLORS.primary }, (!input.trim() || !isConnected) && styles.sendBtnDisabled]}
           onPress={sendMessage}
           disabled={!input.trim() || !isConnected}
+          accessibilityRole="button"
+          accessibilityLabel="Send"
+          accessibilityState={{ disabled: !input.trim() || !isConnected }}
         >
-          <Ionicons name="arrow-up" size={20} color={COLORS.onPrimary} />
+          <Icon name="arrow-up" size={20} color={COLORS.onPrimary} />
         </TouchableOpacity>
       </View>
 

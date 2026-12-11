@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../Text';
 import { useTheme } from '../../context/ThemeContext';
 import type { DailyNutrition } from '../../types';
 import { ProgressRing } from './ProgressRing';
+import { Icon } from '../ui';
 
 function MacroBar({ label, eaten, target, color }: { label: string; eaten: number; target: number; color: string }) {
   const { theme } = useTheme();
@@ -53,7 +53,7 @@ export function TodayCard({
         <Text variant="h3" style={{ color: C.text, flex: 1 }}>
           {title}
         </Text>
-        {onPress && <Ionicons name="chevron-forward" size={18} color={C.textMuted} />}
+        {onPress && <Icon name="chevron-forward" size={20} color={C.textMuted} />}
       </View>
       <View style={styles.row}>
         <ProgressRing

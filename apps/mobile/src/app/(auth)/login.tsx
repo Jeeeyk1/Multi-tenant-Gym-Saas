@@ -1,19 +1,25 @@
 import React, { useState, useEffect } from 'react';
-import { View, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView, Image } from 'react-native';
+import { View, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView } from 'react-native';
 import { Text } from '../../components/Text';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { readableAccent } from '../../theme/accent';
 import { Logo, PoweredByFitOps } from '../../components/Logo';
+import { GymLogo } from '../../components/GymLogo';
+import { Icon } from '../../components/ui';
 import { signInErrorMessage } from '../../lib/auth-errors';
 import { COLORS, SPACING, RADIUS, FONT } from '../../constants/theme';
+
+const GYM_LOGO_HEIGHT = 64;
 
 export default function LoginScreen() {
   const router = useRouter();
   const { signIn } = useAuth();
   const { theme } = useTheme();
+  // Sign-in screens are always dark, so the link colour is checked against the dark background, not the member's mode.
+  const linkColor = readableAccent(theme.primary, [COLORS.background]);
   const [gymName, setGymName] = useState('');
   const [gymLogo, setGymLogo] = useState('');
   const [gymCode, setGymCode] = useState('');
@@ -67,16 +73,17 @@ export default function LoginScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <TouchableOpacity style={styles.backButton} onPress={changeCode} accessibilityRole="button">
-          <Text style={[styles.backText, { color: theme.primary }]}>← Change code</Text>
+        <TouchableOpacity style={styles.backButton} onPress={changeCode} accessibilityRole="button" accessibilityLabel="Change code">
+          <Icon name="chevron-back" size={16} color={linkColor} />
+          <Text style={[styles.backText, { color: linkColor }]}>Change code</Text>
         </TouchableOpacity>
 
         {/* Gym identity header */}
         <View style={styles.header}>
           {gymLogo ? (
-            <Image source={{ uri: gymLogo }} style={styles.gymLogoImg} resizeMode="contain" />
+            <GymLogo uri={gymLogo} height={GYM_LOGO_HEIGHT} />
           ) : (
-            <Logo size={64} showText={false} />
+            <Logo size={GYM_LOGO_HEIGHT} showText={false} />
           )}
           {gymName ? (
             <Text style={styles.gymNameTitle}>{gymName}</Text>
@@ -123,7 +130,7 @@ export default function LoginScreen() {
                 style={styles.showHide}
                 onPress={() => setShowPassword((v) => !v)}
               >
-                <Text style={[styles.showHideText, { color: theme.primary }]}>
+                <Text style={[styles.showHideText, { color: linkColor }]}>
                   {showPassword ? 'Hide' : 'Show'}
                 </Text>
               </TouchableOpacity>
@@ -136,7 +143,7 @@ export default function LoginScreen() {
             accessibilityRole="link"
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Text style={[styles.forgotText, { color: theme.primary }]}>Forgot password?</Text>
+            <Text style={[styles.forgotText, { color: linkColor }]}>Forgot password?</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -145,18 +152,13 @@ export default function LoginScreen() {
             disabled={isLoading}
             activeOpacity={0.85}
           >
-            <LinearGradient
-              colors={theme.gradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.button}
-            >
+            <View style={[styles.button, { backgroundColor: theme.primary }]}>
               {isLoading ? (
                 <ActivityIndicator color={theme.onPrimary} size="small" />
               ) : (
                 <Text style={[styles.buttonText, { color: theme.onPrimary }]}>Sign in</Text>
               )}
-            </LinearGradient>
+            </View>
           </TouchableOpacity>
         </View>
 
@@ -184,6 +186,11 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.xxl,
   },
   backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    alignSelf: 'flex-start',
+    minHeight: 44,
     marginBottom: SPACING.xl,
   },
   powered: {
@@ -198,12 +205,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: SPACING.xl,
     gap: SPACING.sm,
-  },
-  gymLogoImg: {
-    width: 72,
-    height: 72,
-    borderRadius: 16,
-    marginBottom: SPACING.xs,
   },
   gymNameTitle: {
     fontSize: 24,

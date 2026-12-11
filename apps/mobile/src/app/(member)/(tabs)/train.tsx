@@ -2,12 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { View, ScrollView, Pressable, StyleSheet, RefreshControl } from 'react-native';
 import { Text } from '../../../components/Text';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../../context/ThemeContext';
 import { AppLoader } from '../../../components/AppLoader';
-import { Button, PressableScale, Skeleton } from '../../../components/ui';
+import { Button, Icon, ListRow, PressableScale, Skeleton, StatusBarFill } from '../../../components/ui';
 import { RoutineCard } from '../../../components/workout/RoutineCard';
 import { DeloadWeekCard } from '../../../components/workout/DeloadWeekCard';
 import { StartWorkoutSheet } from '../../../components/workout/StartWorkoutSheet';
@@ -15,19 +13,23 @@ import { useStartWorkout } from '../../../components/workout/useStartWorkout';
 import { useActiveWorkoutSummary } from '../../../context/ActiveWorkoutContext';
 import { useWorkout } from '../../../context/WorkoutContext';
 import { useDeloadWeeks, useWorkoutRoutines, useWorkoutSessions, useWorkoutSummary } from '../../../hooks/workouts';
-import { countDayStreak } from '../../../lib/day-streak';
+import { overloadStreakWeeks } from '../../../components/badges/badge-labels';
+import { useBadgeCollection } from '../../../hooks/badges';
+import { useMyProfile } from '../../../hooks/members';
 import { SPACING, RADIUS, FONT } from '../../../constants/theme';
-import { workoutTypeMeta, DEFAULT_WORKOUT_ICON, DEFAULT_WORKOUT_COLOR } from '../../../constants/workout-types';
+import { workoutTypeIcon } from '../../../constants/workout-types';
 import { formatSessionDay, formatSessionTime, spokenMinutes } from '../../../lib/session-dates';
 import { usePullToRefresh } from '../../../lib/use-pull-to-refresh';
 import type { WorkoutSession } from '../../../types';
 
 /** How many saved workouts Train shows before "See all". */
 const TRAIN_ROUTINES = 3;
+const DAYS_PER_WEEK = 7;
 
+/** Monday 00:00 this week on this device. Weeks start on Monday, as on the progress calendar and for deload weeks. */
 function startOfWeek(): Date {
   const d = new Date();
-  d.setDate(d.getDate() - d.getDay());
+  d.setDate(d.getDate() - ((d.getDay() + DAYS_PER_WEEK - 1) % DAYS_PER_WEEK));
   d.setHours(0, 0, 0, 0);
   return d;
 }
@@ -54,22 +56,44 @@ export default function TrainScreen() {
   // No refetch on focus: logging a session invalidates these, and they refetch when stale anyway.
   // Same query as DeloadWeekCard's, so a pull refreshes the card too.
   const deloadQ = useDeloadWeeks();
+  const profileQ = useMyProfile();
+  const collectionQ = useBadgeCollection();
   const { refreshing, onRefresh } = usePullToRefresh(() =>
-    Promise.all([sessionsQ.refetch(), summaryQ.refetch(), routinesQ.refetch(), deloadQ.refetch()]),
+    Promise.all([sessionsQ.refetch(), summaryQ.refetch(), routinesQ.refetch(), deloadQ.refetch(), collectionQ.refetch()]),
   );
 
   const weekStart = startOfWeek();
   const weekSessions = sessions.filter((s) => new Date(s.startedAt) >= weekStart);
   const weekMinutes = weekSessions.reduce((sum, s) => sum + s.durationMinutes, 0);
-  // Workout days in a row (different from the check-in streak on Home, so it's labelled "Workout streak").
-  const streak = countDayStreak(sessions.map((ss) => ss.startedAt));
+  const weeklyGoal = profileQ.data?.daysPerWeek ?? null;
+  const overloadStreak = collectionQ.data ? overloadStreakWeeks(collectionQ.data) : null;
+  const stats = [
+    {
+      value: weeklyGoal ? `${weekSessions.length} of ${weeklyGoal}` : String(weekSessions.length),
+      label: 'Workouts this week',
+      spoken: weeklyGoal
+        ? `This week: ${weekSessions.length} of ${weeklyGoal} workouts`
+        : `This week: ${weekSessions.length} ${weekSessions.length === 1 ? 'workout' : 'workouts'}`,
+    },
+    { value: String(weekMinutes), label: 'Minutes this week', spoken: `This week: ${spokenMinutes(weekMinutes)}` },
+    // The same streak the overload badges count; left out for a gym without them.
+    ...(overloadStreak !== null
+      ? [
+          {
+            value: `${overloadStreak} ${overloadStreak === 1 ? 'week' : 'weeks'}`,
+            label: 'Overload streak',
+            spoken: `Overload streak: ${overloadStreak} ${overloadStreak === 1 ? 'week' : 'weeks'}`,
+          },
+        ]
+      : []),
+  ];
   const recentSessions = sessions.slice(0, 3);
 
   const s = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: C.background },
-    content: { padding: SPACING.lg, paddingBottom: SPACING.xxl },
+    content: { paddingHorizontal: SPACING.md, paddingBottom: SPACING.xxl },
     centered: { flex: 1, backgroundColor: C.background, alignItems: 'center', justifyContent: 'center' },
-    pageTitle: { fontSize: 28, color: C.text, ...FONT.bold, marginBottom: SPACING.lg },
+    pageTitle: { color: C.text, marginBottom: SPACING.lg },
     resumeCard: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -82,18 +106,8 @@ export default function TrainScreen() {
       paddingVertical: 14,
       marginBottom: SPACING.md,
     },
-    linkCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: SPACING.sm + 4,
-      backgroundColor: C.surface,
-      borderRadius: RADIUS.xl,
-      borderWidth: 1,
-      borderColor: C.border,
-      paddingHorizontal: SPACING.md,
-      paddingVertical: 14,
-      marginBottom: SPACING.lg,
-    },
+    linkCard: { marginBottom: SPACING.md },
+    lastLinkCard: { marginBottom: SPACING.lg },
     resumeTitle: { fontSize: 14, color: C.text, ...FONT.semibold },
     resumeSub: { fontSize: 12, color: C.textSecondary, marginTop: 2 },
     statsRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.lg },
@@ -104,6 +118,7 @@ export default function TrainScreen() {
       borderWidth: 1,
       borderColor: C.border,
       paddingVertical: SPACING.md,
+      paddingHorizontal: SPACING.sm,
       alignItems: 'center',
       gap: 4,
     },
@@ -171,24 +186,7 @@ export default function TrainScreen() {
       overflow: 'hidden',
       marginBottom: SPACING.sm,
     },
-    sessionRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: SPACING.md,
-      paddingVertical: 14,
-      gap: SPACING.sm,
-    },
     sessionRowBorder: { borderTopWidth: 1, borderTopColor: C.border },
-    sessionIconBubble: {
-      width: 40,
-      height: 40,
-      borderRadius: 10,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    sessionMeta: { flex: 1 },
-    sessionType: { fontSize: 14, color: C.text, ...FONT.semibold },
-    sessionTime: { fontSize: 12, color: C.textSecondary, marginTop: 2 },
     sessionDuration: { fontSize: 14, ...FONT.bold },
     emptyCard: {
       backgroundColor: C.surface,
@@ -203,6 +201,7 @@ export default function TrainScreen() {
     emptyIcon: { marginBottom: 4 },
     emptyTitle: { fontSize: 16, color: C.text, ...FONT.semibold },
     emptySub: { fontSize: 13, color: C.textSecondary, textAlign: 'center' },
+    deload: { marginTop: SPACING.lg },
     allTimeCard: {
       backgroundColor: C.surface,
       borderRadius: RADIUS.xl,
@@ -230,223 +229,206 @@ export default function TrainScreen() {
   }
 
   return (
-    <ScrollView
-      style={s.container}
-      contentContainerStyle={[s.content, { paddingTop: insets.top + SPACING.sm }]}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />
-      }
-      showsVerticalScrollIndicator={false}
-    >
-      <Text style={s.pageTitle}>Train</Text>
+    <>
+      <ScrollView
+        style={s.container}
+        contentContainerStyle={[s.content, { paddingTop: insets.top + SPACING.sm }]}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accentText} />
+        }
+        showsVerticalScrollIndicator={false}
+      >
+        <Text variant="h1" style={s.pageTitle} accessibilityRole="header">
+          Train
+        </Text>
 
-      {activeSession || activeWorkout.isActive ? (
-        <PressableScale
-          style={s.resumeCard}
-          onPress={() => (activeSession ? router.push('/(member)/workout') : router.navigate('/(member)/active-workout'))}
-          accessibilityRole="button"
-        >
-          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.success }} />
-          <View style={{ flex: 1 }}>
-            <Text style={s.resumeTitle}>{activeWorkout.isUnsaved ? 'Workout not saved yet' : 'Workout in progress'}</Text>
-            <Text style={s.resumeSub}>
-              {activeSession
-                ? `${activeSession.workoutType} · tap to resume`
-                : `${activeWorkout.title} · ${activeWorkout.isUnsaved ? 'tap to retry' : 'tap to resume'}`}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
-        </PressableScale>
-      ) : null}
-
-      <View style={s.statsRow}>
-        <View style={s.statCard}>
-          <Text style={[s.statNum, { color: theme.primary }]}>{weekSessions.length}</Text>
-          <Text style={s.statLabel}>This week</Text>
-        </View>
-        <View style={s.statCard}>
-          <Text style={[s.statNum, { color: theme.primary }]}>{weekMinutes}</Text>
-          <Text style={s.statLabel}>Minutes</Text>
-        </View>
-        <View style={s.statCard}>
-          <Text style={[s.statNum, { color: theme.primary }]}>{streak}</Text>
-          <Text style={s.statLabel}>Workout streak</Text>
-        </View>
-      </View>
-
-      {!activeSession && !activeWorkout.isActive && (
-        <Pressable
-          onPress={() => setStartOpen(true)}
-          accessibilityRole="button"
-          accessibilityLabel="Start workout"
-          accessibilityHint="Choose a saved workout, today's plan, an empty workout or timer only"
-          style={({ pressed }) => [s.startCardWrap, pressed && { opacity: 0.9 }]}
-        >
-          <LinearGradient
-            colors={theme.gradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={s.startCard}
+        {activeSession || activeWorkout.isActive ? (
+          <PressableScale
+            style={s.resumeCard}
+            onPress={() => (activeSession ? router.push('/(member)/workout') : router.navigate('/(member)/active-workout'))}
+            accessibilityRole="button"
+            accessibilityLabel={`${activeWorkout.isUnsaved ? 'Workout not saved yet' : 'Workout in progress'}, ${
+              activeSession
+                ? `${activeSession.workoutType}, tap to resume`
+                : `${activeWorkout.title}, ${activeWorkout.isUnsaved ? 'tap to retry' : 'tap to resume'}`
+            }`}
           >
-            <View style={s.startCardContent}>
-              <View>
-                <Text style={s.startEyebrow}>Ready to train?</Text>
-                <Text style={s.startTitle}>Start workout</Text>
-              </View>
-              <View style={s.startIconBubble}>
-                <Ionicons name="barbell" size={28} color={theme.onPrimary} />
-              </View>
+            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.success }} />
+            <View style={{ flex: 1 }}>
+              <Text style={s.resumeTitle}>{activeWorkout.isUnsaved ? 'Workout not saved yet' : 'Workout in progress'}</Text>
+              <Text style={s.resumeSub}>
+                {activeSession
+                  ? `${activeSession.workoutType} · tap to resume`
+                  : `${activeWorkout.title} · ${activeWorkout.isUnsaved ? 'tap to retry' : 'tap to resume'}`}
+              </Text>
             </View>
-          </LinearGradient>
-        </Pressable>
-      )}
-
-      <PressableScale
-        onPress={() => router.push('/(member)/leaderboard')}
-        style={s.linkCard}
-        accessibilityRole="button"
-        accessibilityLabel="Leaderboard"
-      >
-        <Ionicons name="trophy-outline" size={22} color={theme.primary} />
-        <View style={{ flex: 1 }}>
-          <Text style={s.resumeTitle}>Leaderboard</Text>
-          <Text style={s.resumeSub}>See where you rank on each lift</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
-      </PressableScale>
-
-      <PressableScale
-        onPress={() => router.push('/(member)/calendar?tab=workouts')}
-        style={s.linkCard}
-        accessibilityRole="button"
-        accessibilityLabel="Progress calendar"
-      >
-        <Ionicons name="calendar-outline" size={22} color={theme.primary} />
-        <View style={{ flex: 1 }}>
-          <Text style={s.resumeTitle}>Progress calendar</Text>
-          <Text style={s.resumeSub}>Your training days and nutrition at a glance</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
-      </PressableScale>
-
-      <View style={s.sectionHeader}>
-        <Text style={s.sectionTitle} accessibilityRole="header">My workouts</Text>
-        {routines.length > 0 && (
-          <PressableScale onPress={() => router.push('/(member)/routines')} hitSlop={12} accessibilityRole="button">
-            <Text style={[s.sectionLink, { color: theme.primary }]}>See all</Text>
+            <Icon name="chevron-forward" size={20} color={C.textMuted} />
           </PressableScale>
-        )}
-      </View>
+        ) : null}
 
-      {routinesQ.isLoading ? (
-        <View style={s.routineList}>
-          <Skeleton height={70} radius={RADIUS.xl} />
-          <Skeleton height={70} radius={RADIUS.xl} />
-        </View>
-      ) : routinesQ.isError ? (
-        <View style={s.routineError}>
-          <Text style={s.resumeSub}>Couldn&apos;t load your workouts</Text>
-          <Button label="Try again" variant="ghost" size="compact" onPress={() => routinesQ.refetch()} />
-        </View>
-      ) : routines.length === 0 ? (
-        <View style={s.routineEmpty}>
-          <Ionicons name="albums-outline" size={32} color={theme.primary} style={s.emptyIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-          <Text style={s.emptyTitle}>Build your first workout</Text>
-          <Text style={s.emptySub}>Save your go-to exercises, like Push day, and reuse them any day.</Text>
-          <Button
-            label="Create a workout"
-            icon="add"
-            variant="secondary"
-            size="compact"
-            onPress={() => router.push('/(member)/routines/new')}
-            style={s.routineEmptyButton}
-          />
-        </View>
-      ) : (
-        <View style={s.routineList}>
-          {routines.slice(0, TRAIN_ROUTINES).map((routine) => (
-            <RoutineCard
-              key={routine.id}
-              routine={routine}
-              onPress={() => router.push(`/(member)/routines/${routine.id}`)}
-              onStart={() => startRoutine(routine)}
-              startDisabled={!isReady}
-            />
+        <View style={s.statsRow}>
+          {stats.map((stat) => (
+            <View key={stat.label} style={s.statCard} accessible accessibilityLabel={stat.spoken}>
+              <Text style={[s.statNum, { color: theme.accentText }]} numberOfLines={1} adjustsFontSizeToFit>
+                {stat.value}
+              </Text>
+              <Text style={s.statLabel}>{stat.label}</Text>
+            </View>
           ))}
         </View>
-      )}
 
-      <DeloadWeekCard />
-
-      <View style={s.sectionHeader}>
-        <Text style={s.sectionTitle}>Recent sessions</Text>
-        {sessions.length > 0 && (
-          <Pressable onPress={() => router.push('/(member)/workout-history')}>
-            <Text style={[s.sectionLink, { color: theme.primary }]}>View all</Text>
+        {!activeSession && !activeWorkout.isActive && (
+          <Pressable
+            onPress={() => setStartOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Start workout"
+            accessibilityHint="Opens the ways to start a workout"
+            style={({ pressed }) => [s.startCardWrap, pressed && { opacity: 0.9 }]}
+          >
+            <View style={[s.startCard, { backgroundColor: theme.primary }]}>
+              <View style={s.startCardContent}>
+                <View>
+                  <Text style={s.startEyebrow}>Ready to train?</Text>
+                  <Text style={s.startTitle}>Start workout</Text>
+                </View>
+                <View style={s.startIconBubble}>
+                  <Icon name="barbell" size={32} color={theme.onPrimary} />
+                </View>
+              </View>
+            </View>
           </Pressable>
         )}
-      </View>
 
-      {recentSessions.length === 0 ? (
-        <View style={s.emptyCard}>
-          <Ionicons name="barbell-outline" size={36} color={C.textMuted} style={s.emptyIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-          <Text style={s.emptyTitle}>No sessions yet</Text>
-          <Text style={s.emptySub}>Complete your first workout to see it here</Text>
+        <ListRow
+          card
+          icon="trophy"
+          title="Leaderboard"
+          subtitle="See where you rank on each lift"
+          onPress={() => router.push('/(member)/leaderboard')}
+          style={s.linkCard}
+          accessibilityLabel="Leaderboard"
+        />
+
+        <ListRow
+          card
+          icon="calendar"
+          title="Progress calendar"
+          subtitle="Your training days and nutrition at a glance"
+          onPress={() => router.push('/(member)/calendar?tab=workouts')}
+          style={s.lastLinkCard}
+          accessibilityLabel="Progress calendar"
+        />
+
+        <View style={s.sectionHeader}>
+          <Text style={s.sectionTitle} accessibilityRole="header">My workouts</Text>
+          {routines.length > 0 && (
+            <PressableScale onPress={() => router.push('/(member)/routines')} hitSlop={12} accessibilityRole="button">
+              <Text style={[s.sectionLink, { color: theme.accentText }]}>See all</Text>
+            </PressableScale>
+          )}
         </View>
-      ) : (
-        <View style={s.sessionList}>
-          {recentSessions.map((session, idx) => {
-            const meta = workoutTypeMeta(session.workoutType);
-            const iconColor = meta?.color ?? DEFAULT_WORKOUT_COLOR;
-            return (
-              <PressableScale
+
+        {routinesQ.isLoading ? (
+          <View style={s.routineList}>
+            <Skeleton height={70} radius={RADIUS.xl} />
+            <Skeleton height={70} radius={RADIUS.xl} />
+          </View>
+        ) : routinesQ.isError ? (
+          <View style={s.routineError}>
+            <Text style={s.resumeSub}>Couldn&apos;t load your workouts</Text>
+            <Button label="Try again" variant="ghost" size="compact" onPress={() => routinesQ.refetch()} />
+          </View>
+        ) : routines.length === 0 ? (
+          <View style={s.routineEmpty}>
+            <Icon name="albums-outline" size={32} color={theme.accentText} style={s.emptyIcon} />
+            <Text style={s.emptyTitle}>Build your first workout</Text>
+            <Text style={s.emptySub}>Save your go-to exercises, like Push day, and reuse them any day.</Text>
+            <Button
+              label="Create a workout"
+              icon="add"
+              variant="secondary"
+              size="compact"
+              onPress={() => router.push('/(member)/routines/new')}
+              style={s.routineEmptyButton}
+            />
+          </View>
+        ) : (
+          <View style={s.routineList}>
+            {routines.slice(0, TRAIN_ROUTINES).map((routine) => (
+              <RoutineCard
+                key={routine.id}
+                routine={routine}
+                onPress={() => router.push(`/(member)/routines/${routine.id}`)}
+                onStart={() => startRoutine(routine)}
+                startDisabled={!isReady}
+              />
+            ))}
+          </View>
+        )}
+
+        <View style={s.sectionHeader}>
+          <Text style={s.sectionTitle}>Recent sessions</Text>
+          {sessions.length > 0 && (
+            <Pressable onPress={() => router.push('/(member)/workout-history')}>
+              <Text style={[s.sectionLink, { color: theme.accentText }]}>View all</Text>
+            </Pressable>
+          )}
+        </View>
+
+        {recentSessions.length === 0 ? (
+          <View style={s.emptyCard}>
+            <Icon name="barbell-outline" size={48} color={C.textMuted} style={s.emptyIcon} />
+            <Text style={s.emptyTitle}>No sessions yet</Text>
+            <Text style={s.emptySub}>Complete your first workout to see it here</Text>
+          </View>
+        ) : (
+          <View style={s.sessionList}>
+            {recentSessions.map((session, idx) => (
+              <ListRow
                 key={session.id}
+                icon={workoutTypeIcon(session.workoutType)}
+                title={session.workoutType}
+                subtitle={`${formatSessionDay(session.startedAt)} · ${formatSessionTime(session.startedAt)}`}
                 onPress={() => router.push(`/(member)/workout-history/${session.id}`)}
-                style={[s.sessionRow, idx > 0 && s.sessionRowBorder]}
-                accessibilityRole="button"
+                style={idx > 0 && s.sessionRowBorder}
                 accessibilityLabel={`${session.workoutType}, ${formatSessionDay(session.startedAt)}, ${spokenMinutes(session.durationMinutes)}`}
                 accessibilityHint="Opens the session"
-              >
-                <View style={[s.sessionIconBubble, { backgroundColor: iconColor + '22' }]}>
-                  <Ionicons name={meta?.icon ?? DEFAULT_WORKOUT_ICON} size={18} color={iconColor} />
-                </View>
-                <View style={s.sessionMeta}>
-                  <Text style={s.sessionType}>{session.workoutType}</Text>
-                  <Text style={s.sessionTime}>
-                    {formatSessionDay(session.startedAt)} · {formatSessionTime(session.startedAt)}
-                  </Text>
-                </View>
-                <Text style={[s.sessionDuration, { color: theme.primary }]}>
-                  {session.durationMinutes} min
-                </Text>
-              </PressableScale>
-            );
-          })}
-        </View>
-      )}
+                trailing={
+                  <Text style={[s.sessionDuration, { color: theme.accentText }]}>{session.durationMinutes} min</Text>
+                }
+              />
+            ))}
+          </View>
+        )}
 
-      {summary && summary.totalSessions > 0 && (
-        <>
-          <View style={[s.sectionHeader, { marginTop: SPACING.xl }]}>
-            <Text style={s.sectionTitle}>All time</Text>
-          </View>
-          <View style={s.allTimeCard}>
-            <View style={s.allTimeRow}>
-              <Text style={s.allTimeLabel}>Total sessions</Text>
-              <Text style={s.allTimeValue}>{summary.totalSessions}</Text>
+        <View style={s.deload}>
+          <DeloadWeekCard />
+        </View>
+
+        {summary && summary.totalSessions > 0 && (
+          <>
+            <View style={[s.sectionHeader, { marginTop: SPACING.xl }]}>
+              <Text style={s.sectionTitle}>All time</Text>
             </View>
-            <View style={[s.allTimeRow, s.allTimeRowBorder]}>
-              <Text style={s.allTimeLabel}>Total minutes</Text>
-              <Text style={s.allTimeValue}>{summary.totalMinutes}</Text>
+            <View style={s.allTimeCard}>
+              <View style={s.allTimeRow}>
+                <Text style={s.allTimeLabel}>Total sessions</Text>
+                <Text style={s.allTimeValue}>{summary.totalSessions}</Text>
+              </View>
+              <View style={[s.allTimeRow, s.allTimeRowBorder]}>
+                <Text style={s.allTimeLabel}>Total minutes</Text>
+                <Text style={s.allTimeValue}>{summary.totalMinutes}</Text>
+              </View>
+              <View style={[s.allTimeRow, s.allTimeRowBorder, { borderBottomWidth: 0 }]}>
+                <Text style={s.allTimeLabel}>Most trained</Text>
+                <Text style={s.allTimeValue}>{summary.mostTrainedType ?? '—'}</Text>
+              </View>
             </View>
-            <View style={[s.allTimeRow, s.allTimeRowBorder, { borderBottomWidth: 0 }]}>
-              <Text style={s.allTimeLabel}>Most trained</Text>
-              <Text style={s.allTimeValue}>{summary.mostTrainedType ?? '—'}</Text>
-            </View>
-          </View>
-        </>
-      )}
-      <StartWorkoutSheet visible={startOpen} onClose={() => setStartOpen(false)} />
-    </ScrollView>
+          </>
+        )}
+        <StartWorkoutSheet visible={startOpen} onClose={() => setStartOpen(false)} />
+      </ScrollView>
+      <StatusBarFill />
+    </>
   );
 }

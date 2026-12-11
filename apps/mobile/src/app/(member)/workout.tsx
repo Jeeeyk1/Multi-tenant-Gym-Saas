@@ -1,15 +1,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { View, ScrollView, Pressable, StyleSheet, Modal, ActivityIndicator, Alert } from 'react-native';
 import { Text } from '../../components/Text';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useWorkout } from '../../context/WorkoutContext';
 import { useLogWorkoutSession } from '../../hooks/workouts';
-import { Button } from '../../components/ui';
+import { Button, Icon, IconTile, ScreenHeader } from '../../components/ui';
 import { healthKitService } from '../../services/healthkit.service';
 import { SPACING, RADIUS, FONT, SHADOW_1, type ColorPalette } from '../../constants/theme';
 import { onAccent } from '../../theme/accent';
@@ -131,30 +129,24 @@ export default function WorkoutScreen() {
   if (stage === 'select') {
     return (
       <View style={styles.container}>
-        <View style={[styles.header, { paddingTop: insets.top + SPACING.sm }]}>
-          <Pressable onPress={() => router.back()} hitSlop={12} style={styles.backBtn}>
-            <Ionicons name="chevron-back" size={24} color={C.text} />
-          </Pressable>
-          <Text style={styles.headerTitle}>Start workout</Text>
-          <View style={styles.headerSpacer} />
-        </View>
+        <ScreenHeader title="Start workout" onBack={() => router.back()} />
 
         <ScrollView contentContainerStyle={styles.selectContent} showsVerticalScrollIndicator={false}>
           <Text style={styles.selectHeading}>What are you training today?</Text>
           <Text style={styles.selectSub}>Choose a type to begin your session</Text>
 
           <View style={styles.typeGrid}>
-            {WORKOUT_TYPES.map(({ type, icon, color }) => (
+            {WORKOUT_TYPES.map(({ type, icon }) => (
               <Pressable
                 key={type}
                 style={({ pressed }) => [styles.typeCard, pressed && styles.typeCardPressed]}
                 onPress={() => handleStart(type)}
+                accessibilityRole="button"
+                accessibilityLabel={type}
               >
-                <View style={[styles.typeIconBubble, { backgroundColor: color + '28' }]}>
-                  <Ionicons name={icon} size={22} color={color} />
-                </View>
+                <IconTile icon={icon} />
                 <Text style={styles.typeLabel}>{type}</Text>
-                <Ionicons name="chevron-forward" size={14} color={C.textMuted} />
+                <Icon name="chevron-forward" size={16} color={C.textMuted} />
               </Pressable>
             ))}
           </View>
@@ -172,7 +164,7 @@ export default function WorkoutScreen() {
         <Modal visible={showIdlePrompt} transparent animationType="fade">
           <View style={styles.modalOverlay}>
             <View style={styles.modalCard}>
-              <Ionicons name="alarm-outline" size={40} color={theme.primary} style={styles.modalIcon} />
+              <Icon name="alarm-outline" size={48} color={theme.accentText} style={styles.modalIcon} />
               <Text style={styles.modalTitle}>Still working out?</Text>
               <Text style={styles.modalBody}>
                 You've been active a while. Are you still training?
@@ -191,30 +183,21 @@ export default function WorkoutScreen() {
         </Modal>
 
         <View style={styles.activeWrapper}>
-          <View style={[styles.header, { paddingTop: insets.top + SPACING.sm }]}>
-            <View style={styles.headerSpacer} />
-            <Text style={styles.headerTitle}>In progress</Text>
-            <View style={styles.headerSpacer} />
-          </View>
+          <ScreenHeader title="In progress" onBack={() => router.back()} />
 
           {/* Type badge */}
           <View style={styles.typeBadge}>
-            <Ionicons name={typeInfo?.icon ?? DEFAULT_WORKOUT_ICON} size={18} color={typeInfo?.color ?? C.textMuted} />
+            <Icon name={typeInfo?.icon ?? DEFAULT_WORKOUT_ICON} size={20} color={theme.accentText} />
             <Text style={styles.typeBadgeLabel}>{activeSession.workoutType}</Text>
           </View>
 
           {/* Timer ring */}
-          <LinearGradient
-            colors={theme.gradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.timerRing}
-          >
+          <View style={[styles.timerRing, { backgroundColor: theme.primary }]}>
             <View style={styles.timerInner}>
               <Text style={styles.timerText}>{formatDuration(elapsed)}</Text>
               <Text style={styles.timerLabel}>elapsed</Text>
             </View>
-          </LinearGradient>
+          </View>
 
           <Text style={styles.startedAt}>
             Started at{' '}
@@ -227,8 +210,10 @@ export default function WorkoutScreen() {
           <Pressable
             style={({ pressed }) => [styles.stopBtn, pressed && { opacity: 0.8 }]}
             onPress={handleStop}
+            accessibilityRole="button"
+            accessibilityLabel="End workout"
           >
-            <Ionicons name="stop-circle" size={22} color={onAccent(C.error)} />
+            <Icon name="stop-circle" size={24} color={onAccent(C.error)} />
             <Text style={styles.stopBtnText}>End workout</Text>
           </Pressable>
         </View>
@@ -254,18 +239,13 @@ export default function WorkoutScreen() {
       <View style={styles.container}>
         <ScrollView contentContainerStyle={[styles.summaryContent, { paddingTop: insets.top + SPACING.lg }]} showsVerticalScrollIndicator={false}>
           <View style={styles.doneHeader}>
-            <LinearGradient
-              colors={theme.gradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.doneCircle}
-            >
-              <Ionicons name="checkmark" size={40} color={theme.onPrimary} />
-            </LinearGradient>
+            <View style={[styles.doneCircle, { backgroundColor: theme.primary }]}>
+              <Icon name="checkmark" size={48} color={theme.onPrimary} />
+            </View>
             <Text style={styles.doneTitle}>Workout complete!</Text>
             <Text style={styles.doneSub}>{statusText}</Text>
             {(isReadingHealth || isSaving) && (
-              <ActivityIndicator color={theme.primary} size="small" style={{ marginTop: 6 }} />
+              <ActivityIndicator color={theme.accentText} size="small" style={{ marginTop: 6 }} />
             )}
             {unsaved && !isSaving ? (
               <Button
@@ -282,13 +262,13 @@ export default function WorkoutScreen() {
             <View style={styles.summaryRow}>
               <Text style={styles.summaryLabel}>Type</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Ionicons name={typeInfo?.icon ?? DEFAULT_WORKOUT_ICON} size={16} color={typeInfo?.color ?? C.textMuted} />
+                <Icon name={typeInfo?.icon ?? DEFAULT_WORKOUT_ICON} size={16} color={theme.accentText} />
                 <Text style={styles.summaryValue}>{summary.workoutType}</Text>
               </View>
             </View>
             <View style={[styles.summaryRow, styles.summaryRowBorder]}>
               <Text style={styles.summaryLabel}>Duration</Text>
-              <Text style={[styles.summaryValue, { color: theme.primary }]}>
+              <Text style={[styles.summaryValue, { color: theme.accentText }]}>
                 {summary.durationMinutes} min
               </Text>
             </View>
@@ -313,7 +293,7 @@ export default function WorkoutScreen() {
                   <Text style={styles.hkBadge}>  Health</Text>
                 </View>
                 {isReadingHealth && summary.caloriesBurned == null ? (
-                  <ActivityIndicator color={theme.primary} size="small" />
+                  <ActivityIndicator color={theme.accentText} size="small" />
                 ) : (
                   <Text style={styles.summaryValue}>{summary.caloriesBurned} kcal</Text>
                 )}
@@ -327,7 +307,7 @@ export default function WorkoutScreen() {
                   <Text style={styles.hkBadge}>  Health</Text>
                 </View>
                 {isReadingHealth && summary.avgHeartRate == null ? (
-                  <ActivityIndicator color={theme.primary} size="small" />
+                  <ActivityIndicator color={theme.accentText} size="small" />
                 ) : (
                   <Text style={styles.summaryValue}>{summary.avgHeartRate} bpm</Text>
                 )}
@@ -374,18 +354,6 @@ export default function WorkoutScreen() {
 const makeStyles = (C: ColorPalette, onPrimary: string) => StyleSheet.create({
   container: { flex: 1, backgroundColor: C.background },
 
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: SPACING.lg,
-    paddingBottom: SPACING.md,
-  },
-  headerTitle: { fontSize: 17, color: C.text, ...FONT.semibold },
-  headerSpacer: { width: 34 },
-  // 44pt tap target; pulled left so the chevron lines up with the content edge.
-  backBtn: { width: 44, height: 44, justifyContent: 'center', marginLeft: -10 },
-
   // SELECT
   selectContent: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.xxl, paddingTop: SPACING.sm },
   selectHeading: { fontSize: 24, color: C.text, ...FONT.bold, marginBottom: SPACING.xs },
@@ -401,13 +369,6 @@ const makeStyles = (C: ColorPalette, onPrimary: string) => StyleSheet.create({
     gap: SPACING.sm,
   },
   typeCardPressed: { opacity: 0.75 },
-  typeIconBubble: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   typeLabel: { fontSize: 15, color: C.text, ...FONT.semibold },
 
   // ACTIVE

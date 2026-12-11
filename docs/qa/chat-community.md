@@ -8,9 +8,9 @@ messages, unread counts, the community rules, reporting and blocking, gym isolat
 How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro/chat-community/`, **explore**
 means exploratory testing by `qa-chat-community`, and **phone** means a manual check on a real device.
 
-Latest results are from `fix/qa-round-3@0f6a17d` (re-test on 2026-12-11, Run 1 in
-`runs/2026-12-11-chat-community.md`). Rows that weren't re-tested keep their result from `test/qa-new-areas@4710331`
-(2026-12-10).
+Latest results are from `ux/round-1@4185c1b` (UX round check on 2026-12-11, Run 2 in
+`runs/2026-12-11-chat-community.md`) for the flow rows and the UX round section; other rows keep their result from
+`fix/qa-round-3@0f6a17d` (Run 1) or `test/qa-new-areas@4710331` (2026-12-10).
 
 ## Messages
 
@@ -81,6 +81,14 @@ Latest results are from `fix/qa-round-3@0f6a17d` (re-test on 2026-12-11, Run 1 i
 |----|-------|-----|-------------|
 | CC-X01 | Send, Close and icon-only controls have labels; icon glyphs aren't read | explore | pass (hierarchy only) |
 | CC-X02 | Channel rows are read with their member count and unread count | explore | pass ("General, 6 members, 2 unread") |
+
+## UX round (2026-12-11)
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| CC-U01 | Announcements row at the top of Chat with "N new" and a badge; cleared after reading; no megaphone in the header | explore | pass |
+| CC-U02 | Chat, Announcements, General, Browse channels, Blocked people in light mode and at XXL text | explore | pass |
+| CC-U03 | Chat list keeps its position after coming back to the tab | explore | fail (BUG-0112) |
 
 ## Can't test on the simulator
 

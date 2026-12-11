@@ -21,7 +21,7 @@ function tilesFor(stats: WorkoutStats, unit: WeightUnit) {
     { label: 'Minutes', value: String(stats.durationMinutes) },
     ...(stats.exercises > 0 ? [{ label: 'Exercises', value: String(stats.exercises) }] : []),
     ...(stats.sets > 0 ? [{ label: 'Sets', value: String(stats.sets) }] : []),
-    ...(stats.volumeKg > 0 ? [{ label: `Volume (${unit})`, value: formatWeight(stats.volumeKg, unit) }] : []),
+    ...(stats.volumeKg > 0 ? [{ label: `Volume (${unit})`, value: Number(formatWeight(stats.volumeKg, unit)).toLocaleString('en-US', { maximumFractionDigits: 2 }) }] : []),
     ...(stats.caloriesBurned ? [{ label: 'Calories', value: String(stats.caloriesBurned) }] : []),
     ...(stats.avgHeartRate ? [{ label: 'Avg heart rate', value: String(stats.avgHeartRate) }] : []),
   ];

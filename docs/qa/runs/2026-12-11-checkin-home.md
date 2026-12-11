@@ -71,3 +71,47 @@ BUG-0069 stays open (VoiceOver label).
   isn't a separate element. Not filed: outside this area and the same class as BUG-0031.
 - When Home or Me is scrolled, content scrolls under the transparent status bar (e.g. "Dev" behind the time).
   Not filed: cosmetic and common on iOS; for the UX review to judge.
+
+## Run 2: UX round check
+
+- **Build:** `ux/round-1@4185c1b` (UX round, not merged yet; Metro on 9005 from this worktree, API on 9001)
+- **Device:** iPhone 17 Pro simulator "FitOps UX", iOS 26.4, with a second QA agent on the other simulator
+- **Who:** `qa-checkin-home` agent, 2026-12-11 between 8:15 and 8:40 am device time
+
+Accounts: the fixture member and staff (the flows' scripts). Home, Check in, Who's here and Membership were checked
+in dark and light mode and at extra-extra-large text. The member ends checked out and hidden.
+
+### Flows
+
+No flow changes were needed.
+
+| Flow | Result |
+|------|--------|
+| 01-home-and-qr | pass |
+| 02-self-check-in-and-out | pass |
+| 03-staff-check-in | pass |
+| 04-whos-here-visibility | pass (still reaches Who's here after one scroll) |
+
+All four passed together in 4 min 56 s.
+
+### Checks
+
+| Check | Result |
+|-------|--------|
+| Home order: greeting → Today → This week → weigh-in row → AI coach → Who's here | pass |
+| Home side padding 16 pt | pass |
+| Home VoiceOver labels (hierarchy): greeting, Today, week days, weight, AI coach, Who's here; no glyphs | pass |
+| Dock: labels on all five tabs, Check in uses the qr-code icon; tab labels without glyphs | pass |
+| Check in tab: labels without glyphs (Slide to check in, Show my QR instead, visits) | pass |
+| Who's here and Membership headers (ScreenHeader, back chevron) | pass |
+| Light mode: Home, Check in, Who's here, Membership | pass, except the Who's here switch's off state (noted on BUG-0109) |
+| XXL text after a relaunch: Home, Check in, Who's here, Membership | pass |
+| Text size changed while the app is open | fail (BUG-0110) |
+
+### Bugs found
+
+| Id | Severity | Title |
+|----|----------|-------|
+| BUG-0110 | low | Changing the iOS text size while the app is open leaves Home's text at mixed sizes, clipped and truncated, until a relaunch |
+
+Duplicates updated: BUG-0109 (Who's here switch in light mode), BUG-0106 (its Me half is fixed on this build).

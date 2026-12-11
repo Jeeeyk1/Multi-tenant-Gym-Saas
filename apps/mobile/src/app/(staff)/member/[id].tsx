@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { View, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, Modal, TextInput, KeyboardAvoidingView, Platform, Alert } from 'react-native';
 import { Text } from '../../../components/Text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { AppLoader } from '../../../components/AppLoader';
 import {
   useGymPlans,
@@ -13,7 +12,7 @@ import {
   useSuspendMember,
 } from '../../../hooks/staff';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT } from '../../../constants/theme';
-import { useToast } from '../../../components/ui';
+import { Icon, useToast } from '../../../components/ui';
 import { formatApiError } from '../../../lib/format-error';
 import type { MembershipPlan, RenewalRecord } from '../../../types';
 import { useAuth } from '../../../context/AuthContext';
@@ -292,7 +291,7 @@ function BasicMemberView({ name, userId, status, statusColor }: { name: string; 
           accessibilityRole="button"
           accessibilityLabel="Back to members"
         >
-          <Ionicons name="chevron-back" size={22} color={COLORS.text} />
+          <Icon name="chevron-back" size={24} color={COLORS.text} />
           <Text style={styles.backLabel}>Members</Text>
         </TouchableOpacity>
       </View>
@@ -405,7 +404,7 @@ export default function MemberDetailScreen() {
   if (error || !member) {
     return (
       <View style={styles.centered}>
-        <Ionicons name="alert-circle-outline" size={40} color={COLORS.error} />
+        <Icon name="alert-circle-outline" size={48} color={COLORS.error} />
         <Text style={styles.errorMsg}>{error ?? 'Member not found'}</Text>
         <TouchableOpacity onPress={() => router.back()} style={styles.backLink}>
           <Text style={[styles.backLinkText, { color: COLORS.primary }]}>Go back</Text>
@@ -441,7 +440,7 @@ export default function MemberDetailScreen() {
             accessibilityRole="button"
             accessibilityLabel="Back to members"
           >
-            <Ionicons name="chevron-back" size={22} color={COLORS.text} />
+            <Icon name="chevron-back" size={24} color={COLORS.text} />
             <Text style={styles.backLabel}>Members</Text>
           </TouchableOpacity>
         </View>
@@ -513,10 +512,10 @@ export default function MemberDetailScreen() {
               accessibilityState={{ disabled: actionLoading }}
             >
               <View style={styles.actionIconWrap}>
-                <Ionicons name="refresh-outline" size={18} color={COLORS.primary} />
+                <Icon name="refresh-outline" size={20} color={COLORS.primary} />
               </View>
               <Text style={styles.actionText}>Renew membership</Text>
-              <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+              <Icon name="chevron-forward" size={16} color={COLORS.textMuted} />
             </TouchableOpacity>
           )}
 
@@ -536,11 +535,11 @@ export default function MemberDetailScreen() {
                 {actionLoading ? (
                   <ActivityIndicator size="small" color={COLORS.warning} />
                 ) : (
-                  <Ionicons name="pause-circle-outline" size={18} color={COLORS.warning} />
+                  <Icon name="pause-circle-outline" size={20} color={COLORS.warning} />
                 )}
               </View>
               <Text style={[styles.actionText, styles.actionTextWarning]}>Suspend member</Text>
-              <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+              <Icon name="chevron-forward" size={16} color={COLORS.textMuted} />
             </TouchableOpacity>
           )}
 
@@ -558,11 +557,11 @@ export default function MemberDetailScreen() {
                 {actionLoading ? (
                   <ActivityIndicator size="small" color={COLORS.primary} />
                 ) : (
-                  <Ionicons name="play-circle-outline" size={18} color={COLORS.primary} />
+                  <Icon name="play-circle-outline" size={20} color={COLORS.primary} />
                 )}
               </View>
               <Text style={styles.actionText}>Reactivate member</Text>
-              <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+              <Icon name="chevron-forward" size={16} color={COLORS.textMuted} />
             </TouchableOpacity>
           )}
         </View>
@@ -572,7 +571,7 @@ export default function MemberDetailScreen() {
         <Text style={styles.sectionLabel}>Renewal history</Text>
         {renewals.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Ionicons name="receipt-outline" size={28} color={COLORS.border} />
+            <Icon name="receipt-outline" size={32} color={COLORS.border} />
             <Text style={styles.emptyText}>No renewals yet</Text>
           </View>
         ) : (

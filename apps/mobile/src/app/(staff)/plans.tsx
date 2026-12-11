@@ -2,7 +2,6 @@ import React from 'react';
 import { View, StyleSheet, FlatList, RefreshControl, TouchableOpacity, Platform } from 'react-native';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { AppLoader } from '../../components/AppLoader';
 import { useGymPlans } from '../../hooks/staff';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT, STAFF_SURFACE_RAISED } from '../../constants/theme';
@@ -11,6 +10,7 @@ import { enumLabel } from '../../lib/enum-label';
 import { formatMoney } from '../../lib/money';
 import { withStaffPermission } from '../../components/StaffPermissionGate';
 import { Permission } from '../../constants/enums';
+import { Icon } from '../../components/ui';
 
 function formatDuration(days: number): string {
   if (days % 365 === 0) return `${days / 365} year${days / 365 > 1 ? 's' : ''}`;
@@ -55,7 +55,7 @@ function StaffPlansScreen() {
           accessibilityRole="button"
           accessibilityLabel="Back"
         >
-          <Ionicons name="arrow-back" size={22} color={COLORS.text} />
+          <Icon name="arrow-back" size={24} color={COLORS.text} />
         </TouchableOpacity>
         <Text style={styles.screenTitle}>Membership plans</Text>
       </View>
@@ -79,7 +79,7 @@ function StaffPlansScreen() {
           }
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <Ionicons name="pricetags-outline" size={48} color={COLORS.border} />
+              <Icon name="pricetags-outline" size={48} color={COLORS.border} />
               <Text style={styles.emptyTitle}>No plans yet</Text>
             </View>
           }

@@ -91,7 +91,7 @@ export function NewBadgeCelebration() {
     <Modal visible transparent animationType="fade" onRequestClose={close}>
       <View style={styles.backdrop}>
         <View style={[styles.card, { backgroundColor: C.background }]} accessibilityViewIsModal>
-          <Text variant="label" style={{ color: theme.primary }}>
+          <Text variant="label" style={{ color: theme.accentText }}>
             {view.rarity ? `New ${RARITY_LABEL[view.rarity].toLowerCase()} badge` : 'New badge'}
           </Text>
           <Animated.View style={{ opacity, transform: [{ scale }, { rotate }] }}>

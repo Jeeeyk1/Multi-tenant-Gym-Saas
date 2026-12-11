@@ -11,7 +11,7 @@ import { getAccessToken } from '../../services/api';
 import { useEquippedBadgesMap } from '../../hooks/badges';
 import { BadgeStack } from '../badges/BadgeStack';
 import { EquippedBadgesSheet } from '../badges/EquippedBadgesSheet';
-import { ScreenHeader, useToast } from '../ui';
+import { Icon, ScreenHeader, useToast } from '../ui';
 import { MessageActionsSheet } from './MessageActionsSheet';
 import { CommunityRulesSheet } from './CommunityRulesSheet';
 import { ChannelErrorCode, ChatSafetyErrorCode, type ReportReason } from '../../constants/enums';
@@ -21,7 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { chatSafetyKeys } from '../../hooks/chat-safety';
 import { useInvalidateChannels } from '../../hooks/channels';
-import { SPACING, RADIUS, FONT, type ColorPalette } from '../../constants/theme';
+import { SPACING, RADIUS, type ColorPalette } from '../../constants/theme';
 import type { ChatMessage, CommunityRules, EquippedBadge } from '../../types';
 import { API_ORIGIN } from '../../constants/env';
 
@@ -617,7 +617,7 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
           accessibilityState={{ disabled: !input.trim() || !isConnected }}
           testID="chat-send"
         >
-          <Text style={styles.sendIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">↑</Text>
+          <Icon name="arrow-up" size={20} color={theme.onPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -741,7 +741,6 @@ const makeStyles = (C: ColorPalette, onPrimary: string) => StyleSheet.create({
     justifyContent: 'center',
   },
   sendBtnDisabled: { opacity: 0.4 },
-  sendIcon: { fontSize: 18, color: onPrimary, ...FONT.bold },
   inlineError: {
     backgroundColor: C.errorBg,
     paddingHorizontal: SPACING.md,

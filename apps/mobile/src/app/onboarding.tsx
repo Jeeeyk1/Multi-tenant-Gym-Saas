@@ -12,7 +12,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Text } from '../components/Text';
 import { useAuth } from '../context/AuthContext';
@@ -49,6 +48,7 @@ import {
 import { BODY_LIMITS } from '../constants/body-limits';
 import type { ApiErrorFields } from '../services/api';
 import type { DailyTargets } from '../types';
+import { Icon } from '../components/ui';
 
 const LIMITS = BODY_LIMITS;
 
@@ -408,7 +408,7 @@ export default function OnboardingScreen() {
             ['refresh-outline', 'You can withdraw this anytime in your profile; your plan is then deleted'],
           ].map(([icon, text]) => (
             <View key={text} style={styles.consentRow}>
-              <Ionicons name={icon as 'body-outline'} size={18} color={theme.primary} />
+              <Icon name={icon as 'body-outline'} size={20} color={theme.accentText} />
               <Text variant="label" style={{ color: colors.text, flex: 1 }}>
                 {text}
               </Text>
@@ -579,13 +579,15 @@ export default function OnboardingScreen() {
           <Pressable
             onPress={() => setHealthCaution((v) => !v)}
             accessibilityRole="checkbox"
+            accessibilityLabel="I'm pregnant or have a medical condition"
             accessibilityState={{ checked: healthCaution }}
             style={[styles.checkRow, { borderColor: healthCaution ? theme.primary : colors.border, backgroundColor: colors.surface }]}
           >
-            <Ionicons
+            <Icon
               name={healthCaution ? 'checkbox' : 'square-outline'}
-              size={22}
-              color={healthCaution ? theme.primary : colors.textMuted}
+              size={24}
+              filled={healthCaution}
+              color={healthCaution ? theme.accentText : colors.textMuted}
             />
             <Text variant="label" style={{ color: colors.text, flex: 1 }}>
               I&apos;m pregnant or have a medical condition
@@ -605,7 +607,7 @@ export default function OnboardingScreen() {
           </View>
         ) : (
           <View style={styles.calculating}>
-            <Ionicons name="calculator-outline" size={28} color={theme.primary} />
+            <Icon name="calculator-outline" size={32} color={theme.accentText} />
             <Text variant="bodyMed" style={{ color: colors.textSecondary }}>
               Calculating your plan…
             </Text>
@@ -685,7 +687,7 @@ export default function OnboardingScreen() {
         <View style={styles.topBar}>
           {showBack ? (
             <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="Back" hitSlop={10}>
-              <Ionicons name="chevron-back" size={24} color={colors.text} />
+              <Icon name="chevron-back" size={24} color={colors.text} />
             </Pressable>
           ) : (
             <View style={styles.topBarSpacer} />

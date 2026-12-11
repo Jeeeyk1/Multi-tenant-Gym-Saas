@@ -1,12 +1,11 @@
 import React, { useMemo } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useTheme } from '../../../context/ThemeContext';
 import { RADIUS, SPACING } from '../../../constants/theme';
-import { EmptyState, PressableScale, ScreenHeader, Skeleton } from '../../../components/ui';
+import { EmptyState, Icon, PressableScale, ScreenHeader, Skeleton } from '../../../components/ui';
 import { RoutineCard } from '../../../components/workout/RoutineCard';
 import { useWorkoutRoutines } from '../../../hooks/workouts';
 import { useStartWorkout } from '../../../components/workout/useStartWorkout';
@@ -74,7 +73,7 @@ export default function RoutinesScreen() {
         keyExtractor={(r) => r.id}
         contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + SPACING.xl }]}
         refreshControl={
-          <RefreshControl refreshing={routinesQ.isRefetching} onRefresh={() => routinesQ.refetch()} tintColor={theme.primary} />
+          <RefreshControl refreshing={routinesQ.isRefetching} onRefresh={() => routinesQ.refetch()} tintColor={theme.accentText} />
         }
         renderItem={({ item, index }) => (
           <Animated.View entering={index < STAGGERED_ROWS ? FadeInDown.delay(index * STAGGER_MS).springify().damping(18) : undefined}>
@@ -97,7 +96,7 @@ export default function RoutinesScreen() {
         onBack={() => router.back()}
         right={
           <PressableScale onPress={openNew} style={styles.newButton} accessibilityRole="button" accessibilityLabel="New workout">
-            <Ionicons name="add" size={28} color={theme.primary} />
+            <Icon name="add" size={32} color={theme.accentText} />
           </PressableScale>
         }
       />

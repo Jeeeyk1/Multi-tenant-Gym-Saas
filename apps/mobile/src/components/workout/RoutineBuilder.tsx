@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRouter } from 'expo-router';
@@ -13,7 +12,7 @@ import { formatApiError } from '../../lib/format-error';
 import { haptic } from '../../lib/haptics';
 import type { RoutineMutationError } from '../../hooks/workouts';
 import { Text } from '../Text';
-import { Button, PressableScale, ScreenHeader, useToast } from '../ui';
+import { Button, Icon, PressableScale, ScreenHeader, useToast } from '../ui';
 import { ExercisePicker } from './ExercisePicker';
 import { RoutineDragHandle, RoutineExerciseRow } from './RoutineExerciseRow';
 import { RoutineExerciseSettingsSheet } from './RoutineExerciseSettingsSheet';
@@ -278,7 +277,7 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
               accessibilityLabel="Add your first exercise"
             >
               <View style={[styles.emptyIcon, { backgroundColor: theme.primaryMuted }]}>
-                <Ionicons name="add" size={26} color={theme.primary} />
+                <Icon name="add" size={24} color={theme.accentText} />
               </View>
               <Text variant="h3" style={{ color: C.text }}>
                 Add your first exercise
@@ -317,7 +316,7 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
               accessibilityLabel="Add exercises"
               accessibilityState={{ disabled: remaining === 0 }}
             >
-              <Ionicons name="add" size={20} color={theme.primary} />
+              <Icon name="add" size={20} color={theme.accentText} />
               <Text style={styles.addText}>
                 {remaining === 0 ? `Full (${ROUTINE_LIMITS.maxExercises} exercises)` : 'Add exercises'}
               </Text>

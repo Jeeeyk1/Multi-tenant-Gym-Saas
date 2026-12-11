@@ -10,6 +10,15 @@ const CHART_WIDTH = Dimensions.get('window').width - SPACING.lg * 2 - CARD_HORIZ
 
 type RangeOption = 7 | 30;
 
+// The Y axis has this many steps, each a whole number of check-ins, and reaches at least 0 to 5.
+const Y_SEGMENTS = 5;
+
+/** The top of the Y axis: a multiple of Y_SEGMENTS, so every tick is a whole number and no label repeats. */
+function axisMax(counts: number[]): number {
+  const step = Math.max(1, Math.ceil(Math.max(0, ...counts) / Y_SEGMENTS));
+  return step * Y_SEGMENTS;
+}
+
 function formatDayLabel(dateStr: string): string {
   const d = new Date(`${dateStr}T00:00:00`);
   return `${d.getMonth() + 1}/${d.getDate()}`;
@@ -25,6 +34,7 @@ export function CheckinsTrendChart() {
     range === 30 && idx % 5 !== 0 ? '' : formatDayLabel(point.date),
   );
   const counts = data.map((point) => point.count);
+  const hasCheckins = counts.some((count) => count > 0);
 
   return (
     <View style={styles.card}>
@@ -50,9 +60,21 @@ export function CheckinsTrendChart() {
         <View style={styles.centered}>
           <ActivityIndicator color={COLORS.primary} />
         </View>
-      ) : trendQ.isError || data.length === 0 ? (
+      ) : trendQ.isError ? (
         <View style={styles.centered}>
-          <Text style={styles.emptyText}>No check-in data yet</Text>
+          <Text style={styles.emptyText}>Couldn&apos;t load check-ins</Text>
+          <TouchableOpacity
+            onPress={() => trendQ.refetch()}
+            style={styles.retry}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+          >
+            <Text style={styles.retryText}>Try again</Text>
+          </TouchableOpacity>
+        </View>
+      ) : !hasCheckins ? (
+        <View style={styles.centered}>
+          <Text style={styles.emptyText}>No check-ins in the last {range} days</Text>
         </View>
       ) : (
         <BarChart
@@ -60,6 +82,8 @@ export function CheckinsTrendChart() {
           width={CHART_WIDTH}
           height={180}
           fromZero
+          fromNumber={axisMax(counts)}
+          segments={Y_SEGMENTS}
           withInnerLines={false}
           showValuesOnTopOfBars={false}
           yAxisLabel=""
@@ -116,5 +140,7 @@ const styles = StyleSheet.create({
   toggleTextActive: { color: COLORS.onPrimary },
   centered: { height: 180, alignItems: 'center', justifyContent: 'center' },
   emptyText: { fontSize: 13, color: COLORS.textMuted },
+  retry: { minHeight: 44, paddingHorizontal: SPACING.md, justifyContent: 'center' },
+  retryText: { fontSize: 13, color: COLORS.primary, ...FONT.semibold },
   chart: { marginLeft: -SPACING.md, borderRadius: RADIUS.md },
 });

@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity, TextInput, Modal, Platform, KeyboardAvoidingView } from 'react-native';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { AppLoader } from '../../components/AppLoader';
 import { useCustomBadges, useAwardBadge } from '../../hooks/badges';
 import { BadgeMedal } from '../../components/badges/BadgeMedal';
@@ -13,6 +12,7 @@ import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT } from '../../constants/t
 import type { CustomBadge, MemberListItem } from '../../types';
 import { withStaffPermission } from '../../components/StaffPermissionGate';
 import { Permission } from '../../constants/enums';
+import { Icon } from '../../components/ui';
 
 /** Matches listed in the award sheet; typing narrows them down. */
 const AWARD_RESULTS_LIMIT = 8;
@@ -75,7 +75,7 @@ function AwardModal({
           <View style={styles.handle} />
           {done ? (
             <View style={styles.doneWrap}>
-              <Ionicons name="checkmark-circle" size={48} color={COLORS.primary} />
+              <Icon name="checkmark-circle" size={48} color={COLORS.primary} />
               <Text style={styles.doneText}>
                 Awarded {badge?.name} to {selected?.user.fullName}
               </Text>
@@ -88,9 +88,15 @@ function AwardModal({
               <Text style={styles.modalTitle}>Award “{badge?.name}”</Text>
               <Text style={styles.modalLabel}>Member</Text>
               {selected ? (
-                <TouchableOpacity style={styles.selectedMember} onPress={() => setSelected(null)}>
+                <TouchableOpacity
+                  style={styles.selectedMember}
+                  onPress={() => setSelected(null)}
+                  accessibilityRole="button"
+                  accessibilityLabel={selected.user.fullName}
+                  accessibilityHint="Clears the selected member"
+                >
                   <Text style={styles.selectedName}>{selected.user.fullName}</Text>
-                  <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
+                  <Icon name="close-circle" size={20} color={COLORS.textMuted} />
                 </TouchableOpacity>
               ) : (
                 <>
@@ -176,7 +182,7 @@ function StaffBadgesScreen() {
           accessibilityRole="button"
           accessibilityLabel="Back"
         >
-          <Ionicons name="arrow-back" size={22} color={COLORS.text} />
+          <Icon name="arrow-back" size={24} color={COLORS.text} />
         </TouchableOpacity>
         <Text style={styles.screenTitle}>Award badges</Text>
       </View>
@@ -198,7 +204,14 @@ function StaffBadgesScreen() {
             <Text style={styles.hint}>Badge types are created on the web dashboard.</Text>
           }
           renderItem={({ item }) => (
-            <TouchableOpacity style={styles.badgeCard} onPress={() => setAwarding(item)} activeOpacity={0.7}>
+            <TouchableOpacity
+              style={styles.badgeCard}
+              onPress={() => setAwarding(item)}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={item.description ? `${item.name}, ${item.description}` : item.name}
+              accessibilityHint="Awards this badge to a member"
+            >
               <BadgeMedal category={item.category} tier={null} color={item.color} icon={item.icon} size={44} />
               <View style={styles.badgeInfo}>
                 <Text style={styles.badgeName}>{item.name}</Text>
@@ -206,12 +219,12 @@ function StaffBadgesScreen() {
                   <Text style={styles.badgeDesc} numberOfLines={2}>{item.description}</Text>
                 ) : null}
               </View>
-              <Ionicons name="chevron-forward" size={16} color={COLORS.border} />
+              <Icon name="chevron-forward" size={16} color={COLORS.border} />
             </TouchableOpacity>
           )}
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <Ionicons name="ribbon-outline" size={48} color={COLORS.border} />
+              <Icon name="ribbon-outline" size={48} color={COLORS.border} />
               <Text style={styles.emptyTitle}>No custom badges yet</Text>
             </View>
           }

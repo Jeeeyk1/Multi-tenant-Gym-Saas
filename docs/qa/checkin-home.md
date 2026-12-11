@@ -9,9 +9,9 @@ How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro
 exploratory testing by `qa-checkin-home` (in the app, or against the API where noted), and **phone** means a manual
 check on a real device.
 
-Latest results are from `fix/qa-round-3@4ecc679` (round 3 re-test on 2026-12-11, Run 1 in
-`runs/2026-12-11-checkin-home.md`); rows not re-tested keep their 2026-12-10 result
-(`runs/2026-12-10-checkin-home.md`).
+Latest results are from `ux/round-1@4185c1b` (UX round check on 2026-12-11, Run 2 in
+`runs/2026-12-11-checkin-home.md`) for the flow rows and the UX round section; rows not re-tested keep their
+Run 1 (`fix/qa-round-3@4ecc679`) or 2026-12-10 result.
 
 ## Check-in
 
@@ -77,6 +77,17 @@ Latest results are from `fix/qa-round-3@4ecc679` (round 3 re-test on 2026-12-11,
 | CH-H11 | Attendance reminder push | phone | not tested (simulator) |
 | CH-H12 | Today card's macro bars (Carbs especially) visible in dark and light mode, on Home and Nutrition | explore | pass (BUG-0045 fixed) |
 | CH-H13 | Status bar readable in light mode | explore | fail (BUG-0097) |
+
+## UX round (2026-12-11)
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| CH-U01 | Home order: greeting → Today → This week → weigh-in → AI coach → Who's here; 16 pt side padding | explore | pass |
+| CH-U02 | Flow 04 still reaches Who's here after the reorder | flow 04 | pass |
+| CH-U03 | Dock: labels on all five tabs, qr-code icon on Check in, labels without glyphs | explore | pass |
+| CH-U04 | Home, Check in, Who's here, Membership in light mode | explore | pass (Who's here switch: BUG-0109) |
+| CH-U05 | Same screens at XXL text after a relaunch | explore | pass |
+| CH-U06 | Text size changed while the app is open | explore | fail (BUG-0110) |
 
 ## Membership screen
 

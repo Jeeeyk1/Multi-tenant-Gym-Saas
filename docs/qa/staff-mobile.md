@@ -9,9 +9,9 @@ How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro
 exploratory testing by `qa-staff-mobile` (in the app, or against the API where noted), and **phone** means a
 manual check on a real device.
 
-Latest results are from `fix/qa-round-3@4ecc679` (round 3 re-test on 2026-12-11, Run 1 in
-`runs/2026-12-11-staff-mobile.md`); rows not re-tested keep their result from `test/qa-new-areas@4710331`
-(2026-12-10).
+Latest results are from `ux/round-1@4185c1b` (UX round check and BUG-0100 re-test on 2026-12-11, Run 2 in
+`runs/2026-12-11-staff-mobile.md`) for the flow rows and the UX round section; rows not re-tested keep their
+Run 1 (`fix/qa-round-3@4ecc679`) or 2026-12-10 result.
 
 ## Dashboard and More
 
@@ -94,6 +94,17 @@ Latest results are from `fix/qa-round-3@4ecc679` (round 3 re-test on 2026-12-11,
 | SM-G03 | Staff-only account stays in the staff app on member deep links | explore | pass (/chat → staff chat; member-only links → dashboard, except from the Announce tab) |
 | SM-G04 | Trainer's Switch to member view and back | explore | fail (BUG-0090: stuck in member onboarding); switching back not reached |
 | SM-G05 | API refuses the trainer plans, renewals and member details | explore (API) | pass (403 PERMISSION_DENIED) |
+
+## UX round (2026-12-11)
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| SM-U01 | VoiceOver labels without glyphs: Out, check-in sheet tabs, member and badge rows, New, checkboxes, empty states | explore | pass (BUG-0100 fixed) |
+| SM-U02 | More: "Signed in to" section | explore | pass |
+| SM-U03 | Owner check-ins trend: whole-number Y axis steps (7d and 30d) | explore | pass |
+| SM-U04 | Check-ins trend empty state | explore | not tested (the gym has check-ins) |
+| SM-U05 | Consistent tab headers; screens at XXL text after a relaunch | explore | fail (BUG-0115) |
+| SM-U06 | Announce filter chips with many announcements | explore | fail (BUG-0114) |
 
 ## Staff chat
 

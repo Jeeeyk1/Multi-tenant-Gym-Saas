@@ -1,9 +1,9 @@
 import React from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './Text';
 import { STAFF_COLORS as COLORS, SPACING, FONT } from '../constants/theme';
+import { Icon } from './ui';
 
 interface StaffHeaderProps {
   /** Big page title. */
@@ -53,16 +53,21 @@ export function StaffHeader({
               accessibilityRole="button"
               accessibilityLabel="Back"
             >
-              <Ionicons name="arrow-back" size={22} color={COLORS.text} />
+              <Icon name="arrow-back" size={24} color={COLORS.text} />
             </TouchableOpacity>
-            <Text style={styles.title}>{title}</Text>
+            <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+              {title}
+            </Text>
           </View>
         ) : (
           <>
             {greeting ? (
               <Text style={[styles.greeting, { color: COLORS.primary }]}>{greeting}</Text>
             ) : null}
-            <Text style={styles.title}>{title}</Text>
+            {/* Shrinks rather than wrapping mid-word ("Announcement" / "s") at large text sizes. */}
+            <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+              {title}
+            </Text>
             {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
           </>
         )}
@@ -89,7 +94,7 @@ const styles = StyleSheet.create({
   backRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   greeting: { fontSize: 13, ...FONT.medium, marginBottom: 4 },
   // Text's default variant sets a 24 pt line height, which clipped the tops of 26 pt letters.
-  title: { fontSize: 26, lineHeight: 32, color: COLORS.text, ...FONT.bold },
+  title: { fontSize: 26, color: COLORS.text, ...FONT.bold },
   subtitle: { fontSize: 13, color: COLORS.textMuted, ...FONT.regular, marginTop: 2 },
   right: { flexShrink: 0, marginTop: 2 },
 });

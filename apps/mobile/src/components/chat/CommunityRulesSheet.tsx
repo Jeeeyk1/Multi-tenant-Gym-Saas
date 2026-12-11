@@ -28,7 +28,7 @@ export function CommunityRulesSheet({ visible, rules, accepting, onAccept, onClo
           </Text>
           {rules.rules.map((rule, i) => (
             <View key={rule} style={styles.row}>
-              <Text style={[styles.number, { color: theme.primary }]}>{i + 1}.</Text>
+              <Text style={[styles.number, { color: theme.accentText }]}>{i + 1}.</Text>
               <Text style={[styles.rule, { color: C.text }]}>{rule}</Text>
             </View>
           ))}

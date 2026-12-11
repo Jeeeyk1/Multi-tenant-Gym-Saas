@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { Alert, Keyboard, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme } from '../../../context/ThemeContext';
-import { PressableScale, useToast } from '../../../components/ui';
+import { Icon, PressableScale, useToast } from '../../../components/ui';
 import { ChatThread } from '../../../components/chat/ChatThread';
 import { ChannelOptionsSheet } from '../../../components/chat/ChannelOptionsSheet';
 import { useChannels, useLeaveChannel } from '../../../hooks/channels';
@@ -57,7 +56,7 @@ export default function ChannelScreen() {
         accessibilityLabel="Channel options"
         testID="channel-options-button"
       >
-        <Ionicons name="ellipsis-horizontal" size={22} color={theme.colors.text} />
+        <Icon name="ellipsis-horizontal" size={24} color={theme.colors.text} />
       </PressableScale>
     ) : undefined;
 

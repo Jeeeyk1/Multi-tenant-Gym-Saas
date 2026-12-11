@@ -59,3 +59,49 @@ BUG-0053 to BUG-0064 were set to fixed on the board (fixed in branch `fix/qa-rou
   that step was run again.
 - During one ad-hoc step, Maestro tapped "Delete message" while the sheet was behind the keyboard, which typed
   two spaces into the box. That was a side effect of the test, not an app bug.
+
+## Run 2: UX round check
+
+- **Build:** `ux/round-1@4185c1b` (UX round, not merged yet; Metro on 9005 from this worktree, API on 9001)
+- **Device:** iPhone 17 Pro simulator "FitOps UX", iOS 26.4, with a second QA agent on the other simulator
+- **Who:** `qa-chat-community` agent, 2026-12-11 between 8:40 and 8:55 am device time
+
+Accounts: the fixture member, staff and trainer (flow scripts). Chat, Announcements, General, Browse channels and
+Blocked people were checked in dark and light mode and at extra-extra-large text. The run's "QA " rows (two
+soft-deleted General messages, one report, the "QA Flow channel" and its message, three archived "QA Flow notice"
+announcements) were purged from the local database afterwards.
+
+### Flows
+
+No flow changes were needed.
+
+| Flow | Result |
+|------|--------|
+| 01-send-message | pass |
+| 02-join-and-leave-channel | pass |
+| 03-report-and-block | pass |
+| 04-announcements | pass |
+
+All four passed together in 6 min 53 s.
+
+### Checks
+
+| Check | Result |
+|-------|--------|
+| Announcements row at the top of Chat, styled like a channel | pass |
+| "1 new" and the unread badge with one new announcement; cleared after reading | pass |
+| Chat header has no megaphone | pass |
+| Announcements screen header (ScreenHeader) and detail sheet | pass |
+| Light mode: Chat, Announcements, General, Browse channels, Blocked people | pass |
+| XXL text after a relaunch: Chat, Announcements, General, Browse channels | pass |
+| Chat list position after coming back to the tab | fail (BUG-0112) |
+
+### Bugs found
+
+| Id | Severity | Title |
+|----|----------|-------|
+| BUG-0112 | low | Chat tab: after coming back to it, the list sometimes stays pushed about 60 pt down with an empty gap under the title |
+
+### Notes
+
+- The General header still shows "Online" under the title, a known follow-up in the design log (UX-020).

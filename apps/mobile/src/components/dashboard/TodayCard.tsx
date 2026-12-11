@@ -5,6 +5,10 @@ import { useTheme } from '../../context/ThemeContext';
 import type { DailyNutrition } from '../../types';
 import { ProgressRing } from './ProgressRing';
 import { Icon } from '../ui';
+import { useIsLargeText } from '../../hooks/large-text';
+
+const RING_SIZE = 112;
+const RING_STROKE = 10;
 
 function MacroBar({ label, eaten, target, color }: { label: string; eaten: number; target: number; color: string }) {
   const { theme } = useTheme();
@@ -42,11 +46,23 @@ export function TodayCard({
 }) {
   const { theme } = useTheme();
   const C = theme.colors;
+  const largeText = useIsLargeText();
   const targets = data.targets!;
   const left = targets.kcal - data.eaten.kcal;
   const over = left < 0;
 
   const label = `${title}: ${data.eaten.kcal} of ${targets.kcal} calories eaten`;
+  // At the accessibility sizes the number can't fit inside the ring, so it sits under it.
+  const kcalLeft = (
+    <View style={styles.kcalLeft}>
+      <Text variant="metric" style={{ color: C.text, fontSize: 22 }}>
+        {Math.abs(left).toLocaleString()}
+      </Text>
+      <Text variant="caption" style={{ color: over ? C.warning : C.textSecondary }}>
+        {over ? 'kcal over' : 'kcal left'}
+      </Text>
+    </View>
+  );
   const body = (
     <>
       <View style={styles.header}>
@@ -55,23 +71,19 @@ export function TodayCard({
         </Text>
         {onPress && <Icon name="chevron-forward" size={20} color={C.textMuted} />}
       </View>
-      <View style={styles.row}>
+      <View style={largeText ? styles.stacked : styles.row}>
         <ProgressRing
-          size={112}
-          stroke={10}
+          size={RING_SIZE}
+          stroke={RING_STROKE}
           progress={targets.kcal > 0 ? data.eaten.kcal / targets.kcal : 0}
           color={theme.primary}
           overColor={C.warning}
           trackColor={C.border}
         >
-          <Text variant="metric" style={{ color: C.text, fontSize: 22 }}>
-            {Math.abs(left).toLocaleString()}
-          </Text>
-          <Text variant="caption" style={{ color: over ? C.warning : C.textSecondary }}>
-            {over ? 'kcal over' : 'kcal left'}
-          </Text>
+          {!largeText && kcalLeft}
         </ProgressRing>
-        <View style={styles.macros}>
+        {largeText && kcalLeft}
+        <View style={[styles.macros, largeText && styles.macrosStacked]}>
           <MacroBar label="Protein" eaten={data.eaten.proteinG} target={targets.proteinG} color={theme.primary} />
           <MacroBar label="Carbs" eaten={data.eaten.carbsG} target={targets.carbsG} color={C.macroCarbs} />
           <MacroBar label="Fat" eaten={data.eaten.fatG} target={targets.fatG} color={C.warning} />
@@ -115,9 +127,13 @@ const styles = StyleSheet.create({
   inner: { gap: 12 },
   header: { flexDirection: 'row', alignItems: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  stacked: { alignItems: 'center', gap: 12 },
+  kcalLeft: { alignItems: 'center' },
   macros: { flex: 1, gap: 10 },
+  macrosStacked: { flex: 0, alignSelf: 'stretch' },
   macro: { gap: 4 },
-  macroHead: { flexDirection: 'row', justifyContent: 'space-between' },
+  // The amount drops under its label when both don't fit on one line.
+  macroHead: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 8 },
   track: { height: 6, borderRadius: 3, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 3 },
 });

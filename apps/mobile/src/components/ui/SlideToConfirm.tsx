@@ -16,6 +16,7 @@ import { fonts } from '../../theme/typography';
 import { SPRING } from '../../theme/motion';
 import { haptic } from '../../lib/haptics';
 import { Icon } from './Icon';
+import { useIsLargeText } from '../../hooks/large-text';
 
 const HEIGHT = 60;
 const PAD = 4;
@@ -25,6 +26,8 @@ const THRESHOLD = 0.85;
 
 interface SlideToConfirmProps {
   label: string;
+  /** Shown instead of the label at the accessibility text sizes, where the full one can't fit beside the knob. */
+  shortLabel?: string;
   onConfirm: () => void;
   /** Shows a spinner in the knob. When it turns false again the knob slides back. */
   loading?: boolean;
@@ -35,8 +38,9 @@ interface SlideToConfirmProps {
  * Drag the knob to the end to confirm. Used where an accidental tap would be a problem,
  * e.g. checking in from a phone in a pocket. Screen-reader users confirm with a double-tap.
  */
-export function SlideToConfirm({ label, onConfirm, loading = false, disabled = false }: SlideToConfirmProps) {
+export function SlideToConfirm({ label, shortLabel, onConfirm, loading = false, disabled = false }: SlideToConfirmProps) {
   const { theme } = useTheme();
+  const largeText = useIsLargeText();
   const C = theme.colors;
   const x = useSharedValue(0);
   const start = useSharedValue(0);
@@ -106,7 +110,7 @@ export function SlideToConfirm({ label, onConfirm, loading = false, disabled = f
     >
       <Animated.View style={[styles.fill, { backgroundColor: theme.primaryMuted }, fillStyle]} />
       <Animated.Text style={[styles.label, { color: C.text }, labelStyle]} numberOfLines={1}>
-        {label}
+        {largeText && shortLabel ? shortLabel : label}
       </Animated.Text>
       <GestureDetector gesture={Gesture.Race(pan, tap)}>
         <Animated.View style={[styles.knob, { backgroundColor: theme.primary }, knobStyle]}>
@@ -122,13 +126,13 @@ export function SlideToConfirm({ label, onConfirm, loading = false, disabled = f
 }
 
 const styles = StyleSheet.create({
-  track: { height: HEIGHT, borderRadius: 18, borderWidth: 1, justifyContent: 'center', overflow: 'hidden' },
+  track: { minHeight: HEIGHT, borderRadius: 18, borderWidth: 1, justifyContent: 'center', overflow: 'hidden' },
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
   label: { textAlign: 'center', paddingLeft: KNOB, fontFamily: fonts.headingBold, fontSize: 15 },
+  // No top: the track centres the knob, so it stays in the middle when a large label makes the track taller.
   knob: {
     position: 'absolute',
     left: PAD - 1,
-    top: PAD - 1,
     width: KNOB,
     height: KNOB,
     borderRadius: 14,

@@ -1,6 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { e2eTargets, PORTS, URLS } from './env';
 
+/** Shared by the API, web and admin servers of one run, so the visitor-IP forwarding path is exercised. */
+const INTERNAL_PROXY_SECRET = randomBytes(32).toString('base64');
+
 /**
  * Environment for each server the suite starts. Secrets are random per run: nothing here is a real credential,
  * and the API runs with NODE_ENV=test so it ignores the developer's .env files (real provider keys included).
@@ -26,6 +29,7 @@ export function apiEnv(): Record<string, string> {
     AI_BASE_URL: 'http://127.0.0.1:9/v1',
     ANTHROPIC_API_KEY: 'e2e-no-ai',
     WEB_URL: URLS.web,
+    INTERNAL_PROXY_SECRET,
   };
 }
 
@@ -34,6 +38,7 @@ export function webEnv(): Record<string, string> {
   return {
     NEXT_PUBLIC_API_URL: `${URLS.api}/api/v1`,
     API_URL: URLS.api,
+    INTERNAL_PROXY_SECRET,
   };
 }
 
@@ -41,5 +46,6 @@ export function adminEnv(): Record<string, string> {
   return {
     API_URL: URLS.api,
     CONSOLE_ENV: 'test',
+    INTERNAL_PROXY_SECRET,
   };
 }

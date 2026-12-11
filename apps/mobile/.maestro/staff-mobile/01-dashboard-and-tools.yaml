@@ -18,10 +18,14 @@ tags: [staff-mobile]
 - assertVisible: "Currently active"
 # The fixture gym has 26 members, so the tile must not say 0.
 - assertNotVisible: "0, Total members"
-- tapOn: "More"
-- extendedWaitUntil:
-    visible: "Tools"
-    timeout: 10000
+# A tab tap can be swallowed while the dashboard is still settling, so try again.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "More"
+      - extendedWaitUntil:
+          visible: "Tools"
+          timeout: 8000
 - assertVisible: "Dev Staff"
 - assertVisible: ".*Renewals.*"
 - assertVisible: ".*Chat.*"

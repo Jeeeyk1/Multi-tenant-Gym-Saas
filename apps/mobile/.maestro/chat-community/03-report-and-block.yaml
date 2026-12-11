@@ -46,6 +46,10 @@ onFlowComplete:
     visible: "Blocked Dev Trainer"
     timeout: 5000
 - assertNotVisible: "QA flow report me.*"
+# The "Blocked …" toast sits over the header's Back button for a few seconds, so wait for it to go.
+- extendedWaitUntil:
+    notVisible: "Blocked Dev Trainer"
+    timeout: 15000
 - tapOn: "Back"
 - retry:
     maxRetries: 2
@@ -70,6 +74,10 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "No one blocked"
     timeout: 10000
+# Same for the "Unblocked …" toast.
+- extendedWaitUntil:
+    notVisible: "Unblocked Dev Trainer"
+    timeout: 15000
 # Unblocking brings their messages back.
 - retry:
     maxRetries: 2

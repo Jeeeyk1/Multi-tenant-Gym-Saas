@@ -16,7 +16,7 @@ export function ForgotPasswordForm({ backCode }: { backCode?: string }) {
           If an account with that email exists, a reset link has been sent. Check your inbox.
         </p>
         <Link
-          href={backCode ? `/${backCode}/login` : '/'}
+          href={backCode ? `/${encodeURIComponent(backCode)}/login` : '/'}
           className="block text-sm text-primary hover:underline"
         >
           ← Back to sign in
@@ -57,7 +57,7 @@ export function ForgotPasswordForm({ backCode }: { backCode?: string }) {
       </button>
 
       <Link
-        href={backCode ? `/${backCode}/login` : '/'}
+        href={backCode ? `/${encodeURIComponent(backCode)}/login` : '/'}
         className="block text-center text-xs text-muted-foreground hover:text-foreground transition"
       >
         ← Back to sign in

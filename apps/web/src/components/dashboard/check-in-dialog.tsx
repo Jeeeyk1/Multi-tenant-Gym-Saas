@@ -122,6 +122,7 @@ export function CheckInDialog({ gymId }: Props) {
           <input
             type="text"
             placeholder="Search name, membership # or email…"
+            aria-label="Search members"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             autoFocus

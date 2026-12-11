@@ -65,6 +65,9 @@ jobs:
       - name: Typecheck Mobile
         run: pnpm --filter @gym-saas/mobile typecheck
 
+      - name: Typecheck E2E
+        run: pnpm --filter @gym-saas/e2e typecheck
+
   # ─── Job 2: Lint ──────────────────────────────────────────────────────────────
   # ESLint catches mistakes TypeScript alone won't (unused vars, hook dependencies,
   # unescaped JSX). Runs in parallel with typecheck. Warnings don't fail the build.
@@ -240,7 +243,87 @@ jobs:
       - name: Run API integration tests
         run: pnpm --filter @gym-saas/api test:int
 
-  # ─── Job 6: Security ──────────────────────────────────────────────────────────
+  # ─── Job 6: Web and admin smoke tests (Playwright) ────────────────────────────
+  # The built web portal and admin console in Chromium against the real API, on a throwaway database with
+  # the dev fixtures (e2e/, docs/03-engineering/e2e-testing.md): owner and staff sign-in, members, check-in,
+  # renewal, staff invite, chat moderation, billing, admin sign-in with MFA, gym list, payment verification.
+  e2e:
+    name: E2E smoke (web + admin)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: gym_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d gym_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # The suite refuses a database not ending in _e2e and any Redis db but 14. The API's secrets are random
+    # per run (e2e/support/servers.ts); no provider keys are needed.
+    env:
+      E2E_DATABASE_URL: postgresql://ci:ci@localhost:5432/gym_saas_e2e
+      E2E_REDIS_URL: redis://localhost:6379/14
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm prisma generate
+
+      - name: Build shared packages
+        run: pnpm --filter "./packages/**" build
+
+      - name: Install Chromium
+        run: pnpm --filter @gym-saas/e2e exec playwright install --with-deps chromium
+
+      - name: Create, migrate and seed the e2e database
+        run: pnpm --filter @gym-saas/e2e db:prepare
+
+      - name: Build API, web and admin
+        run: pnpm --filter @gym-saas/e2e build:apps
+
+      - name: Run Playwright
+        run: pnpm --filter @gym-saas/e2e test
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 7
+
+  # ─── Job 7: Security ──────────────────────────────────────────────────────────
   # Secret scan: blocks the PR if a key, token or password was committed.
   # Dependency audit: reports known vulnerabilities in production dependencies.
   # Not blocking yet: the remaining critical advisories need a major upgrade or the mobile

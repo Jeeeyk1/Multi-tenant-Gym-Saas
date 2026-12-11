@@ -366,6 +366,7 @@ route:
 - that answers 2xx for an id it doesn't find in the caller's gym (an empty list, a no-op), list it in
   `SCOPED_LOOKUPS` with the reason.
 
-## Mobile end-to-end tests
+## End-to-end tests
 
-See [e2e-testing.md](./e2e-testing.md) for the Maestro flows and the QA agents that run them.
+See [e2e-testing.md](./e2e-testing.md): the Maestro flows for the member app and the QA agents that run them, and
+the Playwright smoke tests for the web portal and admin console (`pnpm --filter @gym-saas/e2e test:full`).

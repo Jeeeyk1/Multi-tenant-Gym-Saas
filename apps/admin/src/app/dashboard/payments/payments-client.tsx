@@ -92,6 +92,7 @@ export function PaymentsClient({ initialPayments }: { initialPayments: PendingPa
           <div className="flex gap-2 flex-shrink-0">
             <button
               onClick={() => reject(payment.id)}
+              aria-label={`Reject payment for ${payment.invoiceNumber}`}
               disabled={pendingId === payment.id}
               className="text-sm font-semibold px-4 py-2 rounded-lg bg-destructive/10 text-destructive hover:bg-destructive/20 transition disabled:opacity-50"
             >
@@ -99,6 +100,7 @@ export function PaymentsClient({ initialPayments }: { initialPayments: PendingPa
             </button>
             <button
               onClick={() => verify(payment.id)}
+              aria-label={`Verify payment for ${payment.invoiceNumber}`}
               disabled={pendingId === payment.id}
               className="text-sm font-semibold px-4 py-2 rounded-lg bg-success/10 text-success hover:bg-success/20 transition disabled:opacity-50"
             >

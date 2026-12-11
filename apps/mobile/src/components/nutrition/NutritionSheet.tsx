@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleShee
 import { Text } from '../Text';
 import { useTheme } from '../../context/ThemeContext';
 import { Icon } from '../ui';
+import { useIsLargeText } from '../../hooks/large-text';
 
 interface NutritionSheetProps {
   visible: boolean;
@@ -19,6 +20,14 @@ interface NutritionSheetProps {
 export function NutritionSheet({ visible, title, onClose, onBack, closable = true, children }: NutritionSheetProps) {
   const { theme } = useTheme();
   const C = theme.colors;
+  // At the accessibility sizes the title gets the full width (no mid-word breaks) and scrolls with the content,
+  // so it doesn't take up most of the sheet while the keyboard is open.
+  const largeText = useIsLargeText();
+  const heading = (
+    <Text variant="h2" style={[!largeText && styles.title, { color: C.text }]} accessibilityRole="header">
+      {title}
+    </Text>
+  );
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={closable ? onClose : () => undefined}>
       <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -31,9 +40,7 @@ export function NutritionSheet({ visible, title, onClose, onBack, closable = tru
                 <Icon name="chevron-back" size={24} color={C.text} />
               </Pressable>
             ) : null}
-            <Text variant="h2" style={{ color: C.text, flex: 1 }}>
-              {title}
-            </Text>
+            {largeText ? <View style={styles.spacer} /> : heading}
             {closable && (
               <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}>
                 <Icon name="close" size={24} color={C.textSecondary} />
@@ -41,6 +48,7 @@ export function NutritionSheet({ visible, title, onClose, onBack, closable = tru
             )}
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+            {largeText && heading}
             {children}
           </ScrollView>
         </View>
@@ -54,5 +62,7 @@ const styles = StyleSheet.create({
   sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '90%', paddingBottom: 28 },
   grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginTop: 8 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 },
+  title: { flex: 1 },
+  spacer: { flex: 1 },
   content: { paddingHorizontal: 20, paddingBottom: 12 },
 });

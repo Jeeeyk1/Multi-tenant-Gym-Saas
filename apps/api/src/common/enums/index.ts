@@ -46,6 +46,8 @@ export { TokenAudience } from './token-audience.enum';
 export { SessionEndReason } from './session-end-reason.enum';
 export { ConversationType } from './conversation-type.enum';
 export { JoinRequestStatus } from './join-request-status.enum';
+export { StaffInvitationStatus } from './staff-invitation-status.enum';
+export { StaffListEntryKind } from './staff-list-entry-kind.enum';
 export { AiCoachRole } from './ai-coach-role.enum';
 export { ImageFormat } from './image-format.enum';
 export { FoodLogErrorCode } from './food-log-error-code.enum';

@@ -12,6 +12,7 @@ import { FitnessDirection } from '../../constants/enums';
 import type { FitnessPlan, WeighInResult } from '../../types';
 import { SPACING } from '../../constants/theme';
 import { Icon } from '../ui';
+import { useIsLargeText } from '../../hooks/large-text';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -27,6 +28,7 @@ export function WeightCard({
 }) {
   const { theme } = useTheme();
   const C = theme.colors;
+  const largeText = useIsLargeText();
   const logsQ = useWeightLogs();
   const weighIn = useWeighIn();
   const [open, setOpen] = useState(false);
@@ -84,8 +86,8 @@ export function WeightCard({
 
   return (
     <View style={[styles.card, { backgroundColor: C.surface, borderColor: C.border }]}>
-      <View style={styles.row}>
-        <View style={styles.summary} accessible accessibilityLabel={`Weight, ${weightText}${goalText ? `. ${goalText}` : ''}`}>
+      <View style={largeText ? styles.stacked : styles.row}>
+        <View style={largeText ? undefined : styles.summary} accessible accessibilityLabel={`Weight, ${weightText}${goalText ? `. ${goalText}` : ''}`}>
           <Text variant="bodyMed" style={{ color: C.text, fontFamily: 'Inter_600SemiBold' }}>
             {weightText}
           </Text>
@@ -102,7 +104,7 @@ export function WeightCard({
           style={({ pressed }) => [styles.action, pressed && { opacity: 0.6 }]}
         >
           {due && <View style={[styles.dueDot, { backgroundColor: theme.accentText }]} />}
-          <Text variant="label" style={{ color: C.textSecondary }}>
+          <Text variant="label" style={[styles.actionLabel, { color: C.textSecondary }]}>
             {due ? 'Weekly weigh-in due' : 'Log weight'}
           </Text>
           <Icon name="chevron-forward" size={16} color={C.textMuted} />
@@ -160,8 +162,10 @@ function limitLabel(kg: number, unit: 'kg' | 'lb', round: 'up' | 'down'): string
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 16, paddingVertical: SPACING.sm, gap: SPACING.sm, marginBottom: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  stacked: { gap: SPACING.xs },
   summary: { flex: 1, minWidth: 0 },
   action: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, flexShrink: 0 },
+  actionLabel: { flexShrink: 1 },
   dueDot: { width: 8, height: 8, borderRadius: 4 },
   fieldRow: { flexDirection: 'row' },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },

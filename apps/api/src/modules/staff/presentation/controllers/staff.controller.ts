@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -17,6 +18,8 @@ import { AssignRoleUseCase } from '../../application/use-cases/assign-role.use-c
 import { RemoveRoleUseCase } from '../../application/use-cases/remove-role.use-case';
 import { ListStaffUseCase } from '../../application/use-cases/list-staff.use-case';
 import { ResendStaffInviteUseCase } from '../../application/use-cases/resend-staff-invite.use-case';
+import { CancelStaffInvitationUseCase } from '../../application/use-cases/cancel-staff-invitation.use-case';
+import { ResendStaffInvitationUseCase } from '../../application/use-cases/resend-staff-invitation.use-case';
 import { InviteStaffDto } from '../dto/invite-staff.dto';
 import { AssignRoleDto } from '../dto/assign-role.dto';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
@@ -31,12 +34,14 @@ export class StaffController {
     private readonly removeRoleUseCase: RemoveRoleUseCase,
     private readonly listStaffUseCase: ListStaffUseCase,
     private readonly resendStaffInviteUseCase: ResendStaffInviteUseCase,
+    private readonly cancelInvitationUseCase: CancelStaffInvitationUseCase,
+    private readonly resendInvitationUseCase: ResendStaffInvitationUseCase,
   ) {}
 
   /**
    * POST /gyms/:gymId/staff
-   * Invite a new staff member. Requires staff.manage permission (gym-level)
-   * or org-level token.
+   * Invite someone to the team. Creates a pending invitation and emails the link; they become staff when
+   * they accept. Same response whether or not the email has an account. Requires staff.manage.
    */
   @Post()
   @HttpCode(HttpStatus.CREATED)
@@ -53,8 +58,37 @@ export class StaffController {
   }
 
   /**
+   * POST /gyms/:gymId/staff/invitations/:invitationId/resend
+   * Email an open invitation again with a new link and expiry. Requires staff.manage.
+   */
+  @Post('invitations/:invitationId/resend')
+  @HttpCode(HttpStatus.OK)
+  resendInvitation(
+    @Param('gymId') gymId: string,
+    @Param('invitationId', ParseUUIDPipe) invitationId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.resendInvitationUseCase.execute(gymId, invitationId, user);
+  }
+
+  /**
+   * DELETE /gyms/:gymId/staff/invitations/:invitationId
+   * Cancel an open invitation; its link stops working. Requires staff.manage.
+   */
+  @Delete('invitations/:invitationId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async cancelInvitation(
+    @Param('gymId') gymId: string,
+    @Param('invitationId', ParseUUIDPipe) invitationId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    await this.cancelInvitationUseCase.execute(gymId, invitationId, user);
+  }
+
+  /**
    * POST /gyms/:gymId/staff/:staffId/resend-invite
-   * Email a fresh activation link to staff who haven't activated yet. Requires staff.manage.
+   * Email a fresh activation link to a staff record created before invitations needed accepting
+   * (migration 0075) whose person hasn't activated yet. Requires staff.manage.
    */
   @Post(':staffId/resend-invite')
   @HttpCode(HttpStatus.OK)
@@ -112,7 +146,8 @@ export class StaffController {
 
   /**
    * GET /gyms/:gymId/staff
-   * List all staff members. Requires staff.view or staff.manage permission.
+   * Staff records (`kind: STAFF`), then open invitations (`kind: INVITATION`, only what the inviter typed).
+   * Requires staff.view or staff.manage permission.
    */
   @Get()
   list(@Param('gymId') gymId: string, @CurrentUser() user: AuthenticatedUser) {

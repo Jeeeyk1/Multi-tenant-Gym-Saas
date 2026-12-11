@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Animated } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Animated, ScrollView } from 'react-native';
+import { TextInput } from '../../components/TextInput';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Logo, Wordmark } from '../../components/Logo';
 import { authService } from '../../services/auth.service';
@@ -13,6 +15,7 @@ import { COLORS, SPACING, RADIUS, FONT, DEFAULT_ACCENT } from '../../constants/t
 export default function EntryScreen() {
   const router = useRouter();
   const { theme, setGymTheme } = useTheme();
+  const insets = useSafeAreaInsets();
   const [code, setCode] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +73,12 @@ export default function EntryScreen() {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={styles.inner}>
+      <ScrollView
+        // The same inset at both ends keeps the centred form where it was; scrolled, it clears the status bar.
+        contentContainerStyle={[styles.inner, { paddingTop: insets.top, paddingBottom: insets.top + SPACING.xxl }]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+      >
         <Animated.View
           style={[
             styles.logoSection,
@@ -125,7 +133,7 @@ export default function EntryScreen() {
             </View>
           </TouchableOpacity>
         </Animated.View>
-      </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -135,11 +143,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
   },
+  // Centred while it fits; at the largest text sizes, or with the keyboard up, it scrolls.
   inner: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
     paddingHorizontal: SPACING.lg,
-    paddingBottom: SPACING.xxl,
   },
   logoSection: {
     alignItems: 'center',

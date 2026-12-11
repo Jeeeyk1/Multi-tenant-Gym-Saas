@@ -1,0 +1,46 @@
+name: CodeQL
+
+# Static security analysis of the TypeScript/JavaScript code on every PR, on develop and main, and weekly
+# (new queries find issues in code that hasn't changed). Results show under the repo's Security tab.
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  schedule:
+    - cron: '23 3 * * 1'
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: CodeQL (JavaScript/TypeScript)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          # security-extended adds more security queries than the default set.
+          queries: security-extended
+          config: |
+            paths-ignore:
+              - '**/node_modules'
+              - '**/dist'
+              - '**/.next'
+              - 'apps/mobile/ios'
+              - 'apps/mobile/android'
+
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: /language:javascript-typescript

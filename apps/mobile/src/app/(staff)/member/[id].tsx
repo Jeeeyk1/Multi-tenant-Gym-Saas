@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, Modal, TextInput, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import { View, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, Modal, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import { TextInput } from '../../../components/TextInput';
 import { Text } from '../../../components/Text';
+import { AVATAR_INITIALS_MAX_FONT_SCALE } from '../../../theme/typography';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppLoader } from '../../../components/AppLoader';
 import {
   useGymPlans,
@@ -18,6 +21,7 @@ import type { MembershipPlan, RenewalRecord } from '../../../types';
 import { useAuth } from '../../../context/AuthContext';
 import { MemberErrorCode, Permission, RenewalErrorCode } from '../../../constants/enums';
 import { useEquippedBadgesMap } from '../../../hooks/badges';
+import { useIsLargeText } from '../../../hooks/large-text';
 import { BadgeStack } from '../../../components/badges/BadgeStack';
 import { enumLabel } from '../../../lib/enum-label';
 import { formatMoney, paymentMethodLabel } from '../../../lib/money';
@@ -91,6 +95,8 @@ function RenewModal({ visible, onClose, onSubmit, currentPlanId, submitting }: R
   const [notes, setNotes] = useState('');
   const [planId, setPlanId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const insets = useSafeAreaInsets();
+  const isLargeText = useIsLargeText();
 
   // A renewal runs for a plan's duration. Without a plan, or when theirs is no longer offered, staff pick one;
   // otherwise the API renews the member's own plan.
@@ -143,108 +149,115 @@ function RenewModal({ visible, onClose, onSubmit, currentPlanId, submitting }: R
     <Modal visible={visible} transparent animationType="slide" onRequestClose={handleClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.modalOverlay}
+        style={[styles.modalOverlay, { paddingTop: insets.top + SPACING.sm }]}
       >
         <TouchableOpacity style={styles.modalBackdrop} activeOpacity={1} onPress={handleClose} />
         <View style={styles.modalSheet}>
           {/* Handle */}
           <View style={styles.handle} />
 
-          <Text style={styles.modalTitle}>Renew membership</Text>
+          <ScrollView style={styles.modalScroll} keyboardShouldPersistTaps="handled">
+            <Text style={styles.modalTitle}>Renew membership</Text>
 
-          {error && (
-            <View style={styles.modalError}>
-              <Text style={styles.modalErrorText}>{error}</Text>
-            </View>
-          )}
-
-          {needsPlan && (
-            <>
-              <Text style={styles.fieldLabel}>Plan *</Text>
-              {plansQ.isLoading ? (
-                <ActivityIndicator color={COLORS.primary} style={styles.plansLoader} />
-              ) : plansQ.isError ? (
-                <TouchableOpacity onPress={() => plansQ.refetch()} accessibilityRole="button">
-                  <Text style={styles.planHint}>Couldn&apos;t load plans. Tap to try again.</Text>
-                </TouchableOpacity>
-              ) : activePlans.length === 0 ? (
-                <Text style={styles.planHint}>No active plans. Add one on the web dashboard first.</Text>
-              ) : (
-                <ScrollView style={styles.planScroll} contentContainerStyle={styles.planList} nestedScrollEnabled>
-                  {activePlans.map((plan) => {
-                    const selected = plan.id === planId;
-                    return (
-                      <TouchableOpacity
-                        key={plan.id}
-                        style={[styles.planOption, selected && { borderColor: COLORS.primary }]}
-                        onPress={() => pickPlan(plan)}
-                        activeOpacity={0.75}
-                        accessibilityRole="radio"
-                        accessibilityState={{ checked: selected }}
-                        accessibilityLabel={`${plan.name}, ${plan.durationDays} days, ${formatPrice(plan.price)}`}
-                      >
-                        <Text style={styles.planName} numberOfLines={1}>{plan.name}</Text>
-                        <Text style={styles.planMeta}>
-                          {plan.durationDays} days · {formatPrice(plan.price)}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              )}
-            </>
-          )}
-
-          <Text style={styles.fieldLabel}>Amount paid *</Text>
-          <TextInput
-            style={styles.fieldInput}
-            placeholder="e.g. 1500"
-            placeholderTextColor={COLORS.textMuted}
-            value={amount}
-            onChangeText={setAmount}
-            keyboardType="decimal-pad"
-            returnKeyType="next"
-          />
-
-          <Text style={styles.fieldLabel}>Payment method</Text>
-          <TextInput
-            style={styles.fieldInput}
-            placeholder="Cash, card, GCash…"
-            placeholderTextColor={COLORS.textMuted}
-            value={paymentMethod}
-            onChangeText={setPaymentMethod}
-            returnKeyType="next"
-            autoCapitalize="words"
-          />
-
-          <Text style={styles.fieldLabel}>Notes (optional)</Text>
-          <TextInput
-            style={[styles.fieldInput, styles.fieldInputMulti]}
-            placeholder="Any notes about this renewal"
-            placeholderTextColor={COLORS.textMuted}
-            value={notes}
-            onChangeText={setNotes}
-            multiline
-            numberOfLines={3}
-            returnKeyType="done"
-          />
-
-          <TouchableOpacity
-            style={[styles.submitBtn, { backgroundColor: COLORS.primary }, submitting && styles.submitBtnDisabled]}
-            onPress={handleSubmit}
-            disabled={submitting}
-            activeOpacity={0.8}
-          >
-            {submitting ? (
-              <ActivityIndicator size="small" color={COLORS.onPrimary} />
-            ) : (
-              <Text style={styles.submitBtnText}>Confirm renewal</Text>
+            {error && (
+              <View style={styles.modalError}>
+                <Text style={styles.modalErrorText}>{error}</Text>
+              </View>
             )}
-          </TouchableOpacity>
 
-          <TouchableOpacity style={styles.cancelBtn} onPress={handleClose} disabled={submitting}>
-            <Text style={styles.cancelBtnText}>Cancel</Text>
-          </TouchableOpacity>
+            {needsPlan && (
+              <>
+                <Text style={styles.fieldLabel}>Plan *</Text>
+                {plansQ.isLoading ? (
+                  <ActivityIndicator color={COLORS.primary} style={styles.plansLoader} />
+                ) : plansQ.isError ? (
+                  <TouchableOpacity onPress={() => plansQ.refetch()} accessibilityRole="button">
+                    <Text style={styles.planHint}>Couldn&apos;t load plans. Tap to try again.</Text>
+                  </TouchableOpacity>
+                ) : activePlans.length === 0 ? (
+                  <Text style={styles.planHint}>No active plans. Add one on the web dashboard first.</Text>
+                ) : (
+                  // The whole sheet scrolls at large text sizes, so the list doesn't need its own small window there.
+                  <ScrollView
+                    style={isLargeText ? undefined : styles.planScroll}
+                    contentContainerStyle={styles.planList}
+                    nestedScrollEnabled
+                  >
+                    {activePlans.map((plan) => {
+                      const selected = plan.id === planId;
+                      return (
+                        <TouchableOpacity
+                          key={plan.id}
+                          style={[styles.planOption, selected && { borderColor: COLORS.primary }]}
+                          onPress={() => pickPlan(plan)}
+                          activeOpacity={0.75}
+                          accessibilityRole="radio"
+                          accessibilityState={{ checked: selected }}
+                          accessibilityLabel={`${plan.name}, ${plan.durationDays} days, ${formatPrice(plan.price)}`}
+                        >
+                          <Text style={styles.planName} numberOfLines={1}>{plan.name}</Text>
+                          <Text style={styles.planMeta}>
+                            {plan.durationDays} days · {formatPrice(plan.price)}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                )}
+              </>
+            )}
+
+            <Text style={styles.fieldLabel}>Amount paid *</Text>
+            <TextInput
+              style={styles.fieldInput}
+              placeholder="e.g. 1500"
+              placeholderTextColor={COLORS.textMuted}
+              value={amount}
+              onChangeText={setAmount}
+              keyboardType="decimal-pad"
+              returnKeyType="next"
+            />
+
+            <Text style={styles.fieldLabel}>Payment method</Text>
+            <TextInput
+              style={styles.fieldInput}
+              placeholder="Cash, card, GCash…"
+              placeholderTextColor={COLORS.textMuted}
+              value={paymentMethod}
+              onChangeText={setPaymentMethod}
+              returnKeyType="next"
+              autoCapitalize="words"
+            />
+
+            <Text style={styles.fieldLabel}>Notes (optional)</Text>
+            <TextInput
+              style={[styles.fieldInput, styles.fieldInputMulti]}
+              placeholder="Any notes about this renewal"
+              placeholderTextColor={COLORS.textMuted}
+              value={notes}
+              onChangeText={setNotes}
+              multiline
+              numberOfLines={3}
+              returnKeyType="done"
+            />
+
+            <TouchableOpacity
+              style={[styles.submitBtn, { backgroundColor: COLORS.primary }, submitting && styles.submitBtnDisabled]}
+              onPress={handleSubmit}
+              disabled={submitting}
+              activeOpacity={0.8}
+            >
+              {submitting ? (
+                <ActivityIndicator size="small" color={COLORS.onPrimary} />
+              ) : (
+                <Text style={styles.submitBtnText}>Confirm renewal</Text>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.cancelBtn} onPress={handleClose} disabled={submitting}>
+              <Text style={styles.cancelBtnText}>Cancel</Text>
+            </TouchableOpacity>
+          </ScrollView>
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -297,7 +310,7 @@ function BasicMemberView({ name, userId, status, statusColor }: { name: string; 
       </View>
       <View style={styles.profileSection}>
         <View style={[styles.bigAvatar, { borderColor: COLORS.primary }]}>
-          <Text style={[styles.bigAvatarText, { color: COLORS.primary }]}>{getInitials(name)}</Text>
+          <Text maxFontSizeMultiplier={AVATAR_INITIALS_MAX_FONT_SCALE} style={[styles.bigAvatarText, { color: COLORS.primary }]}>{getInitials(name)}</Text>
         </View>
         <Text style={styles.fullName}>{name}</Text>
         <BadgeStack badges={badges} size={22} />
@@ -448,7 +461,7 @@ export default function MemberDetailScreen() {
         {/* Profile header */}
         <View style={styles.profileSection}>
           <View style={[styles.bigAvatar, { borderColor: COLORS.primary }]}>
-            <Text style={[styles.bigAvatarText, { color: COLORS.primary }]}>{getInitials(member.user.fullName)}</Text>
+            <Text maxFontSizeMultiplier={AVATAR_INITIALS_MAX_FONT_SCALE} style={[styles.bigAvatarText, { color: COLORS.primary }]}>{getInitials(member.user.fullName)}</Text>
           </View>
           <Text style={styles.fullName}>{member.user.fullName}</Text>
           <Text style={styles.profileEmail}>{member.user.email}</Text>
@@ -793,7 +806,10 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.md,
     borderTopWidth: 1,
     borderColor: COLORS.border,
+    flexShrink: 1,
   },
+  // Shrinks with the sheet when the form is taller than the screen (large text, keyboard up), then scrolls.
+  modalScroll: { flexGrow: 0, flexShrink: 1 },
   handle: {
     width: 36,
     height: 4,
@@ -837,7 +853,7 @@ const styles = StyleSheet.create({
     ...FONT.regular,
   },
   fieldInputMulti: {
-    height: 72,
+    minHeight: 72,
     textAlignVertical: 'top',
     paddingTop: 11,
   },
@@ -851,7 +867,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   submitBtnDisabled: { opacity: 0.6 },
-  submitBtnText: { fontSize: 15, color: COLORS.onPrimary, ...FONT.semibold },
+  submitBtnText: { fontSize: 15, color: COLORS.onPrimary, ...FONT.semibold, textAlign: 'center' },
 
   plansLoader: { paddingVertical: SPACING.sm },
   planHint: { fontSize: 13, color: COLORS.textSecondary, ...FONT.regular, paddingVertical: SPACING.xs },

@@ -4,7 +4,7 @@ import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { StaffClient } from '@/components/staff/staff-client';
 import { StaffRole } from '@gym-saas/contracts';
-import type { StaffMember, GymRole } from '@/types/api';
+import type { StaffListEntry, StaffMember, StaffInvitation, GymRole } from '@/types/api';
 
 export const metadata: Metadata = { title: 'Staff' };
 
@@ -13,10 +13,12 @@ export default async function StaffPage() {
   if (!user) return null;
   if (!user.permissions.includes('staff.manage')) redirect('/dashboard');
 
-  const [staff, roles] = await Promise.all([
-    api.get<StaffMember[]>(`/gyms/${user.gymId}/staff`).catch(() => [] as StaffMember[]),
+  const [entries, roles] = await Promise.all([
+    api.get<StaffListEntry[]>(`/gyms/${user.gymId}/staff`).catch(() => [] as StaffListEntry[]),
     api.get<GymRole[]>(`/gyms/${user.gymId}/staff/roles`).catch(() => [] as GymRole[]),
   ]);
+  const staff = entries.filter((e): e is StaffMember => e.kind === 'STAFF');
+  const invitations = entries.filter((e): e is StaffInvitation => e.kind === 'INVITATION');
 
   return (
     <div className="p-8 space-y-6">
@@ -29,6 +31,7 @@ export default async function StaffPage() {
       <StaffClient
         gymId={user.gymId}
         staff={staff}
+        invitations={invitations}
         roles={roles}
         canGrantOwner={user.roles.includes(StaffRole.OWNER)}
         currentUserId={user.id}

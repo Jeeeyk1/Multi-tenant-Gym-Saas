@@ -89,7 +89,7 @@ export function LoginForm({ code, type }: Props) {
           First time? Check your email for an activation link.
         </p>
         <Link
-          href={`/forgot-password?code=${code}`}
+          href={`/forgot-password?code=${encodeURIComponent(code)}`}
           className="text-xs text-primary hover:underline shrink-0 ml-2"
         >
           Forgot password?

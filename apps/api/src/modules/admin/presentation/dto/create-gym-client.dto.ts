@@ -1,6 +1,7 @@
 import { IsEmail, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { BillingCycle } from '../../../../common/enums';
 import { MAX_TRIAL_DAYS, MIN_TRIAL_DAYS } from '../../../billing/domain/billing.constants';
+import { NormalizeEmail } from '../../../../common/dto/normalize-email';
 
 export class CreateGymClientDto {
   @IsString()
@@ -11,6 +12,8 @@ export class CreateGymClientDto {
   @IsString()
   @Matches(/^[A-Z0-9]{3,12}$/, { message: 'Gym code must be 3-12 uppercase alphanumeric characters' })
   declare gymCode: string;
+
+  @NormalizeEmail()
 
   @IsEmail()
   declare ownerEmail: string;

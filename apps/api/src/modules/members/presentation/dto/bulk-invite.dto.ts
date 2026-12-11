@@ -1,10 +1,11 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsString, ValidateNested } from 'class-validator';
+import { NormalizeEmail } from '../../../../common/dto/normalize-email';
 
 // Deliberately lenient — the use case re-validates each row and skips bad ones
 // instead of failing the whole batch, so we don't enforce email/date format here.
 class BulkInviteMemberDto {
-  @IsString() declare email: string;
+  @NormalizeEmail() @IsString() declare email: string;
   @IsString() declare fullName: string;
   @IsString() declare expiryDate: string;
 }

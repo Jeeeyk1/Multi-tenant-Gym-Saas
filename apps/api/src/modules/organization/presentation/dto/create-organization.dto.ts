@@ -1,4 +1,5 @@
 import { IsEmail, IsString, IsNotEmpty, MinLength, Matches } from 'class-validator';
+import { NormalizeEmail } from '../../../../common/dto/normalize-email';
 
 export class CreateOrganizationDto {
   @IsString()
@@ -15,6 +16,8 @@ export class CreateOrganizationDto {
   })
   @MinLength(3)
   slug!: string;
+
+  @NormalizeEmail()
 
   @IsEmail()
   ownerEmail!: string;

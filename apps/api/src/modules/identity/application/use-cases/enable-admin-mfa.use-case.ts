@@ -25,12 +25,12 @@ export class EnableAdminMfaUseCase {
     private readonly lockout: LoginLockoutService,
   ) {}
 
-  async execute(mfaToken: string, code: string): Promise<EnableAdminMfaResult> {
+  async execute(mfaToken: string, code: string, clientIp: string): Promise<EnableAdminMfaResult> {
     const admin = await this.challenge.resolve(mfaToken);
     if (admin.mfaEnabledAt) throw new MfaAlreadyEnabledError();
     if (!admin.mfaSecretEncrypted) throw new MfaSetupRequiredError();
 
-    return this.lockout.run(LoginType.ADMIN, admin.email, async () => {
+    return this.lockout.run(LoginType.ADMIN, admin.email, clientIp, async () => {
       const step = this.challenge.acceptTotp(admin, code);
       const backupCodes = generateBackupCodes();
       const hashes = backupCodes.map((c) => hashToken(normaliseBackupCode(c)));

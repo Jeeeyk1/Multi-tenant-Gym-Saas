@@ -3,6 +3,7 @@ import { PrismaService } from '../../../../common/prisma/prisma.service';
 import { UserTokenType } from '../../../../common/enums';
 import { inviteExpiresAt } from '../../../../common/auth/invite-expiry';
 import { issueOneTimeToken } from '../../../../common/auth/token-hash';
+import { normalizeEmail } from '../../../../common/dto/normalize-email';
 
 
 @Injectable()
@@ -12,7 +13,7 @@ export class StaffRepository {
   /** `hasPassword` says whether the user can already sign in, without passing the hash around. */
   async findUserByEmail(email: string) {
     const user = await this.prisma.user.findUnique({
-      where: { email },
+      where: { email: normalizeEmail(email) },
       select: { id: true, email: true, fullName: true, isActive: true, passwordHash: true },
     });
     if (!user) return null;
@@ -93,7 +94,7 @@ export class StaffRepository {
       if (!userId) {
         const user = await tx.user.create({
           data: {
-            email: input.email,
+            email: normalizeEmail(input.email),
             fullName: input.fullName,
             phone: input.phone,
           },

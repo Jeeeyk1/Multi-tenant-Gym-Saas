@@ -12,6 +12,13 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
  */
 export function configureApp(app: INestApplication): void {
   const config = app.get(ConfigService);
+  const express = app.getHttpAdapter().getInstance();
+
+  // Exact path matching: `/AUTH/login` or `/auth/login/` is not the same route as `/auth/login`.
+  // Express reads these when it creates its router, i.e. on the first app.use() below, so they
+  // must be set before any middleware is added.
+  express.set('case sensitive routing', true);
+  express.set('strict routing', true);
 
   // First middleware: assign a correlation id and open the AsyncLocalStorage scope
   // so every downstream handler, log line, and error carries it.
@@ -25,7 +32,7 @@ export function configureApp(app: INestApplication): void {
 
   // Behind Caddy/Cloudflare in production — trust the first proxy so `req.ip`
   // (used by the auth throttle) is the real client IP, not the proxy's.
-  app.getHttpAdapter().getInstance().set('trust proxy', 1);
+  express.set('trust proxy', 1);
 
   app.setGlobalPrefix(config.get<string>('app.apiPrefix') ?? 'api');
 

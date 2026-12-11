@@ -1,6 +1,8 @@
 import { IsDateString, IsEmail, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
+import { NormalizeEmail } from '../../../../common/dto/normalize-email';
 
 export class RegisterMemberDto {
+  @NormalizeEmail()
   @IsEmail()
   email!: string;
 

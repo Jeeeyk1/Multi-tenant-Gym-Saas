@@ -1,4 +1,5 @@
 import { IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { NormalizeEmail } from '../../../../common/dto/normalize-email';
 
 export class CreateSignupRequestDto {
   @IsString()
@@ -10,6 +11,8 @@ export class CreateSignupRequestDto {
   @IsNotEmpty()
   @MaxLength(100)
   declare ownerName: string;
+
+  @NormalizeEmail()
 
   @IsEmail()
   @MaxLength(200)

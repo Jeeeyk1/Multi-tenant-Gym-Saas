@@ -6,17 +6,32 @@ import { RateLimiterService } from '../../../../common/rate-limiter/rate-limiter
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
 import { InvalidMfaCodeError } from '../../domain/errors/invalid-mfa-code.error';
 
+/** Failed sign-ins for one account from one IP before that IP waits. */
 export const LOGIN_FAILURE_LIMIT = 10;
+/** Failed sign-ins for one account from all IPs together before the account waits. */
+export const ACCOUNT_FAILURE_LIMIT = 100;
+/** Sign-in attempts for one account per minute, whatever the outcome or IP. Well above what a person types. */
+export const ACCOUNT_ATTEMPTS_PER_MINUTE = 30;
 const FAILURE_WINDOW_SECONDS = 15 * 60;
 const LOCK_SECONDS = 15 * 60;
+const ATTEMPT_WINDOW_SECONDS = 60;
+
+const TOO_MANY = 'Too many attempts, try again later.';
 
 /**
- * Per-account sign-in lockout, independent of the caller's IP.
+ * Per-account sign-in limits, on top of the per-IP route throttle.
  *
- * After LOGIN_FAILURE_LIMIT failed sign-ins for one email (per login type) within
- * 15 minutes, further attempts for that email get a 429 for 15 minutes, even with the
- * right password. A successful sign-in clears the failure count. Every email is
- * treated the same whether or not an account exists, so the lockout reveals nothing.
+ * - After LOGIN_FAILURE_LIMIT failed sign-ins for one email (per login type) from one IP within
+ *   15 minutes, that IP waits 15 minutes for that account. Keying on email and IP means someone
+ *   who knows an owner's email can't lock the owner out from their own IP.
+ * - After ACCOUNT_FAILURE_LIMIT failures from all IPs together, the account itself waits, which
+ *   caps a spray from many IPs.
+ * - At most ACCOUNT_ATTEMPTS_PER_MINUTE attempts per account per minute, whatever the outcome.
+ *
+ * Every attempt is counted as a failure **before** it runs (and given back if it turns out not
+ * to be one), so a burst of parallel requests can't all pass the check before any is counted.
+ * While locked, every attempt gets a 429, even with the right password. Every email is treated
+ * the same whether or not an account exists, so the limits reveal nothing.
  *
  * Redis keys hold a hash of the normalised email, never the email itself.
  *
@@ -33,15 +48,38 @@ export class LoginLockoutService {
   async run<T>(
     type: LoginType,
     email: string,
+    clientIp: string,
     attempt: () => Promise<T>,
     options: { clearOnSuccess?: boolean } = {},
   ): Promise<T> {
     const id = emailHash(email);
-    const failuresKey = `login-lockout:${type}:${id}:failures`;
-    const lockKey = `login-lockout:${type}:${id}:locked`;
+    const account = `login-lockout:${type}:${id}`;
+    const fromIp = `${account}:ip:${clientIp}`;
+    const keys = {
+      attempts: `login-rate:${type}:${id}`,
+      ipFailures: `${fromIp}:failures`,
+      ipLock: `${fromIp}:locked`,
+      accountFailures: `${account}:failures`,
+      accountLock: `${account}:locked`,
+    };
 
-    if (await this.rateLimiter.isBlocked(lockKey)) {
-      throw new TooManyRequestsError('Too many attempts, try again later.');
+    if ((await this.rateLimiter.isBlocked(keys.ipLock)) || (await this.rateLimiter.isBlocked(keys.accountLock))) {
+      throw new TooManyRequestsError(TOO_MANY);
+    }
+    if (!(await this.rateLimiter.hit(keys.attempts, ACCOUNT_ATTEMPTS_PER_MINUTE, ATTEMPT_WINDOW_SECONDS))) {
+      throw new TooManyRequestsError(TOO_MANY);
+    }
+
+    // Reserve this attempt as a failure up front (atomic INCR), then decide.
+    const ipFailures = await this.rateLimiter.increment(keys.ipFailures, FAILURE_WINDOW_SECONDS);
+    const accountFailures = await this.rateLimiter.increment(keys.accountFailures, FAILURE_WINDOW_SECONDS);
+    const giveBack = async () => {
+      await this.rateLimiter.undo(keys.ipFailures);
+      await this.rateLimiter.undo(keys.accountFailures);
+    };
+    if (ipFailures > LOGIN_FAILURE_LIMIT || accountFailures > ACCOUNT_FAILURE_LIMIT) {
+      await giveBack();
+      throw new TooManyRequestsError(TOO_MANY);
     }
 
     let result: T;
@@ -49,18 +87,32 @@ export class LoginLockoutService {
       result = await attempt();
     } catch (err) {
       if (err instanceof InvalidCredentialsError || err instanceof InvalidMfaCodeError) {
-        const failures = await this.rateLimiter.increment(failuresKey, FAILURE_WINDOW_SECONDS);
-        if (failures >= LOGIN_FAILURE_LIMIT) {
-          await this.rateLimiter.block(lockKey, LOCK_SECONDS);
-          await this.rateLimiter.reset(failuresKey);
-          this.logger.warn(`Sign-in locked for 15 minutes after repeated failures (type=${type}, account=${id.slice(0, 12)})`);
+        if (ipFailures >= LOGIN_FAILURE_LIMIT) {
+          await this.lock(keys.ipLock, keys.ipFailures);
+          this.logger.warn(`Sign-in locked for one IP after repeated failures (type=${type}, account=${id.slice(0, 12)})`);
         }
+        if (accountFailures >= ACCOUNT_FAILURE_LIMIT) {
+          await this.lock(keys.accountLock, keys.accountFailures);
+          this.logger.warn(`Sign-in locked for every IP after repeated failures (type=${type}, account=${id.slice(0, 12)})`);
+        }
+      } else {
+        await giveBack();
       }
       throw err;
     }
 
-    if (options.clearOnSuccess !== false) await this.rateLimiter.reset(failuresKey);
+    if (options.clearOnSuccess === false) {
+      await giveBack();
+    } else {
+      await this.rateLimiter.reset(keys.ipFailures);
+      await this.rateLimiter.undo(keys.accountFailures);
+    }
     return result;
+  }
+
+  private async lock(lockKey: string, failuresKey: string): Promise<void> {
+    await this.rateLimiter.block(lockKey, LOCK_SECONDS);
+    await this.rateLimiter.reset(failuresKey);
   }
 }
 

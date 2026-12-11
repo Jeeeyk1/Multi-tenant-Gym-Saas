@@ -2044,11 +2044,13 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     gap: SPACING.sm,
   },
   planFocus: {
+    flexShrink: 1,
     fontSize: 17,
     ...FONT.bold,
   },
   planMeta: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: SPACING.md,
     marginTop: 2,
   },
@@ -2211,10 +2213,13 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
   },
   mealCardHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: SPACING.sm,
   },
   mealCardName: {
+    flexShrink: 1,
     fontSize: 15,
     ...FONT.bold,
     color: C.text,

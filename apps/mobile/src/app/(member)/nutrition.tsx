@@ -5,6 +5,7 @@ import { Text } from '../../components/Text';
 import { useTheme } from '../../context/ThemeContext';
 import { useDailyNutrition } from '../../hooks/fitness-plan';
 import { useFoodLogs } from '../../hooks/nutrition';
+import { useIsLargeText } from '../../hooks/large-text';
 import { TodayCard } from '../../components/dashboard/TodayCard';
 import { SetupPlanCard } from '../../components/dashboard/SetupPlanCard';
 import { Notice, TextButton } from '../../components/onboarding/controls';
@@ -51,6 +52,7 @@ export default function NutritionScreen() {
   const router = useRouter();
   const { theme } = useTheme();
   const C = theme.colors;
+  const largeText = useIsLargeText();
 
   // Home's "Log a meal" opens this screen with ?add=1 to go straight to the add sheet; the calendar opens it on a
   // day with ?date=YYYY-MM-DD.
@@ -181,12 +183,17 @@ export default function NutritionScreen() {
 
           {/* Log a meal: today, or an earlier day within the edit window. Meal idea is today only (it fills what's left). */}
           {canEdit && shownLabel && (
-            <View style={styles.actions}>
+            <View style={[styles.actions, largeText && styles.actionsStacked]}>
               <Pressable
                 onPress={() => setSheet('add')}
                 accessibilityRole="button"
                 accessibilityLabel={`${addTitle}. Snap, describe or re-log`}
-                style={({ pressed }) => [styles.actionMain, { backgroundColor: theme.primary }, pressed && { opacity: 0.9 }]}
+                style={({ pressed }) => [
+                  styles.actionMain,
+                  largeText && styles.actionMainStacked,
+                  { backgroundColor: theme.primary },
+                  pressed && { opacity: 0.9 },
+                ]}
               >
                 <Icon name="add-circle" size={24} color={theme.onPrimary} />
                 <View style={{ flex: 1 }}>
@@ -207,6 +214,7 @@ export default function NutritionScreen() {
                   accessibilityState={{ disabled: targetReached }}
                   style={({ pressed }) => [
                     styles.actionSide,
+                    largeText && styles.actionSideStacked,
                     { backgroundColor: C.surface, borderColor: theme.primary },
                     targetReached && { opacity: 0.45 },
                     pressed && { opacity: 0.85 },
@@ -342,6 +350,10 @@ const styles = StyleSheet.create({
   gap: { gap: 8 },
   actions: { flexDirection: 'row', gap: 10, marginBottom: 16 },
   actionMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14 },
+  // At the accessibility sizes Log a meal and Meal idea stack, since a 104 pt column breaks "Meal idea" mid-word.
+  actionsStacked: { flexDirection: 'column' },
+  actionMainStacked: { flex: 0 },
+  actionSideStacked: { width: 'auto', paddingVertical: 14 },
   actionSide: { width: 104, borderWidth: 1.5, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 4 },
   toast: {
     position: 'absolute',

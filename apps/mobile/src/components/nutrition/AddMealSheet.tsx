@@ -14,6 +14,7 @@ import { AiThinking } from './AiThinking';
 import { MealEstimateCard, type MealNumbers } from './MealEstimateCard';
 import { NutritionSheet } from './NutritionSheet';
 import { Icon, type IconName } from '../ui';
+import { useIsLargeText } from '../../hooks/large-text';
 
 // ai_usage_log feature keys (apps/api AiFeature)
 const FEATURE_MEAL_TEXT = 'analyse_meal_text';
@@ -39,12 +40,15 @@ function Tile({
   subtitle,
   onPress,
   disabled,
+  stacked,
 }: {
   icon: IconName;
   title: string;
   subtitle: string;
   onPress: () => void;
   disabled?: boolean;
+  /** Full-width row with the icon beside the text, for the accessibility text sizes. */
+  stacked: boolean;
 }) {
   const { theme } = useTheme();
   const C = theme.colors;
@@ -56,18 +60,21 @@ function Tile({
       accessibilityLabel={`${title}. ${subtitle}`}
       style={({ pressed }) => [
         styles.tile,
+        stacked && styles.tileStacked,
         { backgroundColor: C.surface, borderColor: C.border, opacity: disabled ? 0.45 : pressed ? 0.85 : 1 },
       ]}
     >
       <View style={[styles.tileIcon, { backgroundColor: theme.primaryMuted }]}>
         <Icon name={icon} size={24} color={theme.accentText} />
       </View>
-      <Text variant="bodyMed" style={{ color: C.text }}>
-        {title}
-      </Text>
-      <Text variant="caption" style={{ color: C.textSecondary, textAlign: 'center' }}>
-        {subtitle}
-      </Text>
+      <View style={[styles.tileText, stacked && styles.tileTextStacked]}>
+        <Text variant="bodyMed" style={{ color: C.text, textAlign: stacked ? 'left' : 'center' }}>
+          {title}
+        </Text>
+        <Text variant="caption" style={{ color: C.textSecondary, textAlign: stacked ? 'left' : 'center' }}>
+          {subtitle}
+        </Text>
+      </View>
     </Pressable>
   );
 }
@@ -94,6 +101,7 @@ export function AddMealSheet({
 }) {
   const { theme } = useTheme();
   const C = theme.colors;
+  const largeText = useIsLargeText();
   const analyseText = useAnalyseMeal();
   const analysePhoto = useAnalyseMealPhoto();
   const logFood = useLogFood();
@@ -258,12 +266,13 @@ export function AddMealSheet({
     case 'menu':
       body = (
         <View style={styles.gap}>
-          <View style={styles.tiles}>
+          <View style={[styles.tiles, largeText && styles.tilesStacked]}>
             <Tile
               icon="camera-outline"
               title="Snap it"
               subtitle={photoLeft !== undefined ? `${photoLeft} photo scans left` : 'AI reads your plate'}
               onPress={() => setStep('photo')}
+              stacked={largeText}
               disabled={photoLeft === 0}
             />
             <Tile
@@ -271,9 +280,16 @@ export function AddMealSheet({
               title="Describe it"
               subtitle={textLeft !== undefined ? `${textLeft} estimates left` : 'Type what you ate'}
               onPress={() => setStep('describe')}
+              stacked={largeText}
               disabled={textLeft === 0}
             />
-            <Tile icon="create-outline" title="Quick add" subtitle="Enter the numbers" onPress={() => setStep('quick')} />
+            <Tile
+              icon="create-outline"
+              title="Quick add"
+              subtitle="Enter the numbers"
+              onPress={() => setStep('quick')}
+              stacked={largeText}
+            />
           </View>
           {(recentQ.data ?? []).length > 0 && (
             <>
@@ -456,7 +472,11 @@ export function AddMealSheet({
 const styles = StyleSheet.create({
   gap: { gap: 12 },
   tiles: { flexDirection: 'row', gap: 10 },
+  tilesStacked: { flexDirection: 'column' },
   tile: { flex: 1, borderWidth: 1, borderRadius: 16, padding: 12, alignItems: 'center', gap: 6 },
+  tileStacked: { flex: 0, flexDirection: 'row', gap: 12 },
+  tileText: { alignItems: 'center', gap: 6 },
+  tileTextStacked: { flex: 1, alignItems: 'flex-start', gap: 2 },
   tileIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, maxWidth: '100%', gap: 2 },

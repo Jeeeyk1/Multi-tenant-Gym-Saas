@@ -1,6 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity, Modal, TextInput, KeyboardAvoidingView, Platform, Pressable } from 'react-native';
 import { Text } from '../../../components/Text';
+import { AVATAR_INITIALS_MAX_FONT_SCALE } from '../../../theme/typography';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { AppLoader } from '../../../components/AppLoader';
 import { StaffHeader } from '../../../components/StaffHeader';
@@ -60,7 +61,7 @@ function CheckInRow({
   return (
     <View style={styles.row}>
       <View style={styles.avatar}>
-        <Text style={[styles.avatarText, { color: COLORS.primary }]}>{getInitials(item.member.user.fullName)}</Text>
+        <Text maxFontSizeMultiplier={AVATAR_INITIALS_MAX_FONT_SCALE} style={[styles.avatarText, { color: COLORS.primary }]}>{getInitials(item.member.user.fullName)}</Text>
       </View>
       <View style={styles.rowInfo}>
         <Text style={styles.rowName} numberOfLines={1}>{item.member.user.fullName}</Text>
@@ -113,7 +114,7 @@ function MemberRow({
       accessibilityState={{ busy: isLoading }}
     >
       <View style={styles.memberAvatar}>
-        <Text style={[styles.memberAvatarText, { color: COLORS.primary }]}>{getInitials(item.user.fullName)}</Text>
+        <Text maxFontSizeMultiplier={AVATAR_INITIALS_MAX_FONT_SCALE} style={[styles.memberAvatarText, { color: COLORS.primary }]}>{getInitials(item.user.fullName)}</Text>
       </View>
       <View style={styles.memberInfo}>
         <Text style={styles.memberName} numberOfLines={1}>{item.user.fullName}</Text>

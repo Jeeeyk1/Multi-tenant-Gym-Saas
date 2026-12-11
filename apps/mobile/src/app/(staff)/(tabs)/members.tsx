@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, FlatList, TextInput, StyleSheet, RefreshControl, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
 import { Text } from '../../../components/Text';
+import { AVATAR_INITIALS_MAX_FONT_SCALE } from '../../../theme/typography';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { AppLoader } from '../../../components/AppLoader';
 import { StaffHeader } from '../../../components/StaffHeader';
@@ -68,7 +69,7 @@ function MemberRow({ item, showDetails, onPress }: { item: MemberListItem; showD
       accessibilityLabel={[item.user.fullName, ...details].join(', ')}
     >
       <View style={[styles.avatar, { backgroundColor: COLORS.primary + '18' }]}>
-        <Text style={[styles.avatarText, { color: COLORS.primary }]}>{getInitials(item.user.fullName)}</Text>
+        <Text maxFontSizeMultiplier={AVATAR_INITIALS_MAX_FONT_SCALE} style={[styles.avatarText, { color: COLORS.primary }]}>{getInitials(item.user.fullName)}</Text>
       </View>
       <View style={styles.rowInfo}>
         <Text style={styles.memberName} numberOfLines={1}>

@@ -1126,10 +1126,13 @@ saved overload result (see POST above), or null for sessions saved before progre
 #### GET /gyms/:gymId/workout-sessions/calendar?month=YYYY-MM
 The caller's training days in a month (gym timezone), for the progress calendar:
 `{ month, today, days: [{ date, sessions, minutes, improvedExercises, sessionList: [{ id, workoutType, startedAt,
-localTime, durationMinutes }] }], deloadWeeks }`. `today` is the gym's date; `localTime` is HH:MM in the gym's timezone;
-`deloadWeeks` are the Mondays of deload weeks overlapping the month. Days without a session are left out. `improvedExercises` counts exercises that beat last
-time (progressive overload). `sessionList` is the day's sessions, oldest first, so the app can list a day without
-knowing the gym's timezone.
+localTime, durationMinutes }] }], deloadWeeks, overloadWeekStreak }`. `today` is the gym's date; `localTime` is HH:MM
+in the gym's timezone; `deloadWeeks` are the Mondays of deload weeks overlapping the month. Days without a session are
+left out. `improvedExercises` counts exercises that beat last time (progressive overload). `sessionList` is the day's
+sessions, oldest first, so the app can list a day without knowing the gym's timezone. `overloadWeekStreak` is the
+member's current progressive-overload streak in weeks, as of `today` whatever the month asked for, by the same rule
+as the overload badges (`badges/domain/streaks.ts`, looking back 16 weeks). It is read-only: unlike the badge
+collection, this endpoint judges and awards no badges.
 
 #### GET /gyms/:gymId/deload-weeks · POST /gyms/:gymId/deload-weeks · DELETE /gyms/:gymId/deload-weeks/:weekStart
 Deload weeks: planned lighter weeks (Monday–Sunday, gym timezone) that pause the progressive-overload streak.

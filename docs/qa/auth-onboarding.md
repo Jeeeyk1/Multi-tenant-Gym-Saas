@@ -8,8 +8,8 @@ and `docs/03-engineering/api-security.md`.
 How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro/auth-onboarding/`, **explore**
 means exploratory testing by `qa-auth-onboarding`, and **phone** means a manual check on a real device.
 
-Latest results are from `qa/port-94` (2026-12-12, `runs/2026-12-12-port-94.md`) for the flow rows, including flows
-04–07 ported from PR #94; the UX round section is from `ux/round-1@4185c1b` (Run 2 in
+Latest results are from `qa/port-94@b0102bc` (2026-12-12, `runs/2026-12-12-port-94-retest.md`) for the flow rows and
+the delete-account rows re-tested there, including flows 04–07 ported from PR #94; the UX round section is from `ux/round-1@4185c1b` (Run 2 in
 `runs/2026-12-11-auth-onboarding.md`); other rows keep their result from `fix/qa-round-3@0f6a17d` (Run 1) or
 `test/qa-new-areas@4710331` (2026-12-10).
 
@@ -90,7 +90,8 @@ Latest results are from `qa/port-94` (2026-12-12, `runs/2026-12-12-port-94.md`) 
 | AO-D03 | After deleting, the app is signed out and signing in again fails | flow 07, explore | pass (back at the gym code screen; sign-in "Wrong email or password"; DB on 2026-12-11: login anonymised, membership DELETED, profile gone, no live sessions) |
 | AO-D04 | No password: "Enter your password to continue." without a confirmation | flow 07 | pass |
 | AO-D05 | Cancel in "Delete your account?" keeps the account and the screen | flow 07 | pass |
-| AO-D06 | The delete answers before the app's 20 s timeout (BUG-0131) | flow 07 | pass (3 of 3 runs; BUG-0131 is intermittent, still open) |
+| AO-D06 | The delete answers quickly for a member with a meal photo (photo clean-up after the answer) | flow 07, explore | pass (signed out with "Your account was deleted" within about 6 s) |
+| AO-D07 | A delete that times out but went through still signs out ("Your member account was deleted") | explore | fail (BUG-0131: with the API paused past the 60 s timeout, "Could not delete your account…" although the account was deleted; a retry says "already deleted". 2 of 2) |
 
 ## Profile
 

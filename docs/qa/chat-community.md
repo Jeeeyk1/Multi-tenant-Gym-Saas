@@ -8,19 +8,19 @@ messages, unread counts, the community rules, reporting and blocking, gym isolat
 How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro/chat-community/`, **explore**
 means exploratory testing by `qa-chat-community`, and **phone** means a manual check on a real device.
 
-Latest results are from `qa/port-94` (2026-12-12, `runs/2026-12-12-port-94.md`) for the flow rows, including flows
-05 and 06 ported from PR #94; the UX round section is from `ux/round-1@4185c1b` (Run 2 in
+Latest results are from `qa/port-94@b0102bc` (2026-12-12, `runs/2026-12-12-port-94-retest.md`) for the flow rows
+and the live-chat rows re-tested there, including flows 05 and 06 ported from PR #94; the UX round section is from `ux/round-1@4185c1b` (Run 2 in
 `runs/2026-12-11-chat-community.md`); other rows keep their result from `fix/qa-round-3@0f6a17d` (Run 1) or
 `test/qa-new-areas@4710331` (2026-12-10).
 
-NEW-1 in this file is a bug found on 2026-12-12 and not yet on the bug board (details in that run log): the
-socket's `join` right after connecting is refused as `TOKEN_EXPIRED`, so the open chat gets nothing live.
+NEW-1 from the first port-94 run was filed as BUG-0134 (the socket's `join` right after connecting was refused as
+`TOKEN_EXPIRED`, so open chats got nothing live). It is fixed on `qa/port-94` (not merged yet).
 
 ## Messages
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| CC-M01 | Send a message in General; it shows at once and after a relaunch | flow 01 | fail (NEW-1: saved and shown after a relaunch, never live) |
+| CC-M01 | Send a message in General; it shows at once and after a relaunch | flow 01 | pass |
 | CC-M02 | Empty or whitespace-only text can't be sent from the app | explore | pass (Send stays disabled) |
 | CC-M03 | The API refuses a whitespace-only message | explore | pass |
 | CC-M04 | A long message (several lines) sends and wraps | explore | pass |
@@ -30,15 +30,16 @@ socket's `join` right after connecting is refused as `TOKEN_EXPIRED`, so the ope
 | CC-M08 | Scrolling up loads older messages (history is paginated) | explore | pass (60 messages, several in the same millisecond) |
 | CC-M09 | A member can delete their own message; others see it live | explore | pass |
 | CC-M10 | Deleted messages read "This message was deleted" in the sender's place | explore | pass |
-| CC-M11 | Another person's message arrives live over the WebSocket and is still there after a relaunch | explore | fail in General (BUG-0094); pass in other channels |
+| CC-M11 | Another person's message arrives live over the WebSocket and is still there after a relaunch | explore | pass (General: the trainer's socket message and its delete arrived live, 2 of 2) |
 | CC-M12 | Unread count on the Chat tab after messages arrive; opening the channel clears it | explore | pass (the count updates on focus or pull to refresh, not live) |
 | CC-M13 | Message limits: 4,000 characters in the API, 1,000 in the app's box | explore | pass |
+| CC-M14 | A refused send (rate limit, 30 a minute) shows a plain toast and keeps the text in the box | explore | pass ("You're sending messages too quickly…"; BUG-0133 fixed on the branch) |
 
 ## Channels
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| CC-C01 | Browse channels lists channels the member isn't in; Join opens the channel; post; Leave from Channel options | flow 02 | fail (NEW-1: the post doesn't show in the open channel) |
+| CC-C01 | Browse channels lists channels the member isn't in; Join opens the channel; post; Leave from Channel options | flow 02 | pass |
 | CC-C02 | A channel that needs approval: Request to join, Cancel request, request again; "Waiting for approval" on the Chat tab | flow 05 (request and cancel), explore | pass |
 | CC-C03 | Staff approve the request; the channel moves to the member's list after a refresh | explore | pass |
 | CC-C04 | An archived channel disappears for members (list 200 without it, history 404); opening it from a stale list says "This channel is no longer available." | explore | pass |
@@ -53,9 +54,10 @@ socket's `join` right after connecting is refused as `TOKEN_EXPIRED`, so the ope
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
 | CC-T01 | Staff open Community chat from More → Chat, with the long-press hint | flow 06 | pass |
-| CC-T02 | Staff post in General; the message shows in the open chat | flow 06 | fail (NEW-1: shows only after reopening the chat) |
+| CC-T02 | Staff post in General; the message shows in the open chat | flow 06 | pass |
 | CC-T03 | Staff delete a message with a long press: "Message deleted", and it's gone after reopening | flow 06 | pass |
-| CC-T04 | The deleted message changes in the open chat without reopening | flow 06 (optional step) | fail (BUG-0132) |
+| CC-T04 | The deleted message changes in the open chat without reopening | flow 06 (optional step), explore | pass (a staff REST delete changed the member's open chat live, 2 of 2; BUG-0132 fixed on the branch) |
+| CC-T05 | Another person's message arrives live, and a socket delete changes it live, in the member's open chat | explore | pass (BUG-0134 fixed on the branch) |
 
 ## Safety
 

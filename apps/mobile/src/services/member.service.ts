@@ -12,6 +12,10 @@ import type {
   PublicActiveCheckinsResult,
 } from '../types';
 
+/** After a delete that timed out: how often, and how far apart, to check whether it went through. */
+const DELETE_CHECK_ATTEMPTS = 5;
+const DELETE_CHECK_INTERVAL_MS = 3_000;
+
 export const memberService = {
   getMyMember: (gymId: string) =>
     api.get<GymMember>(`/gyms/${gymId}/members/me`),
@@ -46,13 +50,18 @@ export const memberService = {
    * including no connection, is false: the screen shows the error and a retry gets MEMBER_NOT_FOUND if it went through.
    */
   isMyAccountDeleted: async (gymId: string): Promise<boolean> => {
-    try {
-      await api.get<GymMember>(`/gyms/${gymId}/members/me`);
-      return false;
-    } catch (err: unknown) {
-      const e = err as ApiErrorFields;
-      return e.statusCode === 401 || e.code === DeleteAccountErrorCode.MEMBER_NOT_FOUND;
+    // The timed-out delete can still be running on the server, and a check sent now may be answered first
+    // (BUG-0131), so look a few times before giving up.
+    for (let attempt = 0; attempt < DELETE_CHECK_ATTEMPTS; attempt++) {
+      if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, DELETE_CHECK_INTERVAL_MS));
+      try {
+        await api.get<GymMember>(`/gyms/${gymId}/members/me`);
+      } catch (err: unknown) {
+        const e = err as ApiErrorFields;
+        if (e.statusCode === 401 || e.code === DeleteAccountErrorCode.MEMBER_NOT_FOUND) return true;
+      }
     }
+    return false;
   },
 
   registerDeviceToken: (gymId: string, token: string, platform: 'ios' | 'android') =>

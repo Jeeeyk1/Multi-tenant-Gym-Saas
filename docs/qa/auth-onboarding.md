@@ -8,9 +8,10 @@ and `docs/03-engineering/api-security.md`.
 How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro/auth-onboarding/`, **explore**
 means exploratory testing by `qa-auth-onboarding`, and **phone** means a manual check on a real device.
 
-Latest results are from `ux/round-1@4185c1b` (UX round check on 2026-12-11, Run 2 in
-`runs/2026-12-11-auth-onboarding.md`) for the flow rows and the UX round section; other rows keep their result from
-`fix/qa-round-3@0f6a17d` (Run 1) or `test/qa-new-areas@4710331` (2026-12-10).
+Latest results are from `qa/port-94@b0102bc` (2026-12-12, `runs/2026-12-12-port-94-retest.md`) for the flow rows and
+the delete-account rows re-tested there, including flows 04–07 ported from PR #94; the UX round section is from `ux/round-1@4185c1b` (Run 2 in
+`runs/2026-12-11-auth-onboarding.md`); other rows keep their result from `fix/qa-round-3@0f6a17d` (Run 1) or
+`test/qa-new-areas@4710331` (2026-12-10).
 
 ## Gym code
 
@@ -27,8 +28,8 @@ Latest results are from `ux/round-1@4185c1b` (UX round check on 2026-12-11, Run 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
 | AO-S01 | Gym code → sign in → Home | flow 01 | pass |
-| AO-S02 | Wrong password and unknown email give the same plain message | explore | pass ("Wrong email or password. Please try again."; API 401 INVALID_CREDENTIALS for both) |
-| AO-S03 | Empty email or password | explore | pass ("Please fill in all fields", checked in the app before any request) |
+| AO-S02 | Wrong password and unknown email give the same plain message | flow 04, explore | pass ("Wrong email or password. Please try again."; API 401 INVALID_CREDENTIALS for both) |
+| AO-S03 | Empty email or password | flow 04, explore | pass ("Please fill in all fields", checked in the app before any request) |
 | AO-S04 | Email in capitals or with spaces signs in | explore | pass (app trims and lower-cases; the API also accepts capitals) |
 | AO-S05 | A 200-character password is refused like any wrong password | explore | pass (API 401, no raw text) |
 | AO-S06 | Staff account lands in the staff app | explore | pass (staff@devgym.com lands on the staff Dashboard) |
@@ -43,13 +44,14 @@ Latest results are from `ux/round-1@4185c1b` (UX round check on 2026-12-11, Run 
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| AO-P01 | Forgot password answers the same for a known and an unknown email | explore | pass (API 204 for both; the app shows "If an account exists…") |
+| AO-P01 | Forgot password answers the same for a known and an unknown email | flow 05, explore | pass (API 204 for both; the app shows "If an account exists…") |
+| AO-P12 | Forgot password refuses a malformed email in the app; Use a different email and Back to sign in work | flow 05 | pass ("Enter the email you sign in with.") |
 | AO-P02 | A reset completes: new password works, old one doesn't, other sessions end | explore | pass (API only, token planted in the local DB; the reset page is on the web app) |
 | AO-P03 | A used reset token is refused | explore | pass (401 TOKEN_INVALID) |
 | AO-P04 | Owner registers a member; the invite is emailed, never returned | explore | pass (no token in the response; `emailSent: false` locally) |
 | AO-P05 | Activation in the app (deep link) with a valid password | explore | pass ("Account activated!") |
-| AO-P06 | Activation: under 8 characters, mismatch, over 72 characters | explore | pass (BUG-0050 fixed: "at least 8" / "at most 72 characters" checked in the app; mismatch pass on 2026-12-10) |
-| AO-P07 | A used or invalid activation token | explore | pass ("This activation link has expired or was already used. Ask your gym to send a new one."; "Already activated? Sign in" is the way out) |
+| AO-P06 | Activation: under 8 characters, mismatch, over 72 characters | flow 06 (under 8, mismatch), explore | pass (BUG-0050 fixed: "at least 8" / "at most 72 characters" checked in the app; mismatch pass on 2026-12-10) |
+| AO-P07 | A used or invalid activation token | flow 06 (unknown token), explore | pass ("This activation link has expired or was already used. Ask your gym to send a new one."; "Already activated? Sign in" is the way out) |
 | AO-P08 | Sign in straight after activating | explore | pass (no stored code: goes to the code screen, then signs in) |
 | AO-P10 | "Already activated? Sign in", then Change code | explore | fail (BUG-0047 still open: with the app already on login when the link opens, Change code does nothing) |
 | AO-P11 | The login screen opened with no stored gym code goes to the code screen | explore | pass (by link) |
@@ -83,9 +85,13 @@ Latest results are from `ux/round-1@4185c1b` (UX round check on 2026-12-11, Run 
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| AO-D01 | Delete account asks for the password and confirmation | explore | pass (lists what's deleted and kept, password field, "Delete your account?" confirm) |
-| AO-D02 | A wrong password gives a plain message | explore | pass ("That password isn’t right.") |
-| AO-D03 | After deleting, the app is signed out and signing in again fails | explore | pass (back at the gym code screen; sign-in 401; DB: login anonymised, membership DELETED, profile gone, no live sessions) |
+| AO-D01 | Delete account asks for the password and confirmation | flow 07, explore | pass (lists what's deleted and kept, password field, "Delete your account?" confirm) |
+| AO-D02 | A wrong password gives a plain message | flow 07, explore | pass ("That password isn’t right.") |
+| AO-D03 | After deleting, the app is signed out and signing in again fails | flow 07, explore | pass (back at the gym code screen; sign-in "Wrong email or password"; DB on 2026-12-11: login anonymised, membership DELETED, profile gone, no live sessions) |
+| AO-D04 | No password: "Enter your password to continue." without a confirmation | flow 07 | pass |
+| AO-D05 | Cancel in "Delete your account?" keeps the account and the screen | flow 07 | pass |
+| AO-D06 | The delete answers quickly for a member with a meal photo (photo clean-up after the answer) | flow 07, explore | pass (signed out with "Your account was deleted" within about 6 s) |
+| AO-D07 | A delete that times out but went through still signs out ("Your member account was deleted") | explore | fail (BUG-0131: with the API paused past the 60 s timeout, "Could not delete your account…" although the account was deleted; a retry says "already deleted". 2 of 2) |
 
 ## Profile
 

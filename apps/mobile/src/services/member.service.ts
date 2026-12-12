@@ -1,4 +1,5 @@
-import { api } from './api';
+import { api, SLOW_REQUEST_TIMEOUT_MS, type ApiErrorFields } from './api';
+import { DeleteAccountErrorCode } from '../constants/enums';
 import type {
   GymMember,
   CheckIn,
@@ -10,6 +11,10 @@ import type {
   MemberPrivacy,
   PublicActiveCheckinsResult,
 } from '../types';
+
+/** After a delete that timed out: how often, and how far apart, to check whether it went through. */
+const DELETE_CHECK_ATTEMPTS = 5;
+const DELETE_CHECK_INTERVAL_MS = 3_000;
 
 export const memberService = {
   getMyMember: (gymId: string) =>
@@ -35,8 +40,31 @@ export const memberService = {
     api.patch<MemberProfile>(`/gyms/${gymId}/members/me/profile`, data),
 
   /** Deletes the member side of the account. `loginDeleted` is false when a staff login (or another gym) keeps it. */
+  /** Slow timeout: the API anonymises several tables in one transaction and ends the sessions before it answers. */
   deleteMyAccount: (gymId: string, password: string) =>
-    api.post<{ loginDeleted: boolean }>(`/gyms/${gymId}/members/me/delete-account`, { password }),
+    api.post<{ loginDeleted: boolean }>(`/gyms/${gymId}/members/me/delete-account`, { password }, { timeoutMs: SLOW_REQUEST_TIMEOUT_MS }),
+
+  /**
+   * After a delete that timed out, whether it went through:
+   * - `deleted`: the member record is no longer this login's (404 MEMBER_NOT_FOUND), the only proof;
+   * - `signed-out`: the session is gone (401), which can also happen for an unrelated reason, so it proves nothing;
+   * - `unknown`: anything else, including no connection. A retry gets MEMBER_NOT_FOUND if the delete went through.
+   */
+  checkMyAccountDeleted: async (gymId: string): Promise<'deleted' | 'signed-out' | 'unknown'> => {
+    // The timed-out delete can still be running on the server, and a check sent now may be answered first
+    // (BUG-0131), so look a few times before giving up.
+    for (let attempt = 0; attempt < DELETE_CHECK_ATTEMPTS; attempt++) {
+      if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, DELETE_CHECK_INTERVAL_MS));
+      try {
+        await api.get<GymMember>(`/gyms/${gymId}/members/me`);
+      } catch (err: unknown) {
+        const e = err as ApiErrorFields;
+        if (e.code === DeleteAccountErrorCode.MEMBER_NOT_FOUND) return 'deleted';
+        if (e.statusCode === 401) return 'signed-out';
+      }
+    }
+    return 'unknown';
+  },
 
   registerDeviceToken: (gymId: string, token: string, platform: 'ios' | 'android') =>
     api.post<void>(`/gyms/${gymId}/members/me/device-token`, { token, platform }),

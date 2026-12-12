@@ -1,0 +1,46 @@
+# The member asks to join a channel that needs staff approval and cancels the request from Browse channels.
+# (02 covers joining and leaving an open channel.)
+# Data: the fixture member and staff. Staff create "QA Flow approval" (requires approval) first; afterwards any
+# request left behind is cancelled and the channel gets a unique name and is archived (the API can't delete
+# channels).
+appId: com.gymSaas.mobile
+name: 05-request-and-cancel
+tags: [chat-community]
+onFlowComplete:
+  - runScript:
+      file: scripts/chat-qa.js
+      env:
+        ACTION: retire-approval
+---
+- runScript:
+    file: scripts/chat-qa.js
+    env:
+      ACTION: approval-channel
+- runFlow: ../subflows/sign-in.yaml
+- runFlow: ../subflows/open-chat.yaml
+- tapOn: "Browse channels"
+- extendedWaitUntil:
+    visible: "QA Flow approval"
+    timeout: 10000
+- assertVisible: "Staff approve new members"
+- takeScreenshot: chat-05-browse
+# The button reads "Request to join" for an approval channel.
+- assertVisible:
+    id: "browse-join-${output.channelId}"
+- assertVisible: "Request to join"
+- tapOn:
+    id: "browse-join-${output.channelId}"
+- extendedWaitUntil:
+    visible: "Request sent. Staff will review it."
+    timeout: 10000
+- assertVisible: "Requested. Staff will review it."
+- assertNotVisible: "Message QA Flow approval…"
+- takeScreenshot: chat-05-requested
+- tapOn:
+    id: "browse-cancel-request-${output.channelId}"
+- extendedWaitUntil:
+    visible: "Request cancelled"
+    timeout: 10000
+- assertNotVisible: "Requested. Staff will review it."
+- assertVisible:
+    id: "browse-join-${output.channelId}"

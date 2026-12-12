@@ -6,10 +6,14 @@ import { ForbiddenError } from '../../../../common/errors/forbidden.error';
 import type { GymAuthUser } from '../../../../common/types/auth.types';
 import { hasPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
+import { ChatSessionsService } from '../chat-sessions.service';
 
 @Injectable()
 export class DeleteMessageUseCase {
-  constructor(private readonly repo: ChatRepository) {}
+  constructor(
+    private readonly repo: ChatRepository,
+    private readonly sessions: ChatSessionsService,
+  ) {}
 
   async execute(
     gymId: string,
@@ -39,6 +43,9 @@ export class DeleteMessageUseCase {
       throw new ForbiddenError('Cannot delete this message', 'MESSAGE_CANNOT_DELETE');
     }
 
-    return this.repo.softDeleteMessage(messageId);
+    const deleted = await this.repo.softDeleteMessage(messageId);
+    // Announced here so a delete over REST (staff app, web) reaches open chats like one over the socket.
+    this.sessions.announceMessageDeleted(conversationId, messageId);
+    return deleted;
   }
 }

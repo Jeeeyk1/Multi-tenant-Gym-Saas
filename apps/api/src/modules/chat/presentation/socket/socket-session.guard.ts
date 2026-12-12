@@ -16,8 +16,10 @@ export function socketExpiresAt(socket: Socket): number | undefined {
  */
 @Injectable()
 export class SocketSessionGuard implements CanActivate {
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const socket = context.switchToWs().getClient<Socket>();
+    // Events can arrive while the connection is still being authenticated (the gateway sets this promise).
+    if (socket.data?.ready instanceof Promise) await socket.data.ready;
     const expiresAt = socketExpiresAt(socket);
     if (!socket.data?.user || expiresAt === undefined || Date.now() >= expiresAt) {
       throw new WsException({ error: TOKEN_EXPIRED, message: 'Session expired. Reconnect with a new token.' });

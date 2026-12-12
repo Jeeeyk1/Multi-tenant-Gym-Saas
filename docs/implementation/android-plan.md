@@ -51,6 +51,22 @@ The flows and agents were written for the iOS Simulator. Change them so one set 
 - **Keep iOS green.** Any change to a shared flow or subflow must still pass on iOS. The integrator runs the iOS
   flows before merging (below).
 
+### Phase 4 in detail: what to look at on Android in every area
+
+Besides each area's flows and exploration list, check these on every screen of the area:
+- **Back:** the system back gesture and button on every pushed screen, sheet and dialog; back from Home doesn't land
+  on the sign-in screen.
+- **Keyboard:** fields stay visible above the keyboard, including sheets with text fields and the number pad.
+- **Status and navigation bars:** content isn't under the status bar or the gesture bar, in light and dark mode.
+- **Permissions:** notifications (Android 13+ asks), camera and photos (meal photo, PR photo).
+- **Text size:** Settings → Display → Font size at the largest (`adb shell settings put system font_scale 1.3` and up);
+  nothing clipped.
+- **Look:** shadows (elevation), fonts loaded, icons, the tab bar, ripple feedback on buttons.
+- **Dates and times:** pickers, and times in the gym's time zone (the dev gym is Asia/Manila).
+
+Bugs that only happen on Android get "(Android)" at the start of the title. On a real phone, also go through
+[`docs/qa/real-device-checklist.md`](../qa/real-device-checklist.md).
+
 ## The workflow for every task
 
 The same rules as the rest of the project (`CLAUDE.md`):

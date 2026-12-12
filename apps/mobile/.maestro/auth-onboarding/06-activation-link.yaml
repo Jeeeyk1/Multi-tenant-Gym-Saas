@@ -1,0 +1,53 @@
+# The activation link opens "Set your password". The form checks length and match before calling the API, and a
+# link with an unknown token is refused with plain words. A real invite needs an emailed token, so activating for
+# real is checked by hand (see the catalogue).
+# Data: none. Nothing is changed.
+appId: com.gymSaas.mobile
+name: 06-activation-link
+tags: [auth-onboarding]
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    arguments:
+      RCT_jsLocation: localhost:9005
+- extendedWaitUntil:
+    visible: "Join your gym"
+    timeout: 30000
+- openLink: "gymSaasMobile://activate?token=qa-not-a-real-token"
+# iOS asks before opening the app from a link.
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "Set your password"
+    timeout: 15000
+- tapOn: "8 to 72 characters"
+- inputText: "short"
+- tapOn: "Set your password"
+- tapOn: "Activate account"
+- assertVisible: "Password must be at least 8 characters."
+# A secure field shows dots once it has text, so match the first field by them.
+- tapOn: "•+"
+- eraseText: 20
+- inputText: "qa-long-enough-1"
+- tapOn: "Repeat your password"
+- inputText: "qa-long-enough-2"
+- tapOn: "Set your password"
+- tapOn: "Activate account"
+- assertVisible: "Passwords do not match."
+- tapOn:
+    text: "•+"
+    index: 1
+- eraseText: 20
+- inputText: "qa-long-enough-1"
+- tapOn: "Set your password"
+- tapOn: "Activate account"
+# The API refuses the token; the screen stays put with an error rather than saying "Account activated!".
+- extendedWaitUntil:
+    visible: "This activation link has expired or was already used.*"
+    timeout: 15000
+- assertNotVisible: "Account activated!"
+- takeScreenshot: auth-06-invalid-token

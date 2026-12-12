@@ -16,6 +16,7 @@ import { MessageActionsSheet } from './MessageActionsSheet';
 import { CommunityRulesSheet } from './CommunityRulesSheet';
 import { ChannelErrorCode, ChatSafetyErrorCode, type ReportReason } from '../../constants/enums';
 import { formatApiError } from '../../lib/format-error';
+import { chatSendErrorMessage } from '../../lib/chat-send-errors';
 import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
@@ -385,8 +386,7 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
         } else if (ack?.error === ChannelErrorCode.CHANNEL_ARCHIVED) {
           toast.show('This channel was archived. No one can post in it now.', { tone: 'info' });
         } else {
-          const reason = typeof ack?.message === 'string' && ack.message ? ack.message : 'Try again.';
-          toast.show(`Your message wasn't sent. ${reason}`, { tone: 'error' });
+          toast.show(chatSendErrorMessage(ack?.error), { tone: 'error' });
         }
       },
     );

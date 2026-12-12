@@ -3,6 +3,10 @@
 //   cleanup-messages   the member deletes their own "QA flow" messages in General
 //   open-channel       staff create the open channel "QA Flow channel" (or reuse it); output.channelId
 //   retire-channel     staff rename "QA Flow channel" to a unique name and archive it (channels can't be deleted)
+//   approval-channel   staff create "QA Flow approval", which needs staff approval to join (or reuse it);
+//                      output.channelId
+//   retire-approval    the member cancels any request to join "QA Flow approval"; staff rename and archive it
+//   cleanup-staff      staff delete their own "QA flow" messages in General
 //   trainer-post       the trainer posts "QA flow report me" in the member's General; output.generalId
 //   assert-reported    staff see "QA flow report me" in the reports queue, reported by the member
 //   cleanup-report     the member unblocks the trainer; staff remove the reported "QA flow" messages (this
@@ -15,6 +19,7 @@
 // http://localhost:9001/api/v1. Never logs a token.
 var base = typeof API_URL !== 'undefined' && API_URL ? API_URL : 'http://localhost:9001/api/v1';
 var CHANNEL = 'QA Flow channel';
+var APPROVAL_CHANNEL = 'QA Flow approval';
 
 // Maestro's JS engine has no atob, so decode the token's payload by hand.
 function base64UrlDecode(input) {
@@ -81,12 +86,18 @@ function isFlowMessage(m) {
   return !m.isDeleted && typeof m.content === 'string' && m.content.indexOf('QA flow') === 0;
 }
 
-function findActiveChannel(staff) {
+function findActiveChannel(staff, name) {
+  var wanted = name || CHANNEL;
   var channels = expectOk(call(staff, 'GET', '/channels'), 'listing channels');
   for (var i = 0; i < channels.length; i++) {
-    if (channels[i].name === CHANNEL) return channels[i].id;
+    if (channels[i].name === wanted) return channels[i].id;
   }
   return null;
+}
+
+function retireChannel(staff, id, name) {
+  expectOk(call(staff, 'PATCH', '/channels/' + id, { name: name + ' ' + Date.now() }), 'renaming the channel');
+  expectOk(call(staff, 'POST', '/channels/' + id + '/archive'), 'archiving the channel');
 }
 
 if (ACTION === 'find-general') {
@@ -115,11 +126,40 @@ if (ACTION === 'find-general') {
 } else if (ACTION === 'retire-channel') {
   var staff2 = signIn(STAFF_EMAIL, STAFF_PASSWORD, 'staff');
   var cid = findActiveChannel(staff2);
-  if (cid) {
-    expectOk(call(staff2, 'PATCH', '/channels/' + cid, { name: CHANNEL + ' ' + Date.now() }), 'renaming the channel');
-    expectOk(call(staff2, 'POST', '/channels/' + cid + '/archive'), 'archiving the channel');
-  }
+  if (cid) retireChannel(staff2, cid, CHANNEL);
   output.retired = cid ? 'yes' : 'none';
+} else if (ACTION === 'approval-channel') {
+  var staff7 = signIn(STAFF_EMAIL, STAFF_PASSWORD, 'staff');
+  var aid = findActiveChannel(staff7, APPROVAL_CHANNEL);
+  if (!aid) {
+    aid = expectOk(
+      call(staff7, 'POST', '/channels', { name: APPROVAL_CHANNEL, description: 'QA flow approval channel', requiresApproval: true }),
+      'creating the approval channel',
+    ).id;
+  }
+  output.channelId = aid;
+} else if (ACTION === 'retire-approval') {
+  var staff8 = signIn(STAFF_EMAIL, STAFF_PASSWORD, 'staff');
+  var rid = findActiveChannel(staff8, APPROVAL_CHANNEL);
+  if (rid) {
+    // A request left by a flow that stopped early; nothing to cancel is fine.
+    call(signIn(EMAIL, PASSWORD, 'member'), 'DELETE', '/channels/' + rid + '/join-request');
+    retireChannel(staff8, rid, APPROVAL_CHANNEL);
+  }
+  output.retired = rid ? 'yes' : 'none';
+} else if (ACTION === 'cleanup-staff') {
+  var member4 = signIn(EMAIL, PASSWORD, 'member');
+  var general4 = memberGeneral(member4);
+  var staff9 = signIn(STAFF_EMAIL, STAFF_PASSWORD, 'staff');
+  var smsgs = expectOk(call(staff9, 'GET', '/conversations/' + general4 + '/messages?limit=100'), 'listing messages');
+  var removed = 0;
+  for (var sm = 0; sm < smsgs.length; sm++) {
+    if (smsgs[sm].sender.id === staff9.userId && isFlowMessage(smsgs[sm])) {
+      expectOk(call(staff9, 'DELETE', '/conversations/' + general4 + '/messages/' + smsgs[sm].id), 'deleting a message');
+      removed++;
+    }
+  }
+  output.deleted = removed;
 } else if (ACTION === 'trainer-post') {
   var member2 = signIn(EMAIL, PASSWORD, 'member');
   var general2 = memberGeneral(member2);

@@ -55,6 +55,10 @@ it needs, and every flow cleans up after itself).
   `-e STAFF_EMAIL="$QA_STAFF_EMAIL" -e STAFF_PASSWORD="$QA_STAFF_PASSWORD" -e TRAINER_EMAIL="$QA_TRAINER_EMAIL" -e TRAINER_PASSWORD="$QA_TRAINER_PASSWORD"`.
   The API only soft-deletes messages and archives channels and announcements, so purge "QA " rows from the local
   database at the end of the run.
+  The flows are `01-send-message`, `02-join-and-leave-channel`, `03-report-and-block`, `04-announcements`,
+  `05-request-and-cancel` (a channel that needs approval) and `06-staff-view` (signs in as `STAFF_*`). Known bug:
+  BUG-0132 (a staff delete doesn't update open chats); `06`'s live steps are optional for it, and a miss there is
+  that bug, not the flow.
 
 ## Testing
 

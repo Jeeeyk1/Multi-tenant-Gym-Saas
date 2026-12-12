@@ -1,0 +1,17 @@
+# From "Join your gym": enters GYM_CODE, then EMAIL and PASSWORD, and taps Sign in. Doesn't wait for what comes next
+# (Home, onboarding or an error), so flows that expect a refusal can use it. sign-in.yaml is the one that lands on Home.
+appId: com.gymSaas.mobile
+---
+- tapOn: "e.g. DEVGYM"
+- inputText: ${GYM_CODE}
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 15000
+- tapOn: "your@email.com"
+- inputText: ${EMAIL}
+- tapOn: "••••••••"
+- inputText: ${PASSWORD}
+# hideKeyboard is unreliable on iOS; tapping plain text dismisses it.
+- tapOn: "Welcome back"
+- tapOn: "Sign in"

@@ -51,9 +51,16 @@ it needs, and every flow cleans up after itself).
 - **Otherwise** run them first, from `apps/mobile`:
   `../../db/qa/with-fixture-env.sh 'maestro --udid <UDID> test .maestro/auth-onboarding -e EMAIL="$QA_EMAIL" -e PASSWORD="$QA_PASSWORD" -e GYM_CODE=DEVGYM --test-output-dir ../../.qa-output/auth-onboarding'`
   (swap in `QA_STAFF_*` etc. where a flow needs another account).
-- **This area:** `03-onboarding` also needs a throwaway member with an activated password, passed as
-  `-e ONB_EMAIL=... -e ONB_PASSWORD=...` (create it through the owner API first and remove it afterwards; see the
-  flow's top comment). Without those, run `01` and `02` on their own.
+- **This area:** the flows are `01-sign-in`, `02-stay-signed-in-and-sign-out`, `03-onboarding`,
+  `04-wrong-password`, `05-forgot-password`, `06-activation-link` and `07-delete-account`. `03` and `07` need a
+  throwaway member (`ONB_EMAIL` / `ONB_PASSWORD`): `03` onboards it and `07` deletes it, so `07` runs last.
+  Run the folder through `db/qa/throwaway-member.ts`, which creates a fresh member with a random password, runs the
+  command with it in `QA_NEW_EMAIL` / `QA_NEW_PASSWORD`, and removes it afterwards. From the repo root:
+  `db/qa/with-fixture-env.sh 'pnpm exec tsx db/qa/throwaway-member.ts '\''cd apps/mobile && maestro --udid <UDID> test .maestro/auth-onboarding -e EMAIL="$QA_EMAIL" -e PASSWORD="$QA_PASSWORD" -e ONB_EMAIL="$QA_NEW_EMAIL" -e ONB_PASSWORD="$QA_NEW_PASSWORD" -e GYM_CODE=DEVGYM --test-output-dir ../../.qa-output/auth-onboarding'\'''`
+  (add the time limit as above). Without a throwaway, run `01`, `02`, `04`, `05` and `06` on their own. Never pass
+  the fixture member as `ONB_*`: `07` deletes the account.
+  Known bug: BUG-0131 (delete can time out after deleting); a failure at `07`'s marked step with "Could not delete
+  your account" is that bug.
 
 ## Testing
 

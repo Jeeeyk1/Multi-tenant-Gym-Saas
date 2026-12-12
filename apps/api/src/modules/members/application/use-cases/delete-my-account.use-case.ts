@@ -66,15 +66,32 @@ export class DeleteMyAccountUseCase {
     );
 
     // After the commit, and best effort: a leftover image or cache entry is better than an account
-    // that can't be deleted. An open chat socket would otherwise keep receiving until it reconnects.
+    // that can't be deleted. Sessions end before the response, so an open chat socket stops
+    // receiving and the app's follow-up call gets a 401.
     await Promise.all([
-      ...result.photoUrls.map((url) => this.deletePhoto(url, gymId, member.memberId)),
-      this.deleteMemberUploads(gymId, member.memberId),
       this.cache.del(leaderboardCacheKey(gymId)),
       // Staff here keep their login; their next refresh no longer includes the member role.
       member.isStaffHere ? Promise.resolve() : this.sessions.endGymSessions(caller.sub, gymId, SessionEndReason.ACCOUNT_DELETED),
     ]);
+
+    // Cloud storage can take longer than the app waits, so photos are removed after the response.
+    void this.deleteStoredPhotos(gymId, member.memberId, result.photoUrls);
     return { loginDeleted: anonymiseLogin };
+  }
+
+  /** Runs after the response; never throws, every failure is logged. */
+  private async deleteStoredPhotos(gymId: string, memberId: string, photoUrls: string[]): Promise<void> {
+    // Started and finished lines, so a clean-up lost to a restart shows up as a start with no finish.
+    this.logger.log(`photo clean-up started gym=${gymId} member=${memberId} photos=${photoUrls.length}`);
+    try {
+      await Promise.all([
+        ...photoUrls.map((url) => this.deletePhoto(url, gymId, memberId)),
+        this.deleteMemberUploads(gymId, memberId),
+      ]);
+      this.logger.log(`photo clean-up finished gym=${gymId} member=${memberId}`);
+    } catch (err) {
+      this.logger.error(`photo clean-up failed gym=${gymId} member=${memberId}`, err instanceof Error ? err.stack : String(err));
+    }
   }
 
   /** Everything under the member's own folder, including food photos never attached to a meal or whose meal was deleted. */

@@ -1,6 +1,7 @@
 # Community chat and announcements flows. Each one sets up and cleans up its own data through
 # scripts/chat-qa.js, so they don't depend on each other. They need the member (EMAIL / PASSWORD), and
-# 02-04 also need STAFF_EMAIL / STAFF_PASSWORD; 03 needs TRAINER_EMAIL / TRAINER_PASSWORD too.
+# 02, 04, 05 and 06 also need STAFF_EMAIL / STAFF_PASSWORD (06 signs in as staff); 03 needs TRAINER_EMAIL /
+# TRAINER_PASSWORD too.
 executionOrder:
   continueOnFailure: true
   flowsOrder:
@@ -8,3 +9,5 @@ executionOrder:
     - 02-join-and-leave-channel
     - 03-report-and-block
     - 04-announcements
+    - 05-request-and-cancel
+    - 06-staff-view

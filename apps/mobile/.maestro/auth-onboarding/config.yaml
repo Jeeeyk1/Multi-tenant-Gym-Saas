@@ -1,9 +1,14 @@
-# Auth and onboarding flows. 01 and 02 use the fixture member (EMAIL / PASSWORD). 03 needs a throwaway
-# member whose account is activated (ONB_EMAIL / ONB_PASSWORD, see its header); it resets that member's
-# onboarding through the API first. The flows don't depend on each other.
+# Auth and onboarding flows. 01, 02 and 04 use the fixture member (EMAIL / PASSWORD); 05 and 06 need only GYM_CODE.
+# 03 and 07 need a throwaway member (ONB_EMAIL / ONB_PASSWORD): run the folder through db/qa/throwaway-member.ts,
+# which creates one and removes it afterwards. 03 resets and onboards it; 07 deletes it, so 07 runs last and only
+# passes after 03 has onboarded the member. The other flows don't depend on each other.
 executionOrder:
   continueOnFailure: true
   flowsOrder:
     - 01-sign-in
     - 02-stay-signed-in-and-sign-out
     - 03-onboarding
+    - 04-wrong-password
+    - 05-forgot-password
+    - 06-activation-link
+    - 07-delete-account

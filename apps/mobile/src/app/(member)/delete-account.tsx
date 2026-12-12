@@ -6,6 +6,8 @@ import { Button, Icon, ScreenHeader, useToast } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { memberService } from '../../services/member.service';
+import type { ApiErrorFields } from '../../services/api';
+import { ClientErrorCode, DeleteAccountErrorCode } from '../../constants/enums';
 import { FONT, RADIUS, SPACING, type ColorPalette } from '../../constants/theme';
 
 // What the API's delete-my-account use case removes and keeps.
@@ -51,11 +53,17 @@ export default function DeleteAccountScreen() {
       const { loginDeleted } = await memberService.deleteMyAccount(user.gymId, password);
       await finish(loginDeleted ? 'Your account was deleted' : 'Your member account was deleted. Your staff login still works.');
     } catch (err: unknown) {
-      const e = err as { code?: string; statusCode?: number };
+      const e = err as ApiErrorFields;
+      // A timeout doesn't mean it failed: the delete may have gone through after the app stopped waiting.
+      if (e.code === ClientErrorCode.REQUEST_TIMEOUT && (await memberService.isMyAccountDeleted(user.gymId))) {
+        // Whether a staff login stays isn't known here, so the wording covers both.
+        await finish('Your member account was deleted');
+        return;
+      }
       setStatus('idle');
-      if (e.code === 'INVALID_PASSWORD') setError('That password isn’t right.');
+      if (e.code === DeleteAccountErrorCode.INVALID_PASSWORD) setError('That password isn’t right.');
       else if (e.statusCode === 429) setError('Too many attempts. Try again in a few minutes.');
-      else if (e.code === 'MEMBER_NOT_FOUND') await finish('This member account was already deleted');
+      else if (e.code === DeleteAccountErrorCode.MEMBER_NOT_FOUND) await finish('This member account was already deleted');
       else setError('Could not delete your account. Check your connection and try again.');
     }
   }

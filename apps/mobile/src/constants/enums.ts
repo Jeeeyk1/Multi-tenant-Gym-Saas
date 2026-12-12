@@ -180,6 +180,13 @@ export enum MemberErrorCode {
   MEMBERSHIP_EXPIRED = 'MEMBERSHIP_EXPIRED',
 }
 
+// A member deleting their own account (apps/api/src/modules/members/application/use-cases/delete-my-account.use-case.ts)
+export enum DeleteAccountErrorCode {
+  INVALID_PASSWORD = 'INVALID_PASSWORD',
+  /** Not a member here, or the member side is already deleted. */
+  MEMBER_NOT_FOUND = 'MEMBER_NOT_FOUND',
+}
+
 export enum RoutineErrorCode {
   UNKNOWN_EXERCISE      = 'UNKNOWN_EXERCISE',
   ROUTINE_NAME_REQUIRED = 'ROUTINE_NAME_REQUIRED',

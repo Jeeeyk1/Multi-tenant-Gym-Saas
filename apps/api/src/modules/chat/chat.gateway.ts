@@ -120,6 +120,14 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   // ─── Connection lifecycle ─────────────────────────────────────────────────
 
   async handleConnection(socket: Socket) {
+    // The client emits `join` as soon as it connects, before the access check below has finished. The session guard
+    // waits for this promise, so those first events aren't refused for a user that isn't set yet.
+    const ready = this.authenticate(socket);
+    socket.data.ready = ready;
+    await ready;
+  }
+
+  private async authenticate(socket: Socket): Promise<void> {
     try {
       const raw: unknown = socket.handshake.auth?.token;
       const token = typeof raw === 'string' ? raw.replace(/^Bearer\s+/i, '').trim() : undefined;

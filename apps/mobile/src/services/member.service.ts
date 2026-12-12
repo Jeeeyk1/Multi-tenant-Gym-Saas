@@ -1,4 +1,5 @@
-import { api } from './api';
+import { api, SLOW_REQUEST_TIMEOUT_MS, type ApiErrorFields } from './api';
+import { DeleteAccountErrorCode } from '../constants/enums';
 import type {
   GymMember,
   CheckIn,
@@ -35,8 +36,24 @@ export const memberService = {
     api.patch<MemberProfile>(`/gyms/${gymId}/members/me/profile`, data),
 
   /** Deletes the member side of the account. `loginDeleted` is false when a staff login (or another gym) keeps it. */
+  /** Slow timeout: the API anonymises several tables in one transaction and ends the sessions before it answers. */
   deleteMyAccount: (gymId: string, password: string) =>
-    api.post<{ loginDeleted: boolean }>(`/gyms/${gymId}/members/me/delete-account`, { password }),
+    api.post<{ loginDeleted: boolean }>(`/gyms/${gymId}/members/me/delete-account`, { password }, { timeoutMs: SLOW_REQUEST_TIMEOUT_MS }),
+
+  /**
+   * After a delete that timed out: true when the member side is gone. The member record is no longer this
+   * login's (404 MEMBER_NOT_FOUND), or the sessions ended and the refresh was refused (401). Anything else,
+   * including no connection, is false: the screen shows the error and a retry gets MEMBER_NOT_FOUND if it went through.
+   */
+  isMyAccountDeleted: async (gymId: string): Promise<boolean> => {
+    try {
+      await api.get<GymMember>(`/gyms/${gymId}/members/me`);
+      return false;
+    } catch (err: unknown) {
+      const e = err as ApiErrorFields;
+      return e.statusCode === 401 || e.code === DeleteAccountErrorCode.MEMBER_NOT_FOUND;
+    }
+  },
 
   registerDeviceToken: (gymId: string, token: string, platform: 'ios' | 'android') =>
     api.post<void>(`/gyms/${gymId}/members/me/device-token`, { token, platform }),

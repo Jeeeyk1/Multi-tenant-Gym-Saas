@@ -180,6 +180,13 @@ export enum MemberErrorCode {
   MEMBERSHIP_EXPIRED = 'MEMBERSHIP_EXPIRED',
 }
 
+// A member deleting their own account (apps/api/src/modules/members/application/use-cases/delete-my-account.use-case.ts)
+export enum DeleteAccountErrorCode {
+  INVALID_PASSWORD = 'INVALID_PASSWORD',
+  /** Not a member here, or the member side is already deleted. */
+  MEMBER_NOT_FOUND = 'MEMBER_NOT_FOUND',
+}
+
 export enum RoutineErrorCode {
   UNKNOWN_EXERCISE      = 'UNKNOWN_EXERCISE',
   ROUTINE_NAME_REQUIRED = 'ROUTINE_NAME_REQUIRED',
@@ -290,6 +297,16 @@ export enum ChatSafetyErrorCode {
   RULES_OUTDATED               = 'RULES_OUTDATED',
   MESSAGE_NOT_FOUND            = 'MESSAGE_NOT_FOUND',
   CANNOT_REPORT_OWN            = 'CANNOT_REPORT_OWN',
+}
+
+// Other codes a message.send ack can carry (apps/api/src/modules/chat: send-message.use-case.ts, chat-rate-limits.ts,
+// socket-validation.pipe.ts, and the subscription guard). Rules, archived and membership codes are in the enums above.
+export enum ChatSendErrorCode {
+  CHAT_RATE_LIMITED      = 'CHAT_RATE_LIMITED',
+  MEMBERSHIP_NOT_ACTIVE  = 'MEMBERSHIP_NOT_ACTIVE',
+  REPLY_TARGET_NOT_FOUND = 'REPLY_TARGET_NOT_FOUND',
+  VALIDATION_FAILED      = 'VALIDATION_FAILED',
+  SUBSCRIPTION_INACTIVE  = 'SUBSCRIPTION_INACTIVE',
 }
 
 // A request to join a channel that needs staff approval (apps/api/src/common/enums)

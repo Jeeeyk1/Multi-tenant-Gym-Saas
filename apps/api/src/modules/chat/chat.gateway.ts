@@ -120,6 +120,14 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   // ─── Connection lifecycle ─────────────────────────────────────────────────
 
   async handleConnection(socket: Socket) {
+    // The client emits `join` as soon as it connects, before the access check below has finished. The session guard
+    // waits for this promise, so those first events aren't refused for a user that isn't set yet.
+    const ready = this.authenticate(socket);
+    socket.data.ready = ready;
+    await ready;
+  }
+
+  private async authenticate(socket: Socket): Promise<void> {
     try {
       const raw: unknown = socket.handshake.auth?.token;
       const token = typeof raw === 'string' ? raw.replace(/^Bearer\s+/i, '').trim() : undefined;
@@ -220,7 +228,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   // ─── message.delete ───────────────────────────────────────────────────────
 
   /**
-   * Soft-delete a message and broadcast 'message.deleted' to the room.
+   * Soft-delete a message; the use case broadcasts 'message.deleted' to the room.
    * Clients should replace the message content with "This message was deleted".
    */
   @SubscribeMessage('message.delete')
@@ -230,15 +238,13 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   ) {
     const user: GymAuthUser = socket.data.user;
     try {
+      // The use case broadcasts 'message.deleted', for REST deletes too.
       await this.deleteMessageUseCase.execute(
         user.gymId,
         conversationId,
         messageId,
         user,
       );
-      this.server
-        .to(this.room(conversationId))
-        .emit('message.deleted', { messageId, conversationId });
       return { ok: true };
     } catch (err: any) {
       return { error: err.code ?? 'DELETE_FAILED', message: err.message };

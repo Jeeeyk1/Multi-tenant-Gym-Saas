@@ -32,6 +32,8 @@ const memberRow = (overrides: Record<string, unknown> = {}) => ({
 const member: AuthenticatedUser = { type: 'gym', sub: 'user-1', gymId: 'gym-1', roles: ['MEMBER'], permissions: [] };
 const PASSWORD = 'correct horse battery';
 let passwordHash: string;
+/** Lets the photo clean-up that runs after the response finish. */
+const flushBackground = () => new Promise((resolve) => setImmediate(resolve));
 
 describe('DeleteMyAccountUseCase', () => {
   const useCase = () => new DeleteMyAccountUseCase(repo, rateLimiter, storage, cache, sessions);
@@ -84,18 +86,21 @@ describe('DeleteMyAccountUseCase', () => {
 
   it("deletes everything under the member's own folder, including uploads no meal points to", async () => {
     await useCase().execute('gym-1', PASSWORD, member);
+    await flushBackground();
     expect(storage.deleteImagesByPrefix).toHaveBeenCalledWith('members/member-1/');
   });
 
   it('still succeeds when deleting the member folder fails, and logs it', async () => {
     storage.deleteImagesByPrefix.mockRejectedValue(new Error('cloudinary down'));
     await expect(useCase().execute('gym-1', PASSWORD, member)).resolves.toEqual({ loginDeleted: true });
+    await flushBackground();
     expect(Logger.prototype.error).toHaveBeenCalledWith('member uploads not deleted gym=gym-1 member=member-1', expect.any(String));
   });
 
   it("only lets storage delete inside this member's upload folders", async () => {
     repo.anonymiseMember.mockResolvedValue({ photoUrls: ['https://res.cloudinary.com/x/image/upload/a.jpg'] });
     await useCase().execute('gym-1', PASSWORD, member);
+    await flushBackground();
     expect(storage.deleteImageByUrl).toHaveBeenCalledWith('https://res.cloudinary.com/x/image/upload/a.jpg', [
       'members/member-1',
       'gyms/gym-1/leaderboard',
@@ -135,7 +140,58 @@ describe('DeleteMyAccountUseCase', () => {
     repo.anonymiseMember.mockResolvedValue({ photoUrls: ['https://res.cloudinary.com/x/image/upload/a.jpg', 'https://other.example/b.jpg'] });
     storage.deleteImageByUrl.mockRejectedValueOnce(new Error('cloudinary down')).mockResolvedValueOnce(false);
     await expect(useCase().execute('gym-1', PASSWORD, member)).resolves.toEqual({ loginDeleted: true });
+    await flushBackground();
     expect(storage.deleteImageByUrl).toHaveBeenCalledTimes(2);
     expect(Logger.prototype.error).toHaveBeenCalledWith(expect.stringContaining('photo not deleted'), expect.any(String));
+  });
+
+  it('responds before the photo clean-up finishes (slow storage cannot time the app out)', async () => {
+    repo.anonymiseMember.mockResolvedValue({ photoUrls: ['https://res.cloudinary.com/x/image/upload/a.jpg'] });
+    let finishStorage: () => void = () => undefined;
+    const slowStorage = new Promise<boolean>((resolve) => {
+      finishStorage = () => resolve(true);
+    });
+    storage.deleteImageByUrl.mockReturnValue(slowStorage);
+    storage.deleteImagesByPrefix.mockReturnValue(slowStorage.then(() => 0));
+
+    await expect(useCase().execute('gym-1', PASSWORD, member)).resolves.toEqual({ loginDeleted: true });
+    // The account is gone and sessions are ended before the response, while storage is still running.
+    expect(repo.anonymiseMember).toHaveBeenCalled();
+    expect(sessions.endGymSessions).toHaveBeenCalledWith('user-1', 'gym-1', SessionEndReason.ACCOUNT_DELETED);
+    expect(cache.del).toHaveBeenCalledWith('leaderboard:board:gym-1');
+    expect(storage.deleteImageByUrl).toHaveBeenCalled();
+    expect(Logger.prototype.log).not.toHaveBeenCalledWith(expect.stringContaining('member uploads deleted'));
+
+    finishStorage();
+    await flushBackground();
+    expect(Logger.prototype.log).toHaveBeenCalledWith('member uploads deleted gym=gym-1 member=member-1 count=0');
+  });
+
+  it('starts the photo clean-up only after the account is anonymised', async () => {
+    const order: string[] = [];
+    repo.anonymiseMember.mockImplementation(async () => {
+      order.push('anonymise');
+      return { photoUrls: [] };
+    });
+    sessions.endGymSessions.mockImplementation(async () => {
+      order.push('sessions');
+    });
+    storage.deleteImagesByPrefix.mockImplementation(async () => {
+      order.push('storage');
+      return 0;
+    });
+    await useCase().execute('gym-1', PASSWORD, member);
+    await flushBackground();
+    expect(order).toEqual(['anonymise', 'sessions', 'storage']);
+  });
+
+  it('logs a storage adapter that throws instead of rejecting, and still responds', async () => {
+    repo.anonymiseMember.mockResolvedValue({ photoUrls: ['https://res.cloudinary.com/x/image/upload/a.jpg'] });
+    storage.deleteImageByUrl.mockImplementation(() => {
+      throw new Error('adapter bug');
+    });
+    await expect(useCase().execute('gym-1', PASSWORD, member)).resolves.toEqual({ loginDeleted: true });
+    await flushBackground();
+    expect(Logger.prototype.error).toHaveBeenCalledWith(expect.stringContaining('photo not deleted member=member-1'), expect.any(String));
   });
 });

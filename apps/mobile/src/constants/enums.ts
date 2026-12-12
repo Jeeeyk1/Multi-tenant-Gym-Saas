@@ -299,6 +299,16 @@ export enum ChatSafetyErrorCode {
   CANNOT_REPORT_OWN            = 'CANNOT_REPORT_OWN',
 }
 
+// Other codes a message.send ack can carry (apps/api/src/modules/chat: send-message.use-case.ts, chat-rate-limits.ts,
+// socket-validation.pipe.ts, and the subscription guard). Rules, archived and membership codes are in the enums above.
+export enum ChatSendErrorCode {
+  CHAT_RATE_LIMITED      = 'CHAT_RATE_LIMITED',
+  MEMBERSHIP_NOT_ACTIVE  = 'MEMBERSHIP_NOT_ACTIVE',
+  REPLY_TARGET_NOT_FOUND = 'REPLY_TARGET_NOT_FOUND',
+  VALIDATION_FAILED      = 'VALIDATION_FAILED',
+  SUBSCRIPTION_INACTIVE  = 'SUBSCRIPTION_INACTIVE',
+}
+
 // A request to join a channel that needs staff approval (apps/api/src/common/enums)
 export enum JoinRequestStatus {
   PENDING  = 'PENDING',

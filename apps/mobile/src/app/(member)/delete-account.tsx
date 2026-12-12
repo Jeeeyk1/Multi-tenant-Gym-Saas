@@ -122,7 +122,7 @@ export default function DeleteAccountScreen() {
             ) : null}
           </View>
 
-          <Button label="Delete account" variant="danger" onPress={confirm} status={status} />
+          <Button label="Delete account" variant="danger" onPress={confirm} status={status} testID="delete-account-submit" />
           <Button label="Cancel" variant="ghost" onPress={() => router.back()} disabled={status === 'loading'} />
         </ScrollView>
       </KeyboardAvoidingView>

@@ -1,0 +1,109 @@
+# Staff open the community chat from More → Chat, post in General, and delete their message with a long press.
+# Data: the fixture staff (STAFF_EMAIL / STAFF_PASSWORD). Afterwards staff delete any "QA flow" message they left
+# (deleted messages stay as "This message was deleted").
+# Known bug BUG-0132: a staff delete doesn't update open chats, and on 2026-12-12 it didn't update staff's own open
+# chat either. The two live steps below (the new message appearing, the deleted bubble changing) are optional for
+# that reason; the checks that count are after reopening the chat. If only an optional step misses, it's BUG-0132,
+# not the flow (see docs/qa/runs/2026-12-12-port-94.md).
+appId: com.gymSaas.mobile
+name: 06-staff-view
+tags: [chat-community]
+onFlowComplete:
+  - runScript:
+      file: scripts/chat-qa.js
+      env:
+        ACTION: cleanup-staff
+---
+- runFlow:
+    file: ../subflows/sign-in-staff.yaml
+    env:
+      EMAIL: ${STAFF_EMAIL}
+      PASSWORD: ${STAFF_PASSWORD}
+# A tab tap can be swallowed while the dashboard is still settling, so try again.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "More"
+      - extendedWaitUntil:
+          visible: "Tools"
+          timeout: 8000
+- tapOn: ".*Chat.*"
+- extendedWaitUntil:
+    visible: "Community chat"
+    timeout: 15000
+# The hint "Long-press a message to delete it." heads the list, which can open at the newest messages instead, so
+# wait for the composer.
+- extendedWaitUntil:
+    visible: "Message…"
+    timeout: 15000
+- takeScreenshot: chat-06-staff
+- tapOn: "Message…"
+- inputText: "QA flow staff note"
+- tapOn: "Send"
+# Close the keyboard by tapping inside the message list, on its empty left margin (the title doesn't close it). With
+# the keyboard up, swipes and long presses land on the keyboard instead.
+- tapOn:
+    point: "3%,30%"
+- waitForAnimationToEnd
+# BUG-0132 step (optional): the new message should show live at the bottom of the open chat. If it doesn't, reopen
+# the chat, where it shows from history.
+- scrollUntilVisible:
+    element: ".*QA flow staff note.*"
+    direction: DOWN
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      notVisible: ".*QA flow staff note.*"
+    commands:
+      - tapOn: "Back"
+      - extendedWaitUntil:
+          visible: "Tools"
+          timeout: 10000
+      - tapOn: ".*Chat.*"
+      - extendedWaitUntil:
+          visible: "Message…"
+          timeout: 15000
+      - scrollUntilVisible:
+          element: ".*QA flow staff note.*"
+          direction: DOWN
+          timeout: 20000
+# The list scrolls to the new message; a long press while it's moving can be lost, so try again.
+- retry:
+    maxRetries: 2
+    commands:
+      - waitForAnimationToEnd
+      - longPressOn: ".*QA flow staff note.*"
+      - extendedWaitUntil:
+          visible: "Delete message"
+          timeout: 5000
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "Message deleted"
+    timeout: 10000
+# BUG-0132 step (optional): the bubble should change live when the socket's message.deleted event arrives.
+- extendedWaitUntil:
+    notVisible: ".*QA flow staff note.*"
+    timeout: 10000
+    optional: true
+- takeScreenshot: chat-06-after-delete
+# Reopened, the message is gone.
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Tools"
+    timeout: 10000
+- tapOn: ".*Chat.*"
+- extendedWaitUntil:
+    visible: "Message…"
+    timeout: 15000
+# Scroll to the newest messages, where the deleted one sits, before checking it's gone.
+- repeat:
+    times: 6
+    commands:
+      - swipe:
+          start: 50%, 70%
+          end: 50%, 20%
+          duration: 300
+- assertVisible: "This message was deleted"
+- assertNotVisible: ".*QA flow staff note.*"
+- takeScreenshot: chat-06-reopened

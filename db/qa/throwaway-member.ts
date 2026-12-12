@@ -41,7 +41,10 @@ function fail(message: string): never {
 async function connect(): Promise<Client> {
   const url = process.env.DATABASE_URL;
   if (!url) fail('DATABASE_URL is not set.');
-  if (!LOCAL_HOSTS.has(new URL(url).hostname)) fail('Refusing to run: DATABASE_URL is not a local database.');
+  // pg lets ?host= / ?hostaddr= override the URL's host, so check those too.
+  const parsed = new URL(url);
+  const hosts = [parsed.hostname, ...parsed.searchParams.getAll('host'), ...parsed.searchParams.getAll('hostaddr')];
+  if (!hosts.every((h) => LOCAL_HOSTS.has(h))) fail('Refusing to run: DATABASE_URL is not a local database.');
   const client = new Client({ connectionString: url });
   await client.connect();
   return client;
@@ -99,6 +102,10 @@ async function main() {
   const password = randomBytes(12).toString('base64url');
   const userId = await create(client, email, password);
   out(`  created throwaway member ${email} in ${GYM_CODE}`);
+
+  // Ctrl-C reaches the command too; ignoring it here lets the finally below still remove the throwaway account.
+  process.on('SIGINT', () => undefined);
+  process.on('SIGTERM', () => undefined);
 
   let status = 1;
   try {

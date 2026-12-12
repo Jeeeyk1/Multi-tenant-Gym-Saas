@@ -81,11 +81,14 @@ export class DeleteMyAccountUseCase {
 
   /** Runs after the response; never throws, every failure is logged. */
   private async deleteStoredPhotos(gymId: string, memberId: string, photoUrls: string[]): Promise<void> {
+    // Started and finished lines, so a clean-up lost to a restart shows up as a start with no finish.
+    this.logger.log(`photo clean-up started gym=${gymId} member=${memberId} photos=${photoUrls.length}`);
     try {
       await Promise.all([
         ...photoUrls.map((url) => this.deletePhoto(url, gymId, memberId)),
         this.deleteMemberUploads(gymId, memberId),
       ]);
+      this.logger.log(`photo clean-up finished gym=${gymId} member=${memberId}`);
     } catch (err) {
       this.logger.error(`photo clean-up failed gym=${gymId} member=${memberId}`, err instanceof Error ? err.stack : String(err));
     }

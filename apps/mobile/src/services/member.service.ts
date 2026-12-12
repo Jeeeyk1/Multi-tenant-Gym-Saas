@@ -45,11 +45,12 @@ export const memberService = {
     api.post<{ loginDeleted: boolean }>(`/gyms/${gymId}/members/me/delete-account`, { password }, { timeoutMs: SLOW_REQUEST_TIMEOUT_MS }),
 
   /**
-   * After a delete that timed out: true when the member side is gone. The member record is no longer this
-   * login's (404 MEMBER_NOT_FOUND), or the sessions ended and the refresh was refused (401). Anything else,
-   * including no connection, is false: the screen shows the error and a retry gets MEMBER_NOT_FOUND if it went through.
+   * After a delete that timed out, whether it went through:
+   * - `deleted`: the member record is no longer this login's (404 MEMBER_NOT_FOUND), the only proof;
+   * - `signed-out`: the session is gone (401), which can also happen for an unrelated reason, so it proves nothing;
+   * - `unknown`: anything else, including no connection. A retry gets MEMBER_NOT_FOUND if the delete went through.
    */
-  isMyAccountDeleted: async (gymId: string): Promise<boolean> => {
+  checkMyAccountDeleted: async (gymId: string): Promise<'deleted' | 'signed-out' | 'unknown'> => {
     // The timed-out delete can still be running on the server, and a check sent now may be answered first
     // (BUG-0131), so look a few times before giving up.
     for (let attempt = 0; attempt < DELETE_CHECK_ATTEMPTS; attempt++) {
@@ -58,10 +59,11 @@ export const memberService = {
         await api.get<GymMember>(`/gyms/${gymId}/members/me`);
       } catch (err: unknown) {
         const e = err as ApiErrorFields;
-        if (e.statusCode === 401 || e.code === DeleteAccountErrorCode.MEMBER_NOT_FOUND) return true;
+        if (e.code === DeleteAccountErrorCode.MEMBER_NOT_FOUND) return 'deleted';
+        if (e.statusCode === 401) return 'signed-out';
       }
     }
-    return false;
+    return 'unknown';
   },
 
   registerDeviceToken: (gymId: string, token: string, platform: 'ios' | 'android') =>

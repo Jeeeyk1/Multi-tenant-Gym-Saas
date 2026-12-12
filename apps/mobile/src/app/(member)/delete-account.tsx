@@ -55,10 +55,11 @@ export default function DeleteAccountScreen() {
     } catch (err: unknown) {
       const e = err as ApiErrorFields;
       // A timeout doesn't mean it failed: the delete may have gone through after the app stopped waiting.
-      if (e.code === ClientErrorCode.REQUEST_TIMEOUT && (await memberService.isMyAccountDeleted(user.gymId))) {
+      if (e.code === ClientErrorCode.REQUEST_TIMEOUT) {
+        const outcome = await memberService.checkMyAccountDeleted(user.gymId);
         // Whether a staff login stays isn't known here, so the wording covers both.
-        await finish('Your member account was deleted');
-        return;
+        if (outcome === 'deleted') return finish('Your member account was deleted');
+        if (outcome === 'signed-out') return finish('Sign in again to check whether your account was deleted');
       }
       setStatus('idle');
       if (e.code === DeleteAccountErrorCode.INVALID_PASSWORD) setError('That password isn’t right.');

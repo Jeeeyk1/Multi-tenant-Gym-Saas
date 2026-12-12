@@ -147,6 +147,10 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
       await socket.join([gymUserRoom(user.gymId, user.sub), gymRoom(user.gymId), userRoom(user.sub)]);
       this.logger.debug(`Connected: socket=${socket.id} user=${user.sub} gym=${user.gymId}`);
     } catch (err: any) {
+      // An event waiting on `ready` must not pass the session guard on a socket that failed here (for example the
+      // room join failing after the user was set).
+      socket.data.user = undefined;
+      socket.data.expiresAt = undefined;
       // Emit the error so the client can read it before the socket closes
       socket.emit('error', {
         code: 'UNAUTHORIZED',

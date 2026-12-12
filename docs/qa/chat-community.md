@@ -8,15 +8,19 @@ messages, unread counts, the community rules, reporting and blocking, gym isolat
 How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro/chat-community/`, **explore**
 means exploratory testing by `qa-chat-community`, and **phone** means a manual check on a real device.
 
-Latest results are from `ux/round-1@4185c1b` (UX round check on 2026-12-11, Run 2 in
-`runs/2026-12-11-chat-community.md`) for the flow rows and the UX round section; other rows keep their result from
-`fix/qa-round-3@0f6a17d` (Run 1) or `test/qa-new-areas@4710331` (2026-12-10).
+Latest results are from `qa/port-94` (2026-12-12, `runs/2026-12-12-port-94.md`) for the flow rows, including flows
+05 and 06 ported from PR #94; the UX round section is from `ux/round-1@4185c1b` (Run 2 in
+`runs/2026-12-11-chat-community.md`); other rows keep their result from `fix/qa-round-3@0f6a17d` (Run 1) or
+`test/qa-new-areas@4710331` (2026-12-10).
+
+NEW-1 in this file is a bug found on 2026-12-12 and not yet on the bug board (details in that run log): the
+socket's `join` right after connecting is refused as `TOKEN_EXPIRED`, so the open chat gets nothing live.
 
 ## Messages
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| CC-M01 | Send a message in General; it shows at once and after a relaunch | flow 01 | fail (BUG-0094) |
+| CC-M01 | Send a message in General; it shows at once and after a relaunch | flow 01 | fail (NEW-1: saved and shown after a relaunch, never live) |
 | CC-M02 | Empty or whitespace-only text can't be sent from the app | explore | pass (Send stays disabled) |
 | CC-M03 | The API refuses a whitespace-only message | explore | pass |
 | CC-M04 | A long message (several lines) sends and wraps | explore | pass |
@@ -34,8 +38,8 @@ Latest results are from `ux/round-1@4185c1b` (UX round check on 2026-12-11, Run 
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| CC-C01 | Browse channels lists channels the member isn't in; Join opens the channel; post; Leave from Channel options | flow 02 | pass |
-| CC-C02 | A channel that needs approval: Request to join, Cancel request, request again; "Waiting for approval" on the Chat tab | explore | pass |
+| CC-C01 | Browse channels lists channels the member isn't in; Join opens the channel; post; Leave from Channel options | flow 02 | fail (NEW-1: the post doesn't show in the open channel) |
+| CC-C02 | A channel that needs approval: Request to join, Cancel request, request again; "Waiting for approval" on the Chat tab | flow 05 (request and cancel), explore | pass |
 | CC-C03 | Staff approve the request; the channel moves to the member's list after a refresh | explore | pass |
 | CC-C04 | An archived channel disappears for members (list 200 without it, history 404); opening it from a stale list says "This channel is no longer available." | explore | pass |
 | CC-C05 | Channel order: General first, then the others by name | explore | pass |
@@ -43,6 +47,15 @@ Latest results are from `ux/round-1@4185c1b` (UX round check on 2026-12-11, Run 
 | CC-C07 | A channel created by staff shows in Browse channels | explore | pass |
 | CC-C08 | Every gym has one General | explore | pass (unique index; old one archived) |
 | CC-C09 | Staff-only channels | not tested | not in the spec (every active channel is visible to members) |
+
+## Staff view
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| CC-T01 | Staff open Community chat from More → Chat, with the long-press hint | flow 06 | pass |
+| CC-T02 | Staff post in General; the message shows in the open chat | flow 06 | fail (NEW-1: shows only after reopening the chat) |
+| CC-T03 | Staff delete a message with a long press: "Message deleted", and it's gone after reopening | flow 06 | pass |
+| CC-T04 | The deleted message changes in the open chat without reopening | flow 06 (optional step) | fail (BUG-0132) |
 
 ## Safety
 

@@ -82,6 +82,9 @@ Give QA and UX runs different simulators and pass `--udid` to every Maestro comm
 
 `db/qa/with-fixture-env.sh` sets every fixture account's sign-in: `QA_EMAIL` / `QA_PASSWORD` (member),
 `QA_STAFF_*`, `QA_TRAINER_*` and `QA_OWNER_*`.
+Flows that change or delete an account (onboarding, delete account) use a throwaway member instead:
+`db/qa/throwaway-member.ts '<command>'` creates one with a random password, runs the command with it in
+`QA_NEW_EMAIL` / `QA_NEW_PASSWORD` and removes it afterwards (see `db/qa/README.md`).
 
 New area agents copy `qa-checkin-home.md` (the newest template) and change the area, the spec, the exploration list
 and the severity rules.

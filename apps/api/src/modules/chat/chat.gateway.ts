@@ -220,7 +220,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   // ─── message.delete ───────────────────────────────────────────────────────
 
   /**
-   * Soft-delete a message and broadcast 'message.deleted' to the room.
+   * Soft-delete a message; the use case broadcasts 'message.deleted' to the room.
    * Clients should replace the message content with "This message was deleted".
    */
   @SubscribeMessage('message.delete')
@@ -230,15 +230,13 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   ) {
     const user: GymAuthUser = socket.data.user;
     try {
+      // The use case broadcasts 'message.deleted', for REST deletes too.
       await this.deleteMessageUseCase.execute(
         user.gymId,
         conversationId,
         messageId,
         user,
       );
-      this.server
-        .to(this.room(conversationId))
-        .emit('message.deleted', { messageId, conversationId });
       return { ok: true };
     } catch (err: any) {
       return { error: err.code ?? 'DELETE_FAILED', message: err.message };

@@ -103,49 +103,51 @@ export default async function LeaderboardPage() {
               {entries.length === 0 ? (
                 <p className="px-5 py-6 text-sm text-muted-foreground">No approved PRs yet.</p>
               ) : (
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="bg-background/40">
-                      <th className="text-left px-5 py-2.5 text-xs font-semibold text-muted-foreground w-12">Rank</th>
-                      <th className="text-left px-5 py-2.5 text-xs font-semibold text-muted-foreground">Athlete</th>
-                      <th className="text-right px-5 py-2.5 text-xs font-semibold text-muted-foreground">Est. 1RM</th>
-                      <th className="text-right px-5 py-2.5 text-xs font-semibold text-muted-foreground">Lifted</th>
-                      <th className="text-right px-5 py-2.5 text-xs font-semibold text-muted-foreground">Date</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {entries.map((entry) => (
-                      <tr key={entry.id} className="hover:bg-hover transition">
-                        <td className="px-5 py-3 text-center">
-                          {entry.rank === 1 ? (
-                            <span className="font-bold text-base">🥇</span>
-                          ) : entry.rank === 2 ? (
-                            <span className="font-bold text-base">🥈</span>
-                          ) : entry.rank === 3 ? (
-                            <span className="font-bold text-base">🥉</span>
-                          ) : (
-                            <span className="text-muted-foreground font-mono text-xs">#{entry.rank}</span>
-                          )}
-                        </td>
-                        <td className="px-5 py-3 font-medium text-foreground">
-                          <span className="inline-flex items-center gap-2">
-                            {entry.member.user.fullName}
-                            <BadgeStack badges={equipped[entry.member.user.id] ?? []} />
-                          </span>
-                        </td>
-                        <td className="px-5 py-3 text-right font-bold text-primary">
-                          {Number(entry.estimated1rm).toFixed(1)} kg
-                        </td>
-                        <td className="px-5 py-3 text-right text-muted-foreground">
-                          {Number(entry.weightKg)} kg × {entry.reps}
-                        </td>
-                        <td className="px-5 py-3 text-right text-muted-foreground text-xs">
-                          {fmtDate(entry.submittedAt)}
-                        </td>
+                <div className="overflow-x-auto">
+                  <table className="w-full whitespace-nowrap text-sm">
+                    <thead>
+                      <tr className="bg-background/40">
+                        <th className="text-left px-5 py-2.5 text-xs font-semibold text-muted-foreground w-12">Rank</th>
+                        <th className="text-left px-5 py-2.5 text-xs font-semibold text-muted-foreground">Athlete</th>
+                        <th className="text-right px-5 py-2.5 text-xs font-semibold text-muted-foreground">Est. 1RM</th>
+                        <th className="text-right px-5 py-2.5 text-xs font-semibold text-muted-foreground">Lifted</th>
+                        <th className="text-right px-5 py-2.5 text-xs font-semibold text-muted-foreground">Date</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {entries.map((entry) => (
+                        <tr key={entry.id} className="hover:bg-hover transition">
+                          <td className="px-5 py-3 text-center">
+                            {entry.rank === 1 ? (
+                              <span className="font-bold text-base">🥇</span>
+                            ) : entry.rank === 2 ? (
+                              <span className="font-bold text-base">🥈</span>
+                            ) : entry.rank === 3 ? (
+                              <span className="font-bold text-base">🥉</span>
+                            ) : (
+                              <span className="text-muted-foreground font-mono text-xs">#{entry.rank}</span>
+                            )}
+                          </td>
+                          <td className="px-5 py-3 font-medium text-foreground">
+                            <span className="inline-flex items-center gap-2">
+                              {entry.member.user.fullName}
+                              <BadgeStack badges={equipped[entry.member.user.id] ?? []} />
+                            </span>
+                          </td>
+                          <td className="px-5 py-3 text-right font-bold text-primary">
+                            {Number(entry.estimated1rm).toFixed(1)} kg
+                          </td>
+                          <td className="px-5 py-3 text-right text-muted-foreground">
+                            {Number(entry.weightKg)} kg × {entry.reps}
+                          </td>
+                          <td className="px-5 py-3 text-right text-muted-foreground text-xs">
+                            {fmtDate(entry.submittedAt)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </div>
           ))}

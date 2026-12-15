@@ -70,7 +70,7 @@ export function SchedulesForm({ gymId, schedules: initial }: Props) {
 
       <div className="divide-y divide-border">
         {rows.map((row) => (
-          <div key={row.dayOfWeek} className="flex items-center gap-4 py-3">
+          <div key={row.dayOfWeek} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
             {/* Day name */}
             <span className="w-24 text-sm font-medium text-foreground flex-shrink-0">
               {DAY_NAMES[row.dayOfWeek]}
@@ -87,9 +87,9 @@ export function SchedulesForm({ gymId, schedules: initial }: Props) {
               {row.isClosed ? 'Closed' : 'Open'}
             </span>
 
-            {/* Time inputs */}
+            {/* Time inputs: on their own line below 640 px */}
             {!row.isClosed && (
-              <div className="flex items-center gap-2 flex-1">
+              <div className="flex basis-full items-center gap-2 sm:flex-1 sm:basis-auto">
                 <input
                   type="time"
                   value={row.openTime ?? '06:00'}

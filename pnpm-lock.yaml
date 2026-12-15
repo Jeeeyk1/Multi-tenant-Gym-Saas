@@ -97,9 +97,6 @@ importers:
       axios:
         specifier: ^1.22.0
         version: 1.22.0
-      clsx:
-        specifier: ^2.1.1
-        version: 2.1.1
       ionicons:
         specifier: ^8.1.1
         version: 8.1.1
@@ -115,9 +112,6 @@ importers:
       react-dom:
         specifier: ^18.3.0
         version: 18.3.1(react@18.3.1)
-      tailwind-merge:
-        specifier: ^3.6.0
-        version: 3.6.0
       tailwindcss:
         specifier: ^3
         version: 3.4.19(tsx@4.21.0)(yaml@2.8.3)
@@ -494,9 +488,6 @@ importers:
       axios:
         specifier: ^1.22.0
         version: 1.22.0
-      clsx:
-        specifier: ^2.1.1
-        version: 2.1.1
       ionicons:
         specifier: ^8.1.1
         version: 8.1.1
@@ -518,9 +509,6 @@ importers:
       socket.io-client:
         specifier: ^4.7.5
         version: 4.8.3
-      tailwind-merge:
-        specifier: ^3.6.0
-        version: 3.6.0
       tailwindcss:
         specifier: ^3
         version: 3.4.19(tsx@4.21.0)(yaml@2.8.3)
@@ -11633,7 +11621,7 @@ snapshots:
       hermes-profile-transformer: 0.0.6
       node-stream-zip: 1.15.0
       ora: 5.4.1
-      semver: 7.7.4
+      semver: 7.8.6
       strip-ansi: 5.2.0
       wcwidth: 1.0.1
       yaml: 2.8.3
@@ -11710,7 +11698,7 @@ snapshots:
       node-fetch: 2.7.0
       open: 6.4.0
       ora: 5.4.1
-      semver: 7.7.4
+      semver: 7.8.6
       shell-quote: 1.8.3
       sudo-prompt: 9.2.1
     transitivePeerDependencies:
@@ -11740,7 +11728,7 @@ snapshots:
       fs-extra: 8.1.0
       graceful-fs: 4.2.11
       prompts: 2.4.2
-      semver: 7.7.4
+      semver: 7.8.6
     transitivePeerDependencies:
       - bufferutil
       - encoding

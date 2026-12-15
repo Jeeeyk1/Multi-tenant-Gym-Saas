@@ -1,9 +1,4 @@
-import { type ClassValue, clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
-
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
+export { cn } from '@gym-saas/ui/cn';
 
 export function decodeJwt(token: string): Record<string, unknown> {
   const segment = token.split('.')[1];

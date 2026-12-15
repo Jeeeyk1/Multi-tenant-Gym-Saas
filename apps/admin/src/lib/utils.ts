@@ -1,9 +1,4 @@
-import { type ClassValue, clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
-
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
+export { cn } from '@gym-saas/ui/cn';
 
 export function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', {

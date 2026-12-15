@@ -61,7 +61,7 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
           placeholder="Jane Doe"
           required
           disabled={isPending}
-          className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
+          className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
         />
       </div>
 
@@ -78,7 +78,7 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
           placeholder="jane@example.com"
           required
           disabled={isPending}
-          className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
+          className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
         />
       </div>
 
@@ -94,7 +94,7 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
           autoComplete="tel"
           placeholder="+63 912 345 6789"
           disabled={isPending}
-          className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
+          className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
         />
       </div>
 

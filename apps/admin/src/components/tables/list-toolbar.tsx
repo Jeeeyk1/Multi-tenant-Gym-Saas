@@ -56,7 +56,7 @@ export function ListToolbar({ searchLabel, statuses }: ListToolbarProps) {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={searchLabel}
-          className="h-full flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
+          className="h-full flex-1 bg-transparent text-sm outline-none placeholder:text-placeholder"
         />
         {pending ? <Spinner className="text-muted" label="Updating results" /> : null}
       </label>

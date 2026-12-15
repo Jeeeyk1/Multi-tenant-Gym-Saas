@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { archiveOutline, createOutline } from 'ionicons/icons';
-import { RowActionsMenu, StatusPill, type RowAction, type StatusTone } from '@gym-saas/ui';
+import { addOutline, archiveOutline, createOutline } from 'ionicons/icons';
+import { Button, Icon, PageHeader, RowActionsMenu, StatusPill, type RowAction, type StatusTone } from '@gym-saas/ui';
 import { cn, enumLabel } from '@/lib/utils';
 import { archiveAnnouncement } from '@/lib/actions/announcements';
 import { useToast } from '@/components/ui/toast-provider';
@@ -89,9 +89,19 @@ export function AnnouncementsClient({ gymId, announcements }: Props) {
 
   return (
     <>
-      {/* Toolbar */}
-      <div className="flex items-center justify-between">
-        <div className="flex gap-1 bg-surface border border-border rounded-xl p-1">
+      <PageHeader
+        title="Announcements"
+        description="Create and broadcast announcements to your gym members."
+        actions={
+          <Button onClick={() => setCreateOpen(true)}>
+            <Icon icon={addOutline} size={18} />
+            New announcement
+          </Button>
+        }
+      />
+
+      <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <div className="flex w-max gap-1 bg-surface border border-border rounded-xl p-1">
           {TABS.map((t) => {
             const count = t.value === 'ALL'
               ? announcements.length
@@ -115,14 +125,6 @@ export function AnnouncementsClient({ gymId, announcements }: Props) {
             );
           })}
         </div>
-
-        <button
-          onClick={() => setCreateOpen(true)}
-          className="inline-flex items-center gap-2 bg-primary text-primary-foreground text-sm py-2 font-semibold px-4 rounded-md hover:bg-primary-hover transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-        >
-          <span className="text-base leading-none">+</span>
-          New announcement
-        </button>
       </div>
 
       {/* List */}

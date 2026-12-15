@@ -4,6 +4,7 @@ import { getSessionUser } from '@/lib/auth';
 import { getOr } from '@/lib/api';
 import { BadgesClient } from '@/components/badges/badges-client';
 import type { BadgeLadder, ExerciseMilestoneBadge, GymCustomBadge } from '@/types/api';
+import { PageContainer, PageHeader } from '@gym-saas/ui';
 
 export const metadata: Metadata = { title: 'Badges' };
 
@@ -19,13 +20,8 @@ export default async function BadgesPage() {
   ]);
 
   return (
-    <div className="p-8 max-w-3xl space-y-2">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-foreground">Badges</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Set the lift ladders members earn on the leaderboard, and create badges to award by hand.
-        </p>
-      </div>
+    <PageContainer width="form">
+      <PageHeader title="Badges" description="Set the lift ladders members earn on the leaderboard, and create badges to award by hand." />
 
       <BadgesClient
         gymId={user.gymId}
@@ -34,6 +30,6 @@ export default async function BadgesPage() {
         olderMilestones={milestoneBadges.filter((m) => m.tier === null && m.isActive)}
         canCreateBadges={user.permissions?.includes('badges.manage') ?? false}
       />
-    </div>
+    </PageContainer>
   );
 }

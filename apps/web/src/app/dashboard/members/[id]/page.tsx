@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
-import { StatusPill } from '@gym-saas/ui';
+import { PageContainer, PageHeader, StatusPill } from '@gym-saas/ui';
 import { cn, enumLabel } from '@/lib/utils';
 import { MEMBER_STATUS_TONE } from '@/lib/member-status';
 import { MemberActions } from '@/components/members/member-actions';
@@ -102,28 +102,24 @@ export default async function MemberDetailPage({ params }: Props) {
   );
 
   return (
-    <div className="p-8 max-w-2xl space-y-6">
-      {/* Back */}
-      <Link href="/dashboard/members" className="text-sm text-primary hover:underline">
-        ← Members
-      </Link>
-
-      {/* Header */}
-      <div className="flex items-center gap-5">
-        <div className="w-16 h-16 rounded-full bg-surface border border-border flex items-center justify-center shrink-0">
-          <span className="text-xl font-bold text-primary">{getInitials(member.user.fullName)}</span>
-        </div>
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-foreground">{member.user.fullName}</h1>
-            <BadgeStack badges={equipped} size={24} />
+    <PageContainer width="form">
+      <PageHeader
+        title={member.user.fullName}
+        description={<span className="font-mono">{member.membershipNumber}</span>}
+        back={{ href: '/dashboard/members', label: 'Members' }}
+        linkAs={Link}
+        leading={
+          <div className="w-16 h-16 rounded-full bg-surface border border-border flex items-center justify-center shrink-0">
+            <span className="text-xl font-bold text-primary">{getInitials(member.user.fullName)}</span>
           </div>
-          <p className="text-sm text-muted-foreground font-mono mt-0.5">{member.membershipNumber}</p>
-        </div>
-        <StatusPill tone={MEMBER_STATUS_TONE[member.status] ?? 'neutral'} className="ml-auto">
-          {enumLabel(member.status)}
-        </StatusPill>
-      </div>
+        }
+        titleAddon={
+          <>
+            <BadgeStack badges={equipped} size={24} />
+            <StatusPill tone={MEMBER_STATUS_TONE[member.status] ?? 'neutral'}>{enumLabel(member.status)}</StatusPill>
+          </>
+        }
+      />
 
       {/* Info card */}
       <div className="bg-surface border border-border rounded-xl px-5 py-1">
@@ -229,6 +225,6 @@ export default async function MemberDetailPage({ params }: Props) {
           )}
         </div>
       </div>
-    </div>
+    </PageContainer>
   );
 }

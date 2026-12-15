@@ -4,6 +4,7 @@ import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { PlansClient } from '@/components/plans/plans-client';
 import type { MembershipPlan } from '@/types/api';
+import { PageContainer } from '@gym-saas/ui';
 
 export const metadata: Metadata = { title: 'Plans' };
 
@@ -17,15 +18,8 @@ export default async function PlansPage() {
     .catch(() => [] as MembershipPlan[]);
 
   return (
-    <div className="p-8 space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-foreground">Membership plans</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Define the plans members can enroll in.
-        </p>
-      </div>
-
+    <PageContainer>
       <PlansClient gymId={user.gymId} plans={plans} />
-    </div>
+    </PageContainer>
   );
 }

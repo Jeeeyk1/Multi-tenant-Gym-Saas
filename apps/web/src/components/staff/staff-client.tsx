@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { banOutline, closeCircleOutline, createOutline, mailOutline } from 'ionicons/icons';
-import { Button, Dialog, RowActionsMenu, StatusPill, type RowAction } from '@gym-saas/ui';
+import { addOutline, banOutline, closeCircleOutline, createOutline, mailOutline } from 'ionicons/icons';
+import { Button, Dialog, Icon, PageHeader, RowActionsMenu, StatusPill, type RowAction } from '@gym-saas/ui';
 import { cn } from '@/lib/utils';
 import {
   inviteStaff,
@@ -38,19 +38,24 @@ export function StaffClient({ gymId, staff, invitations, roles, canGrantOwner, c
 
   return (
     <>
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
-          {staff.filter((s) => s.isActive).length} active · {staff.filter((s) => !s.isActive).length} inactive
-          {invitations.length > 0 && <> · {invitations.length} invited</>}
-        </p>
-        <button
-          onClick={() => setInviteOpen(true)}
-          className="inline-flex items-center gap-2 bg-primary text-primary-foreground text-sm py-2 font-semibold px-4 rounded-md hover:bg-primary-hover transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-        >
-          <span className="text-base leading-none">+</span>
-          Invite staff
-        </button>
-      </div>
+      <PageHeader
+        title="Staff"
+        description={
+          <>
+            <p>Invite your team and choose what each person does. One person can hold more than one role.</p>
+            <p>
+              {staff.filter((s) => s.isActive).length} active · {staff.filter((s) => !s.isActive).length} inactive
+              {invitations.length > 0 && <> · {invitations.length} invited</>}
+            </p>
+          </>
+        }
+        actions={
+          <Button onClick={() => setInviteOpen(true)}>
+            <Icon icon={addOutline} size={18} />
+            Invite staff
+          </Button>
+        }
+      />
 
       {staff.length === 0 && invitations.length === 0 ? (
         <div className="bg-surface border border-border rounded-xl p-12 text-center">

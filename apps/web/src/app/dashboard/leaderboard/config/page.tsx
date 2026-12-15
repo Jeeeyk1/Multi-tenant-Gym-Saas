@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { PageContainer, PageHeader } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { LeaderboardConfigClient } from '@/components/leaderboard/config-client';
@@ -19,27 +20,19 @@ export default async function LeaderboardConfigPage() {
   ]);
 
   return (
-    <div className="p-8 space-y-6">
-      <div className="flex items-center gap-4">
-        <Link
-          href="/dashboard/leaderboard"
-          className="text-muted-foreground hover:text-foreground transition text-sm"
-        >
-          ← Leaderboard
-        </Link>
-        <div>
-          <h1 className="text-3xl font-bold text-foreground">Leaderboard config</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Toggle which exercises appear on the leaderboard
-          </p>
-        </div>
-      </div>
+    <PageContainer width="form">
+      <PageHeader
+        title="Leaderboard config"
+        description="Toggle which exercises appear on the leaderboard"
+        back={{ href: '/dashboard/leaderboard', label: 'Leaderboard' }}
+        linkAs={Link}
+      />
 
       <LeaderboardConfigClient
         allExercises={allExercises}
         config={config}
         gymId={user.gymId}
       />
-    </div>
+    </PageContainer>
   );
 }

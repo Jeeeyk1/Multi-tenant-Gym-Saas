@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PageHeader } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { InsightsChatClient } from '@/components/insights/chat-client';
@@ -21,15 +22,12 @@ export default async function InsightsPage() {
 
   return (
     <div className="flex flex-col h-full overflow-hidden">
-      <div className="border-b border-border px-6 py-4 shrink-0">
-        <div className="flex items-center gap-1.5">
-          <h1 className="text-xl font-semibold text-foreground">AI assistant</h1>
-          <AssistantHelp canAskRevenue={canAskRevenue} />
-        </div>
-        <p className="text-sm text-muted-foreground mt-0.5">
-          Ask questions about your gym: members, check-ins{canAskRevenue ? ', revenue' : ''} and trends.
-        </p>
-      </div>
+      <PageHeader
+        title="AI assistant"
+        titleAddon={<AssistantHelp canAskRevenue={canAskRevenue} />}
+        description={`Ask questions about your gym: members, check-ins${canAskRevenue ? ', revenue' : ''} and trends.`}
+        className="shrink-0 border-b border-border p-4 sm:px-8 sm:pt-8 sm:pb-6"
+      />
 
       <div className="flex-1 min-h-0">
         <InsightsChatClient gymId={user.gymId} initialUsage={usage} />

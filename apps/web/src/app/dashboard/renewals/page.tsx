@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
 import type { GymRenewal } from '@/types/api';
+import { PageContainer, PageHeader } from '@gym-saas/ui';
 
 export const metadata: Metadata = { title: 'Renewals' };
 
@@ -32,13 +33,8 @@ export default async function RenewalsPage() {
     .catch(() => [] as GymRenewal[]);
 
   return (
-    <div className="p-8 space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-foreground">Renewals</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Recent membership renewals · {renewals.length} shown
-        </p>
-      </div>
+    <PageContainer>
+      <PageHeader title="Renewals" description={`Recent membership renewals · ${renewals.length} shown`} />
 
       {renewals.length === 0 ? (
         <div className="bg-surface border border-border rounded-xl p-12 text-center">
@@ -85,6 +81,6 @@ export default async function RenewalsPage() {
           </table>
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }

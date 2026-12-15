@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { PageContainer, PageHeader, buttonClasses } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
 import { getOr } from '@/lib/api';
 import { BadgeStack } from '@/components/badges/badge-stack';
@@ -44,34 +45,29 @@ export default async function LeaderboardPage() {
   const equipped = equippedByUser(equippedRows);
 
   return (
-    <div className="p-8 space-y-6">
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-foreground">Leaderboard</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Top personal records by estimated 1-rep max (Epley formula)
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          {pendingCount > 0 && (
-            <Link
-              href="/dashboard/leaderboard/pending"
-              className="flex items-center gap-2 px-4 py-2 text-sm bg-warning-bg border border-warning/30 text-warning font-semibold rounded-md hover:bg-warning-solid/20 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-            >
-              <span className="w-5 h-5 rounded-full bg-warning text-warning-bg text-xs font-bold flex items-center justify-center">
-                {pendingCount}
-              </span>
-              Pending approvals
+    <PageContainer>
+      <PageHeader
+        title="Leaderboard"
+        description="Top personal records by estimated 1-rep max (Epley formula)"
+        actions={
+          <>
+            {pendingCount > 0 && (
+              <Link
+                href="/dashboard/leaderboard/pending"
+                className="flex h-control items-center gap-2 px-4 text-sm bg-warning-bg border border-warning/30 text-warning font-semibold rounded-md hover:bg-warning-solid/20 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+              >
+                <span className="w-5 h-5 rounded-full bg-warning text-warning-bg text-xs font-bold flex items-center justify-center">
+                  {pendingCount}
+                </span>
+                Pending approvals
+              </Link>
+            )}
+            <Link href="/dashboard/leaderboard/config" className={buttonClasses('secondary', 'md')}>
+              Configure
             </Link>
-          )}
-          <Link
-            href="/dashboard/leaderboard/config"
-            className="px-4 py-2 text-sm bg-surface border border-border text-foreground rounded-md hover:text-foreground hover:border-primary/40 transition font-semibold hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-          >
-            Configure
-          </Link>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {leaderboard === null ? (
         <div className="bg-surface border border-border rounded-xl p-12 text-center">
@@ -155,6 +151,6 @@ export default async function LeaderboardPage() {
           ))}
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }

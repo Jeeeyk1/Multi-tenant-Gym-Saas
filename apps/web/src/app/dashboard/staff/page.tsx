@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import { StaffClient } from '@/components/staff/staff-client';
 import { StaffRole } from '@gym-saas/contracts';
 import type { StaffListEntry, StaffMember, StaffInvitation, GymRole } from '@/types/api';
+import { PageContainer } from '@gym-saas/ui';
 
 export const metadata: Metadata = { title: 'Staff' };
 
@@ -21,13 +22,7 @@ export default async function StaffPage() {
   const invitations = entries.filter((e): e is StaffInvitation => e.kind === 'INVITATION');
 
   return (
-    <div className="p-8 space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-foreground">Staff</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Invite your team and choose what each person does. One person can hold more than one role.
-        </p>
-      </div>
+    <PageContainer>
       <StaffClient
         gymId={user.gymId}
         staff={staff}
@@ -36,6 +31,6 @@ export default async function StaffPage() {
         canGrantOwner={user.roles.includes(StaffRole.OWNER)}
         currentUserId={user.id}
       />
-    </div>
+    </PageContainer>
   );
 }

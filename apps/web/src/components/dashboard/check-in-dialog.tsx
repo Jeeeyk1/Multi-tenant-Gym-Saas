@@ -98,10 +98,11 @@ export function CheckInDialog({ gymId }: Props) {
     <>
       <button
         onClick={handleOpen}
-        className={buttonClasses('primary', 'sm')}
+        className={buttonClasses('primary', 'md', 'shrink-0 px-3 sm:px-4')}
         aria-label="Check in member"
       >
         <Icon icon={addOutline} size={18} />
+        <span className="sm:hidden">Check in</span>
         <span className="hidden sm:inline">Check in member</span>
       </button>
 

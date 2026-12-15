@@ -16,7 +16,7 @@ interface TopbarProps {
 }
 
 const ICON_BUTTON =
-  'flex h-9 w-9 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring';
+  'flex h-control w-11 shrink-0 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring';
 
 export function Topbar({ title, collapsed, onToggleCollapsed, onOpenMenu, onOpenSearch, action }: TopbarProps) {
   return (
@@ -33,12 +33,12 @@ export function Topbar({ title, collapsed, onToggleCollapsed, onOpenMenu, onOpen
       >
         <Icon icon={chevronBackOutline} size={16} className={cn('transition-transform duration-gentle ease-gentle', collapsed && 'rotate-180')} />
       </button>
-      <p className="truncate font-heading text-body font-bold text-foreground lg:hidden">{title}</p>
+      <p className="min-w-0 truncate font-heading text-body font-bold text-foreground lg:hidden">{title}</p>
 
       <button
         type="button"
         onClick={onOpenSearch}
-        className="ml-auto flex h-9 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring sm:w-72"
+        className="ml-auto flex h-control shrink-0 items-center gap-2 rounded-md border border-border bg-background px-3.5 text-sm text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring sm:w-72"
         aria-label="Search pages and actions"
         aria-keyshortcuts="Meta+K Control+K"
       >

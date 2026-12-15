@@ -9,6 +9,7 @@ export { Dialog, type DialogProps } from './components/Dialog';
 export { EmptyState } from './components/EmptyState';
 export { SelectField, TextAreaField, TextField } from './components/Field';
 export { Icon } from './components/Icon';
+export { PageContainer, type PageWidth } from './components/PageContainer';
 export { PageHeader } from './components/PageHeader';
 export { RowActionsMenu, type RowAction } from './components/RowActionsMenu';
 export { Pagination } from './components/Pagination';

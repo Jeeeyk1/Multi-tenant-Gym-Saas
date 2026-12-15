@@ -76,6 +76,7 @@ and is not stored in the repository.
 | `qa-checkin-home` | Check-in, presence, Home, membership states | flows written |
 | `qa-ai-coach` | AI coach chat, suggestions, meal ideas, usage limits (8 AI requests per run) | flows written |
 | `qa-staff-mobile` | Staff screens in the mobile app, per role (owner, staff, trainer) | flows written |
+| `qa-web-portal` | Staff web portal and admin console, per role, with Playwright (exploration on top of the CI smoke suite) | agent written |
 
 `ux-review` is not a QA agent: it walks the app on its own simulator and writes a design review to `docs/ux/reviews/`.
 Give QA and UX runs different simulators and pass `--udid` to every Maestro command.

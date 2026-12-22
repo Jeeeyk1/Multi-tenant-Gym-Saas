@@ -74,4 +74,23 @@ describe('Web portal fixes', () => {
     expect(await search('Q%')).toEqual([]);
     expect(await search('\\')).toEqual([]);
   });
+
+  it('leaderboard config: a lift left out of the saved list is switched off, in this gym only', async () => {
+    const http = api(t.app);
+    const lift = world.a.leaderboardExerciseId;
+    const isActive = async (gymId: string, exerciseId: string) =>
+      (await t.prisma.gymLeaderboardExercise.findFirst({ where: { gymId, exerciseId } }))?.isActive;
+
+    // The web portal sends only the enabled lifts; switching the last one off sends an empty list.
+    expect((await http.put(`${gym()}/leaderboard/config`, { exercises: [] }, owner)).status).toBe(200);
+    expect(await isActive(world.a.gymId, lift)).toBe(false);
+    expect(await isActive(world.b.gymId, world.b.leaderboardExerciseId)).toBe(true);
+
+    const config = await http.get(`${gym()}/leaderboard/config`, owner);
+    expect(config.body).toEqual([expect.objectContaining({ isActive: false, exercise: expect.objectContaining({ id: lift }) })]);
+
+    const enabled = await http.put(`${gym()}/leaderboard/config`, { exercises: [{ exerciseId: lift, isActive: true, displayOrder: 0 }] }, owner);
+    expect(enabled.status).toBe(200);
+    expect(await isActive(world.a.gymId, lift)).toBe(true);
+  });
 });

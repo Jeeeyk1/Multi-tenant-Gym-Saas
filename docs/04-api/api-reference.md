@@ -1868,6 +1868,8 @@ socket.on('channel.request', ({ conversationId, status }) => {
 Permissions are derived from roles at login and refresh, and embedded in the JWT. `OWNER` has every permission;
 the Staff and Trainer sets are in `docs/02-domains/staff-and-rbac.md`. The full key list is the `Permission` enum.
 Lift ladders (`GET/PUT badges/ladders`) need `leaderboard.manage`.
+`PUT /gyms/:gymId/leaderboard/config` (`leaderboard.manage`) takes the whole config: each listed lift is saved, and
+any lift left out of the list is switched off.
 
 ---
 

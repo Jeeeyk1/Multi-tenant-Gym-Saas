@@ -9,7 +9,7 @@ import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 
 const repo = {
   findExerciseById: jest.fn(),
-  upsertLeaderboardExercise: jest.fn(),
+  replaceLeaderboardConfig: jest.fn(),
   getLeaderboardConfig: jest.fn(),
 } as unknown as jest.Mocked<LeaderboardRepository>;
 const badges = {
@@ -54,8 +54,14 @@ describe('UpdateLeaderboardConfigUseCase', () => {
       manager(),
     );
 
-    expect(repo.upsertLeaderboardExercise).toHaveBeenCalledWith('gym-1', 'ex-1', true, 0, 'user-1');
-    expect(repo.upsertLeaderboardExercise).toHaveBeenCalledWith('gym-1', 'ex-2', false, 1, 'user-1');
+    expect(repo.replaceLeaderboardConfig).toHaveBeenCalledWith(
+      'gym-1',
+      [
+        { exerciseId: 'ex-1', isActive: true, displayOrder: 0 },
+        { exerciseId: 'ex-2', isActive: false, displayOrder: 1 },
+      ],
+      'user-1',
+    );
     expect(cache.del).toHaveBeenCalledWith(leaderboardCacheKey('gym-1'));
     expect(badges.ensureCycleExists).toHaveBeenCalledWith('gym-1');
     expect(badges.ensureDefaultLadders).toHaveBeenCalledWith('gym-1');
@@ -68,7 +74,7 @@ describe('UpdateLeaderboardConfigUseCase', () => {
     await expect(
       useCase.execute('gym-1', [{ exerciseId: 'ex-9', isActive: true, displayOrder: 0 }], manager()),
     ).rejects.toMatchObject({ code: 'EXERCISE_NOT_FOUND' });
-    expect(repo.upsertLeaderboardExercise).not.toHaveBeenCalled();
+    expect(repo.replaceLeaderboardConfig).not.toHaveBeenCalled();
     expect(cache.del).not.toHaveBeenCalled();
   });
 
@@ -81,7 +87,34 @@ describe('UpdateLeaderboardConfigUseCase', () => {
     await expect(
       useCase.execute('gym-1', [{ exerciseId: 'ex-1', isActive: true, displayOrder: 0 }], manager()),
     ).rejects.toMatchObject({ code: 'EXERCISE_NOT_FOUND' });
-    expect(repo.upsertLeaderboardExercise).not.toHaveBeenCalled();
+    expect(repo.replaceLeaderboardConfig).not.toHaveBeenCalled();
+  });
+
+  it('saves an empty list, which switches every lift off', async () => {
+    await useCase.execute('gym-1', [], manager());
+
+    expect(repo.findExerciseById).not.toHaveBeenCalled();
+    expect(repo.replaceLeaderboardConfig).toHaveBeenCalledWith('gym-1', [], 'user-1');
+    expect(cache.del).toHaveBeenCalledWith(leaderboardCacheKey('gym-1'));
+    expect(badges.ensureCycleExists).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing when a later lift is refused', async () => {
+    repo.findExerciseById
+      .mockResolvedValueOnce({ id: 'ex-1', isActive: true, gymId: null } as never)
+      .mockResolvedValueOnce(null);
+
+    await expect(
+      useCase.execute(
+        'gym-1',
+        [
+          { exerciseId: 'ex-1', isActive: true, displayOrder: 0 },
+          { exerciseId: 'ex-404', isActive: true, displayOrder: 1 },
+        ],
+        manager(),
+      ),
+    ).rejects.toMatchObject({ code: 'EXERCISE_NOT_FOUND' });
+    expect(repo.replaceLeaderboardConfig).not.toHaveBeenCalled();
   });
 
   it('skips badge setup when every exercise is switched off', async () => {

@@ -65,19 +65,29 @@ export class LeaderboardRepository {
     });
   }
 
-  upsertLeaderboardExercise(
+  /**
+   * Saves the gym's whole leaderboard config in one transaction: each listed lift is upserted, and every
+   * other lift of the gym is switched off, so a lift left out of the list leaves the leaderboard.
+   */
+  async replaceLeaderboardConfig(
     gymId: string,
-    exerciseId: string,
-    isActive: boolean,
-    displayOrder: number,
+    items: { exerciseId: string; isActive: boolean; displayOrder: number }[],
     enabledByUserId: string,
-  ) {
-    return this.prisma.gymLeaderboardExercise.upsert({
-      where: { gymId_exerciseId: { gymId, exerciseId } },
-      create: { gymId, exerciseId, isActive, displayOrder, enabledByUserId },
-      update: { isActive, displayOrder },
-      select: { id: true, isActive: true, displayOrder: true },
-    });
+  ): Promise<void> {
+    await this.prisma.$transaction([
+      ...items.map(({ exerciseId, isActive, displayOrder }) =>
+        this.prisma.gymLeaderboardExercise.upsert({
+          where: { gymId_exerciseId: { gymId, exerciseId } },
+          create: { gymId, exerciseId, isActive, displayOrder, enabledByUserId },
+          update: { isActive, displayOrder },
+          select: { id: true },
+        }),
+      ),
+      this.prisma.gymLeaderboardExercise.updateMany({
+        where: { gymId, isActive: true, exerciseId: { notIn: items.map((item) => item.exerciseId) } },
+        data: { isActive: false },
+      }),
+    ]);
   }
 
   // ── Photo upload (delegates to StoragePort — no DB op here) ───────────────

@@ -30,13 +30,21 @@ export function CheckinsTrendChart({
   const [range, setRange] = useState<RangeOption>('7');
   const [data, setData] = useState(initialData);
   const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
 
   const handleRangeChange = (next: RangeOption) => {
     if (next === range) return;
+    const previous = range;
     setRange(next);
+    setError(null);
     startTransition(async () => {
-      const trend = await getCheckinsTrend(RANGE_DAYS[next]);
-      setData(trend);
+      const result = await getCheckinsTrend(RANGE_DAYS[next]);
+      if ('error' in result) {
+        setRange(previous);
+        setError(result.error);
+        return;
+      }
+      setData(result.points);
     });
   };
 
@@ -51,6 +59,11 @@ export function CheckinsTrendChart({
         </h2>
         <SegmentedControl options={RANGE_OPTIONS} value={range} onChange={handleRangeChange} label="Chart range" />
       </div>
+      {error && (
+        <p role="alert" className="mb-3 text-sm text-destructive-text">
+          {error}
+        </p>
+      )}
 
       {/* Screen readers get the numbers as a table; the drawn chart is hidden from them. */}
       <table className="sr-only">

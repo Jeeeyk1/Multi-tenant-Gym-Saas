@@ -12,7 +12,7 @@ import {
 } from '../../../renewals/application/use-cases/renew-membership.use-case';
 import { assertPermission } from '../../../../common/auth/authorization';
 import { AssistantAction, MemberStatus, Permission } from '../../../../common/enums';
-import { looksLikeEmail } from '../../../../common/dto/email-shape';
+import { isAcceptableEmail } from '../../../../common/dto/email-shape';
 import { ISO_DATE_PATTERN } from '../../../../common/time/local-date';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import type { LlmToolSchema } from '../../domain/llm.types';
@@ -108,7 +108,7 @@ export class ActionTools {
     switch (action) {
       case AssistantAction.REGISTER_MEMBER: {
         const email = requireString(raw.email, 'email').trim().toLowerCase();
-        if (!looksLikeEmail(email)) throw new ToolInputError('A valid email address is required');
+        if (!isAcceptableEmail(email)) throw new ToolInputError('A valid email address is required');
         const fullName = requireString(raw.full_name, 'full_name').trim();
         const planId = optionalString(raw.plan_id);
         const expiryDate = optionalString(raw.expiry_date);

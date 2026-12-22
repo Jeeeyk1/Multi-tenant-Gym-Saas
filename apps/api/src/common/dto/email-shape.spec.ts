@@ -1,4 +1,4 @@
-import { looksLikeEmail } from './email-shape';
+import { isAcceptableEmail, looksLikeEmail } from './email-shape';
 
 const OLD_RULE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -50,6 +50,25 @@ describe('looksLikeEmail', () => {
     ];
     const start = Date.now();
     for (const input of inputs) looksLikeEmail(input);
+    expect(Date.now() - start).toBeLessThan(200);
+  });
+});
+
+describe('isAcceptableEmail', () => {
+  it('accepts what the register form accepts', () => {
+    expect(isAcceptableEmail('qa+member@example.com')).toBe(true);
+    expect(isAcceptableEmail('first.last@gym.example.ph')).toBe(true);
+  });
+
+  it('refuses shapes @IsEmail refuses, and anything longer than the column', () => {
+    expect(isAcceptableEmail('qa+dots@...example')).toBe(false);
+    expect(isAcceptableEmail('a@b.c')).toBe(false);
+    expect(isAcceptableEmail(`${'a'.repeat(250)}@example.com`)).toBe(false);
+  });
+
+  it('stays fast on a long hostile input', () => {
+    const start = Date.now();
+    expect(isAcceptableEmail(`${'a.'.repeat(100_000)}@${'b.'.repeat(100_000)}`)).toBe(false);
     expect(Date.now() - start).toBeLessThan(200);
   });
 });

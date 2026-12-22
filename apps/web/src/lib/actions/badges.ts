@@ -44,7 +44,8 @@ export async function awardBadge(
   memberId: string,
   data: { customBadgeId: string; proofUrl?: string; proofNotes?: string },
 ): Promise<{ error?: string }> {
-  const t = await actionGym([memberId, data.customBadgeId], 'Member or badge not found.');
+  // Anyone can call an action with any arguments, so `data` may be missing.
+  const t = await actionGym([memberId, data?.customBadgeId], 'Member or badge not found.');
   if ('error' in t) return t;
   try {
     await api.post(`/gyms/${t.gymId}/badges/award`, { ...data, memberId });

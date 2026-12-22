@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cloudOfflineOutline, enterOutline } from 'ionicons/icons';
+import { RenewalDueRange } from '@gym-saas/contracts';
 import { EmptyState, PageContainer, PageHeader, StatCard, StatusPill } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
@@ -128,7 +129,7 @@ export default async function DashboardPage() {
           />
         )}
         {canRenew && (
-          <StatCard
+          <Link href={`/dashboard/renewals?range=${RenewalDueRange.NEXT_7_DAYS}`} className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"><StatCard className="h-full transition-colors hover:bg-hover"
             label={`Expiring in ${EXPIRING_DAYS} days`}
             value={expiring ? expiring.expiringSoon : '—'}
             sub={
@@ -144,7 +145,7 @@ export default async function DashboardPage() {
                 "Couldn't load"
               )
             }
-          />
+          /></Link>
         )}
         <StatCard
           label="Members"

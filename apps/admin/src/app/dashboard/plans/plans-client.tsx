@@ -1,8 +1,9 @@
 'use client';
 
-import { useConfirm, useToast } from '@gym-saas/ui';
+import { Button, Dialog, TextAreaField, TextField, useConfirm, useToast } from '@gym-saas/ui';
 import { useState } from 'react';
 import { clientApi } from '@/lib/client-api';
+import { formatApiError } from '@/lib/format-error';
 
 export interface SaasPlan {
   id: string;
@@ -42,6 +43,46 @@ const EMPTY_FORM: FormState = {
   sortOrder: '0',
 };
 
+type FormErrors = Partial<Record<keyof FormState, string>>;
+
+const NAME_MAX_LENGTH = 100;
+const DESCRIPTION_MAX_LENGTH = 500;
+/** saas_plans prices are numeric(10, 2); member_limit and sort_order are int columns. */
+const PRICE_MAX = 99_999_999.99;
+const INT_MAX = 2_147_483_647;
+const MONEY_PATTERN = /^\d+(\.\d{1,2})?$/;
+const WHOLE_NUMBER_PATTERN = /^-?\d+$/;
+
+function priceError(value: string, required: boolean): string | undefined {
+  const text = value.trim();
+  if (!text) return required ? 'Enter the monthly price.' : undefined;
+  if (!MONEY_PATTERN.test(text)) return 'Use an amount of 0 or more, with at most 2 decimals.';
+  if (Number(text) > PRICE_MAX) return 'That price is too large.';
+  return undefined;
+}
+
+/** Checked before saving, so the API's validation text never reaches the form. */
+function validate(f: FormState): FormErrors {
+  const errors: FormErrors = {};
+  const name = f.name.trim();
+  if (!name) errors.name = 'Enter a plan name.';
+  else if (name.length > NAME_MAX_LENGTH) errors.name = `Use at most ${NAME_MAX_LENGTH} characters.`;
+  if (f.description.trim().length > DESCRIPTION_MAX_LENGTH) errors.description = `Use at most ${DESCRIPTION_MAX_LENGTH} characters.`;
+  const monthly = priceError(f.priceMonthly, true);
+  if (monthly) errors.priceMonthly = monthly;
+  const yearly = priceError(f.priceYearly, false);
+  if (yearly) errors.priceYearly = yearly;
+  const memberLimit = f.memberLimit.trim();
+  if (memberLimit && (!WHOLE_NUMBER_PATTERN.test(memberLimit) || Number(memberLimit) < 1 || Number(memberLimit) > INT_MAX)) {
+    errors.memberLimit = 'Use a whole number of 1 or more, or leave it empty for no limit.';
+  }
+  const sortOrder = f.sortOrder.trim();
+  if (sortOrder && (!WHOLE_NUMBER_PATTERN.test(sortOrder) || Math.abs(Number(sortOrder)) > INT_MAX)) {
+    errors.sortOrder = 'Use a whole number.';
+  }
+  return errors;
+}
+
 function planToForm(p: SaasPlan): FormState {
   return {
     name: p.name,
@@ -65,11 +106,13 @@ export function PlansClient({ initialPlans }: { initialPlans: SaasPlan[] }) {
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
 
   function openCreate() {
     setEditId(null);
     setForm(EMPTY_FORM);
     setError('');
+    setFieldErrors({});
     setShowForm(true);
   }
 
@@ -77,36 +120,35 @@ export function PlansClient({ initialPlans }: { initialPlans: SaasPlan[] }) {
     setEditId(plan.id);
     setForm(planToForm(plan));
     setError('');
+    setFieldErrors({});
     setShowForm(true);
   }
 
+  // editId and the errors stay until the next open, so the title doesn't change while the dialog fades out.
   function closeForm() {
     setShowForm(false);
-    setEditId(null);
-    setError('');
   }
 
   function buildPayload(f: FormState) {
     return {
       name: f.name.trim(),
       description: f.description.trim() || undefined,
-      priceMonthly: parseFloat(f.priceMonthly),
-      priceYearly: f.priceYearly ? parseFloat(f.priceYearly) : undefined,
-      memberLimit: f.memberLimit ? parseInt(f.memberLimit, 10) : undefined,
+      priceMonthly: Number(f.priceMonthly.trim()),
+      priceYearly: f.priceYearly.trim() ? Number(f.priceYearly.trim()) : undefined,
+      memberLimit: f.memberLimit.trim() ? Number(f.memberLimit.trim()) : undefined,
       features: f.features.split('\n').map((s) => s.trim()).filter(Boolean),
       isPopular: f.isPopular,
       isActive: f.isActive,
-      sortOrder: parseInt(f.sortOrder) || 0,
+      sortOrder: f.sortOrder.trim() ? Number(f.sortOrder.trim()) : 0,
     };
   }
 
   async function handleSave() {
-    if (!form.name.trim() || !form.priceMonthly) {
-      setError('Name and monthly price are required.');
-      return;
-    }
-    setSaving(true);
+    const errors = validate(form);
+    setFieldErrors(errors);
     setError('');
+    if (Object.keys(errors).length > 0) return;
+    setSaving(true);
     try {
       const payload = buildPayload(form);
       if (editId) {
@@ -117,8 +159,8 @@ export function PlansClient({ initialPlans }: { initialPlans: SaasPlan[] }) {
         setPlans((prev) => [...prev, created].sort((a, b) => a.sortOrder - b.sortOrder));
       }
       closeForm();
-    } catch (e: any) {
-      setError(e.message ?? 'Something went wrong');
+    } catch (e) {
+      setError(formatApiError(e, 'Couldn’t save the plan. Try again.'));
     } finally {
       setSaving(false);
     }
@@ -131,8 +173,8 @@ export function PlansClient({ initialPlans }: { initialPlans: SaasPlan[] }) {
       await clientApi.delete(`/api/admin/plans/${id}`);
       setPlans((prev) => prev.filter((p) => p.id !== id));
       toast.success('Plan deleted');
-    } catch (e: any) {
-      toast.error(e.message ?? 'Failed to delete plan');
+    } catch (e) {
+      toast.error(formatApiError(e, 'Couldn’t delete the plan. Try again.'));
     }
   }
 
@@ -140,8 +182,8 @@ export function PlansClient({ initialPlans }: { initialPlans: SaasPlan[] }) {
     try {
       const updated = await clientApi.patch<SaasPlan>(`/api/admin/plans/${plan.id}`, { isActive: !plan.isActive });
       setPlans((prev) => prev.map((p) => (p.id === plan.id ? updated : p)));
-    } catch {
-      toast.error('Failed to update plan status');
+    } catch (e) {
+      toast.error(formatApiError(e, 'Couldn’t update the plan. Try again.'));
     }
   }
 
@@ -173,8 +215,9 @@ export function PlansClient({ initialPlans }: { initialPlans: SaasPlan[] }) {
                   onClick={() => openEdit(plan)}
                   className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-foreground/5 transition"
                   title="Edit"
+                  aria-label={`Edit ${plan.name}`}
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                     <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                   </svg>
@@ -183,6 +226,7 @@ export function PlansClient({ initialPlans }: { initialPlans: SaasPlan[] }) {
                   onClick={() => handleDelete(plan.id)}
                   className="p-1.5 rounded-lg text-muted-foreground hover:text-red-400 hover:bg-red-400/5 transition"
                   title="Delete"
+                  aria-label={`Delete ${plan.name}`}
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
@@ -247,154 +291,117 @@ export function PlansClient({ initialPlans }: { initialPlans: SaasPlan[] }) {
         </button>
       </div>
 
-      {/* Modal */}
-      {showForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-surface border border-border rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-              <h2 className="font-semibold text-foreground">{editId ? 'Edit plan' : 'New plan'}</h2>
-              <button onClick={closeForm} className="text-muted-foreground hover:text-foreground transition">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </div>
+      <Dialog
+        open={showForm}
+        onClose={closeForm}
+        title={editId ? 'Edit plan' : 'New plan'}
+        dismissible={!saving}
+        footer={
+          <>
+            <Button variant="secondary" onClick={closeForm} disabled={saving}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave} status={saving ? 'loading' : 'idle'}>
+              {editId ? 'Save changes' : 'Create plan'}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {error && (
+            <p role="alert" className="rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-2 text-sm text-destructive">
+              {error}
+            </p>
+          )}
 
-            <div className="px-6 py-5 space-y-4">
-              {error && (
-                <div className="bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-2 text-sm text-red-400">
-                  {error}
-                </div>
-              )}
+          <TextField
+            label="Plan name"
+            value={form.name}
+            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+            placeholder="Starter"
+            maxLength={NAME_MAX_LENGTH}
+            required
+            error={fieldErrors.name}
+          />
 
-              <div className="grid grid-cols-2 gap-4">
-                <div className="col-span-2">
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Plan name *</label>
-                  <input
-                    value={form.name}
-                    onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                    placeholder="Starter"
-                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                </div>
+          <TextAreaField
+            label="Description"
+            value={form.description}
+            onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+            placeholder="Perfect for small gyms just getting started"
+            maxLength={DESCRIPTION_MAX_LENGTH}
+            rows={2}
+            error={fieldErrors.description}
+          />
 
-                <div className="col-span-2">
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Description</label>
-                  <textarea
-                    value={form.description}
-                    onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-                    placeholder="Perfect for small gyms just getting started"
-                    rows={2}
-                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-primary resize-none"
-                  />
-                </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <TextField
+              label="Monthly price (₱)"
+              inputMode="decimal"
+              value={form.priceMonthly}
+              onChange={(e) => setForm((f) => ({ ...f, priceMonthly: e.target.value }))}
+              placeholder="2499"
+              required
+              error={fieldErrors.priceMonthly}
+            />
+            <TextField
+              label="Yearly price (₱)"
+              inputMode="decimal"
+              value={form.priceYearly}
+              onChange={(e) => setForm((f) => ({ ...f, priceYearly: e.target.value }))}
+              placeholder="24990"
+              hint="Optional"
+              error={fieldErrors.priceYearly}
+            />
+            <TextField
+              label="Member limit"
+              inputMode="numeric"
+              value={form.memberLimit}
+              onChange={(e) => setForm((f) => ({ ...f, memberLimit: e.target.value }))}
+              placeholder="200"
+              hint="Shown as “Up to N members”. Empty means no limit."
+              error={fieldErrors.memberLimit}
+            />
+            <TextField
+              label="Sort order"
+              inputMode="numeric"
+              value={form.sortOrder}
+              onChange={(e) => setForm((f) => ({ ...f, sortOrder: e.target.value }))}
+              error={fieldErrors.sortOrder}
+            />
+          </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Monthly price (₱) *</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={form.priceMonthly}
-                    onChange={(e) => setForm((f) => ({ ...f, priceMonthly: e.target.value }))}
-                    placeholder="2499"
-                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                </div>
+          <TextAreaField
+            label="Features"
+            hint="One per line."
+            value={form.features}
+            onChange={(e) => setForm((f) => ({ ...f, features: e.target.value }))}
+            placeholder={'Up to 100 members\nMobile app access\nBasic analytics'}
+            rows={5}
+          />
 
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Yearly price (₱)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={form.priceYearly}
-                    onChange={(e) => setForm((f) => ({ ...f, priceYearly: e.target.value }))}
-                    placeholder="24990"
-                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="plan-member-limit" className="block text-xs font-medium text-muted-foreground mb-1">
-                    Member limit <span className="font-normal">(shown as &ldquo;Up to N members&rdquo;)</span>
-                  </label>
-                  <input
-                    id="plan-member-limit"
-                    type="number"
-                    min="1"
-                    step="1"
-                    value={form.memberLimit}
-                    onChange={(e) => setForm((f) => ({ ...f, memberLimit: e.target.value }))}
-                    placeholder="200"
-                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                </div>
-
-                <div className="col-span-2">
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">
-                    Features <span className="text-muted-foreground font-normal">(one per line)</span>
-                  </label>
-                  <textarea
-                    value={form.features}
-                    onChange={(e) => setForm((f) => ({ ...f, features: e.target.value }))}
-                    placeholder={"Up to 100 members\nMobile app access\nBasic analytics"}
-                    rows={5}
-                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-primary resize-none font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Sort order</label>
-                  <input
-                    type="number"
-                    value={form.sortOrder}
-                    onChange={(e) => setForm((f) => ({ ...f, sortOrder: e.target.value }))}
-                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                </div>
-
-                <div className="flex flex-col justify-end gap-2">
-                  <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={form.isActive}
-                      onChange={(e) => setForm((f) => ({ ...f, isActive: e.target.checked }))}
-                      className="w-4 h-4 accent-primary"
-                    />
-                    Active (visible on landing)
-                  </label>
-                  <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={form.isPopular}
-                      onChange={(e) => setForm((f) => ({ ...f, isPopular: e.target.checked }))}
-                      className="w-4 h-4 accent-primary"
-                    />
-                    Mark as Popular
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-border">
-              <button
-                onClick={closeForm}
-                className="px-4 py-2 text-sm text-muted-foreground hover:text-foreground transition"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSave}
-                disabled={saving}
-                className="px-5 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition"
-              >
-                {saving ? 'Saving…' : editId ? 'Save changes' : 'Create plan'}
-              </button>
-            </div>
+          <div className="flex flex-col gap-2">
+            <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.isActive}
+                onChange={(e) => setForm((f) => ({ ...f, isActive: e.target.checked }))}
+                className="w-4 h-4 accent-primary"
+              />
+              Active (visible on landing)
+            </label>
+            <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.isPopular}
+                onChange={(e) => setForm((f) => ({ ...f, isPopular: e.target.checked }))}
+                className="w-4 h-4 accent-primary"
+              />
+              Mark as Popular
+            </label>
           </div>
         </div>
-      )}
+      </Dialog>
     </div>
   );
 }

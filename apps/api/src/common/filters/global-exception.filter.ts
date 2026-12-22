@@ -15,6 +15,13 @@ import { reportServerError } from '../observability/sentry';
 /** Code for a write refused by a unique constraint that no use case turned into its own error. */
 export const DUPLICATE_RECORD_CODE = 'DUPLICATE_RECORD';
 
+/**
+ * A value the database column can't hold (Prisma P2000: too long for the column; P2020: out of range for its
+ * type). DTO limits should refuse these first; this keeps one that slips through a 400, not a 500.
+ */
+export const VALUE_TOO_LARGE_CODE = 'VALUE_TOO_LARGE';
+const VALUE_TOO_LARGE_PRISMA_CODES = new Set(['P2000', 'P2020']);
+
 interface RequestUser {
   sub?: string;
   type?: string;
@@ -30,9 +37,11 @@ interface RequestUser {
  *    → mapped to their declared statusCode + code field
  * 2. NestJS HttpExceptions (thrown by guards, pipes, or controllers)
  *    → mapped to their HTTP status
+ *    → their `code` when the body carries one (the ValidationPipe's VALIDATION_FAILED), else null
  * 3. A unique constraint violation (Prisma P2002), e.g. two requests racing to create the same row
  *    → 409 DUPLICATE_RECORD (the database refused the second one; nothing is wrong with the server)
- * 4. Everything else
+ * 4. A value too long or too large for its column (Prisma P2000, P2020) → 400 VALUE_TOO_LARGE
+ * 5. Everything else
  *    → 500 Internal Server Error (detail hidden from client)
  *
  * Response shape:
@@ -67,6 +76,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     } else if (exception instanceof HttpException) {
       statusCode = exception.getStatus();
       const res = exception.getResponse();
+      const bodyCode = typeof res === 'object' ? (res as Record<string, unknown>).code : undefined;
+      code = typeof bodyCode === 'string' ? bodyCode : null;
       message =
         typeof res === 'string'
           ? res
@@ -76,6 +87,13 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       statusCode = HttpStatus.CONFLICT;
       code = DUPLICATE_RECORD_CODE;
       message = 'This record already exists';
+    } else if (
+      exception instanceof Prisma.PrismaClientKnownRequestError &&
+      VALUE_TOO_LARGE_PRISMA_CODES.has(exception.code)
+    ) {
+      statusCode = HttpStatus.BAD_REQUEST;
+      code = VALUE_TOO_LARGE_CODE;
+      message = 'A value is too long or too large';
     } else {
       statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
       message = 'Internal server error';

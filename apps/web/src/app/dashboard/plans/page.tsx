@@ -19,7 +19,8 @@ export default async function PlansPage() {
 
   return (
     <PageContainer>
-      <PlansClient gymId={user.gymId} plans={plans} />
+      {/* The API needs gym.settings to create or change a plan. */}
+      <PlansClient gymId={user.gymId} plans={plans} canManage={user.permissions.includes('gym.settings')} />
     </PageContainer>
   );
 }

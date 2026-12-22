@@ -140,7 +140,7 @@ export default async function GymsPage({ searchParams }: { searchParams: Promise
       </div>
 
       {data && data.total > 0 ? (
-        <Pagination page={page} pages={data.pages} total={data.total} pageSize={PAGE_SIZE} hrefFor={hrefFor} linkAs={Link} noun="gyms" />
+        <Pagination page={page} pages={data.pages} total={data.total} pageSize={PAGE_SIZE} hrefFor={hrefFor} linkAs={Link} noun={{ one: 'gym', other: 'gyms' }} />
       ) : null}
     </div>
   );

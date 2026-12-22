@@ -95,7 +95,7 @@ export default async function MembersPage({ searchParams }: Props) {
           pageSize={PAGE_SIZE}
           hrefFor={hrefFor}
           linkAs={Link}
-          noun="members"
+          noun={{ one: 'member', other: 'members' }}
         />
       ) : null}
     </PageContainer>

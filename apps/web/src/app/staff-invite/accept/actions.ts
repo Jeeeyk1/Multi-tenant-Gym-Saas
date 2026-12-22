@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import axios from 'axios';
 import { authClient } from '@/lib/api';
 import { decodeJwt } from '@/lib/utils';
-import { SESSION_COOKIE_OPTS } from '@/lib/session-cookie';
+import { SESSION_COOKIE_OPTS, SESSION_USER_COOKIE } from '@/lib/session-cookie';
 
 export interface InvitationPreview {
   gymName: string;
@@ -76,6 +76,7 @@ async function sessionForAccept(): Promise<string | undefined> {
   }
   store.delete('access_token');
   store.delete('refresh_token');
+  store.delete(SESSION_USER_COOKIE);
   return undefined;
 }
 
@@ -135,5 +136,6 @@ export async function signOutAndReturn(token: string): Promise<void> {
   }
   store.delete('access_token');
   store.delete('refresh_token');
+  store.delete(SESSION_USER_COOKIE);
   redirect(`/staff-invite/accept?token=${encodeURIComponent(token)}`);
 }

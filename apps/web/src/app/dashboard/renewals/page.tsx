@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
+import { formatPeso } from '@/lib/utils';
 import type { GymRenewal } from '@/types/api';
 import { PageContainer, PageHeader } from '@gym-saas/ui';
 
@@ -10,10 +11,6 @@ export const metadata: Metadata = { title: 'Renewals' };
 
 function fmt(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-}
-
-function fmtMoney(n: number) {
-  return `₱${n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 const METHOD_LABEL: Record<string, string> = {
@@ -67,7 +64,7 @@ export default async function RenewalsPage() {
                     {r.member.membershipPlan?.name ?? <span className="text-muted-foreground">—</span>}
                   </td>
                   <td className="px-5 py-3.5 font-semibold text-foreground">
-                    {fmtMoney(r.amountPaid)}
+                    {formatPeso(r.amountPaid)}
                   </td>
                   <td className="px-5 py-3.5 text-muted-foreground">
                     {r.paymentMethod ? (METHOD_LABEL[r.paymentMethod] ?? r.paymentMethod) : '—'}

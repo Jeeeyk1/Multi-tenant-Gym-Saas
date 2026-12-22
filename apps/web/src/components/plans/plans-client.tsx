@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { addOutline } from 'ionicons/icons';
 import { Button, Icon, PageHeader } from '@gym-saas/ui';
-import { cn } from '@/lib/utils';
+import { cn, formatPeso } from '@/lib/utils';
 import { togglePlanActive } from '@/lib/actions/plans';
 import { useToast } from '@/components/ui/toast-provider';
 import { useConfirm } from '@/components/ui/confirm-dialog';
@@ -22,9 +22,11 @@ const TYPE_LABELS: Record<string, string> = {
 interface Props {
   gymId: string;
   plans: MembershipPlan[];
+  /** Create, edit and (de)activate. Without it the page is read-only. */
+  canManage: boolean;
 }
 
-export function PlansClient({ gymId, plans }: Props) {
+export function PlansClient({ gymId, plans, canManage }: Props) {
   const toast = useToast();
   const confirm = useConfirm();
   const [createOpen, setCreateOpen] = useState(false);
@@ -62,24 +64,28 @@ export function PlansClient({ gymId, plans }: Props) {
         title="Membership plans"
         description={
           <>
-            <p>Define the plans members can enroll in.</p>
+            <p>{canManage ? 'Define the plans members can enroll in.' : 'The plans members can enroll in. Ask your gym owner to add or change them.'}</p>
             <p>
               {active.length} active · {inactive.length} inactive
             </p>
           </>
         }
         actions={
-          <Button onClick={() => setCreateOpen(true)}>
-            <Icon icon={addOutline} size={18} />
-            New plan
-          </Button>
+          canManage ? (
+            <Button onClick={() => setCreateOpen(true)}>
+              <Icon icon={addOutline} size={18} />
+              New plan
+            </Button>
+          ) : undefined
         }
       />
 
       {/* Plan cards */}
       {plans.length === 0 ? (
         <div className="bg-surface border border-border rounded-xl p-12 text-center">
-          <p className="text-sm text-muted-foreground">No plans yet. Create your first plan to get started.</p>
+          <p className="text-sm text-muted-foreground">
+            {canManage ? 'No plans yet. Create your first plan to get started.' : 'No plans yet.'}
+          </p>
         </div>
       ) : (
         <div className="space-y-6">
@@ -93,6 +99,7 @@ export function PlansClient({ gymId, plans }: Props) {
                     key={p.id}
                     plan={p}
                     toggling={togglingId === p.id}
+                    canManage={canManage}
                     onEdit={() => setEditPlan(p)}
                     onToggle={() => handleToggle(p)}
                   />
@@ -111,6 +118,7 @@ export function PlansClient({ gymId, plans }: Props) {
                     key={p.id}
                     plan={p}
                     toggling={togglingId === p.id}
+                    canManage={canManage}
                     onEdit={() => setEditPlan(p)}
                     onToggle={() => handleToggle(p)}
                   />
@@ -131,11 +139,13 @@ export function PlansClient({ gymId, plans }: Props) {
 function PlanCard({
   plan,
   toggling,
+  canManage,
   onEdit,
   onToggle,
 }: {
   plan: MembershipPlan;
   toggling: boolean;
+  canManage: boolean;
   onEdit: () => void;
   onToggle: () => void;
 }) {
@@ -148,7 +158,7 @@ function PlanCard({
             {TYPE_LABELS[plan.type] ?? plan.type}
           </span>
         </div>
-        <p className="text-lg font-heading font-extrabold text-primary shrink-0">₱{plan.price.toLocaleString()}</p>
+        <p className="text-lg font-heading font-extrabold text-primary shrink-0">{formatPeso(plan.price)}</p>
       </div>
 
       <p className="text-sm text-muted-foreground">{plan.durationDays} day{plan.durationDays !== 1 ? 's' : ''}</p>
@@ -157,26 +167,28 @@ function PlanCard({
         <p className="text-xs text-muted-foreground line-clamp-2">{plan.description}</p>
       )}
 
-      <div className="flex gap-2 mt-auto pt-1">
-        <button
-          onClick={onEdit}
-          className="bg-surface flex-1 text-xs font-semibold px-3 py-1.5 rounded-md border border-border text-foreground hover:text-foreground hover:border-foreground/30 transition hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-        >
-          Edit
-        </button>
-        <button
-          onClick={onToggle}
-          disabled={toggling}
-          className={cn(
-            'flex-1 text-xs font-medium px-3 py-1.5 rounded-md border transition disabled:opacity-40',
-            plan.isActive
-              ? 'border-warning/40 text-warning hover:bg-warning/10'
-              : 'border-success/40 text-success hover:bg-success/10',
-          )}
-        >
-          {toggling ? '…' : plan.isActive ? 'Deactivate' : 'Activate'}
-        </button>
-      </div>
+      {canManage && (
+        <div className="flex gap-2 mt-auto pt-1">
+          <button
+            onClick={onEdit}
+            className="bg-surface flex-1 text-xs font-semibold px-3 py-1.5 rounded-md border border-border text-foreground hover:text-foreground hover:border-foreground/30 transition hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          >
+            Edit
+          </button>
+          <button
+            onClick={onToggle}
+            disabled={toggling}
+            className={cn(
+              'flex-1 text-xs font-medium px-3 py-1.5 rounded-md border transition disabled:opacity-40',
+              plan.isActive
+                ? 'border-warning/40 text-warning hover:bg-warning/10'
+                : 'border-success/40 text-success hover:bg-success/10',
+            )}
+          >
+            {toggling ? '…' : plan.isActive ? 'Deactivate' : 'Activate'}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

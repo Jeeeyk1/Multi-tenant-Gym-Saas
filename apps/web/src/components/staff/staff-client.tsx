@@ -5,6 +5,13 @@ import { addOutline, banOutline, closeCircleOutline, createOutline, mailOutline 
 import { Button, Dialog, Icon, PageHeader, RowActionsMenu, StatusPill, type RowAction } from '@gym-saas/ui';
 import { cn } from '@/lib/utils';
 import {
+  PHONE_HINT,
+  PHONE_MAX_LENGTH,
+  PHONE_PATTERN,
+  STAFF_NAME_MAX_LENGTH,
+  STAFF_NAME_MIN_LENGTH,
+} from '@/lib/form-validation';
+import {
   inviteStaff,
   deactivateStaff,
   resendStaffInvite,
@@ -314,6 +321,7 @@ function InviteModal({ gymId, canGrantOwner, onClose }: { gymId: string; canGran
             Full name <span className="text-destructive">*</span>
           </label>
           <input id="invite-full-name" name="fullName" type="text" required placeholder="Jane Doe" disabled={isPending}
+            minLength={STAFF_NAME_MIN_LENGTH} maxLength={STAFF_NAME_MAX_LENGTH}
             className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition" />
         </div>
         <div>
@@ -358,6 +366,7 @@ function InviteModal({ gymId, canGrantOwner, onClose }: { gymId: string; canGran
             Phone <span className="text-muted-foreground font-normal normal-case">(optional)</span>
           </label>
           <input id="invite-phone" name="phone" type="tel" placeholder="+63 912 345 6789" disabled={isPending}
+            pattern={PHONE_PATTERN} maxLength={PHONE_MAX_LENGTH} title={PHONE_HINT}
             className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition" />
         </div>
         {error && (

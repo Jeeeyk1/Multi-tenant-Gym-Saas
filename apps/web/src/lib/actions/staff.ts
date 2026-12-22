@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { StaffRole } from '@gym-saas/contracts';
 import { api } from '@/lib/api';
 import { formatApiError } from '@/lib/format-error';
+import { PHONE_HINT, STAFF_NAME_MAX_LENGTH, STAFF_NAME_MIN_LENGTH, isPhone } from '@/lib/form-validation';
 
 export async function inviteStaff(
   gymId: string,
@@ -17,6 +18,9 @@ export async function inviteStaff(
   const role = Object.values(StaffRole).find((r) => r === roleValue);
 
   if (!fullName || !email) return { error: 'Full name and email are required.' };
+  if (fullName.length < STAFF_NAME_MIN_LENGTH || fullName.length > STAFF_NAME_MAX_LENGTH)
+    return { error: `Name must be ${STAFF_NAME_MIN_LENGTH} to ${STAFF_NAME_MAX_LENGTH} characters.` };
+  if (phone && !isPhone(phone)) return { error: `Check the phone number. ${PHONE_HINT}.` };
   if (!role) return { error: 'Choose a role.' };
 
   try {

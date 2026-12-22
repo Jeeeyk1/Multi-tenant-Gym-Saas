@@ -3,22 +3,17 @@ import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
 import { ConversationType, SubscriptionStatus } from '../../../../common/enums';
 import { DEFAULT_CHANNEL_NAME } from '../../../chat/domain/channel-rules';
+import { scheduleTimeFromDate, scheduleTimeToDate } from '../../domain/schedule-time';
 
 /** Plan default (plans.max_gyms) for an organisation without a subscription. */
 const DEFAULT_MAX_GYMS = 1;
 
-function timeStringToDate(time: string): Date {
-  const [h, m, s] = time.split(':').map(Number);
-  const d = new Date(0);
-  d.setUTCHours(h, m ?? 0, s ?? 0, 0);
-  return d;
-}
 
 // 0 = Sunday … 6 = Saturday (matches JS Date.getDay())
 const DEFAULT_SCHEDULES = [0, 1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({
   dayOfWeek,
-  openTime: timeStringToDate('06:00'),
-  closeTime: timeStringToDate('22:00'),
+  openTime: scheduleTimeToDate('06:00'),
+  closeTime: scheduleTimeToDate('22:00'),
   isClosed: false,
 }));
 
@@ -41,8 +36,9 @@ export class GymRepository {
     });
   }
 
-  findById(gymId: string) {
-    return this.prisma.gym.findUnique({
+  /** The gym with its profile and schedules; opening and closing times come back as "HH:MM". */
+  async findById(gymId: string) {
+    const gym = await this.prisma.gym.findUnique({
       where: { id: gymId },
       select: {
         id: true,
@@ -83,6 +79,15 @@ export class GymRepository {
         },
       },
     });
+    if (!gym) return null;
+    return {
+      ...gym,
+      schedules: gym.schedules.map((schedule) => ({
+        ...schedule,
+        openTime: scheduleTimeFromDate(schedule.openTime),
+        closeTime: scheduleTimeFromDate(schedule.closeTime),
+      })),
+    };
   }
 
   /**
@@ -218,8 +223,8 @@ export class GymRepository {
     // in all Prisma versions; upsert is safer here.
     await this.prisma.$transaction(
       schedules.map((s) => {
-        const openTime = s.openTime ? timeStringToDate(s.openTime) : null;
-        const closeTime = s.closeTime ? timeStringToDate(s.closeTime) : null;
+        const openTime = s.openTime ? scheduleTimeToDate(s.openTime) : null;
+        const closeTime = s.closeTime ? scheduleTimeToDate(s.closeTime) : null;
         return this.prisma.gymSchedule.upsert({
           where: { gymId_dayOfWeek: { gymId, dayOfWeek: s.dayOfWeek } },
           create: { gymId, dayOfWeek: s.dayOfWeek, openTime, closeTime, isClosed: s.isClosed },

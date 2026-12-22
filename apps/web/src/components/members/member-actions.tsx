@@ -2,8 +2,11 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { MemberStatus } from '@gym-saas/contracts';
 import { Button, Dialog } from '@gym-saas/ui';
 import { suspendMember, reactivateMember, renewMember, removeMember } from '@/lib/actions/members';
+import { MAX_RENEWAL_AMOUNT } from '@/lib/form-validation';
+import { formatPeso } from '@/lib/utils';
 import { useToast } from '@/components/ui/toast-provider';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import type { MemberDetail, MembershipPlan } from '@/types/api';
@@ -11,9 +14,11 @@ import type { MemberDetail, MembershipPlan } from '@/types/api';
 interface Props {
   member: MemberDetail;
   plans: MembershipPlan[];
+  /** Which actions the signed-in staff member's permissions allow. */
+  allowed: { renew: boolean; suspend: boolean; reactivate: boolean; remove: boolean };
 }
 
-export function MemberActions({ member, plans }: Props) {
+export function MemberActions({ member, plans, allowed }: Props) {
   const toast = useToast();
   const router = useRouter();
   const confirm = useConfirm();
@@ -26,6 +31,30 @@ export function MemberActions({ member, plans }: Props) {
   const [renewSuccess, setRenewSuccess] = useState(false);
 
   const activePlans = plans.filter((p) => p.isActive);
+  // The current plan preselected when it's still offered; otherwise "Keep current plan".
+  const initialRenewPlanId = activePlans.find((p) => p.id === member.membershipPlan?.id)?.id ?? '';
+  const [renewPlanId, setRenewPlanId] = useState(initialRenewPlanId);
+  const [renewAmount, setRenewAmount] = useState('');
+
+  /** A suggestion staff can change: the chosen plan's price, or the current plan's when it's kept. */
+  function planPrice(planId: string): string {
+    const price = planId ? activePlans.find((p) => p.id === planId)?.price : member.membershipPlan?.price;
+    // Number(): Decimal prices arrive from the API as strings.
+    return price === undefined ? '' : Number(price).toFixed(2);
+  }
+
+  function openRenew() {
+    setRenewPlanId(initialRenewPlanId);
+    setRenewAmount(planPrice(initialRenewPlanId));
+    setRenewOpen(true);
+    setRenewError(null);
+    setRenewSuccess(false);
+  }
+
+  function chooseRenewPlan(planId: string) {
+    setRenewPlanId(planId);
+    setRenewAmount(planPrice(planId));
+  }
 
   async function handleSuspend() {
     const ok = await confirm({
@@ -104,21 +133,38 @@ export function MemberActions({ member, plans }: Props) {
     }
   }
 
-  // A deleted account is kept only for the gym's records; the API refuses changes to it.
-  if (member.status === 'DELETED') {
-    return <p className="text-sm text-muted-foreground">This member deleted their account. Their payment and attendance history is kept.</p>;
+  const showSuspend = allowed.suspend && member.status === MemberStatus.ACTIVE;
+  const showReactivate =
+    allowed.reactivate && (member.status === MemberStatus.SUSPENDED || member.status === MemberStatus.EXPIRED);
+  const isDeleted = member.status === MemberStatus.DELETED;
+  if (!isDeleted && !allowed.renew && !showSuspend && !showReactivate && !allowed.remove) return null;
+
+  const card = 'bg-surface border border-border rounded-xl p-5 space-y-2';
+  const heading = <p className="text-xs font-semibold text-muted-foreground mb-3">Actions</p>;
+
+  if (isDeleted) {
+    // A deleted account is kept only for the gym's records; the API refuses changes to it.
+    return (
+      <div className={card}>
+        {heading}
+        <p className="text-sm text-muted-foreground">This member deleted their account. Their payment and attendance history is kept.</p>
+      </div>
+    );
   }
 
   return (
-    <>
+    <div className={card}>
+      {heading}
       <div className="flex flex-wrap gap-3">
-        <button
-          onClick={() => { setRenewOpen(true); setRenewError(null); setRenewSuccess(false); }}
-          className="px-4 py-2 text-sm font-semibold bg-primary text-primary-foreground rounded-md hover:bg-primary-hover transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-        >
-          Renew membership
-        </button>
-        {member.status === 'ACTIVE' && (
+        {allowed.renew && (
+          <button
+            onClick={openRenew}
+            className="px-4 py-2 text-sm font-semibold bg-primary text-primary-foreground rounded-md hover:bg-primary-hover transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          >
+            Renew membership
+          </button>
+        )}
+        {showSuspend && (
           <button
             onClick={handleSuspend}
             disabled={!!actionPending}
@@ -127,7 +173,7 @@ export function MemberActions({ member, plans }: Props) {
             {actionPending === 'suspend' ? 'Suspending…' : 'Suspend'}
           </button>
         )}
-        {(member.status === 'SUSPENDED' || member.status === 'EXPIRED') && (
+        {showReactivate && (
           <button
             onClick={handleReactivate}
             disabled={!!actionPending}
@@ -136,13 +182,15 @@ export function MemberActions({ member, plans }: Props) {
             {actionPending === 'reactivate' ? 'Reactivating…' : 'Reactivate'}
           </button>
         )}
-        <button
-          onClick={() => setRemoveOpen(true)}
-          disabled={!!actionPending}
-          className="px-4 py-2 text-sm font-semibold bg-destructive text-destructive-foreground rounded-md hover:opacity-90 transition disabled:opacity-50 ml-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-        >
-          Remove member
-        </button>
+        {allowed.remove && (
+          <button
+            onClick={() => setRemoveOpen(true)}
+            disabled={!!actionPending}
+            className="px-4 py-2 text-sm font-semibold bg-destructive text-destructive-foreground rounded-md hover:opacity-90 transition disabled:opacity-50 ml-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          >
+            Remove member
+          </button>
+        )}
       </div>
       {removeOpen && (
         <Dialog
@@ -178,21 +226,39 @@ export function MemberActions({ member, plans }: Props) {
               <p className="text-center text-success font-medium py-4">✓ Renewed successfully</p>
             ) : (
               <form onSubmit={handleRenewSubmit} className="space-y-4">
+                {activePlans.length === 0 && !member.membershipPlan && (
+                  <p className="text-sm text-muted-foreground">
+                    This member doesn&apos;t have a plan yet, and your gym has no active plans. Add a plan on the Plans page first.
+                  </p>
+                )}
                 {activePlans.length > 0 && (
                   <div>
                     <label htmlFor="r-planId" className="block text-xs font-medium text-muted-foreground mb-1.5">
-                      Plan <span className="text-muted-foreground font-normal normal-case">(optional)</span>
+                      Plan{' '}
+                      {member.membershipPlan ? (
+                        <span className="text-muted-foreground font-normal normal-case">(optional)</span>
+                      ) : (
+                        <span className="text-destructive">*</span>
+                      )}
                     </label>
                     <select
                       id="r-planId"
                       name="planId"
-                      defaultValue={member.membershipPlan?.id ?? ''}
+                      value={renewPlanId}
+                      onChange={(e) => chooseRenewPlan(e.target.value)}
+                      required={!member.membershipPlan}
                       className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
                     >
-                      <option value="">— Keep current plan —</option>
+                      {member.membershipPlan ? (
+                        <option value="">— Keep current plan —</option>
+                      ) : (
+                        <option value="" disabled>
+                          Choose a plan
+                        </option>
+                      )}
                       {activePlans.map((p) => (
                         <option key={p.id} value={p.id}>
-                          {p.name} · {p.durationDays}d · ₱{p.price.toLocaleString()}
+                          {p.name} · {p.durationDays}d · {formatPeso(p.price)}
                         </option>
                       ))}
                     </select>
@@ -207,8 +273,11 @@ export function MemberActions({ member, plans }: Props) {
                     name="amountPaid"
                     type="number"
                     min="1"
+                    max={MAX_RENEWAL_AMOUNT}
                     step="0.01"
                     placeholder="0.00"
+                    value={renewAmount}
+                    onChange={(e) => setRenewAmount(e.target.value)}
                     required
                     className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
                   />
@@ -254,6 +323,6 @@ export function MemberActions({ member, plans }: Props) {
             )}
         </Dialog>
       )}
-    </>
+    </div>
   );
 }

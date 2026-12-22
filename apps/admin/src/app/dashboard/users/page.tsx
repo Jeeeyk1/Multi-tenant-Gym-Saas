@@ -102,7 +102,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       </div>
 
       {data && data.total > 0 ? (
-        <Pagination page={page} pages={data.pages} total={data.total} pageSize={PAGE_SIZE} hrefFor={hrefFor} linkAs={Link} noun="users" />
+        <Pagination page={page} pages={data.pages} total={data.total} pageSize={PAGE_SIZE} hrefFor={hrefFor} linkAs={Link} noun={{ one: 'user', other: 'users' }} />
       ) : null}
     </div>
   );

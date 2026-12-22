@@ -60,7 +60,9 @@ export default async function globalSetup(): Promise<void> {
     await reportOn(reports.dismiss, 'OTHER');
     await reportOn(reports.remove, 'SPAM');
 
-    const plan = { name: `E2E Monthly ${tag}`, label: `E2E Monthly ${tag} · 30d · ₱1000` };
+    // The label as the register form shows it (the portal's formatPeso). Written out rather than imported, so the
+    // suite also catches an unintended change to how prices are shown.
+    const plan = { name: `E2E Monthly ${tag}`, label: `E2E Monthly ${tag} · 30d · ₱1,000.00` };
     await db.query(
       `INSERT INTO membership_plans (gym_id, name, type, price, duration_days, is_active)
        VALUES ($1, $2, 'MONTHLY', 1000, 30, true)`,

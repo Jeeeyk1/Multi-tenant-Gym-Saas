@@ -39,6 +39,14 @@ export function formatDateTime(iso: string): string {
   });
 }
 
+/**
+ * Peso amount with thousands separators and two decimals, e.g. ₱1,500.00. Takes a string too: the API sends
+ * Decimal columns (prices, amounts paid) as strings.
+ */
+export function formatPeso(amount: number | string): string {
+  return `₱${Number(amount).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 /** Turns an API enum value into a sentence-case label, e.g. PENDING_PAYMENT → "Pending payment". */
 export function enumLabel(value: string): string {
   const text = value.replace(/_/g, ' ').toLowerCase();

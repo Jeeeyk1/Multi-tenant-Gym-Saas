@@ -259,7 +259,7 @@ export default async function CheckInsPage({ searchParams }: Props) {
             pageSize={PAGE_SIZE}
             hrefFor={hrefFor}
             linkAs={Link}
-            noun="check-ins"
+            noun={{ one: 'check-in', other: 'check-ins' }}
           />
         ) : null}
       </section>

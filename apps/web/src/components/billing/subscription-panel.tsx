@@ -1,13 +1,9 @@
 import { PageContainer, PageHeader } from '@gym-saas/ui';
 import { getMySubscription } from '@/lib/actions/billing';
-import { formatDate } from '@/lib/utils';
+import { formatDate, formatPeso } from '@/lib/utils';
 import { PaymentForm } from './payment-form';
 import { FitOpsLockup } from '@/components/brand/fitops-mark';
 import { PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL } from '@/lib/brand';
-
-function formatPhp(amount: number): string {
-  return `₱${Number(amount).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
 
 export async function SubscriptionPanel({ gymId }: { gymId: string }) {
   let data;
@@ -35,8 +31,8 @@ export async function SubscriptionPanel({ gymId }: { gymId: string }) {
           <>
             {subscription.plan.name} plan ·{' '}
             {subscription.billingCycle === 'YEARLY' && subscription.plan.priceYearly != null
-              ? `${formatPhp(subscription.plan.priceYearly)} / year`
-              : `${formatPhp(subscription.plan.priceMonthly)} / month`}
+              ? `${formatPeso(subscription.plan.priceYearly)} / year`
+              : `${formatPeso(subscription.plan.priceMonthly)} / month`}
           </>
         }
       />
@@ -72,7 +68,7 @@ export async function SubscriptionPanel({ gymId }: { gymId: string }) {
                 <p className="text-xs text-muted-foreground mt-0.5">Due {formatDate(invoice.dueAt)}</p>
               )}
             </div>
-            <p className="text-lg font-heading font-extrabold text-foreground">{formatPhp(invoice.amount)}</p>
+            <p className="text-lg font-heading font-extrabold text-foreground">{formatPeso(invoice.amount)}</p>
           </div>
 
           {invoice.rejectionReason && (

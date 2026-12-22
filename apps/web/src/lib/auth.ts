@@ -6,7 +6,12 @@ import axios from 'axios';
 import { authClient } from './api';
 import { decodeJwt, isStaffToken } from './utils';
 import { usesWebDashboard } from './roles';
-import { SESSION_COOKIE_OPTS as COOKIE_OPTS } from './session-cookie';
+import {
+  SESSION_COOKIE_OPTS as COOKIE_OPTS,
+  SESSION_USER_COOKIE,
+  readSessionUserProfile,
+  type SessionUserProfile,
+} from './session-cookie';
 
 export async function resolveCode(
   _prev: { error: string | null },
@@ -56,7 +61,7 @@ export async function login(
   if (!email || !password) return { error: 'Please fill in all fields' };
 
   const endpoint = type === 'gym' ? '/auth/gym/login' : '/auth/org/login';
-  let data: { accessToken: string; refreshToken: string };
+  let data: { accessToken: string; refreshToken: string; user?: SessionUserProfile };
 
   try {
     const payload = type === 'gym' ? { gymCode: code, email, password } : { orgSlug: code, email, password };
@@ -77,6 +82,12 @@ export async function login(
   const cookieStore = await cookies();
   cookieStore.set('access_token', data.accessToken, COOKIE_OPTS);
   cookieStore.set('refresh_token', data.refreshToken, COOKIE_OPTS);
+  if (data.user) {
+    const profile: SessionUserProfile = { id: data.user.id, fullName: data.user.fullName, email: data.user.email };
+    cookieStore.set(SESSION_USER_COOKIE, JSON.stringify(profile), COOKIE_OPTS);
+  } else {
+    cookieStore.delete(SESSION_USER_COOKIE);
+  }
 
   const payload = decodeJwt(data.accessToken);
 
@@ -109,6 +120,7 @@ export async function logout(): Promise<void> {
 
   cookieStore.delete('access_token');
   cookieStore.delete('refresh_token');
+  cookieStore.delete(SESSION_USER_COOKIE);
   redirect('/');
 }
 
@@ -131,10 +143,14 @@ export async function getSessionUser(): Promise<{
   const payload = decodeJwt(token);
   if (!payload.sub) return null;
 
+  // The token has no name or email; they come from sign-in, for this same user only.
+  const stored = readSessionUserProfile(cookieStore.get(SESSION_USER_COOKIE)?.value);
+  const profile = stored?.id === payload.sub ? stored : null;
+
   return {
     id: payload.sub as string,
-    email: (payload.email as string) ?? '',
-    fullName: (payload.fullName as string) ?? '',
+    email: profile?.email ?? '',
+    fullName: profile?.fullName ?? '',
     gymId: (payload.gymId as string) ?? '',
     gymCode: (payload.gymCode as string) ?? '',
     organizationId: (payload.organizationId as string) ?? '',

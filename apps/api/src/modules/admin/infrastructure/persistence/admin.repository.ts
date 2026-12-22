@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
+import { literalLikeText } from '../../../../common/prisma/like-pattern';
 import type { Prisma } from '@prisma/client';
 import { BillingCycle, ConversationType, GymStatus, InvoiceStatus, MemberStatus, StaffRole, SubscriptionStatus, UserTokenType } from '../../../../common/enums';
 import {
@@ -60,7 +61,8 @@ export class AdminRepository {
 
   listGyms(page: number, limit: number, filters: { search?: string; status?: GymStatus } = {}) {
     const skip = (page - 1) * limit;
-    const { search, status } = filters;
+    const { status } = filters;
+    const search = filters.search ? literalLikeText(filters.search) : undefined;
     const where: Prisma.GymWhereInput = {
       ...(status && { status }),
       ...(search && {
@@ -196,7 +198,8 @@ export class AdminRepository {
 
   listUsers(page: number, limit: number, filters: { search?: string; gymId?: string } = {}) {
     const skip = (page - 1) * limit;
-    const { search, gymId } = filters;
+    const { gymId } = filters;
+    const search = filters.search ? literalLikeText(filters.search) : undefined;
     // Anonymised logins and "Deleted member" placeholders are records, not users to manage.
     const where: Prisma.UserWhereInput = {
       deletedAt: null,

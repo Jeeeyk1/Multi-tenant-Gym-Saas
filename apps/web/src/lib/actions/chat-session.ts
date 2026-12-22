@@ -4,7 +4,7 @@ import axios from 'axios';
 import { cookies } from 'next/headers';
 import { authClient } from '@/lib/api';
 import { decodeJwt } from '@/lib/utils';
-import { SESSION_COOKIE_OPTS } from '@/lib/session-cookie';
+import { SESSION_COOKIE_OPTS, SESSION_USER_COOKIE } from '@/lib/session-cookie';
 
 export type ChatSocketToken =
   | { status: 'ok'; token: string }
@@ -46,6 +46,7 @@ export async function getChatSocketToken(): Promise<ChatSocketToken> {
     if (status === 401 || status === 403) {
       store.delete('access_token');
       store.delete('refresh_token');
+      store.delete(SESSION_USER_COOKIE);
       return { status: 'signed-out' };
     }
     return { status: 'unavailable' };

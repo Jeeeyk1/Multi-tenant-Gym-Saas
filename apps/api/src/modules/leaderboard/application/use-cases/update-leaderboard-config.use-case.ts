@@ -28,6 +28,7 @@ export class UpdateLeaderboardConfigUseCase {
     assertGymAccess(caller, gymId);
     assertPermission(caller, Permission.LEADERBOARD_MANAGE);
 
+    // Every lift is checked before anything is written, so a refused one leaves the config as it was.
     for (const item of items) {
       const exercise = await this.repo.findExerciseById(item.exerciseId);
       if (!exercise || !exercise.isActive) {
@@ -42,14 +43,9 @@ export class UpdateLeaderboardConfigUseCase {
           'EXERCISE_NOT_FOUND',
         );
       }
-      await this.repo.upsertLeaderboardExercise(
-        gymId,
-        item.exerciseId,
-        item.isActive,
-        item.displayOrder,
-        caller.sub,
-      );
     }
+    // The list is the whole config: a lift left out is switched off (the web sends only the enabled ones).
+    await this.repo.replaceLeaderboardConfig(gymId, items, caller.sub);
 
     // Enabled exercises / ordering changed — bust the cached board for this gym.
     await this.cache.del(leaderboardCacheKey(gymId));

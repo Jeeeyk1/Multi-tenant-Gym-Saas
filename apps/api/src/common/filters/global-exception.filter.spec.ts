@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { GlobalExceptionFilter } from './global-exception.filter';
 import { NotFoundError } from '../errors/not-found.error';
@@ -87,6 +87,32 @@ describe('GlobalExceptionFilter', () => {
     expect(json).toHaveBeenCalledWith(
       expect.objectContaining({ statusCode: 409, code: 'DUPLICATE_RECORD', message: 'This record already exists' }),
     );
+  });
+
+  it("passes the code from an HttpException's body (the validation pipe's VALIDATION_FAILED)", () => {
+    const { host, status, json } = buildHost();
+    filter.catch(
+      new BadRequestException({ message: ['name must be shorter than or equal to 255 characters'], code: 'VALIDATION_FAILED' }),
+      host,
+    );
+
+    expect(status).toHaveBeenCalledWith(400);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 400,
+        code: 'VALIDATION_FAILED',
+        message: 'name must be shorter than or equal to 255 characters',
+      }),
+    );
+  });
+
+  it.each(['P2000', 'P2020'])('maps a value the column cannot hold (%s) to 400 VALUE_TOO_LARGE', (prismaCode) => {
+    const { host, status, json } = buildHost();
+    filter.catch(new Prisma.PrismaClientKnownRequestError('value too long', { code: prismaCode, clientVersion: 'test' }), host);
+
+    expect(status).toHaveBeenCalledWith(400);
+    expect(json).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400, code: 'VALUE_TOO_LARGE' }));
+    expect(reportServerError).not.toHaveBeenCalled();
   });
 
   it('maps other Prisma errors to 500', () => {

@@ -3,17 +3,19 @@
 import { useState } from 'react';
 import { Switch } from '@gym-saas/ui';
 import { updateGymSchedules } from '@/lib/actions/settings';
-import { formatApiError } from '@/lib/format-error';
 import { useToast } from '@/components/ui/toast-provider';
 import type { GymSchedule } from '@/types/api';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/** Shown for an open day that has no times yet. */
+const DEFAULT_OPEN_TIME = '06:00';
+const DEFAULT_CLOSE_TIME = '22:00';
 
 function defaultSchedules(): GymSchedule[] {
   return DAY_NAMES.map((_, i) => ({
     dayOfWeek: i,
-    openTime: '06:00',
-    closeTime: '22:00',
+    openTime: DEFAULT_OPEN_TIME,
+    closeTime: DEFAULT_CLOSE_TIME,
     isClosed: i === 0, // Sunday closed by default
   }));
 }
@@ -25,12 +27,27 @@ function mergeWithDefaults(incoming: GymSchedule[]): GymSchedule[] {
   });
 }
 
+/**
+ * The API's rule (one span within the day, so closing is after opening), checked per day before saving. "HH:MM"
+ * times compare correctly as strings.
+ */
+function scheduleError(rows: GymSchedule[]): string | null {
+  for (const row of rows) {
+    if (row.isClosed) continue;
+    const day = DAY_NAMES[row.dayOfWeek];
+    const openTime = row.openTime ?? DEFAULT_OPEN_TIME;
+    const closeTime = row.closeTime ?? DEFAULT_CLOSE_TIME;
+    if (!openTime || !closeTime) return `${day}: enter an opening and a closing time.`;
+    if (closeTime <= openTime) return `${day}: closing time must be after opening time.`;
+  }
+  return null;
+}
+
 interface Props {
-  gymId: string;
   schedules: GymSchedule[];
 }
 
-export function SchedulesForm({ gymId, schedules: initial }: Props) {
+export function SchedulesForm({ schedules: initial }: Props) {
   const [rows, setRows] = useState<GymSchedule[]>(() => mergeWithDefaults(initial));
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -43,19 +60,31 @@ export function SchedulesForm({ gymId, schedules: initial }: Props) {
     );
   };
 
+  const fail = (message: string) => {
+    setError(message);
+    toast.error(message);
+  };
+
   const handleSave = async () => {
-    setSaving(true);
     setError(null);
     setSuccess(false);
+    const invalid = scheduleError(rows);
+    if (invalid) {
+      fail(invalid);
+      return;
+    }
+    setSaving(true);
     try {
-      await updateGymSchedules(gymId, rows);
+      const result = await updateGymSchedules(rows);
+      if (result.error) {
+        fail(result.error);
+        return;
+      }
       toast.success('Schedules saved.');
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
-    } catch (e: unknown) {
-      const message = formatApiError(e, 'Failed to save schedules');
-      setError(message);
-      toast.error(message);
+    } catch {
+      fail('Could not save opening hours. Check your connection and try again.');
     } finally {
       setSaving(false);
     }
@@ -92,14 +121,14 @@ export function SchedulesForm({ gymId, schedules: initial }: Props) {
               <div className="flex basis-full items-center gap-2 sm:flex-1 sm:basis-auto">
                 <input
                   type="time"
-                  value={row.openTime ?? '06:00'}
+                  value={row.openTime ?? DEFAULT_OPEN_TIME}
                   onChange={(e) => update(row.dayOfWeek, { openTime: e.target.value })}
                   className="bg-surface border border-border rounded-md px-2 py-1.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring"
                 />
                 <span className="text-muted-foreground text-xs">to</span>
                 <input
                   type="time"
-                  value={row.closeTime ?? '22:00'}
+                  value={row.closeTime ?? DEFAULT_CLOSE_TIME}
                   onChange={(e) => update(row.dayOfWeek, { closeTime: e.target.value })}
                   className="bg-surface border border-border rounded-md px-2 py-1.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring"
                 />

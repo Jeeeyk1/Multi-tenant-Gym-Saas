@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsArray, IsBoolean, IsInt, IsUUID, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsUUID, Max, Min, ValidateNested } from 'class-validator';
 
 export class LeaderboardConfigItemDto {
   @IsUUID('loose')
@@ -10,11 +10,14 @@ export class LeaderboardConfigItemDto {
 
   @IsInt()
   @Min(0)
+  @Max(10_000)
   displayOrder!: number;
 }
 
+/** The whole config: lifts left out are switched off. */
 export class UpdateLeaderboardConfigDto {
   @IsArray()
+  @ArrayMaxSize(500)
   @ValidateNested({ each: true })
   @Type(() => LeaderboardConfigItemDto)
   exercises!: LeaderboardConfigItemDto[];

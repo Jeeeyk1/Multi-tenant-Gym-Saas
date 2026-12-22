@@ -217,6 +217,8 @@ access, so a deactivated staff member or a suspended or removed member gets `401
 Errors:
 - `401 TOKEN_INVALID` — unknown, expired, already used or revoked. Sending a token that was already rotated, more
   than 30 seconds after it was rotated, also signs that user out on every device.
+- `401 TOKEN_SUPERSEDED` — the token was rotated less than 30 seconds ago, usually by a parallel request of the same
+  client. Nothing is revoked; retry with the newer token if the client has it, otherwise treat it as signed out.
 
 ---
 
@@ -468,6 +470,10 @@ Request:
   ]
 }
 ```
+
+Times are 24-hour `HH:MM` in the gym's timezone, the same format `GET /gyms/:gymId/detail` returns. Another format
+answers `400 VALIDATION_FAILED`; an open day whose `closeTime` isn't after its `openTime` answers
+`422 INVALID_SCHEDULE_TIMES` (24-hour gyms use `is247`).
 
 Response `200`: updated schedule array.
 
@@ -1868,6 +1874,8 @@ socket.on('channel.request', ({ conversationId, status }) => {
 Permissions are derived from roles at login and refresh, and embedded in the JWT. `OWNER` has every permission;
 the Staff and Trainer sets are in `docs/02-domains/staff-and-rbac.md`. The full key list is the `Permission` enum.
 Lift ladders (`GET/PUT badges/ladders`) need `leaderboard.manage`.
+`PUT /gyms/:gymId/leaderboard/config` (`leaderboard.manage`) takes the whole config: each listed lift is saved, and
+any lift left out of the list is switched off.
 
 ---
 

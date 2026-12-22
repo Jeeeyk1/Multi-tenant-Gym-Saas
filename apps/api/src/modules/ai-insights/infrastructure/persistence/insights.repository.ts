@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { MemberStatus } from '../../../../common/enums';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
+import { literalLikeText } from '../../../../common/prisma/like-pattern';
 import { METRIC_ENTITIES, type MetricQuery } from '../../application/tools/metric.whitelist';
 import type { TrendQuery, TrendGranularity } from '../../application/tools/trend.whitelist';
 
@@ -165,7 +166,7 @@ export class InsightsRepository {
 
   async findMembers(gymId: string, name: string) {
     const rows = await this.prisma.gymMember.findMany({
-      where: { gymId, status: { not: MemberStatus.DELETED }, user: { fullName: { contains: name, mode: 'insensitive' } } },
+      where: { gymId, status: { not: MemberStatus.DELETED }, user: { fullName: { contains: literalLikeText(name), mode: 'insensitive' } } },
       take: 5,
       select: { id: true, membershipNumber: true, status: true, user: { select: { fullName: true } } },
     });

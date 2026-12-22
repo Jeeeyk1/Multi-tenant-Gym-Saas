@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { PageContainer, PageHeader } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
+import { formatPeso } from '@/lib/utils';
 import { RegisterMemberForm } from '@/components/members/register-member-form';
 import type { MembershipPlan } from '@/types/api';
 
@@ -58,7 +59,7 @@ export default async function NewMemberPage() {
                       <p className="text-xs text-muted-foreground">{plan.durationDays} days</p>
                     </div>
                     <p className="text-base font-bold text-primary shrink-0">
-                      ₱{plan.price.toLocaleString()}
+                      {formatPeso(plan.price)}
                     </p>
                   </div>
                 ))}

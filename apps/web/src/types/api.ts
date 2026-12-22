@@ -7,7 +7,8 @@ export interface MembershipPlan {
   name: string;
   type: string;
   description: string | null;
-  price: number;
+  /** Decimal, sent as a string. Display with formatPeso. */
+  price: string;
   durationDays: number;
   isActive: boolean;
 }
@@ -66,7 +67,8 @@ export interface MemberDetail {
     id: string;
     name: string;
     type: string;
-    price: number;
+    /** Decimal, sent as a string. */
+    price: string;
     durationDays: number;
   } | null;
 }
@@ -75,7 +77,8 @@ export interface RenewalRecord {
   id: string;
   previousExpiry: string;
   newExpiry: string;
-  amountPaid: number;
+  /** Decimal, sent as a string. */
+  amountPaid: string;
   paymentMethod: string | null;
   notes: string | null;
   renewedAt: string;

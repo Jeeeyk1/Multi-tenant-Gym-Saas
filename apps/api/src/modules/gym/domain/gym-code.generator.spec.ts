@@ -1,4 +1,10 @@
+import * as crypto from 'crypto';
 import { generateGymCode, generateFallbackCode } from './gym-code.generator';
+
+jest.mock('crypto', () => {
+  const actual = jest.requireActual<typeof import('crypto')>('crypto');
+  return { ...actual, randomInt: jest.fn(actual.randomInt) };
+});
 
 describe('generateGymCode', () => {
   it('produces a 12-character uppercase string', () => {
@@ -54,5 +60,21 @@ describe('generateFallbackCode', () => {
     for (let i = 0; i < 100; i++) {
       expect(generateFallbackCode()).not.toMatch(/[01ILO]/);
     }
+  });
+});
+
+describe('random suffix', () => {
+  const randomInt = crypto.randomInt as unknown as jest.Mock;
+
+  it('draws every character uniformly over the whole safe set, one draw per character', () => {
+    randomInt.mockClear();
+    generateFallbackCode();
+    expect(randomInt).toHaveBeenCalledTimes(12);
+    for (const call of randomInt.mock.calls) expect(call).toEqual([31]);
+  });
+
+  it('maps the first and last draws to the first and last safe characters', () => {
+    randomInt.mockReturnValueOnce(0).mockReturnValueOnce(30);
+    expect(generateFallbackCode().slice(0, 2)).toBe('A9');
   });
 });

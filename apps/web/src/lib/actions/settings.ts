@@ -4,12 +4,28 @@ import { cookies } from 'next/headers';
 import { SERVER_API_URL, proxyHeaders } from '@/lib/internal-api';
 import { api } from '@/lib/api';
 import { getSessionUser } from '@/lib/auth';
-import type { GymDetail, GymProfile } from '@/types/api';
+import { formatApiError } from '@/lib/format-error';
+import {
+  EMAIL_MAX_LENGTH,
+  GYM_DESCRIPTION_MAX_LENGTH,
+  PHONE_HINT,
+  PHONE_MAX_LENGTH,
+  PROFILE_URL_MAX_LENGTH,
+  isPhone,
+  isWebUrl,
+  tooLongMessage,
+} from '@/lib/form-validation';
+import type { GymDetail } from '@/types/api';
 
-export async function uploadGymLogo(gymId: string, formData: FormData): Promise<string> {
+/*
+ * These actions return their error instead of throwing it: a thrown action error answers the POST with 500, and
+ * Next replaces its message (and drops the API's code) before it reaches the browser.
+ */
+
+export async function uploadGymLogo(gymId: string, formData: FormData): Promise<{ url?: string; error?: string }> {
   const cookieStore = await cookies();
   const token = cookieStore.get('access_token')?.value;
-  if (!token) throw new Error('Not authenticated');
+  if (!token) return { error: 'Your session has ended. Sign in again.' };
 
   const res = await fetch(`${SERVER_API_URL}/gyms/${gymId}/profile/logo`, {
     method: 'POST',
@@ -18,14 +34,12 @@ export async function uploadGymLogo(gymId: string, formData: FormData): Promise<
   });
 
   if (!res.ok) {
-    const body = await res.json().catch(() => ({})) as { message?: string; requestId?: string };
-    const err = new Error(body.message ?? 'Logo upload failed') as Error & { requestId?: string };
-    err.requestId = body.requestId;
-    throw err;
+    const body = await res.json().catch(() => ({})) as { message?: string; code?: string; requestId?: string };
+    return { error: formatApiError(body, 'Logo upload failed.') };
   }
 
   const json = await res.json() as { url: string };
-  return json.url;
+  return { url: json.url };
 }
 
 export async function getGymDetail(): Promise<GymDetail> {
@@ -41,18 +55,43 @@ export async function updateGymSchedules(
   await api.patch(`/gyms/${gymId}/schedules`, { schedules });
 }
 
-export async function updateGymProfile(
-  gymId: string,
-  data: {
-    primaryColor?: string;
-    secondaryColor?: string;
-    logoUrl?: string;
-    description?: string;
-    contactEmail?: string;
-    contactPhone?: string;
-    facebookUrl?: string;
-    instagramUrl?: string;
-  },
-): Promise<GymProfile> {
-  return api.patch<GymProfile>(`/gyms/${gymId}/profile`, data);
+interface GymProfileUpdate {
+  primaryColor?: string;
+  secondaryColor?: string;
+  logoUrl?: string;
+  description?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  facebookUrl?: string;
+  instagramUrl?: string;
+}
+
+function profileError(data: GymProfileUpdate): string | null {
+  if (data.description && data.description.length > GYM_DESCRIPTION_MAX_LENGTH)
+    return tooLongMessage('Description', GYM_DESCRIPTION_MAX_LENGTH);
+  if (data.contactEmail && data.contactEmail.length > EMAIL_MAX_LENGTH)
+    return tooLongMessage('Email', EMAIL_MAX_LENGTH);
+  if (data.contactPhone && (data.contactPhone.length > PHONE_MAX_LENGTH || !isPhone(data.contactPhone)))
+    return `Check the phone number. ${PHONE_HINT}.`;
+  const links = [
+    { label: 'Facebook', url: data.facebookUrl },
+    { label: 'Instagram', url: data.instagramUrl },
+  ];
+  for (const { label, url } of links) {
+    if (!url) continue;
+    if (!isWebUrl(url)) return `Enter the full ${label} link, starting with https://`;
+    if (url.length > PROFILE_URL_MAX_LENGTH) return tooLongMessage(`The ${label} link`, PROFILE_URL_MAX_LENGTH);
+  }
+  return null;
+}
+
+export async function updateGymProfile(gymId: string, data: GymProfileUpdate): Promise<{ error?: string }> {
+  const invalid = profileError(data);
+  if (invalid) return { error: invalid };
+  try {
+    await api.patch(`/gyms/${gymId}/profile`, data);
+    return {};
+  } catch (err: unknown) {
+    return { error: formatApiError(err, 'Failed to save settings.') };
+  }
 }

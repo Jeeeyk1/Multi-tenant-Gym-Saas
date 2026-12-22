@@ -4,6 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Dialog } from '@gym-saas/ui';
 import { createPlan, updatePlan } from '@/lib/actions/plans';
 import { useToast } from '@/components/ui/toast-provider';
+import {
+  MAX_PLAN_DURATION_DAYS,
+  MAX_PLAN_PRICE,
+  PLAN_DESCRIPTION_MAX_LENGTH,
+  PLAN_NAME_MAX_LENGTH,
+} from '@/lib/form-validation';
 import type { MembershipPlan } from '@/types/api';
 
 const PLAN_TYPES = [
@@ -74,6 +80,7 @@ export function PlanModal({ gymId, plan, onClose }: Props) {
                 name="name"
                 type="text"
                 defaultValue={plan?.name}
+                maxLength={PLAN_NAME_MAX_LENGTH}
                 placeholder="e.g. Monthly Unlimited"
                 required
                 disabled={isPending}
@@ -105,7 +112,8 @@ export function PlanModal({ gymId, plan, onClose }: Props) {
                 <input
                   name="price"
                   type="number"
-                  min="0"
+                  min="0.01"
+                  max={MAX_PLAN_PRICE}
                   step="0.01"
                   defaultValue={plan?.price}
                   placeholder="0.00"
@@ -122,6 +130,7 @@ export function PlanModal({ gymId, plan, onClose }: Props) {
                   name="durationDays"
                   type="number"
                   min="1"
+                  max={MAX_PLAN_DURATION_DAYS}
                   step="1"
                   defaultValue={plan?.durationDays}
                   placeholder="30"
@@ -139,6 +148,7 @@ export function PlanModal({ gymId, plan, onClose }: Props) {
                 name="description"
                 rows={2}
                 defaultValue={plan?.description ?? ''}
+                maxLength={PLAN_DESCRIPTION_MAX_LENGTH}
                 placeholder="Short description of what's included…"
                 disabled={isPending}
                 className="w-full bg-surface border border-border rounded-md px-3 py-2.5 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition resize-none"

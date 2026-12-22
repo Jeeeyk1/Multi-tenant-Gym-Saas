@@ -3,8 +3,15 @@
 import { useRef, useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { updateGymProfile, uploadGymLogo } from '@/lib/actions/settings';
-import { formatApiError } from '@/lib/format-error';
-import { PHONE_HINT, PHONE_MAX_LENGTH, isPhone, isWebUrl } from '@/lib/form-validation';
+import {
+  EMAIL_MAX_LENGTH,
+  GYM_DESCRIPTION_MAX_LENGTH,
+  PHONE_HINT,
+  PHONE_MAX_LENGTH,
+  PROFILE_URL_MAX_LENGTH,
+  isPhone,
+  isWebUrl,
+} from '@/lib/form-validation';
 import { useToast } from '@/components/ui/toast-provider';
 import type { GymDetail } from '@/types/api';
 import { onAccent } from '@/lib/accent';
@@ -120,6 +127,10 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
       toast.error(message);
       return;
     }
+    const fail = (message: string) => {
+      setError(message);
+      toast.error(message);
+    };
     setSaving(true);
     try {
       let finalLogoUrl = logoUrl;
@@ -127,13 +138,18 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
         setUploadingLogo(true);
         const form = new FormData();
         form.append('file', pendingFile);
-        finalLogoUrl = await uploadGymLogo(gymId, form);
+        const upload = await uploadGymLogo(gymId, form);
+        setUploadingLogo(false);
+        if (!upload.url) {
+          fail(upload.error ?? 'Logo upload failed.');
+          return;
+        }
+        finalLogoUrl = upload.url;
         setLogoUrl(finalLogoUrl);
         setLogoPreview(null);
         setPendingFile(null);
-        setUploadingLogo(false);
       }
-      await updateGymProfile(gymId, {
+      const result = await updateGymProfile(gymId, {
         primaryColor,
         secondaryColor,
         ...(finalLogoUrl ? { logoUrl: finalLogoUrl } : {}),
@@ -143,13 +159,15 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
         ...(facebookUrl ? { facebookUrl } : {}),
         ...(instagramUrl ? { instagramUrl } : {}),
       });
+      if (result.error) {
+        fail(result.error);
+        return;
+      }
       toast.success('Settings saved.');
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
-    } catch (e: unknown) {
-      const message = formatApiError(e, 'Failed to save settings');
-      setError(message);
-      toast.error(message);
+    } catch {
+      fail('Could not save settings. Check your connection and try again.');
     } finally {
       setSaving(false);
       setUploadingLogo(false);
@@ -332,6 +350,7 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
             <input
               type="email"
               value={contactEmail}
+              maxLength={EMAIL_MAX_LENGTH}
               onChange={(e) => setContactEmail(e.target.value)}
               placeholder="hello@yourgym.com"
               className="w-full bg-surface py-2 text-sm border border-border rounded-md px-3 text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring placeholder:text-placeholder focus:border-focus-ring"
@@ -354,6 +373,7 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
           <label className="text-xs text-muted-foreground font-medium">Description</label>
           <textarea
             value={description}
+            maxLength={GYM_DESCRIPTION_MAX_LENGTH}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="A short description of your gym…"
             rows={3}
@@ -371,6 +391,7 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
             <input
               type="url"
               value={facebookUrl}
+              maxLength={PROFILE_URL_MAX_LENGTH}
               onChange={(e) => setFbUrl(e.target.value)}
               placeholder="https://facebook.com/yourgym"
               className="w-full bg-surface py-2 text-sm border border-border rounded-md px-3 text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring placeholder:text-placeholder focus:border-focus-ring"
@@ -381,6 +402,7 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
             <input
               type="url"
               value={instagramUrl}
+              maxLength={PROFILE_URL_MAX_LENGTH}
               onChange={(e) => setIgUrl(e.target.value)}
               placeholder="https://instagram.com/yourgym"
               className="w-full bg-surface py-2 text-sm border border-border rounded-md px-3 text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring placeholder:text-placeholder focus:border-focus-ring"

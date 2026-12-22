@@ -10,6 +10,30 @@ export const MAX_RENEWAL_AMOUNT = 10_000_000;
 export const STAFF_NAME_MIN_LENGTH = 2;
 export const STAFF_NAME_MAX_LENGTH = 100;
 
+/** RegisterMemberDto.fullName */
+export const MEMBER_NAME_MAX_LENGTH = 100;
+/** RegisterMemberDto.email and UpdateGymProfileDto.contactEmail */
+export const EMAIL_MAX_LENGTH = 255;
+
+/** CreatePlanDto and UpdatePlanDto (the API's plan-limits.ts) */
+export const PLAN_NAME_MAX_LENGTH = 100;
+export const PLAN_DESCRIPTION_MAX_LENGTH = 2000;
+export const MAX_PLAN_PRICE = 10_000_000;
+export const MAX_PLAN_DURATION_DAYS = 3660;
+
+/** CreateAnnouncementDto and UpdateAnnouncementDto */
+export const ANNOUNCEMENT_TITLE_MAX_LENGTH = 200;
+export const ANNOUNCEMENT_CONTENT_MAX_LENGTH = 10_000;
+
+/** UpdateGymProfileDto: the link fields and the description */
+export const PROFILE_URL_MAX_LENGTH = 500;
+export const GYM_DESCRIPTION_MAX_LENGTH = 2000;
+
+/** The message for a text value over its limit, e.g. "Plan name can be at most 100 characters." */
+export function tooLongMessage(label: string, max: number): string {
+  return `${label} can be at most ${max.toLocaleString('en-US')} characters.`;
+}
+
 /** An http(s) link with its scheme, the same rule as the API's profile DTO. */
 export function isWebUrl(value: string): boolean {
   try {

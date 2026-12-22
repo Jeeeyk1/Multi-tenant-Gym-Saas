@@ -3,7 +3,13 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { registerMember } from '@/lib/actions/members';
-import { PHONE_HINT, PHONE_MAX_LENGTH, PHONE_PATTERN } from '@/lib/form-validation';
+import {
+  EMAIL_MAX_LENGTH,
+  MEMBER_NAME_MAX_LENGTH,
+  PHONE_HINT,
+  PHONE_MAX_LENGTH,
+  PHONE_PATTERN,
+} from '@/lib/form-validation';
 import { formatPeso } from '@/lib/utils';
 import { useToast } from '@/components/ui/toast-provider';
 import type { MembershipPlan } from '@/types/api';
@@ -60,6 +66,7 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
           name="fullName"
           type="text"
           autoComplete="name"
+          maxLength={MEMBER_NAME_MAX_LENGTH}
           placeholder="Jane Doe"
           required
           disabled={isPending}
@@ -77,6 +84,7 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
           name="email"
           type="email"
           autoComplete="email"
+          maxLength={EMAIL_MAX_LENGTH}
           placeholder="jane@example.com"
           required
           disabled={isPending}

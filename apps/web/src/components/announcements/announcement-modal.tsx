@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Dialog } from '@gym-saas/ui';
 import { createAnnouncement, updateAnnouncement } from '@/lib/actions/announcements';
 import { useToast } from '@/components/ui/toast-provider';
+import { ANNOUNCEMENT_CONTENT_MAX_LENGTH, ANNOUNCEMENT_TITLE_MAX_LENGTH } from '@/lib/form-validation';
 import type { StaffAnnouncement } from '@/types/api';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -89,6 +90,7 @@ export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
                 name="title"
                 type="text"
                 defaultValue={announcement?.title}
+                maxLength={ANNOUNCEMENT_TITLE_MAX_LENGTH}
                 placeholder="Announcement title…"
                 required
                 disabled={isPending}
@@ -103,6 +105,7 @@ export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
                 name="content"
                 rows={5}
                 defaultValue={announcement?.content}
+                maxLength={ANNOUNCEMENT_CONTENT_MAX_LENGTH}
                 placeholder="Write your announcement here…"
                 required
                 disabled={isPending}

@@ -132,3 +132,101 @@ and in the code).
 - The Next.js dev indicator covers "Sign out" at the bottom of the sidebar; dev only.
 - On a gym page the details card and the subscription card touch (no gap). Cosmetic, not filed.
 - Scripts: `.qa-output/admin/` (gitignored). Screenshots: `.qa-output/admin/shots/`.
+
+## Run 2: re-test of BUG-0155 to BUG-0170, payment state checks and a quick regression
+
+- **Build:** `integ/beta-round@d4a4188`. The same dev servers as Run 1 (API 9001, web 9002, admin 9003) were already
+  running from this checkout. Nothing was restarted or built; the e2e suite was not run.
+- **Browser and widths:** Chromium (Playwright 1.65), 1440 x 900, 768 x 900 and 390 x 844. API checks with `fetch`
+  against 9001.
+- **Who:** `qa-web-portal` agent, area `admin-console`.
+- **Sign-in:** the QA admin `qa-admin@example.test` from `admin-qa.ts create`, through `db/qa/with-fixture-env.sh` and
+  `currentTotp`. No password, code, secret or token was printed, logged, screenshotted or written to the repo. The
+  browser session was kept in a mode-600 file in the agent's scratchpad and deleted at the end; `admin-qa.ts delete`
+  ran at the end and `db/qa/.admin-qa.env` is gone. The lockout checks used throwaway emails
+  (`qa-lock-r2-1@example.test` to `-3`, no account), so the QA admin was never locked.
+- **Test data:** QA gyms QATRIM ("  QA Trim  ") and QATRIM2 through the API, QATRIALR2 (trial) and QALEADR2 (from the
+  lead "QA Lead R2 1") through the console, and QAAAAAAAAAAA ("QA Invite Form"), created when the 13-character code
+  was cut to 12 by the field; their owners (`qa+…@example.com`), organizations, subscriptions and invoices. One extra
+  invoice (`QA-INV-R2-2`) was inserted as Awaiting verification, a QA invoice was set to VOID and later to Awaiting
+  verification in the database, and a QATRIM subscription's period was moved into the past to test the period
+  extension. Three leads "QA Lead R2 1" to "3" through `POST /public/signup-requests`; an inactive billing plan
+  "QA Inactive" inserted and deleted; QA subscription plans created and deleted through the API and the console. All
+  of it was removed from the local database in one transaction (gyms, organizations, owners, subscriptions, invoices,
+  leads), and the counts were back to Run 1's end state (4 gyms, 4 organizations, 35 users, 5 invoices, no QA plans or
+  leads). DEVGYM, the other fixture gyms and the fixture users were not changed.
+- **AI:** not used.
+
+### Bug re-tests (each original case reproduced twice)
+
+| Bug | Check | Result |
+|-----|-------|--------|
+| BUG-0155 | Invite gym client: taken code, 2-character and hyphen codes, bad email, 1-character owner, names of only spaces, no plan, taken owner email: plain message on the field, first such field focused | pass (13 characters and 101 characters can't be typed: maxLength 12 and 100) |
+| BUG-0155 | An email the form accepts but the API refuses (`qa@example.c`) | fail (BUG-0176: generic message, no field, focus on the page) |
+| BUG-0156 | Names of only spaces: 400 `VALIDATION_FAILED`, no gym or organization; `'  QA Trim  '` saved as "QA Trim", slug `qa-trim` | pass |
+| BUG-0157 | Gyms at 390 px: no page scroll; the table scrolls in its box, every column reachable | pass |
+| BUG-0158 | Invoices at 390 px: Due and Paid reached by scrolling the table | pass |
+| BUG-0159 | `abc` on gym status, detail, extend trial, resend invite, invoice verify and reject, plan edit and delete, signup request get and status: 400 `INVALID_ID`; the all-zero id: 404 with the matching code | pass |
+| BUG-0160 | Empty, spaces-only and 5000-character plan names, `priceMonthly` 1e9 and -1, `sortOrder` 1e12, member limit 0 and 1.5, on create and edit: 400, never 500 | pass |
+| BUG-0161 | Reject reason stops at 300, lead note at 500, both save; plan editor messages plain; no raw API text seen | pass |
+| BUG-0162 | Plan editor: native modal dialog, focus in, nothing behind it reachable by Tab, Escape closes, focus back on New plan; plain messages for a negative price, member limit 0, 1.5 and 99999999999, a non-numeric sort order, an empty name | pass |
+| BUG-0162 | Plan values between the console's limits and the API's (price 20,000,000, member limit 5,000,000, sort order -1 or 5000) | fail (BUG-0176) |
+| BUG-0163 | Phone drawer: focus in, Tab and Shift+Tab stay inside, Escape closes, focus back on Open menu, `aria-expanded` follows | pass |
+| BUG-0164 | `invoices.verified_by` is the admin's id (API and console verify) | pass |
+| BUG-0165 | Bad-signature cookie on Overview, Gyms, Payments, Invoices, Plans, a gym page, Leads, Users, Invite: `/login?session=ended`, "Your session has ended"; a client action with a refused cookie: the same | pass |
+| BUG-0165 | Only a network failure says the server can't be reached | pass for a browser request (aborted with connection refused: "Couldn't reach the server…"); not tested for a server-side load (needs the shared API stopped) |
+| BUG-0166 | `gyms?page=2` (7 gyms), `users?page=3`, `invoices?page=99`, `invoices?page=abc`, and `-2`, `1.5`, a 20-digit page: last page or page 1; search boxes stop at 100 characters | pass |
+| BUG-0167 | Overview Total users (35) = Users total = users without `deleted_at` | pass |
+| BUG-0168 | `/dashboard/gyms/abc`, the all-zero gym id: "Gym not found" in the console; `/dashboard/nope`: "Page not found" in the console | pass (root `/nope` still shows the Next 404, out of scope) |
+| BUG-0169 | A no-code 429 says "Wait a minute"; a locked throwaway email (`LOGIN_LOCKED`) says 15 minutes | pass |
+| BUG-0169 | 10 failures in a minute, then another try: the route throttle answers first ("a minute") although the email is locked for 15 minutes | fail (BUG-0175, seen in 2 of 3 runs; the third got `LOGIN_LOCKED` and said 15 minutes) |
+| BUG-0169 | `LOGIN_RATE_LIMITED` (30 a minute per account) | not tested (the 10-a-minute route throttle answers first from one IP) |
+| BUG-0170 | Labels focus their fields on Invite gym client and the plan editor; legends; `aria-pressed`; rows "Open <name>"; plan cards "Edit <name>", "Delete <name>" | pass |
+| BUG-0170 | Gym page extend-trial days input | fail (BUG-0178: no name) |
+
+### Payment checks
+
+| Check | Result |
+|-------|--------|
+| Verify a VOID invoice: 409 `INVOICE_NOT_PAYABLE`, subscription row unchanged, invoice still VOID (twice) | pass |
+| Three verifies at once on an Awaiting invoice whose subscription period had ended: all 200, paid once, period moved once (to a month from now), `verified_by` set; a fourth verify is a no-op (twice) | pass |
+| Reject after verify, and reject on a VOID invoice: 409 `INVOICE_NOT_AWAITING` | pass |
+| Invite a gym onto an inactive billing plan: 404 `PLAN_NOT_FOUND`, no gym (twice) | pass |
+| `subscriptions.updated_at` after verify and extend trial | fail (BUG-0177: never changes) |
+
+### Quick regression
+
+| Check | Result |
+|-------|--------|
+| Sign-in with password and TOTP; a code from the next step for a second sign-in | pass |
+| Sign out: cookie removed, Back and dashboard URLs go to sign-in, reload stays there | pass |
+| Gyms search by code (URL `?search=`), status filter Suspended; Users Next and Previous ("21–40 of 40"), search `qa+` | pass |
+| Invoices search | not tested (Invoices has no search box); Invoices paging not tested (9 invoices, page size 20) |
+| Invite a trial gym (one gym on a double click, 14 days); Extend trial by 3 days twice (end date +6 days) | pass |
+| Suspend after confirming (Escape cancels), then Activate, on a QA gym | pass |
+| Payments: Verify after confirming; the invoice is Paid, the subscription Active, it leaves the queue | pass |
+| Leads: Mark contacted, Reject with a note, Convert (form pre-filled, lead shows Converted) | pass |
+| Plans: create (one plan on a double click), edit (name, member limit), delete after confirming | pass |
+| ⌘K and Ctrl+K: open, type, Enter navigates; Escape closes a fresh palette | pass (Escape with text typed needs two presses: BUG-0172, not re-filed) |
+| 390, 768 and 1440 px: no sideways page scroll on Overview, Gyms, a gym page, Payments, Invoices, Users, Plans, Leads | pass |
+
+### Bugs
+
+Fixed and closed on the board (`fixedIn: integ/beta-round@d4a4188`): BUG-0155 to BUG-0170.
+
+Filed:
+
+| Id | Severity | Title |
+|----|----------|-------|
+| BUG-0175 | low | Sign-in says "Wait a minute" after 10 failed attempts, but the email is locked for 15 minutes |
+| BUG-0176 | low | Admin forms accept values the API refuses, then show a generic message that names no field (plan price, member limit, sort order; invite email) |
+| BUG-0177 | low | `subscriptions.updated_at` never changes: verify payment, extend trial and renewals leave it at the creation time |
+| BUG-0178 | low | Gym page: the extend-trial days input has no label |
+
+### Notes
+
+- The admin verify route also pays an OPEN invoice (`PAYABLE_INVOICE_STATUSES` includes OPEN for a gateway). The
+  console only lists Awaiting invoices, so this isn't reachable from the UI. Not filed.
+- Verify responses differ in shape: the request that pays returns `organizationId`, the no-op repeats don't. Not filed.
+- A `?search=` longer than 100 characters in the URL is ignored and the full list is shown. Not filed.
+- Scripts: `.qa-output/admin/r2/` (gitignored). Screenshots: `.qa-output/admin/shots/r2-*.png`.

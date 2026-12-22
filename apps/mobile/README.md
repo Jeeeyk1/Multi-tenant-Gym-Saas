@@ -77,6 +77,9 @@ enabling Metro to resolve `workspace:*` packages like `@gym-saas/contracts`.
   30 days before (`FOOD_LOG_EDIT_WINDOW_DAYS` in `constants/nutrition-limits.ts`, mirroring the API for the UI only);
   older days are read-only. `AddMealSheet` and `EditMealSheet` share `NutritionSheet`, and every meal change
   refreshes the day logs and daily totals through the existing query keys.
+- Daily targets: "Change targets" on today's card opens `ChangeTargetsSheet`, the onboarding pace choice again
+  (`GET …/fitness-plan/options`, `POST …/fitness-plan`). The API recalculates from the current fitness profile and
+  saves a new plan; earlier days keep the plan that was active then.
 - Progress calendar: `(member)/calendar` (`?tab=nutrition|workouts`), opened from Train and the nutrition
   screen's top bar. Tapping a nutrition day opens `(member)/nutrition?date=YYYY-MM-DD`; a workout day opens a sheet
   of that day's sessions. Calendar dates are gym-timezone strings handled by `lib/calendar-dates.ts`, never through

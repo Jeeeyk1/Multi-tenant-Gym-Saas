@@ -12,6 +12,7 @@ import { Notice, TextButton } from '../../components/onboarding/controls';
 import { AddMealSheet } from '../../components/nutrition/AddMealSheet';
 import { MealIdeaSheet } from '../../components/nutrition/MealIdeaSheet';
 import { EditMealSheet } from '../../components/nutrition/EditMealSheet';
+import { ChangeTargetsSheet } from '../../components/nutrition/ChangeTargetsSheet';
 import { FOOD_LOG_EDIT_WINDOW_DAYS } from '../../constants/nutrition-limits';
 import type { FoodLog } from '../../types';
 import { formatApiError } from '../../lib/format-error';
@@ -88,7 +89,7 @@ export default function NutritionScreen() {
   const inlineLabel = shownLabel === 'Yesterday' ? 'yesterday' : shownLabel;
 
   const logsQ = useFoodLogs(shownDate);
-  const [sheet, setSheet] = useState<'add' | 'idea' | null>(params.add ? 'add' : null);
+  const [sheet, setSheet] = useState<'add' | 'idea' | 'targets' | null>(params.add ? 'add' : null);
   const [editing, setEditing] = useState<FoodLog | null>(null);
   const toast = useToast();
   const remaining = dailyQ.data?.remaining ?? null;
@@ -166,6 +167,8 @@ export default function NutritionScreen() {
             <TodayCard
               data={dailyQ.data}
               title={shownDate && todayDate ? dayLabel(shownDate, todayDate) : 'Today'}
+              // Earlier days keep the targets of the plan active then, so only today's can be changed.
+              action={isToday ? <TextButton label="Change targets" onPress={() => setSheet('targets')} /> : undefined}
             />
           ) : dailyQ.data && hasPlan === false ? (
             <SetupPlanCard
@@ -328,6 +331,7 @@ export default function NutritionScreen() {
         onClose={() => setSheet(null)}
         onLogged={toast.show}
       />
+      <ChangeTargetsSheet visible={sheet === 'targets'} onClose={() => setSheet(null)} onSaved={toast.show} />
       <EditMealSheet log={editing} onClose={() => setEditing(null)} onDone={toast.show} />
       {remaining && (
         <MealIdeaSheet

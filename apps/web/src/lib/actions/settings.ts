@@ -51,8 +51,15 @@ export async function getGymDetail(): Promise<GymDetail> {
 export async function updateGymSchedules(
   gymId: string,
   schedules: { dayOfWeek: number; openTime: string | null; closeTime: string | null; isClosed: boolean }[],
-): Promise<void> {
-  await api.patch(`/gyms/${gymId}/schedules`, { schedules });
+): Promise<{ error?: string }> {
+  try {
+    await api.patch(`/gyms/${gymId}/schedules`, { schedules });
+    return {};
+  } catch (err: unknown) {
+    if ((err as { code?: string }).code === 'INVALID_SCHEDULE_TIMES')
+      return { error: 'On each open day, the closing time must be after the opening time.' };
+    return { error: formatApiError(err, 'Failed to save opening hours.') };
+  }
 }
 
 interface GymProfileUpdate {

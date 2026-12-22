@@ -68,8 +68,8 @@ export class AccessTokenService {
   }
 
   /** Proves the admin passed the password step. Only the MFA routes accept it. */
-  signAdminMfa(adminId: string): string {
-    const payload: AdminMfaTokenPayload = { sub: adminId, type: 'admin_mfa' };
+  signAdminMfa(adminId: string, sessionVersion: number): string {
+    const payload: AdminMfaTokenPayload = { sub: adminId, type: 'admin_mfa', sessionVersion };
     return this.jwt.sign(payload, {
       secret: this.adminSecret(),
       expiresIn: ADMIN_MFA_EXPIRES_IN,

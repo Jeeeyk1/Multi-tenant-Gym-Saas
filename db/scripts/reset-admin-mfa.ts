@@ -3,7 +3,8 @@
  *
  * Recovery for a system admin who lost their authenticator and their backup codes.
  * Clears the admin's authenticator secret and backup codes, so their next sign-in
- * asks them to set up an authenticator again (password still required).
+ * asks them to set up an authenticator again (password still required). Their open admin
+ * sessions end too (the session_version trigger from migration 0077).
  *
  * Usage: pnpm db:reset-admin-mfa admin@example.com
  *

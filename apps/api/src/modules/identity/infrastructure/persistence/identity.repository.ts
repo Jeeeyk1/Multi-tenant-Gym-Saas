@@ -408,14 +408,22 @@ export class IdentityRepository {
   findSystemAdminByEmail(email: string) {
     return this.prisma.systemAdmin.findUnique({
       where: { email: normalizeEmail(email) },
-      select: { id: true, email: true, passwordHash: true, mfaEnabledAt: true },
+      select: { id: true, email: true, passwordHash: true, mfaEnabledAt: true, isActive: true, sessionVersion: true },
     });
   }
 
   findSystemAdminForMfa(adminId: string) {
     return this.prisma.systemAdmin.findUnique({
       where: { id: adminId },
-      select: { id: true, email: true, mfaSecretEncrypted: true, mfaEnabledAt: true, mfaLastUsedStep: true },
+      select: {
+        id: true,
+        email: true,
+        mfaSecretEncrypted: true,
+        mfaEnabledAt: true,
+        mfaLastUsedStep: true,
+        isActive: true,
+        sessionVersion: true,
+      },
     });
   }
 

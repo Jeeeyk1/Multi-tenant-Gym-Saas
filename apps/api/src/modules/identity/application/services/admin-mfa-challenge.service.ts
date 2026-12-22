@@ -14,6 +14,8 @@ export interface MfaAdmin {
   mfaSecretEncrypted: string | null;
   mfaEnabledAt: Date | null;
   mfaLastUsedStep: number | null;
+  isActive: boolean;
+  sessionVersion: number;
 }
 
 /** Steps shared by the admin MFA use cases: read the step token, check a code, issue the admin token. */
@@ -26,16 +28,19 @@ export class AdminMfaChallengeService {
     private readonly totp: TotpAdapter,
   ) {}
 
-  /** The admin the 5-minute step token was issued to. */
+  /**
+   * The admin the 5-minute step token was issued to. Refused when that admin was removed or
+   * deactivated, or their password or authenticator changed, after the password step.
+   */
   async resolve(mfaToken: string): Promise<MfaAdmin> {
-    let adminId: string;
+    let step: { sub: string; sessionVersion: unknown };
     try {
-      adminId = this.tokens.verifyAdminMfa(mfaToken).sub;
+      step = this.tokens.verifyAdminMfa(mfaToken);
     } catch {
       throw new MfaTokenInvalidError();
     }
-    const admin = await this.repo.findSystemAdminForMfa(adminId);
-    if (!admin) throw new MfaTokenInvalidError();
+    const admin = await this.repo.findSystemAdminForMfa(step.sub);
+    if (!admin || !admin.isActive || admin.sessionVersion !== step.sessionVersion) throw new MfaTokenInvalidError();
     return admin;
   }
 
@@ -49,7 +54,12 @@ export class AdminMfaChallengeService {
   }
 
   issueAccessToken(admin: MfaAdmin): string {
-    const payload: SystemAdminAuthUser = { sub: admin.id, type: 'system_admin', email: admin.email };
+    const payload: SystemAdminAuthUser = {
+      sub: admin.id,
+      type: 'system_admin',
+      email: admin.email,
+      sessionVersion: admin.sessionVersion,
+    };
     return this.tokens.signAdmin(payload);
   }
 }

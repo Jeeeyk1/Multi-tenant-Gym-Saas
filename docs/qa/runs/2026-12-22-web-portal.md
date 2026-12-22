@@ -99,3 +99,80 @@ verification note. BUG-0144 and BUG-0151 stay open with notes and, for BUG-0144,
   100 characters). Not filed.
 - No secrets were printed. Scripts and screenshots are in `.qa-output/web/r2/` and `.qa-output/web/shots/r2-*`
   (gitignored).
+
+## Run 2: re-test of BUG-0144 and BUG-0151 to BUG-0154, and a quick regression
+
+- **Build:** `fix/web-portal-round@9c367e8` (adds `fix/web-round2`). Local dev servers on 9001 (API), 9002
+  (portal) and 9003 (admin console), local database with the dev fixtures. The servers weren't restarted and nothing
+  was built in this checkout.
+- **Browser and widths:** Chromium (Playwright 1.65), 1440 x 900 and 390 x 844. BUG-0151 also with Node `fetch`.
+- **Who:** `qa-web-portal` agent, third run for the area.
+- **Scope:** each open bug reproduced at least twice, per role where it matters; then a quick regression per role at
+  both widths. The smoke suite wasn't run here (it runs separately; a build in this checkout would break the dev
+  servers).
+- **Test data:** four throwaway members (`qa+r3reg-<role>-<width>@example.com`), five "QA" plans (including two saved
+  by the first BUG-0144 pass, see the notes), four "QA R3" announcements, 21 "QA R3 Approval" channels with one join
+  request each from the fixture member, 21 owner messages in General reported by the fixture member, and one
+  check-in of Dev Member. Members were removed through Remove member in the portal; the queue items were declined
+  and removed through the API, then the channels, messages, reports, announcements, plans and the check-in were
+  deleted from the local database. The gym description and opening hours (00:00–23:59) are back as they were.
+- **AI:** not used.
+
+### Re-tests
+
+| Bug | Check | Result |
+|-----|-------|--------|
+| BUG-0144 | WA-W25, WA-W67 Three passes (two at 1440 px, one at 390 px) with `maxlength` and `max` removed, so each value reached the server action: register name 303 and email 295; new plan and plan edit name 303, price 99999999999, duration 99999999, description 2100; announcement title 303 and content 10100; Settings Facebook and Instagram links of 600+ and description 2100. Each shows a plain message ("Full name can be at most 100 characters.", "Price can't be more than ₱10,000,000.", "The Facebook link can be at most 500 characters." and so on), no request answered 500, nothing saved. The API answers 400 `VALIDATION_FAILED` to all eleven directly | pass (fixed) |
+| BUG-0144 | WA-W68 Email `qa+r3@localhost` (the browser accepts it, the API doesn't), twice: "Some of the details are too long, too large or not valid. Check them and try again." | pass |
+| BUG-0151 | WA-W61 `race.mjs`, 8 tabs plus 8 parallel fetches with an expired access token: staff 3 of 3 and owner 4 of 4 runs stayed signed in, two rotations per run | pass (fixed) |
+| BUG-0151 | WA-W69 Same expired cookie again after 5000 ms, owner and staff (`race-late.mjs` and a longer copy): 307 to the same URL with `refresh_retry=1` and no cookie deleted; the retry with the newer cookies answers 200. With the old cookies only, retries 2 and 3 get 307 again and the next one signs out | pass |
+| BUG-0151 | WA-W70 Staff refresh token presented again after 35 s: 307 to `/` with the cookies deleted, and no active staff refresh token left. Sign out from the sidebar, twice: back to `/`, no token cookies, the old refresh token refused | pass |
+| BUG-0152 | Read only: `e2e/global-setup.ts` now expects `E2E Monthly <tag> · 30d · ₱1,000.00`, which matches the register form's format (seen live as `QA R3 Plan · 30d · ₱750.00`) | not tested (the suite is run separately; left open on the board until then) |
+| BUG-0153 | WA-W63 Twice (1440 and 390 px): Monday 23:00–05:00 says "Monday: closing time must be after opening time." by Save hours and in a toast; Wednesday 10:00–10:00 and 18:00–09:00 name Wednesday. No request sent, database unchanged. Monday 06:00–22:00 saves and shows after reload | pass (fixed) |
+| BUG-0154 | WA-W65, WA-W71 Owner and staff, 1440 and 390 px: Members "1 member" and "4 members" on one page, "1–25 of 26 members" and "26–26 of 26 members"; Check-ins "1 check-in", "1–25 of 43 check-ins", "26–43 of 43 check-ins"; with 21 items each, Join requests "1–20 of 21 requests" / "21–21 of 21 requests" and Reports "1–20 of 21 messages" / "21–21 of 21 messages" | pass (fixed) |
+
+### Regression pass
+
+Owner and staff, each at 1440 and 390 px.
+
+| Check | Result |
+|-------|--------|
+| WA-W24 Register a member with a plan (double click): one member saved per email, member page opens. The toast says "Member registered, but the invite email could not be sent." (no mail service on the local servers) | pass |
+| WA-W39 Owner creates a plan (321.25, 10 days, double click: one saved) and edits its name and price (₱400.00); staff see no New plan or Edit | pass |
+| WA-W44 Create an announcement (double click: one saved) and edit its title, owner and staff | pass |
+| Settings profile: owner changes the description, it shows after reload, restored; staff go to the dashboard | pass |
+| WA-W55 Opening hours save (above) | pass |
+| WA-W30 Staff check Dev Member in (double click: one check-in), then check out at 390 px | pass |
+| Phone at 390 px: Register member, the member page, Plans, Announcements, Settings and Check-ins have no sideways scroll (owner and staff) | pass |
+
+### Admin console
+
+Not repeated (no local admin sign-in, MFA). The admin pages' footer change (`gyms`, `invoices`, `users`) wasn't
+checked.
+
+## Bugs filed (Run 2)
+
+None.
+
+Board updates: BUG-0144, BUG-0151, BUG-0153 and BUG-0154 set to fixed (`fix/web-portal-round@9c367e8`) with a
+verification note. BUG-0152 stays open with a note until the suite result is in.
+
+## Not tested, and why (Run 2)
+
+- **Smoke suite and BUG-0152:** run separately by the person who launched this run.
+- **Admin console:** MFA, as in Run 1; the admin list footers (same `Pagination` change) are unchecked.
+- **Trainer:** not needed for these fixes; the trainer still goes to "Trainers use the mobile app".
+
+## Notes (Run 2)
+
+- The first BUG-0144 pass removed `maxlength` only inside `[role=dialog]`, which isn't the element around the plan
+  form, so `fill()` was cut at the field's limit and three plans were saved with 100-character names or a
+  2000-character description. That is the normal `maxlength` behaviour, not a bug; the later passes stripped the
+  limits page-wide.
+- The chat queues (Join requests, Reports) show no count line when everything fits on one page; Members and
+  Check-ins do ("1 member", "4 members"). Not filed: nothing in the docs asks for it.
+- Opening hours name only the first invalid day when several are wrong.
+- At the start of the BUG-0151 runs the stored owner refresh token had already been revoked (at 06:23 UTC, before
+  this run), so the first owner race went to `/`. After a fresh sign-in all owner runs passed.
+- No secrets were printed. Scripts and screenshots are in `.qa-output/web/r3/` and `.qa-output/web/shots/r3-*`
+  (gitignored).

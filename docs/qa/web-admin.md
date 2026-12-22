@@ -6,9 +6,11 @@ main flow. How each check is tested: **pw** means a Playwright spec in `e2e/test
 exploration run with Playwright scripts by the `qa-web-portal` agent. How to run them: [`docs/03-engineering/e2e-testing.md`](../03-engineering/e2e-testing.md).
 
 Latest results: **pw** checks from `fix/web-portal-round@ad99905` (Run 1 in `runs/2026-12-22-web-portal.md`;
-first run `runs/2026-12-10-web-admin.md`). **explore** checks (exploration per role by the `qa-web-portal` agent)
-from `fix/web-portal-round@ad99905`, Run 1 in `runs/2026-12-22-web-portal.md`; checks not repeated there keep their
-result from `ux/web-review@76993c2` (`runs/2026-12-15-web-portal.md`).
+first run `runs/2026-12-10-web-admin.md`); the suite on `@9c367e8` is being run separately, so WA-W02 to WA-W04 keep
+their Run 1 result. **explore** checks (exploration per role by the `qa-web-portal` agent) from
+`fix/web-portal-round@9c367e8`, Run 2 in `runs/2026-12-22-web-portal.md`; checks not repeated there keep their
+result from `fix/web-portal-round@ad99905` (Run 1, same file) or `ux/web-review@76993c2`
+(`runs/2026-12-15-web-portal.md`).
 
 ## Web portal
 
@@ -38,7 +40,7 @@ result from `ux/web-review@76993c2` (`runs/2026-12-15-web-portal.md`).
 | WA-W22 | Register: a double click creates one member | explore | pass |
 | WA-W23 | Register with the seeded plan | explore | pass (E2E-2 fixed) |
 | WA-W24 | Register: a past expiry date is refused | explore | pass (fixed) |
-| WA-W25 | Long or large inputs (member name, plan name and price, announcement title, links) give a clear message | explore | fail (BUG-0144: the API answers 400 now, but the forms show its text) |
+| WA-W25 | Long or large inputs (member name, plan name and price, announcement title, links) give a clear message | explore | pass (BUG-0144 fixed: a plain message per field, no 500) |
 | WA-W26 | Register: the phone must look like a phone number | explore | pass (fixed) |
 | WA-W27 | Members list: status filters, search by email and number, no-match state, next page | explore | pass |
 | WA-W28 | Members search with `%` or `_` matches only those characters | explore | pass (fixed) |
@@ -53,7 +55,7 @@ result from `ux/web-review@76993c2` (`runs/2026-12-15-web-portal.md`).
 | WA-W37 | Owner removes members (also with renewals and check-ins); staff are refused | explore | pass |
 | WA-W38 | Plan form: empty, negative price, zero and fractional days are refused | explore | pass |
 | WA-W39 | Plan: create (one on a double click), edit, deactivate after confirming | explore | pass |
-| WA-W40 | Plan duration and price have upper limits | explore | pass (BUG-0145 fixed; the limit message is raw API text, BUG-0144) |
+| WA-W40 | Plan duration and price have upper limits | explore | pass (plain limit messages since BUG-0144) |
 | WA-W41 | Prices are formatted (`₱1,500.00`) | explore | pass (fixed) |
 | WA-W42 | Announcement: empty or whitespace refused; expiry before publish or in the past refused | explore | pass |
 | WA-W43 | Announcement: staff post; scheduled shows Scheduled; archive after confirming | explore | pass |
@@ -74,12 +76,17 @@ result from `ux/web-review@76993c2` (`runs/2026-12-15-web-portal.md`).
 | WA-W58 | `/<unknown code>/login` says "Code not found" | explore | pass (fixed) |
 | WA-W59 | Phone: the menu drawer takes focus and closes with Escape | explore | pass (fixed) |
 | WA-W60 | Phone and keyboard: renew and check-in dialogs fit at 390 px, Tab stays inside, Escape closes | explore | pass |
-| WA-W61 | An expired session refreshed by two requests at once stays signed in | explore | fail (BUG-0151: parallel requests pass; a request handled about 3 s after the refresh signs out) |
+| WA-W61 | An expired session refreshed by two requests at once stays signed in | explore | pass (BUG-0151 fixed) |
 | WA-W62 | Announcement times don't move when edited with the browser in UTC+8 (scheduled and published now; DB `publish_at` and `expires_at` checked) | explore | pass |
-| WA-W63 | Opening hours: a close time before the open time gives a plain message | explore | fail (BUG-0153) |
+| WA-W63 | Opening hours: a close time before the open time gives a plain message | explore | pass (BUG-0153 fixed) |
 | WA-W64 | Members search: `_` and `%` find a member whose name or email contains them, and nothing else | explore | pass |
-| WA-W65 | Members list footer reads correctly for a single result | explore | fail (BUG-0154) |
+| WA-W65 | Members list footer reads correctly for a single result | explore | pass (BUG-0154 fixed) |
 | WA-W66 | The signed-in name stays in the sidebar after an expired session is refreshed | explore | pass |
+| WA-W67 | Too-long values reach the server action (maxlength removed): plan edit, plan description, announcement content, Instagram link and gym description each give a plain message, no 500 | explore | pass |
+| WA-W68 | A value only the API refuses (email `qa+r3@localhost`) shows the generic "Some of the details are too long, too large or not valid" message | explore | pass |
+| WA-W69 | A token rotated by a parallel request less than 30 s ago: 307 to the same URL with the cookies kept, the retry with the newer cookies loads; after 3 retries it signs out | explore | pass |
+| WA-W70 | A rotated refresh token presented after 30 s signs out and revokes the person's refresh tokens; Sign out leaves the old refresh token refused | explore | pass |
+| WA-W71 | Check-ins and both chat queues: one page reads "N items", more than one page shows a range (chat queues show no count on a single page) | explore | pass |
 
 Staff invitation API rules (no existence leak, typed data only, single use, other gyms) are covered by
 `apps/api/test/integration/staff-invitations.int-spec.ts`. Run record: `runs/2026-12-11-staff-invitations.md`.

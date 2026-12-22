@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { cloudOfflineOutline, enterOutline } from 'ionicons/icons';
 import { EmptyState, PageContainer, PageHeader, StatCard, StatusPill } from '@gym-saas/ui';
@@ -40,6 +41,19 @@ function elapsedMinutes(iso: string): number {
   return Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
 }
 
+/** A stat card that opens the page behind its number. Without `href` (no permission for that page) it's a plain card. */
+function StatLink({ href, children }: { href?: string; children: ReactNode }) {
+  if (!href) return <>{children}</>;
+  return (
+    <Link href={href} className="group block h-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring">
+      {children}
+    </Link>
+  );
+}
+
+const LINKED_CARD = 'h-full transition-colors group-hover:bg-hover';
+const SECTION_HEADING = 'text-body font-semibold text-foreground';
+
 /** "+12 vs yesterday", "4 fewer than yesterday", "Same as yesterday". */
 function versusYesterday(today: number, yesterday: number) {
   const diff = today - yesterday;
@@ -58,9 +72,11 @@ export default async function DashboardPage() {
   const user = await getSessionUser();
   if (!user) return null;
 
-  const firstName = user.fullName?.split(' ')[0] ?? user.email;
+  const firstName = user.fullName?.trim().split(/\s+/)[0] || user.email;
   const canViewReports = user.permissions.includes('reports.view');
   const canRenew = user.permissions.includes('members.renew');
+  const canCheckIn = user.permissions.includes('checkins.manage');
+  const canViewMembers = user.permissions.includes('members.view');
 
   // allSettled: one failing call shows an error in its own section instead of a misleading 0.
   const [activeRes, membersRes, trendRes, expiringRes] = await Promise.allSettled([
@@ -92,57 +108,75 @@ export default async function DashboardPage() {
         title="Dashboard"
         eyebrow={
           <>
-            {getGreeting()}, <span className="font-semibold text-foreground">{firstName}</span> · {dateLabel}
+            {getGreeting()}
+            {firstName ? (
+              <>
+                , <span className="font-semibold text-foreground">{firstName}</span>
+              </>
+            ) : null}{' '}
+            · {dateLabel}
           </>
         }
       />
 
       {/* KPIs */}
       <div className={cn('grid grid-cols-1 gap-4 sm:grid-cols-2', kpiCount === 3 && 'xl:grid-cols-3', kpiCount === 4 && 'xl:grid-cols-4')}>
-        <StatCard
-          live
-          label="In the gym now"
-          value={activeCheckIns ? activeCheckIns.length : '—'}
-          sub={activeCheckIns ? (activeCheckIns.length === 1 ? 'Member checked in' : 'Members checked in') : "Couldn't load"}
-        />
-        {canViewReports && (
+        <StatLink href={canCheckIn ? '/dashboard/check-ins' : undefined}>
           <StatCard
-            label="Check-ins today"
-            value={today ?? '—'}
-            sub={today !== null && yesterday !== null ? versusYesterday(today, yesterday) : "Couldn't load"}
+            live
+            label="In the gym now"
+            value={activeCheckIns ? activeCheckIns.length : '—'}
+            sub={activeCheckIns ? (activeCheckIns.length === 1 ? 'Member checked in' : 'Members checked in') : "Couldn't load"}
+            className={LINKED_CARD}
           />
+        </StatLink>
+        {canViewReports && (
+          <StatLink href={canCheckIn ? '/dashboard/check-ins?days=1' : undefined}>
+            <StatCard
+              label="Check-ins today"
+              value={today ?? '—'}
+              sub={today !== null && yesterday !== null ? versusYesterday(today, yesterday) : "Couldn't load"}
+              className={LINKED_CARD}
+            />
+          </StatLink>
         )}
         {canRenew && (
-          <StatCard
-            label={`Expiring in ${EXPIRING_DAYS} days`}
-            value={expiring ? expiring.expiringSoon : '—'}
-            sub={
-              expiring ? (
-                expiring.expired > 0 ? (
-                  <span>
-                    <span className="font-semibold text-destructive-text">{expiring.expired} already expired</span>
-                  </span>
+          <StatLink href="/dashboard/renewals">
+            <StatCard
+              label={`Expiring in ${EXPIRING_DAYS} days`}
+              value={expiring ? expiring.expiringSoon : '—'}
+              sub={
+                expiring ? (
+                  expiring.expired > 0 ? (
+                    <span>
+                      <span className="font-semibold text-destructive-text">{expiring.expired} already expired</span>
+                    </span>
+                  ) : (
+                    'Active memberships ending soon'
+                  )
                 ) : (
-                  'active memberships ending soon'
+                  "Couldn't load"
                 )
-              ) : (
-                "Couldn't load"
-              )
-            }
-          />
+              }
+              className={LINKED_CARD}
+            />
+          </StatLink>
         )}
-        <StatCard
-          label="Members"
-          value={totalMembers ?? '—'}
-          sub={totalMembers !== null ? 'Across all plans' : "Couldn't load"}
-        />
+        <StatLink href={canViewMembers ? '/dashboard/members' : undefined}>
+          <StatCard
+            label="Members"
+            value={totalMembers ?? '—'}
+            sub={totalMembers !== null ? 'Across all plans' : "Couldn't load"}
+            className={LINKED_CARD}
+          />
+        </StatLink>
       </div>
 
       {/* Renewals due: the soonest expiries, each linking to the member */}
       {canRenew && expiring && expiring.soonest.length > 0 && (
         <section aria-labelledby="renewals-heading">
           <div className="mb-3 flex items-center justify-between">
-            <h2 id="renewals-heading" className="text-eyebrow text-muted">
+            <h2 id="renewals-heading" className={SECTION_HEADING}>
               Renewals due
             </h2>
             <span className="text-sm text-muted">
@@ -180,7 +214,7 @@ export default async function DashboardPage() {
       {/* Who's in right now */}
       <section aria-labelledby="active-heading">
         <div className="mb-3 flex items-center justify-between">
-          <h2 id="active-heading" className="text-eyebrow text-muted">
+          <h2 id="active-heading" className={SECTION_HEADING}>
             In the gym now
           </h2>
           {activeCheckIns && activeCheckIns.length > 0 ? (

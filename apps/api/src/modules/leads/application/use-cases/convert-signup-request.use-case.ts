@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { LeadsRepository } from '../../infrastructure/persistence/leads.repository';
-import { SignupRequestStatus } from '../../../../common/enums';
+import { AdminErrorCode, SignupRequestStatus } from '../../../../common/enums';
 import { ConflictError, NotFoundError } from '../../../../common/errors';
 
 /**
@@ -18,6 +18,7 @@ export class ConvertSignupRequestUseCase {
     if (request.status === SignupRequestStatus.CONVERTED) {
       throw new ConflictError('This signup request was already converted', 'SIGNUP_REQUEST_ALREADY_CONVERTED');
     }
+    if (!(await this.repo.findGym(gymId))) throw new NotFoundError('Gym not found', AdminErrorCode.GYM_NOT_FOUND);
 
     return this.repo.markConverted(id, gymId);
   }

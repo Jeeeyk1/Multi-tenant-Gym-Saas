@@ -4,6 +4,7 @@ import { SignupRequestStatus } from '../../../../common/enums';
 
 const repo = {
   findById: jest.fn(),
+  findGym: jest.fn(),
   markConverted: jest.fn(),
 } as unknown as jest.Mocked<LeadsRepository>;
 
@@ -12,6 +13,7 @@ describe('ConvertSignupRequestUseCase', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    repo.findGym.mockResolvedValue({ id: 'gym-1' } as never);
     useCase = new ConvertSignupRequestUseCase(repo);
   });
 
@@ -27,6 +29,14 @@ describe('ConvertSignupRequestUseCase', () => {
   it('throws when the request does not exist', async () => {
     repo.findById.mockResolvedValue(null);
     await expect(useCase.execute('missing', 'gym-1')).rejects.toMatchObject({ code: 'SIGNUP_REQUEST_NOT_FOUND' });
+  });
+
+  it('answers 404 GYM_NOT_FOUND for a gym that does not exist and leaves the request open', async () => {
+    repo.findById.mockResolvedValue({ id: 'lead-1', status: SignupRequestStatus.CONTACTED } as never);
+    repo.findGym.mockResolvedValue(null);
+
+    await expect(useCase.execute('lead-1', 'missing')).rejects.toMatchObject({ statusCode: 404, code: 'GYM_NOT_FOUND' });
+    expect(repo.markConverted).not.toHaveBeenCalled();
   });
 
   it('is not idempotent — re-converting an already-converted request throws', async () => {

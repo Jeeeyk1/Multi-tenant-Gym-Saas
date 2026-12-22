@@ -1,5 +1,5 @@
 import { ResendInviteUseCase } from './resend-invite.use-case';
-import { ConflictError, NotFoundError } from '../../../../common/errors';
+import { ConflictError } from '../../../../common/errors';
 import type { AdminRepository } from '../../infrastructure/persistence/admin.repository';
 import type { EmailService } from '../../../../common/email/email.service';
 
@@ -53,7 +53,7 @@ describe('ResendInviteUseCase', () => {
 
   it('throws NotFoundError when the gym has no owner', async () => {
     (mockRepo.findGymOwnerByGymId as jest.Mock).mockResolvedValue(null);
-    await expect(useCase.execute('gym-1')).rejects.toThrow(NotFoundError);
+    await expect(useCase.execute('gym-1')).rejects.toMatchObject({ statusCode: 404, code: 'GYM_NOT_FOUND' });
   });
 
   it('refuses when the owner already activated', async () => {

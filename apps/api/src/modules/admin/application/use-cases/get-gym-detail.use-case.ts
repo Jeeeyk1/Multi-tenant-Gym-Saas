@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { NotFoundError } from '../../../../common/errors';
-import { SubscriptionStatus } from '../../../../common/enums';
+import { AdminErrorCode, SubscriptionStatus } from '../../../../common/enums';
 import { AdminRepository } from '../../infrastructure/persistence/admin.repository';
 
 @Injectable()
@@ -9,7 +9,7 @@ export class GetGymDetailUseCase {
 
   async execute(gymId: string) {
     const gym = await this.repo.getGymById(gymId);
-    if (!gym) throw new NotFoundError('Gym not found');
+    if (!gym) throw new NotFoundError('Gym not found', AdminErrorCode.GYM_NOT_FOUND);
 
     const { organization, ...rest } = gym;
     const ownerActivated = !!organization.members[0]?.user.emailVerifiedAt;

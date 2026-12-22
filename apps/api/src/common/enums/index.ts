@@ -57,3 +57,4 @@ export { IdempotencyErrorCode } from './idempotency-error-code.enum';
 export { AnnouncementErrorCode } from './announcement-error-code.enum';
 export { ChatLimitErrorCode } from './chat-limit-error-code.enum';
 export { RenewalDueRange } from './renewal-due-range.enum';
+export { AdminErrorCode } from './admin-error-code.enum';

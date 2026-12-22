@@ -188,6 +188,10 @@ export class AdminRepository {
     return token.raw;
   }
 
+  findGymStatus(gymId: string) {
+    return this.prisma.gym.findUnique({ where: { id: gymId }, select: { id: true, status: true } });
+  }
+
   updateGymStatus(gymId: string, status: string) {
     return this.prisma.gym.update({
       where: { id: gymId },
@@ -403,6 +407,10 @@ export class AdminRepository {
       data: caps,
       select: { id: true, name: true, tier: true, assistantAiCapUsdMicros: true, memberAiCapUsdMicros: true },
     });
+  }
+
+  findPlan(id: string) {
+    return this.prisma.saasPlan.findUnique({ where: { id }, select: { id: true } });
   }
 
   listPlans() {

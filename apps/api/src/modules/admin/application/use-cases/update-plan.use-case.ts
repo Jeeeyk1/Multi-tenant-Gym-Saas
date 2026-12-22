@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { AdminErrorCode } from '../../../../common/enums';
+import { NotFoundError } from '../../../../common/errors';
 import { AdminRepository } from '../../infrastructure/persistence/admin.repository';
 
 export interface UpdatePlanInput {
@@ -17,7 +19,8 @@ export interface UpdatePlanInput {
 export class UpdatePlanUseCase {
   constructor(private readonly repo: AdminRepository) {}
 
-  execute(id: string, input: UpdatePlanInput) {
+  async execute(id: string, input: UpdatePlanInput) {
+    if (!(await this.repo.findPlan(id))) throw new NotFoundError('Plan not found', AdminErrorCode.PLAN_NOT_FOUND);
     return this.repo.updatePlan(id, input);
   }
 }

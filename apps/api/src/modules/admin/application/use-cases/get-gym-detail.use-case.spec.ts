@@ -34,6 +34,7 @@ describe('GetGymDetailUseCase', () => {
   it('throws when the gym does not exist', async () => {
     repo.getGymById.mockResolvedValue(null as never);
     await expect(useCase.execute('gym-1')).rejects.toThrow(NotFoundError);
+    await expect(useCase.execute('gym-1')).rejects.toMatchObject({ code: 'GYM_NOT_FOUND' });
   });
 
   it('returns the plan cap and active member count for an ACTIVE subscription', async () => {

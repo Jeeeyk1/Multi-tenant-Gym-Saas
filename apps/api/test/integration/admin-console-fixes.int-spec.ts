@@ -61,4 +61,55 @@ describe('Admin console fixes', () => {
       expect(owner.fullName).toBe('Olga Owner');
     });
   });
+
+  describe('BUG-0159: unknown and malformed ids', () => {
+    const NIL = '00000000-0000-0000-0000-000000000000';
+    const routes: [string, string, (id: string) => string, object | undefined, string][] = [
+      ['gym status', 'PATCH', (id) => `/admin/gyms/${id}/status`, { status: 'SUSPENDED' }, 'GYM_NOT_FOUND'],
+      ['gym detail', 'GET', (id) => `/admin/gyms/${id}`, undefined, 'GYM_NOT_FOUND'],
+      ['resend invite', 'POST', (id) => `/admin/gyms/${id}/resend-invite`, undefined, 'GYM_NOT_FOUND'],
+      ['extend trial', 'POST', (id) => `/admin/gyms/${id}/extend-trial`, { days: 7 }, 'SUBSCRIPTION_NOT_FOUND'],
+      ['invoice verify', 'POST', (id) => `/admin/invoices/${id}/verify`, undefined, 'INVOICE_NOT_FOUND'],
+      ['invoice reject', 'POST', (id) => `/admin/invoices/${id}/reject`, { reason: 'Wrong reference' }, 'INVOICE_NOT_FOUND'],
+      ['plan edit', 'PATCH', (id) => `/admin/plans/${id}`, { name: 'Renamed' }, 'PLAN_NOT_FOUND'],
+      ['plan delete', 'DELETE', (id) => `/admin/plans/${id}`, undefined, 'PLAN_NOT_FOUND'],
+      ['billing plan AI caps', 'PATCH', (id) => `/admin/billing-plans/${id}`, { assistantAiCapUsd: 1, memberAiCapUsd: 1 }, 'PLAN_NOT_FOUND'],
+      ['signup request', 'GET', (id) => `/admin/signup-requests/${id}`, undefined, 'SIGNUP_REQUEST_NOT_FOUND'],
+      ['signup request status', 'PATCH', (id) => `/admin/signup-requests/${id}/status`, { status: 'CONTACTED' }, 'SIGNUP_REQUEST_NOT_FOUND'],
+      ['signup request convert', 'POST', (id) => `/admin/signup-requests/${id}/convert`, { gymId: NIL }, 'SIGNUP_REQUEST_NOT_FOUND'],
+    ];
+    const send = (method: string, path: string, body?: object) => api(t.app).call(method, `/api/v1${path}`, admin, body);
+
+    it.each(routes)('%s: a malformed id answers 400 INVALID_ID', async (_label, method, path, body) => {
+      const res = await send(method, path('abc'), body);
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe('INVALID_ID');
+    });
+
+    it.each(routes)('%s: an unknown id answers 404 with a code', async (_label, method, path, body, code) => {
+      const res = await send(method, path(NIL), body);
+      expect(res.status).toBe(404);
+      expect(res.body.code).toBe(code);
+    });
+
+    it('deleting a plan twice answers 204, then 404 PLAN_NOT_FOUND', async () => {
+      const created = await api(t.app).post('/admin/plans', { name: 'QA Delete Twice', priceMonthly: 10, features: [], isActive: false }, admin);
+      expect(created.status).toBe(201);
+
+      expect((await api(t.app).delete(`/admin/plans/${created.body.id}`, admin)).status).toBe(204);
+      const again = await api(t.app).delete(`/admin/plans/${created.body.id}`, admin);
+      expect(again.status).toBe(404);
+      expect(again.body.code).toBe('PLAN_NOT_FOUND');
+    });
+
+    it('converting a lead to a gym that does not exist answers 404 GYM_NOT_FOUND and leaves the lead open', async () => {
+      const lead = await t.prisma.signupRequest.create({
+        data: { gymName: 'QA Lead Gym', ownerName: 'Lee Lead', email: uniqueEmail('lead'), phone: '+639171234567' },
+      });
+      const res = await api(t.app).post(`/admin/signup-requests/${lead.id}/convert`, { gymId: NIL }, admin);
+      expect(res.status).toBe(404);
+      expect(res.body.code).toBe('GYM_NOT_FOUND');
+      expect((await t.prisma.signupRequest.findUniqueOrThrow({ where: { id: lead.id } })).convertedGymId).toBeNull();
+    });
+  });
 });

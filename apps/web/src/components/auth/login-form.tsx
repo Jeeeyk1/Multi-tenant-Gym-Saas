@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { TextField } from '@gym-saas/ui';
 import { login } from '@/lib/auth';
+import { cn } from '@/lib/utils';
 
 interface Props {
   code: string;
@@ -29,46 +31,40 @@ export function LoginForm({ code, type }: Props) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
-        <label htmlFor="email" className="block text-xs font-medium text-muted-foreground mb-1.5">
-          Email
-        </label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          autoCapitalize="none"
-          placeholder="you@example.com"
-          className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
-          disabled={isPending}
-        />
-      </div>
+      <TextField
+        label="Email"
+        id="email"
+        name="email"
+        type="email"
+        autoComplete="email"
+        autoCapitalize="none"
+        placeholder="e.g. you@example.com"
+        disabled={isPending}
+      />
 
-      <div>
-        <label htmlFor="password" className="block text-xs font-medium text-muted-foreground mb-1.5">
-          Password
-        </label>
-        <div className="relative">
-          <input
-            id="password"
-            name="password"
-            type={showPassword ? 'text' : 'password'}
-            autoComplete="current-password"
-            placeholder="••••••••"
-            className="w-full bg-surface py-2.5 border border-border rounded-md px-3 pr-16 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
-            disabled={isPending}
-          />
+      <TextField
+        label="Password"
+        id="password"
+        name="password"
+        type={showPassword ? 'text' : 'password'}
+        autoComplete="current-password"
+        disabled={isPending}
+        trailing={
           <button
             type="button"
             onClick={() => setShowPassword((v) => !v)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-primary font-medium hover:opacity-75 transition"
-            tabIndex={-1}
+            aria-label="Show password"
+            aria-pressed={showPassword}
+            className={cn(
+              'h-full rounded-r-md px-4 text-label text-link transition-colors hover:bg-hover',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring',
+              showPassword && 'bg-hover',
+            )}
           >
-            {showPassword ? 'Hide' : 'Show'}
+            Show
           </button>
-        </div>
-      </div>
+        }
+      />
 
       {error && (
         <div className="bg-destructive-bg border border-destructive rounded-md px-3 py-2">

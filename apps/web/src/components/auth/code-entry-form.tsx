@@ -35,7 +35,7 @@ export function CodeEntryForm() {
           autoCorrect="off"
           spellCheck={false}
           placeholder="e.g. DEVGYM"
-          className="w-full bg-surface py-2.5 text-base border border-border rounded-md px-3 text-foreground font-semibold tracking-widest uppercase placeholder:text-placeholder placeholder:font-normal placeholder:tracking-normal focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
+          className="w-full bg-surface py-2.5 text-base border border-border rounded-md px-3 text-foreground font-semibold tracking-widest uppercase placeholder:text-placeholder placeholder:font-normal placeholder:tracking-normal focus:outline-none focus:border-transparent focus:ring-2 focus:ring-focus-ring transition"
           disabled={isPending}
         />
       </div>

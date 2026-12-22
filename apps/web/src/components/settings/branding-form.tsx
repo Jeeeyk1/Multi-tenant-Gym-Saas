@@ -40,6 +40,17 @@ const HEX_INPUT =
   'focus:border-transparent focus:outline-none focus:ring-2 focus:ring-focus-ring';
 
 /** Logo and colour theme. */
+/** Only a local preview (blob:) or an http(s) link is ever used as the image source. */
+function safeImageSrc(src: string | null): string | null {
+  if (!src) return null;
+  try {
+    const { protocol } = new URL(src);
+    return protocol === 'blob:' || protocol === 'https:' || protocol === 'http:' ? src : null;
+  } catch {
+    return null;
+  }
+}
+
 export function BrandingForm({ gymDetail }: Props) {
   const toast = useToast();
   const profile = gymDetail.profile;
@@ -145,7 +156,7 @@ export function BrandingForm({ gymDetail }: Props) {
     }
   };
 
-  const currentLogo = logoPreview ?? logoUrl;
+  const currentLogo = safeImageSrc(logoPreview ?? logoUrl);
 
   return (
     <SettingsSection

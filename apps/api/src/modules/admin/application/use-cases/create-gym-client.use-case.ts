@@ -17,11 +17,13 @@ export interface CreateGymClientInput {
 
 /** "Iron Temple's  Gym" → "iron-temples-gym". Empty when the name has no letters or digits. */
 function slugFromName(name: string): string {
+  // Split and join rather than trimming hyphens with a regex, which is linear on any input.
   return name
     .toLowerCase()
     .replace(/['\u2019]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .join('-');
 }
 
 @Injectable()

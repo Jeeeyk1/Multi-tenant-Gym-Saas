@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { api } from '@/lib/api';
+import { load } from '@/lib/api';
+import { LoadError } from '@/components/states/load-error';
 import { PlansClient, type SaasPlan } from './plans-client';
 import { AiAllowances, type BillingPlanCaps } from './ai-allowances';
 
@@ -7,8 +8,8 @@ export const metadata: Metadata = { title: 'Plans' };
 
 export default async function PlansPage() {
   const [plans, billingPlans] = await Promise.all([
-    api.get<SaasPlan[]>('/v1/admin/plans').catch(() => [] as SaasPlan[]),
-    api.get<BillingPlanCaps[]>('/v1/admin/billing-plans').catch(() => [] as BillingPlanCaps[]),
+    load<SaasPlan[]>('/v1/admin/plans'),
+    load<BillingPlanCaps[]>('/v1/admin/billing-plans'),
   ]);
 
   return (
@@ -23,8 +24,20 @@ export default async function PlansPage() {
         </div>
       </div>
 
-      <PlansClient initialPlans={plans} />
-      <AiAllowances plans={billingPlans} />
+      {plans.failure ? (
+        <div className="mb-6 rounded-xl border border-border bg-surface">
+          <LoadError what="subscription plans" failure={plans.failure} />
+        </div>
+      ) : (
+        <PlansClient initialPlans={plans.data} />
+      )}
+      {billingPlans.failure ? (
+        <div className="rounded-xl border border-border bg-surface">
+          <LoadError what="AI allowances" failure={billingPlans.failure} />
+        </div>
+      ) : (
+        <AiAllowances plans={billingPlans.data} />
+      )}
     </div>
   );
 }

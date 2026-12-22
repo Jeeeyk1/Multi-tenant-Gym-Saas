@@ -1,10 +1,12 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
-import { cloudOfflineOutline, peopleOutline } from 'ionicons/icons';
+import { peopleOutline } from 'ionicons/icons';
 import { EmptyState, PageHeader, Pagination, StatusPill } from '@gym-saas/ui';
-import { api } from '@/lib/api';
-import { formatDate } from '@/lib/utils';
+import { load } from '@/lib/api';
+import { SEARCH_MAX_LENGTH, formatDate, pageFromParam } from '@/lib/utils';
 import { ListToolbar } from '@/components/tables/list-toolbar';
+import { LoadError } from '@/components/states/load-error';
 
 export const metadata: Metadata = { title: 'Users' };
 
@@ -30,12 +32,12 @@ type Search = { page?: string; search?: string };
 
 export default async function UsersPage({ searchParams }: { searchParams: Promise<Search> }) {
   const params = await searchParams;
-  const page = Math.max(1, Number(params.page) || 1);
-  const search = params.search?.trim() ?? '';
+  const page = pageFromParam(params.page);
+  const search = params.search?.trim().slice(0, SEARCH_MAX_LENGTH) ?? '';
 
   const query = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
   if (search) query.set('search', search);
-  const data = await api.get<UsersResponse>(`/v1/admin/users?${query}`).catch(() => null);
+  const { data, failure } = await load<UsersResponse>(`/v1/admin/users?${query}`);
 
   const hrefFor = (p: number) => {
     const q = new URLSearchParams();
@@ -44,6 +46,8 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
     const qs = q.toString();
     return qs ? `/dashboard/users?${qs}` : '/dashboard/users';
   };
+  // A stale link past the end opens the last page instead of an empty one.
+  if (data && data.total > 0 && page > data.pages) redirect(hrefFor(data.pages));
 
   return (
     <div className="space-y-6 p-4 sm:p-8">
@@ -56,8 +60,8 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       <ListToolbar searchLabel="Search by name or email" />
 
       <div className="overflow-hidden rounded-xl border border-border bg-surface">
-        {!data ? (
-          <EmptyState icon={cloudOfflineOutline} tone="error" title="Couldn't load users" message="Check that the API is running, then reload the page." />
+        {failure ? (
+          <LoadError what="users" failure={failure} />
         ) : data.users.length === 0 ? (
           <EmptyState icon={peopleOutline} title={search ? 'No users match' : 'No users yet'} message={search ? 'Try another name or email.' : undefined} />
         ) : (

@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { NextResponse, type NextRequest } from 'next/server';
 import { originOf } from '@gym-saas/utils';
 import { SERVER_API_URL, proxyHeaders } from './internal-api';
+import { API_UNREACHABLE_CODE } from './format-error';
 
 /**
  * Shared plumbing for the console's route handlers under /api/admin: they forward a browser call
@@ -90,7 +91,7 @@ export async function forwardToApi(
     return toResponse(data, status);
   } catch (err) {
     if (axios.isAxiosError(err) && err.response) return toResponse(err.response.data, err.response.status);
-    return NextResponse.json({ message: 'Could not reach the server' }, { status: 502 });
+    return NextResponse.json({ message: 'Could not reach the server', code: API_UNREACHABLE_CODE }, { status: 502 });
   }
 }
 

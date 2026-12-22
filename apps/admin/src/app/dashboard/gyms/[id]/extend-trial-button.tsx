@@ -4,6 +4,7 @@ import { useConfirm } from '@gym-saas/ui';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { clientApi } from '@/lib/client-api';
+import { formatApiError } from '@/lib/format-error';
 
 interface ExtendTrialResult {
   trialEndsAt: string;
@@ -29,8 +30,7 @@ export function ExtendTrialButton({ gymId, lapsed }: { gymId: string; lapsed: bo
       await clientApi.post<ExtendTrialResult>(`/api/admin/gyms/${gymId}/extend-trial`, { days });
       router.refresh();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to extend trial';
-      setError(msg);
+      setError(formatApiError(err, 'Couldn’t extend the trial. Try again.'));
     } finally {
       setPending(false);
     }
@@ -43,7 +43,7 @@ export function ExtendTrialButton({ gymId, lapsed }: { gymId: string; lapsed: bo
         min={1}
         max={365}
         value={days}
-        onChange={(e) => setDays(Math.max(1, Math.min(365, Number(e.target.value) || 1)))}
+        onChange={(e) => setDays(Math.max(1, Math.min(365, Math.trunc(Number(e.target.value)) || 1)))}
         disabled={pending}
         className="w-16 bg-background border border-border rounded-lg px-2 py-1.5 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition"
       />

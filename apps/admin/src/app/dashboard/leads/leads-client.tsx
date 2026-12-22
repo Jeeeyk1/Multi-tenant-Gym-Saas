@@ -5,8 +5,12 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { clientApi } from '@/lib/client-api';
+import { formatApiError } from '@/lib/format-error';
 import { formatDate, enumLabel } from '@/lib/utils';
 import type { SignupRequest } from './page';
+
+/** UpdateSignupRequestStatusDto.notes. */
+const REJECT_NOTE_MAX_LENGTH = 500;
 
 const STATUS_STYLE: Record<SignupRequest['status'], string> = {
   NEW: 'bg-primary/10 text-primary',
@@ -28,8 +32,7 @@ export function LeadsClient({ initialLeads }: { initialLeads: SignupRequest[] })
       await clientApi.patch(`/api/admin/signup-requests/${id}/status`, { status: 'CONTACTED' });
       router.refresh();
     } catch (err) {
-      const e = err as { message?: string };
-      setError(e.message ?? 'Failed to update status');
+      setError(formatApiError(err, 'Couldn’t update the lead. Try again.'));
     } finally {
       setPendingId(null);
     }
@@ -40,6 +43,7 @@ export function LeadsClient({ initialLeads }: { initialLeads: SignupRequest[] })
       title: 'Reject this lead?',
       message: 'The lead moves to Rejected. Add a note for the team if it helps.',
       label: 'Note',
+      maxLength: REJECT_NOTE_MAX_LENGTH,
       confirmLabel: 'Reject lead',
       variant: 'destructive',
     });
@@ -51,8 +55,7 @@ export function LeadsClient({ initialLeads }: { initialLeads: SignupRequest[] })
       await clientApi.patch(`/api/admin/signup-requests/${id}/status`, { status: 'REJECTED', notes: reason || undefined });
       router.refresh();
     } catch (err) {
-      const e = err as { message?: string };
-      setError(e.message ?? 'Failed to reject lead');
+      setError(formatApiError(err, 'Couldn’t reject the lead. Try again.'));
     } finally {
       setPendingId(null);
     }

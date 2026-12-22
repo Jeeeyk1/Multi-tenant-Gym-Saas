@@ -4,6 +4,7 @@ import { useRef, useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { updateGymProfile, uploadGymLogo } from '@/lib/actions/settings';
 import { formatApiError } from '@/lib/format-error';
+import { isWebUrl } from '@/lib/form-validation';
 import { useToast } from '@/components/ui/toast-provider';
 import type { GymDetail } from '@/types/api';
 import { onAccent } from '@/lib/accent';
@@ -101,9 +102,19 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
   };
 
   const handleSave = async () => {
-    setSaving(true);
     setError(null);
     setSuccess(false);
+    const badLink = [
+      { label: 'Facebook', url: facebookUrl },
+      { label: 'Instagram', url: instagramUrl },
+    ].find((link) => link.url && !isWebUrl(link.url));
+    if (badLink) {
+      const message = `Enter the full ${badLink.label} link, starting with https://`;
+      setError(message);
+      toast.error(message);
+      return;
+    }
+    setSaving(true);
     try {
       let finalLogoUrl = logoUrl;
       if (pendingFile) {

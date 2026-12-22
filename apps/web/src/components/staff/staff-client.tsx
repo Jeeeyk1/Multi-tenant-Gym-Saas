@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { addOutline, banOutline, closeCircleOutline, createOutline, mailOutline } from 'ionicons/icons';
 import { Button, Dialog, Icon, PageHeader, RowActionsMenu, StatusPill, type RowAction } from '@gym-saas/ui';
 import { cn } from '@/lib/utils';
+import { STAFF_NAME_MAX_LENGTH, STAFF_NAME_MIN_LENGTH } from '@/lib/form-validation';
 import {
   inviteStaff,
   deactivateStaff,
@@ -314,6 +315,7 @@ function InviteModal({ gymId, canGrantOwner, onClose }: { gymId: string; canGran
             Full name <span className="text-destructive">*</span>
           </label>
           <input id="invite-full-name" name="fullName" type="text" required placeholder="Jane Doe" disabled={isPending}
+            minLength={STAFF_NAME_MIN_LENGTH} maxLength={STAFF_NAME_MAX_LENGTH}
             className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition" />
         </div>
         <div>

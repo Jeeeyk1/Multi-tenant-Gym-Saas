@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Dialog } from '@gym-saas/ui';
 import { suspendMember, reactivateMember, renewMember, removeMember } from '@/lib/actions/members';
+import { MAX_RENEWAL_AMOUNT } from '@/lib/form-validation';
 import { useToast } from '@/components/ui/toast-provider';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import type { MemberDetail, MembershipPlan } from '@/types/api';
@@ -202,19 +203,36 @@ export function MemberActions({ member, plans }: Props) {
               <p className="text-center text-success font-medium py-4">✓ Renewed successfully</p>
             ) : (
               <form onSubmit={handleRenewSubmit} className="space-y-4">
+                {activePlans.length === 0 && !member.membershipPlan && (
+                  <p className="text-sm text-muted-foreground">
+                    This member doesn&apos;t have a plan yet, and your gym has no active plans. Add a plan on the Plans page first.
+                  </p>
+                )}
                 {activePlans.length > 0 && (
                   <div>
                     <label htmlFor="r-planId" className="block text-xs font-medium text-muted-foreground mb-1.5">
-                      Plan <span className="text-muted-foreground font-normal normal-case">(optional)</span>
+                      Plan{' '}
+                      {member.membershipPlan ? (
+                        <span className="text-muted-foreground font-normal normal-case">(optional)</span>
+                      ) : (
+                        <span className="text-destructive">*</span>
+                      )}
                     </label>
                     <select
                       id="r-planId"
                       name="planId"
                       value={renewPlanId}
                       onChange={(e) => chooseRenewPlan(e.target.value)}
+                      required={!member.membershipPlan}
                       className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
                     >
-                      <option value="">— Keep current plan —</option>
+                      {member.membershipPlan ? (
+                        <option value="">— Keep current plan —</option>
+                      ) : (
+                        <option value="" disabled>
+                          Choose a plan
+                        </option>
+                      )}
                       {activePlans.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.name} · {p.durationDays}d · ₱{p.price.toLocaleString()}
@@ -232,6 +250,7 @@ export function MemberActions({ member, plans }: Props) {
                     name="amountPaid"
                     type="number"
                     min="1"
+                    max={MAX_RENEWAL_AMOUNT}
                     step="0.01"
                     placeholder="0.00"
                     value={renewAmount}

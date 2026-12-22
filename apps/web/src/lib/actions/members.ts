@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { api } from '@/lib/api';
 import { formatApiError } from '@/lib/format-error';
+import { MAX_RENEWAL_AMOUNT } from '@/lib/form-validation';
 import type { RenewalRecord } from '@/types/api';
 
 export async function registerMember(
@@ -71,6 +72,8 @@ export async function renewMember(
   const notes = (formData.get('notes') as string | null)?.trim() || undefined;
 
   if (!amountPaid || amountPaid <= 0) return { error: 'Enter a valid amount paid.' };
+  if (amountPaid > MAX_RENEWAL_AMOUNT)
+    return { error: `Amount can't be more than ₱${MAX_RENEWAL_AMOUNT.toLocaleString('en-PH')}.` };
 
   try {
     await api.post<RenewalRecord>(`/gyms/${gymId}/members/${memberId}/renew`, {
@@ -82,6 +85,8 @@ export async function renewMember(
     revalidatePath(`/dashboard/members/${memberId}`);
     return {};
   } catch (err: unknown) {
+    if ((err as { code?: string }).code === 'MISSING_PLAN_ID')
+      return { error: "Choose a plan: this member doesn't have one yet." };
     return { error: formatApiError(err, 'Renewal failed. Please try again.') };
   }
 }

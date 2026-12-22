@@ -1,12 +1,7 @@
-import { cn } from '@/lib/utils';
+import { cn, formatCalendarDate } from '@/lib/utils';
 import type { AiUsageView } from '@/types/api';
 
 const WARN_AT_PCT = 80;
-
-/** `day` is a calendar date (YYYY-MM-DD) in the gym's timezone, so it's formatted as-is, not shifted. */
-function formatDay(day: string): string {
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-}
 
 export type UsageState = 'ok' | 'warning' | 'paused' | 'unavailable';
 
@@ -40,12 +35,12 @@ export function UsageMeter({ usage }: { usage: AiUsageView | null }) {
   if (!a) return null;
   const monthLeft = a.pool.usedPct >= 100;
   const message = monthLeft
-    ? `This month's AI allowance is used up. It resets on ${formatDay(a.pool.resetsOn)}.`
+    ? `This month's AI allowance is used up. It resets on ${formatCalendarDate(a.pool.resetsOn)}.`
     : a.today.used >= a.today.limit
       ? `You've used today's ${a.today.limit} questions. The assistant is available again tomorrow.`
       : state === 'warning'
         ? a.pool.usedPct >= WARN_AT_PCT
-          ? `${a.pool.usedPct}% of this month's AI allowance used · resets ${formatDay(a.pool.resetsOn)}`
+          ? `${a.pool.usedPct}% of this month's AI allowance used · resets ${formatCalendarDate(a.pool.resetsOn)}`
           : `${a.today.limit - a.today.used} questions left today`
         : `${a.today.used} of ${a.today.limit} questions today · ${a.pool.usedPct}% of this month's allowance`;
 

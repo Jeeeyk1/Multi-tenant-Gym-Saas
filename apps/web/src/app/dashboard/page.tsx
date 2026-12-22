@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import { CheckInRowActions } from '@/components/dashboard/check-in-row-actions';
 import { CheckinsTrendChart } from '@/components/dashboard/checkins-trend-chart';
 import { RetryButton } from '@/components/dashboard/retry-button';
-import { cn } from '@/lib/utils';
+import { cn, formatCalendarDate, formatDuration, formatTime } from '@/lib/utils';
 import type { StaffCheckIn, MembersPage, CheckinsTrendPoint, ExpiringMemberships } from '@/types/api';
 
 export const metadata: Metadata = { title: 'Dashboard' };
@@ -18,10 +18,6 @@ const EXPIRING_DAYS = 7;
 /** Whole days from the gym's today (YYYY-MM-DD) to an expiry date. */
 function daysUntil(expiryDate: string, today: string): number {
   return Math.round((Date.parse(`${expiryDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
-}
-
-function formatDate(isoDate: string): string {
-  return new Date(`${isoDate}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
 /** A check-in this long is probably a missed check-out, so it is flagged for staff. */
@@ -40,19 +36,8 @@ function getInitials(name: string): string {
   return parts[0].slice(0, 2).toUpperCase();
 }
 
-function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-}
-
 function elapsedMinutes(iso: string): number {
   return Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
-}
-
-function formatElapsed(minutes: number): string {
-  if (minutes < 60) return `${minutes}m`;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return m === 0 ? `${h}h` : `${h}h ${m}m`;
 }
 
 /** "+12 vs yesterday", "4 fewer than yesterday", "Same as yesterday". */
@@ -180,7 +165,7 @@ export default async function DashboardPage() {
                     <StatusPill tone={days <= 1 ? 'danger' : 'warning'}>
                       {days === 0 ? 'Ends today' : days === 1 ? 'Ends tomorrow' : `Ends in ${days} days`}
                     </StatusPill>
-                    <span className="hidden text-xs text-muted sm:inline">{formatDate(m.expiryDate)}</span>
+                    <span className="hidden text-xs text-muted sm:inline">{formatCalendarDate(m.expiryDate)}</span>
                   </Link>
                 </li>
               );
@@ -245,7 +230,7 @@ export default async function DashboardPage() {
 
                     <div className="hidden shrink-0 text-right sm:block">
                       <p className={cn('tabular text-sm font-semibold', longStay ? 'text-warning' : 'text-foreground')}>
-                        {formatElapsed(elapsed)}
+                        {formatDuration(elapsed)}
                       </p>
                       <p className="text-xs text-muted">since {formatTime(checkin.checkedInAt)}</p>
                     </div>

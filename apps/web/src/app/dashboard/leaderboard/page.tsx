@@ -7,13 +7,9 @@ import { getOr } from '@/lib/api';
 import { BadgeStack } from '@/components/badges/badge-stack';
 import { equippedByUser } from '@/components/badges/equipped';
 import type { EquippedBadgeRow, LeaderboardExerciseResult } from '@/types/api';
-import { enumLabel } from '@/lib/utils';
+import { enumLabel, formatShortDate } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Leaderboard' };
-
-function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-}
 
 function CategoryBadge({ category }: { category: string }) {
   const colors: Record<string, string> = {
@@ -141,7 +137,7 @@ export default async function LeaderboardPage() {
                             {Number(entry.weightKg)} kg × {entry.reps}
                           </td>
                           <td className="px-5 py-3 text-right text-muted-foreground text-xs">
-                            {fmtDate(entry.submittedAt)}
+                            {formatShortDate(entry.submittedAt)}
                           </td>
                         </tr>
                       ))}

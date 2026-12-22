@@ -5,7 +5,7 @@ import { cloudOfflineOutline, enterOutline, timeOutline } from 'ionicons/icons';
 import { EmptyState, PageContainer, PageHeader, Pagination, StatusPill } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
-import { cn } from '@/lib/utils';
+import { cn, formatDateTime, formatDuration, formatTime } from '@/lib/utils';
 import { CheckInRowActions } from '@/components/dashboard/check-in-row-actions';
 import { RetryButton } from '@/components/dashboard/retry-button';
 import { ListToolbar } from '@/components/tables/list-toolbar';
@@ -45,24 +45,9 @@ function getInitials(name: string): string {
   return parts[0].slice(0, 2).toUpperCase();
 }
 
-function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-}
-
-function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-}
-
 function minutesBetween(inIso: string, outIso?: string | null): number {
   const end = outIso ? new Date(outIso).getTime() : Date.now();
   return Math.floor((end - new Date(inIso).getTime()) / 60_000);
-}
-
-function formatMinutes(mins: number): string {
-  if (mins < 60) return `${mins}m`;
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return m === 0 ? `${h}h` : `${h}h ${m}m`;
 }
 
 interface Props {
@@ -156,7 +141,7 @@ export default async function CheckInsPage({ searchParams }: Props) {
                       </div>
                       <p className="hidden whitespace-nowrap text-sm text-muted-foreground sm:block">{formatTime(c.checkedInAt)}</p>
                       <p className={cn('tabular hidden whitespace-nowrap text-sm font-medium sm:block', longStay ? 'text-warning' : 'text-foreground')}>
-                        {formatMinutes(mins)}
+                        {formatDuration(mins)}
                       </p>
                       <div className="flex justify-end">
                         <CheckInRowActions gymId={user.gymId} checkinId={c.id} memberId={c.member.id} memberName={c.member.user.fullName} />
@@ -231,7 +216,7 @@ export default async function CheckInsPage({ searchParams }: Props) {
                           <span className="sr-only">Unknown</span>
                         </>
                       ) : (
-                        formatMinutes(minutesBetween(c.checkedInAt, c.checkedOutAt))
+                        formatDuration(minutesBetween(c.checkedInAt, c.checkedOutAt))
                       )}
                     </p>
                     <div>

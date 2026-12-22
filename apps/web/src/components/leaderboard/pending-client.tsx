@@ -6,13 +6,7 @@ import { StatusPill } from '@gym-saas/ui';
 import { approveSubmission, rejectSubmission } from '@/lib/actions/leaderboard';
 import { useToast } from '@/components/ui/toast-provider';
 import type { PrSubmission } from '@/types/api';
-import { enumLabel } from '@/lib/utils';
-
-function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-US', {
-    month: 'short', day: 'numeric', year: 'numeric',
-  });
-}
+import { enumLabel, formatDate } from '@/lib/utils';
 
 function SubmissionCard({
   submission,
@@ -97,7 +91,7 @@ function SubmissionCard({
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Submitted</span>
-              <span className="text-foreground">{fmtDate(submission.submittedAt)}</span>
+              <span className="text-foreground">{formatDate(submission.submittedAt)}</span>
             </div>
           </div>
 

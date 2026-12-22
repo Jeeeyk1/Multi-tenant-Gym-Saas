@@ -7,7 +7,7 @@ import { EmptyState, Pagination, RowActionsMenu } from '@gym-saas/ui';
 import { ReportReason } from '@gym-saas/contracts';
 import { useToast } from '@/components/ui/toast-provider';
 import { dismissReport, removeReportedMessage } from '@/lib/actions/chat';
-import { cn, enumLabel } from '@/lib/utils';
+import { cn, enumLabel, formatDateTime } from '@/lib/utils';
 import type { ReportQueuePage, ReportedMessage } from '@/types/api';
 
 // Header and rows share one template so the columns line up.
@@ -36,9 +36,6 @@ function reasonSummary(reports: ReportedMessage['reports']): string {
     .join(', ');
 }
 
-function formatWhen(iso: string): string {
-  return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-}
 
 export function ReportsQueue({ gymId, result }: { gymId: string; result: ReportQueuePage | null }) {
   if (!result) {
@@ -121,7 +118,7 @@ function ReportRow({ gymId, item }: { gymId: string; item: ReportedMessage }) {
         ) : (
           <p className="text-sm italic text-muted-foreground">This message was already deleted</p>
         )}
-        <p className="text-xs text-muted-foreground mt-0.5">Sent {formatWhen(item.sentAt)}</p>
+        <p className="text-xs text-muted-foreground mt-0.5">Sent {formatDateTime(item.sentAt)}</p>
       </div>
       <p className="text-sm text-foreground truncate">{item.sender.fullName}</p>
       <div className="min-w-0" title={reporters ? `Reported by ${reporters}` : undefined}>
@@ -130,7 +127,7 @@ function ReportRow({ gymId, item }: { gymId: string; item: ReportedMessage }) {
         </p>
         <p className="text-xs text-muted-foreground truncate">{reasonSummary(item.reports)}</p>
       </div>
-      <p className="text-sm text-muted-foreground whitespace-nowrap">{formatWhen(item.latestReportAt)}</p>
+      <p className="text-sm text-muted-foreground whitespace-nowrap">{formatDateTime(item.latestReportAt)}</p>
       <div className="flex md:justify-end">
         <RowActionsMenu
           label={`Actions for the message from ${item.sender.fullName}`}

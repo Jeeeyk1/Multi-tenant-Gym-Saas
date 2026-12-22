@@ -11,9 +11,9 @@ WA-W02 to WA-W04 pass with the label fix (BUG-0152). **explore** checks (explora
 agent): WA-W72 to WA-W111 and the regression rows re-run there (WA-W08, WA-W17, WA-W19, WA-W24, WA-W30 to WA-W32,
 WA-W39, WA-W44, WA-W53) from `integ/beta-round@667c4c4`, Run 3 in `runs/2026-12-22-web-portal.md`; the rest from
 `fix/web-portal-round@9c367e8` (Run 2, same file), `fix/web-portal-round@ad99905` (Run 1) or `ux/web-review@76993c2`
-(`runs/2026-12-15-web-portal.md`). Admin console **explore** checks WA-A04 to WA-A37 from `integ/beta-round@d40083a`
-(Run 1 in `runs/2026-12-22-admin-console.md`), WA-A38 to WA-A40 from `integ/beta-round@667c4c4` (Run 3 of the web
-portal file); the console has no dark theme, so dark mode isn't a check.
+(`runs/2026-12-15-web-portal.md`). Admin console **explore** checks WA-A04 to WA-A37 and WA-A41 to WA-A51 from `integ/beta-round@d4a4188`
+(Run 2 in `runs/2026-12-22-admin-console.md`; first run `integ/beta-round@d40083a`, Run 1), WA-A38 to WA-A40 from
+`integ/beta-round@667c4c4` (Run 3 of the web portal file); the console has no dark theme, so dark mode isn't a check.
 
 ## Web portal
 
@@ -147,34 +147,45 @@ Staff invitation API rules (no existence leak, typed data only, single use, othe
 | WA-A07 | A wrong authenticator code, letters in the code and a code already used (same and second browser) are refused with plain messages; Start over returns to the password | explore | pass |
 | WA-A08 | Sign out removes the session; Back and dashboard URLs go to sign-in; the cookie is httpOnly, SameSite Strict, 1 hour | explore | pass |
 | WA-A09 | 10 failed sign-ins in a minute are refused; the 15-minute lock is per account (another admin signs in after a minute) | explore | pass |
-| WA-A10 | The "too many attempts" message gives the real wait | explore | fail (BUG-0169) |
+| WA-A10 | The "too many attempts" message gives the real wait | explore | pass for BUG-0169's case (a minute for the route throttle, 15 minutes for `LOGIN_LOCKED`); fail (BUG-0175) after 10 real failures |
 | WA-A11 | An expired session cookie goes to sign-in from every dashboard URL | explore | pass |
-| WA-A12 | A session cookie the API refuses (e.g. after a secret rotation) goes to sign-in | explore | fail (BUG-0165) |
+| WA-A12 | A session cookie the API refuses (e.g. after a secret rotation) goes to sign-in with "Your session has ended" from every dashboard page and from a client action | explore | pass |
 | WA-A13 | Gyms: search by name and code, no-match state, `%` and `_` literal, status filters, unknown status ignored; footer "4 gyms" on one page | explore | pass |
 | WA-A14 | Users: search, no-match state, footer range "1–20 of 36" and "21–36 of 36" | explore | pass |
-| WA-A15 | Out-of-range or invalid `page` in the URL shows a sensible state | explore | fail (BUG-0166) |
-| WA-A16 | Overview numbers match the lists (gyms, users) | explore | fail (BUG-0167) |
+| WA-A15 | Out-of-range or invalid `page` in the URL opens the last page or page 1; list search stops at 100 characters | explore | pass |
+| WA-A16 | Overview numbers match the lists (gyms, users) | explore | pass |
 | WA-A17 | Invite gym client: pay-first gym (invoice, locked), trial gym (14 days), one gym on a double click | explore | pass |
-| WA-A18 | Invite gym client: a taken or badly formatted code, a bad email or a too-long name gives a plain reason | explore | fail (BUG-0155) |
-| WA-A19 | Invite gym client: a gym or owner name of only spaces is refused | explore | fail (BUG-0156) |
+| WA-A18 | Invite gym client: a taken or badly formatted code, a bad email, a short owner name, blank names or no plan gives a plain reason on the field, and the first such field gets focus | explore | pass (an email only the API refuses: BUG-0176) |
+| WA-A19 | Invite gym client: a gym or owner name of only spaces is refused (400, nothing created); names are saved trimmed | explore | pass |
 | WA-A20 | Gym detail: suspend after confirming (Escape cancels), then activate; extend trial; the API refuses -1, 2.5 and 366 days (QA gyms only) | explore | pass |
-| WA-A21 | An unknown or invalid gym id stays in the console with "not found" | explore | fail (BUG-0168) |
+| WA-A21 | An unknown or invalid gym id and an unknown dashboard URL stay in the console with "not found" | explore | pass |
 | WA-A22 | Payments: reject needs a reason and sends the invoice back to Open with it; verify after confirming marks it Paid and the subscription Active; a second verify is a no-op | explore | pass |
-| WA-A23 | Verify records which admin confirmed the payment | explore | fail (BUG-0164) |
+| WA-A23 | Verify records which admin confirmed the payment | explore | pass |
 | WA-A24 | Leads: mark contacted, reject with a note, convert (form pre-filled, lead shows Converted) | explore | pass |
 | WA-A25 | Plans: create (one on a double click) and delete after confirming; AI allowances refuse values outside 0–1000 or with 3 decimals | explore | pass |
-| WA-A26 | Plans: blank, very long names and out-of-range prices or sort order are refused with a plain message, no 500 | explore | fail (BUG-0160) |
-| WA-A27 | Forms show plain messages, not raw API validation text (plans, payment reject, lead reject) | explore | fail (BUG-0161) |
-| WA-A28 | 390 px: no sideways page scroll, every table column reachable | explore | fail (BUG-0157 gyms, BUG-0158 invoices) |
+| WA-A26 | Plans: blank, very long names and out-of-range prices or sort order are refused with a plain message, no 500 | explore | pass (API); fail (BUG-0176) for values between the console's limits and the API's |
+| WA-A27 | Forms show plain messages, not raw API validation text; reject reason stops at 300 characters, lead note at 500 | explore | pass |
+| WA-A28 | 390 px: no sideways page scroll, every table column reachable | explore | pass |
 | WA-A29 | Sign-in banner reads "INTERNAL · <env>" below 640 px and the full text above; wordmark only, no placeholder logo | explore | pass |
 | WA-A30 | Keyboard: sign-in, sidebar, page actions, filters and rows reachable with focus rings; ⌘K and Ctrl+K palette opens, navigates and closes with Escape; confirm dialogs close with Escape | explore | pass |
-| WA-A31 | Plan editor modal: Escape closes, focus moves in and stays inside, close button named | explore | fail (BUG-0162) |
-| WA-A32 | Phone menu drawer: focus moves in, Tab stays inside, Escape closes | explore | fail (BUG-0163) |
-| WA-A33 | Form labels are tied to their fields and row links name their gym | explore | fail (BUG-0170) |
+| WA-A31 | Plan editor modal: Escape closes, focus moves in and stays inside, close button named | explore | pass |
+| WA-A32 | Phone menu drawer: focus moves in, Tab stays inside, Escape closes and focus returns to Open menu | explore | pass |
+| WA-A33 | Form labels are tied to their fields and row links name their gym | explore | pass (gym page days input: BUG-0178) |
 | WA-A34 | Gym staff and owner tokens (and none or garbage) are refused on admin API routes, also through the console's cookie; the MFA step token is refused | explore | pass |
 | WA-A35 | The admin token is refused on gym routes and as a refresh token | explore | pass |
 | WA-A36 | Console BFF refuses a cross-site or missing Origin (403) and a non-JSON body (415) | explore | pass |
-| WA-A37 | Unknown or non-UUID ids on the admin API give 404 or 400, not 500 | explore | fail (BUG-0159) |
+| WA-A37 | Unknown or non-UUID ids on the admin API give 404 with a code or 400 `INVALID_ID`, not 500; deleting a plan twice gives 204 then 404 | explore | pass |
 | WA-A38 | List footers and Next/Previous after the kit change (gyms, users, invoices) | explore | pass |
 | WA-A39 | ⌘K and Ctrl+K palette: opens, filters, Enter navigates, Escape closes an empty palette | explore | pass |
 | WA-A40 | Palette: Escape with text typed closes it | explore | fail (BUG-0172) |
+| WA-A41 | Verify a VOID invoice: 409 `INVOICE_NOT_PAYABLE`, subscription unchanged | explore | pass |
+| WA-A42 | Three verifies at once: paid once, the elapsed period extended once; verify again is a no-op | explore | pass |
+| WA-A43 | Reject after verify (and on a VOID invoice): 409 `INVOICE_NOT_AWAITING` | explore | pass |
+| WA-A44 | Invite a gym onto an inactive billing plan: 404 `PLAN_NOT_FOUND`, nothing created | explore | pass |
+| WA-A45 | Sign-in 429s: `LOGIN_LOCKED` for a lock, no code for the per-IP route throttle | explore | pass (`LOGIN_RATE_LIMITED` not reachable from one IP) |
+| WA-A46 | A failed browser request says the server couldn't be reached; nothing else says so | explore | pass (server-side load with the API down not tested) |
+| WA-A47 | Plan editor: the console's limits match the API's, so every refusal names its field | explore | fail (BUG-0176) |
+| WA-A48 | Gym page extend-trial days input has a name | explore | fail (BUG-0178) |
+| WA-A49 | Subscription `updated_at` moves on verify and extend trial | explore | fail (BUG-0177) |
+| WA-A50 | Regression: sign-in with TOTP, sign-out (Back goes to sign-in), gym and user search, filters and paging, extend trial, suspend and activate, Payments verify, Leads contacted and convert, Plans create (one on a double click), edit and delete | explore | pass |
+| WA-A51 | 390, 768 and 1440 px: no sideways page scroll on every console page | explore | pass |

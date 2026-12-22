@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import { LeaderboardConfigClient } from '@/components/leaderboard/config-client';
 import type { Exercise, LeaderboardConfigItem } from '@/types/api';
 
-export const metadata: Metadata = { title: 'Leaderboard settings' };
+export const metadata: Metadata = { title: 'Leaderboard lifts' };
 
 export default async function LeaderboardConfigPage() {
   const user = await getSessionUser();
@@ -22,8 +22,8 @@ export default async function LeaderboardConfigPage() {
   return (
     <PageContainer width="form">
       <PageHeader
-        title="Leaderboard config"
-        description="Toggle which exercises appear on the leaderboard"
+        title="Leaderboard lifts"
+        description="Choose which lifts appear on the leaderboard."
         back={{ href: '/dashboard/leaderboard', label: 'Leaderboard' }}
         linkAs={Link}
       />

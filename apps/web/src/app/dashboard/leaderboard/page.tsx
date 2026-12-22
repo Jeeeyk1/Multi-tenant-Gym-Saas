@@ -1,7 +1,8 @@
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { PageContainer, PageHeader, buttonClasses } from '@gym-saas/ui';
+import { trophyOutline } from 'ionicons/icons';
+import { EmptyState, PageContainer, PageHeader, buttonClasses } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
 import { getOr } from '@/lib/api';
 import { BadgeStack } from '@/components/badges/badge-stack';
@@ -44,7 +45,7 @@ export default async function LeaderboardPage() {
     <PageContainer>
       <PageHeader
         title="Leaderboard"
-        description="Top personal records by estimated 1-rep max (Epley formula)"
+        description="Best lifts, ranked by estimated one-rep max."
         actions={
           <>
             {pendingCount > 0 && (
@@ -59,7 +60,7 @@ export default async function LeaderboardPage() {
               </Link>
             )}
             <Link href="/dashboard/leaderboard/config" className={buttonClasses('secondary', 'md')}>
-              Configure
+              Choose lifts
             </Link>
           </>
         }
@@ -70,14 +71,17 @@ export default async function LeaderboardPage() {
           <p className="text-sm text-muted-foreground">Could not load the leaderboard. Refresh to try again.</p>
         </div>
       ) : leaderboard.length === 0 ? (
-        <div className="bg-surface border border-border rounded-xl p-12 text-center space-y-3">
-          <p className="text-sm text-muted-foreground">No exercises are enabled for the leaderboard yet.</p>
-          <Link
-            href="/dashboard/leaderboard/config"
-            className="inline-block text-sm text-primary hover:underline"
-          >
-            Go to Configure →
-          </Link>
+        <div className="bg-surface border border-border rounded-xl">
+          <EmptyState
+            icon={trophyOutline}
+            title="No lifts on the leaderboard yet"
+            message="Choose the lifts members compete on."
+            action={
+              <Link href="/dashboard/leaderboard/config" className={buttonClasses('secondary', 'sm')}>
+                Choose lifts
+              </Link>
+            }
+          />
         </div>
       ) : (
         <div className="grid gap-6">

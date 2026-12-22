@@ -1,9 +1,10 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { receiptOutline } from 'ionicons/icons';
 import { EmptyState, PageHeader, Pagination } from '@gym-saas/ui';
 import type { Metadata } from 'next';
 import { load } from '@/lib/api';
-import { formatDate, enumLabel } from '@/lib/utils';
+import { formatDate, enumLabel, pageFromParam } from '@/lib/utils';
 import { LoadError } from '@/components/states/load-error';
 
 export const metadata: Metadata = { title: 'Invoices' };
@@ -38,12 +39,15 @@ export default async function InvoicesPage({
   searchParams: Promise<{ page?: string }>;
 }) {
   const { page: pageParam } = await searchParams;
-  const page = Number(pageParam ?? '1');
+  const page = pageFromParam(pageParam);
   const limit = 50;
 
   const { data: result, failure } = await load<[Invoice[], number]>(`/v1/admin/invoices?page=${page}&limit=${limit}`);
   const [invoices, total] = result ?? [[], 0];
   const pages = Math.max(1, Math.ceil(total / limit));
+  const hrefFor = (p: number) => (p > 1 ? `/dashboard/invoices?page=${p}` : '/dashboard/invoices');
+  // A stale link past the end opens the last page instead of an empty one.
+  if (total > 0 && page > pages) redirect(hrefFor(pages));
 
   return (
     <div className="p-4 sm:p-8">
@@ -99,7 +103,7 @@ export default async function InvoicesPage({
           pages={pages}
           total={total}
           pageSize={limit}
-          hrefFor={(p) => (p > 1 ? `/dashboard/invoices?page=${p}` : '/dashboard/invoices')}
+          hrefFor={hrefFor}
           linkAs={Link}
           noun={{ one: 'invoice', other: 'invoices' }}
         />

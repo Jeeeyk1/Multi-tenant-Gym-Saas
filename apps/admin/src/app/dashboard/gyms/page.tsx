@@ -1,10 +1,11 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { addOutline, businessOutline } from 'ionicons/icons';
 import { GymStatus } from '@gym-saas/contracts';
 import { EmptyState, Icon, PageHeader, Pagination, StatusPill, buttonClasses, type StatusTone } from '@gym-saas/ui';
 import { load } from '@/lib/api';
-import { formatDate } from '@/lib/utils';
+import { SEARCH_MAX_LENGTH, formatDate, pageFromParam } from '@/lib/utils';
 import { GymAvatar } from '@/components/gyms/gym-avatar';
 import { ListToolbar } from '@/components/tables/list-toolbar';
 import { LoadError } from '@/components/states/load-error';
@@ -48,8 +49,8 @@ type Search = { page?: string; search?: string; status?: string };
 
 export default async function GymsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const params = await searchParams;
-  const page = Math.max(1, Number(params.page) || 1);
-  const search = params.search?.trim() ?? '';
+  const page = pageFromParam(params.page);
+  const search = params.search?.trim().slice(0, SEARCH_MAX_LENGTH) ?? '';
   const status = Object.values(GymStatus).includes(params.status as GymStatus) ? params.status! : '';
 
   const query = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
@@ -65,6 +66,8 @@ export default async function GymsPage({ searchParams }: { searchParams: Promise
     const qs = q.toString();
     return qs ? `/dashboard/gyms?${qs}` : '/dashboard/gyms';
   };
+  // A stale link past the end (e.g. after gyms were removed) opens the last page instead of an empty one.
+  if (data && data.total > 0 && page > data.pages) redirect(hrefFor(data.pages));
   const filtered = Boolean(search || status);
 
   return (

@@ -67,7 +67,7 @@ export async function suspendMember(memberId: string): Promise<{ error?: string 
   if ('error' in t) return t;
   const { gymId } = t;
   try {
-    await api.patch(`/gyms/${gymId}/members/${memberId}/suspend`);
+    await api.patch(`/gyms/${gymId}/members/${encodeURIComponent(memberId)}/suspend`);
     revalidatePath(`/dashboard/members/${memberId}`);
     return {};
   } catch (err: unknown) {
@@ -80,7 +80,7 @@ export async function reactivateMember(memberId: string): Promise<{ error?: stri
   if ('error' in t) return t;
   const { gymId } = t;
   try {
-    await api.patch(`/gyms/${gymId}/members/${memberId}/reactivate`);
+    await api.patch(`/gyms/${gymId}/members/${encodeURIComponent(memberId)}/reactivate`);
     revalidatePath(`/dashboard/members/${memberId}`);
     return {};
   } catch (err: unknown) {
@@ -106,7 +106,7 @@ export async function renewMember(
     return { error: `Amount can't be more than ₱${MAX_RENEWAL_AMOUNT.toLocaleString('en-PH')}.` };
 
   try {
-    await api.post<RenewalRecord>(`/gyms/${gymId}/members/${memberId}/renew`, {
+    await api.post<RenewalRecord>(`/gyms/${gymId}/members/${encodeURIComponent(memberId)}/renew`, {
       amountPaid,
       planId,
       paymentMethod,
@@ -131,7 +131,7 @@ export async function removeMember(memberId: string): Promise<{ error: string }>
   if ('error' in t) return t;
   const { gymId } = t;
   try {
-    await api.delete(`/gyms/${gymId}/members/${memberId}`);
+    await api.delete(`/gyms/${gymId}/members/${encodeURIComponent(memberId)}`);
   } catch (err: unknown) {
     return { error: formatApiError(err, 'Could not remove member.') };
   }

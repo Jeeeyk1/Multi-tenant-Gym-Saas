@@ -1,11 +1,14 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { menuOutline, searchOutline } from 'ionicons/icons';
 import { CommandPalette, ConfirmProvider, Icon, ToastProvider, cn, type CommandItem } from '@gym-saas/ui';
 import { Sidebar } from './sidebar';
 import { ADMIN_NAV, isActiveHref } from './nav-items';
+
+const DRAWER_ID = 'admin-menu-drawer';
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
 /**
  * Provider console frame: internal bar, navy sidebar (a drawer below `lg`), a top bar with ⌘K
@@ -31,6 +34,44 @@ export function AdminShell({ email, banner, children }: { email: string; banner:
 
   useEffect(() => setDrawerOpen(false), [pathname]);
 
+  // The drawer acts like the console's dialogs: focus moves in, Tab stays inside, Esc closes it, and focus
+  // goes back to the menu button.
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const wasDrawerOpen = useRef(false);
+  useEffect(() => {
+    if (!drawerOpen) {
+      if (wasDrawerOpen.current) menuButtonRef.current?.focus();
+      wasDrawerOpen.current = false;
+      return;
+    }
+    wasDrawerOpen.current = true;
+    const panel = drawerRef.current;
+    panel?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setDrawerOpen(false);
+        return;
+      }
+      if (e.key !== 'Tab' || !panel) return;
+      const focusable = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE));
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) return;
+      const inside = panel.contains(document.activeElement);
+      if (e.shiftKey && (document.activeElement === first || !inside)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !inside)) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawerOpen]);
+
   const title = ADMIN_NAV.find((i) => isActiveHref(pathname, i.href))?.label ?? 'Console';
   const commands = useMemo<CommandItem[]>(
     () => [
@@ -50,13 +91,21 @@ export function AdminShell({ email, banner, children }: { email: string; banner:
               <Sidebar email={email} />
             </div>
 
-            {/* Drawer below lg. `invisible` keeps it out of the tab order once it has slid away. */}
-            <div className={cn('fixed inset-0 z-50 transition-[visibility] duration-gentle lg:hidden', drawerOpen ? 'visible' : 'invisible')}>
+            {/* Drawer below lg. `invisible` keeps the closed drawer out of the tab order; it switches only after the
+                slide-out. Opening has no delay, so focus can move in straight away. */}
+            <div
+              className={cn(
+                'fixed inset-0 z-50 lg:hidden',
+                drawerOpen ? 'visible' : 'invisible transition-[visibility] duration-gentle',
+              )}
+            >
               <div
                 className={cn('absolute inset-0 bg-scrim/50 transition-opacity duration-200', drawerOpen ? 'opacity-100' : 'opacity-0')}
                 onClick={() => setDrawerOpen(false)}
               />
               <div
+                ref={drawerRef}
+                id={DRAWER_ID}
                 role="dialog"
                 aria-modal="true"
                 aria-label="Menu"
@@ -69,9 +118,12 @@ export function AdminShell({ email, banner, children }: { email: string; banner:
             <div className="flex min-w-0 flex-1 flex-col">
               <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-surface px-4">
                 <button
+                  ref={menuButtonRef}
                   type="button"
                   onClick={() => setDrawerOpen(true)}
                   aria-label="Open menu"
+                  aria-expanded={drawerOpen}
+                  aria-controls={DRAWER_ID}
                   className="flex h-9 w-9 items-center justify-center rounded-md border border-border text-muted transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring lg:hidden"
                 >
                   <Icon icon={menuOutline} size={18} />

@@ -5,14 +5,15 @@ import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { hasPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
 
+/** Missing fields are left as they are; null clears a text field. */
 export interface UpdateGymProfileInput {
-  description?: string;
-  logoUrl?: string;
-  coverPhotoUrl?: string;
-  contactEmail?: string;
-  contactPhone?: string;
-  facebookUrl?: string;
-  instagramUrl?: string;
+  description?: string | null;
+  logoUrl?: string | null;
+  coverPhotoUrl?: string | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  facebookUrl?: string | null;
+  instagramUrl?: string | null;
   primaryColor?: string;
   secondaryColor?: string;
   accentColor?: string;

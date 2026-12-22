@@ -1997,7 +1997,18 @@ that pool off).
 { "assistantAiCapUsd": 2.5, "memberAiCapUsd": 3.5 }
 ```
 Returns the plan with `assistantAiCapUsdMicros` and `memberAiCapUsdMicros`. `GET /admin/billing-plans` now includes
-both caps. `400` for a non-UUID id, `404 PLAN_NOT_FOUND` for an unknown plan. The change is logged old → new.
+both caps. `400 INVALID_ID` for a non-UUID id, `404 PLAN_NOT_FOUND` for an unknown plan. The change is logged old → new.
+
+#### Admin console errors
+Every `/admin/*` path id must be a UUID: anything else answers `400 INVALID_ID` before any lookup. Unknown ids answer
+`404` with a code: `GYM_NOT_FOUND` (gym detail, status, resend invite, and the `gymId` of a lead convert),
+`SUBSCRIPTION_NOT_FOUND` (extend trial), `INVOICE_NOT_FOUND` (verify, reject), `PLAN_NOT_FOUND` (subscription and
+billing plans; deleting a plan twice is a 404) and `SIGNUP_REQUEST_NOT_FOUND`. Names (gym, organization, owner, plan,
+plan features) and the reject reason and lead note are trimmed first, so a blank one answers `400 VALIDATION_FAILED`.
+Subscription plans (`POST`/`PATCH /admin/plans`): name 1–100 characters, description up to 500, up to 30 features of
+up to 200, prices 0–10,000,000 with at most 2 decimals, member limit 1–1,000,000, sort order 0–1000.
+`POST /admin/invoices/:id/verify` records the signed-in admin as `verifiedBy`; nothing in the body sets it.
+`GET /admin/stats` `totalUsers` counts the same users as `GET /admin/users` (deleted accounts left out).
 
 ### Exercise media
 

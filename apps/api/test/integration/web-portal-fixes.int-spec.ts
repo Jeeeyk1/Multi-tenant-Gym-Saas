@@ -1,0 +1,40 @@
+import { createTestApp, TestApp } from './support/test-app';
+import { buildWorld, uniqueEmail, World } from './support/world';
+import { api, gymLogin } from './support/http';
+
+/** Fixes from the web portal QA round (BUG-0141 to BUG-0149): limits, opening hours, expiry, search, leaderboard. */
+describe('Web portal fixes', () => {
+  let t: TestApp;
+  let world: World;
+  let owner: string;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+    world = await buildWorld(t.prisma);
+    owner = (await gymLogin(t.app, world.a.gymCode, world.a.owner.email)).accessToken;
+  });
+  afterAll(() => t.close());
+
+  const gym = () => `/gyms/${world.a.gymId}`;
+  const plan = { name: 'Monthly', type: 'MONTHLY', price: 1500, durationDays: 30 };
+
+  describe('long text and large values answer 400 VALIDATION_FAILED, not 500', () => {
+    it.each([
+      ['a member name', () => api(t.app).post(`${gym()}/members`, { email: uniqueEmail('long'), fullName: 'n'.repeat(303), expiryDate: '2099-01-01' }, owner)],
+      ['a plan name', () => api(t.app).post(`${gym()}/plans`, { ...plan, name: 'n'.repeat(303) }, owner)],
+      ['a plan price', () => api(t.app).post(`${gym()}/plans`, { ...plan, price: 99_999_999_999 }, owner)],
+      ['a plan duration', () => api(t.app).post(`${gym()}/plans`, { ...plan, durationDays: 99_999_999 }, owner)],
+      ['an announcement title', () => api(t.app).post(`${gym()}/announcements`, { title: 't'.repeat(303), content: 'Hello' }, owner)],
+      ['a Facebook link', () => api(t.app).patch(`${gym()}/profile`, { facebookUrl: `https://facebook.com/${'a'.repeat(600)}` }, owner)],
+    ])('%s', async (_label, send) => {
+      const res = await send();
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe('VALIDATION_FAILED');
+    });
+
+    it('still saves a plan at the limits', async () => {
+      const res = await api(t.app).post(`${gym()}/plans`, { ...plan, name: 'n'.repeat(100), price: 10_000_000, durationDays: 3660 }, owner);
+      expect(res.status).toBe(201);
+    });
+  });
+});

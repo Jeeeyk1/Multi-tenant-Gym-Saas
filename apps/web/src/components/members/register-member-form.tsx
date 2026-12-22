@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { registerMember } from '@/lib/actions/members';
+import { PHONE_HINT, PHONE_MAX_LENGTH, PHONE_PATTERN } from '@/lib/form-validation';
 import { useToast } from '@/components/ui/toast-provider';
 import type { MembershipPlan } from '@/types/api';
 
@@ -92,6 +93,9 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
           name="phone"
           type="tel"
           autoComplete="tel"
+          pattern={PHONE_PATTERN}
+          maxLength={PHONE_MAX_LENGTH}
+          title={PHONE_HINT}
           placeholder="+63 912 345 6789"
           disabled={isPending}
           className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"

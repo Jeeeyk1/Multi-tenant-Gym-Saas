@@ -19,3 +19,18 @@ export function isWebUrl(value: string): boolean {
     return false;
   }
 }
+
+/**
+ * A phone number: digits with optional spaces, dashes or brackets, and a leading +. For the input's `pattern`
+ * attribute, which browsers compile with the `v` flag, so the class characters are escaped.
+ */
+export const PHONE_PATTERN = '\\+?[0-9 \\(\\)\\-]{7,19}';
+/** InviteStaffDto.phone */
+export const PHONE_MAX_LENGTH = 20;
+export const PHONE_HINT = 'Use digits, spaces or dashes, for example +63 912 345 6789';
+
+const PHONE_REGEX = new RegExp(`^(?:${PHONE_PATTERN})$`, 'u');
+
+export function isPhone(value: string): boolean {
+  return PHONE_REGEX.test(value);
+}

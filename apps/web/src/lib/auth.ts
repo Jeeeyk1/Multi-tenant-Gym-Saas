@@ -86,7 +86,7 @@ export async function login(
   if (type === 'gym' && !usesWebDashboard((payload.roles as string[]) ?? [])) {
     await revokeRefreshToken(data.refreshToken);
     await endSession();
-    redirect(isStaffToken(payload) ? `/${code}/not-staff?as=trainer` : `/${code}/not-staff`);
+    redirect(`/${encodeURIComponent(code)}/not-staff${isStaffToken(payload) ? '?as=trainer' : ''}`);
   }
 
   const cookieStore = await cookies();

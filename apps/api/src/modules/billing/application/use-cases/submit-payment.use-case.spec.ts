@@ -30,7 +30,7 @@ describe('SubmitPaymentUseCase', () => {
   it('submits a reference against an OPEN invoice owned by the gym', async () => {
     repo.findInvoiceById.mockResolvedValue({ id: 'inv-1', organizationId: 'org-1', subscriptionId: 'sub-1', status: InvoiceStatus.OPEN } as never);
     await useCase.execute('gym-1', 'inv-1', { reference: 'GC12345', method: 'GCASH' }, owner);
-    expect(repo.submitPayment).toHaveBeenCalledWith('inv-1', 'GC12345', 'GCASH');
+    expect(repo.submitPayment).toHaveBeenCalledWith('inv-1', 'org-1', 'GC12345', 'GCASH');
   });
 
   it('rejects an invoice belonging to another org (tenancy)', async () => {
@@ -41,6 +41,12 @@ describe('SubmitPaymentUseCase', () => {
 
   it('rejects a non-OPEN invoice (already submitted or paid)', async () => {
     repo.findInvoiceById.mockResolvedValue({ id: 'inv-1', organizationId: 'org-1', subscriptionId: 'sub-1', status: InvoiceStatus.AWAITING_VERIFICATION } as never);
+    await expect(useCase.execute('gym-1', 'inv-1', { reference: 'x' }, owner)).rejects.toMatchObject({ code: 'INVOICE_NOT_OPEN' });
+  });
+
+  it('refuses when an admin voided or paid the invoice between the check and the update', async () => {
+    repo.findInvoiceById.mockResolvedValue({ id: 'inv-1', organizationId: 'org-1', subscriptionId: 'sub-1', status: InvoiceStatus.OPEN } as never);
+    repo.submitPayment.mockResolvedValue(null as never);
     await expect(useCase.execute('gym-1', 'inv-1', { reference: 'x' }, owner)).rejects.toMatchObject({ code: 'INVOICE_NOT_OPEN' });
   });
 

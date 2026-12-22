@@ -30,7 +30,9 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   // trainer-only, and members who reach /dashboard directly.
   if (!usesWebDashboard(user.roles)) {
     const as = isStaffToken({ roles: user.roles }) ? 'trainer' : 'member';
-    redirect(gymDetail?.code ? `/${gymDetail.code}/not-staff?as=${as}` : '/');
+    // The gym code from the token when the gym's details didn't load, so the page with Sign out is always reached.
+    const code = gymDetail?.code ?? user.gymCode;
+    redirect(code ? `/${encodeURIComponent(code)}/not-staff?as=${as}` : '/');
   }
 
   // Show the highest role, e.g. "Owner" for someone who is both Owner and Staff.

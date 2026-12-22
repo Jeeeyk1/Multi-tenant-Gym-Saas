@@ -1,4 +1,4 @@
-import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 
 export class CheckinHistoryQueryDto {
@@ -28,4 +28,10 @@ export class CheckinHistoryQueryDto {
   @Min(1)
   @Max(366)
   days?: number;
+
+  /** Only this member's visits (member detail). A member of another gym matches nothing. */
+  @IsOptional()
+  // 'loose', as on check-in: the dev seed's member ids have no version digit.
+  @IsUUID('loose')
+  memberId?: string;
 }

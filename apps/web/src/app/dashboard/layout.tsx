@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { redirect } from 'next/navigation';
 import { AppShell } from '@/components/layout/app-shell';
 import { CheckInDialog } from '@/components/dashboard/check-in-dialog';
+import { NavigationProgress } from '@/components/dashboard/navigation-progress';
 import { getSessionUser } from '@/lib/auth';
 import { getGymDetail } from '@/lib/actions/settings';
 import { SubscriptionPanel } from '@/components/billing/subscription-panel';
@@ -45,18 +46,24 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   }
 
   return (
-    <AppShell
-      permissions={user.permissions}
-      userName={user.fullName || user.email}
-      roleLabel={role}
-      gymCode={user.gymCode}
-      gymName={gymDetail?.name}
-      gymLocation={gymDetail?.city}
-      gymColor={gymDetail?.profile?.primaryColor}
-      logoUrl={gymDetail?.profile?.logoUrl}
-      action={user.permissions.includes('checkins.manage') ? <CheckInDialog gymId={user.gymId} /> : undefined}
-    >
-      {children}
-    </AppShell>
+    <>
+      {/* Suspense: it reads the search params, which aren't known while prerendering. */}
+      <Suspense fallback={null}>
+        <NavigationProgress />
+      </Suspense>
+      <AppShell
+        permissions={user.permissions}
+        userName={user.fullName || user.email}
+        roleLabel={role}
+        gymCode={user.gymCode}
+        gymName={gymDetail?.name}
+        gymLocation={gymDetail?.city}
+        gymColor={gymDetail?.profile?.primaryColor}
+        logoUrl={gymDetail?.profile?.logoUrl}
+        action={user.permissions.includes('checkins.manage') ? <CheckInDialog gymId={user.gymId} /> : undefined}
+      >
+        {children}
+      </AppShell>
+    </>
   );
 }

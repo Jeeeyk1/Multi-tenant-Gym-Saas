@@ -6,15 +6,12 @@ import { checkmarkOutline, closeOutline, cloudOfflineOutline, peopleOutline } fr
 import { EmptyState, Pagination, RowActionsMenu } from '@gym-saas/ui';
 import { useToast } from '@/components/ui/toast-provider';
 import { approveJoinRequest, declineJoinRequest } from '@/lib/actions/channels';
-import { cn } from '@/lib/utils';
+import { cn, formatDateTime } from '@/lib/utils';
 import type { JoinRequestPage, PendingJoinRequest } from '@/types/api';
 
 // Header and rows share one template so the columns line up.
 const COLUMNS = 'md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_10rem_2rem]';
 
-function formatWhen(iso: string): string {
-  return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-}
 
 export function JoinRequestsQueue({ gymId, result }: { gymId: string; result: JoinRequestPage | null }) {
   if (!result) {
@@ -55,7 +52,8 @@ export function JoinRequestsQueue({ gymId, result }: { gymId: string; result: Jo
           ))}
         </ul>
       </div>
-      {meta.totalPages > 1 && (
+      {/* Also on a single page, for the count. */}
+      {meta.total > 0 && (
         <Pagination
           page={meta.page}
           pages={meta.totalPages}
@@ -93,7 +91,7 @@ function JoinRequestRow({ gymId, request }: { gymId: string; request: PendingJoi
     <li className={cn('grid grid-cols-1 gap-2 md:gap-4 items-center px-5 py-3 hover:bg-hover transition-colors', COLUMNS)}>
       <p className="text-sm font-medium text-foreground truncate">{user.fullName}</p>
       <p className="text-sm text-foreground truncate">{channel.name}</p>
-      <p className="text-sm text-muted-foreground whitespace-nowrap">{formatWhen(request.createdAt)}</p>
+      <p className="text-sm text-muted-foreground whitespace-nowrap">{formatDateTime(request.createdAt)}</p>
       <div className="flex md:justify-end">
         <RowActionsMenu
           label={`Actions for ${user.fullName}'s request to join ${channel.name}`}

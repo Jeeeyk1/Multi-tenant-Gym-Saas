@@ -1,19 +1,33 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { getSessionUser } from '@/lib/auth';
-import { api } from '@/lib/api';
+import { MemberStatus } from '@gym-saas/contracts';
 import { PageContainer, PageHeader, StatusPill } from '@gym-saas/ui';
-import { cn, enumLabel, formatPeso } from '@/lib/utils';
+import { getSessionUser } from '@/lib/auth';
+import { isUuid } from '@/lib/session-gym';
+import { api } from '@/lib/api';
+import { enumLabel } from '@/lib/utils';
 import { MEMBER_STATUS_TONE } from '@/lib/member-status';
 import { MemberActions } from '@/components/members/member-actions';
-import { AwardBadgeDialog } from '@/components/members/award-badge-dialog';
-import { BadgeMedal } from '@/components/badges/badge-medal';
+import { MemberBadges } from '@/components/members/member-badges';
+import { RecentVisits } from '@/components/members/recent-visits';
+import { RenewalHistory } from '@/components/members/renewal-history';
+import { formatCalendarDate } from '@/components/members/calendar-date';
 import { BadgeStack } from '@/components/badges/badge-stack';
-import { CATEGORY_LABEL, RARITY_LABEL, TIER_LABEL } from '@/components/badges/badge-labels';
-import type { BadgeCollection, CollectionBadge, EquippedBadge, MemberDetail, RenewalRecord, MembershipPlan, GymCustomBadge } from '@/types/api';
+import type {
+  BadgeCollection,
+  CheckInsPage,
+  EquippedBadge,
+  GymCustomBadge,
+  MemberDetail,
+  MembershipPlan,
+  RenewalRecord,
+} from '@/types/api';
 
 export const metadata: Metadata = { title: 'Member' };
+
+const RECENT_VISITS = 10;
+const RECENT_RENEWALS = 20;
 
 function getInitials(name: string): string {
   const parts = name.trim().split(' ');
@@ -23,42 +37,15 @@ function getInitials(name: string): string {
 
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex items-start justify-between py-3 border-b border-border last:border-0">
-      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
-      <p className="text-sm text-foreground text-right">{value}</p>
+    <div className="flex items-start justify-between gap-4 py-3 border-b border-border last:border-0">
+      <dt className="text-xs font-semibold text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 break-words text-sm text-foreground text-right">{value}</dd>
     </div>
   );
 }
 
-function EarnedBadgeRow({ badge }: { badge: CollectionBadge }) {
-  const earned = badge.earned!;
-  return (
-    <li className={cn('px-5 py-3 flex items-center gap-4', earned.expired && 'opacity-50')}>
-      <BadgeMedal category={badge.category} tier={badge.tier} color={badge.color} icon={badge.icon} size={36} rarity={earned.expired ? null : badge.rarity} />
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-foreground">
-          {badge.name}
-          {earned.isEquipped && !earned.expired && (
-            <span className="ml-2 text-[10px] font-semibold text-primary">Equipped</span>
-          )}
-        </p>
-        <p className="text-xs text-muted-foreground">
-          {[
-            badge.tier && TIER_LABEL[badge.tier],
-            badge.rarity && RARITY_LABEL[badge.rarity],
-            badge.description,
-            badge.timesEarned > 1 && `Earned ${badge.timesEarned} times`,
-            earned.expired && 'Expired',
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
-      </div>
-      <p className="text-xs text-muted-foreground shrink-0">
-        {new Date(earned.awardedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-      </p>
-    </li>
-  );
+function formatTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 }
 
 interface Props {
@@ -69,24 +56,34 @@ export default async function MemberDetailPage({ params }: Props) {
   const [user, { id: memberId }] = await Promise.all([getSessionUser(), params]);
   if (!user) return null;
   if (!user.permissions.includes('members.view')) redirect('/dashboard');
+  // The id goes into API paths below, so anything but a UUID is simply not a member.
+  if (!isUuid(memberId)) notFound();
 
-  const canAward = user.permissions?.includes('badges.award') ?? false;
-  // The same permissions the API checks for each action.
+  // The same permissions the API checks for each read and action.
+  const can = (permission: string) => user.permissions.includes(permission);
+  const canSeeVisits = can('checkins.view');
+  const canSeeRenewals = can('members.details');
+  const canAward = can('badges.award');
   const allowedActions = {
-    renew: user.permissions.includes('members.renew'),
-    suspend: user.permissions.includes('members.suspend'),
-    reactivate: user.permissions.includes('members.edit'),
-    remove: user.permissions.includes('members.delete'),
+    checkIn: can('checkins.manage'),
+    renew: can('members.renew'),
+    suspend: can('members.suspend'),
+    reactivate: can('members.edit'),
+    remove: can('members.delete'),
   };
 
-  const [member, renewals, plans, collection, customBadges] = await Promise.all([
-    api.get<MemberDetail>(`/gyms/${user.gymId}/members/${memberId}`).catch(() => null),
-    api.get<RenewalRecord[]>(`/gyms/${user.gymId}/members/${memberId}/renewals`).catch(() => []),
-    api.get<MembershipPlan[]>(`/gyms/${user.gymId}/plans`).catch(() => [] as MembershipPlan[]),
-    api.get<BadgeCollection>(`/gyms/${user.gymId}/members/${memberId}/badges/collection`).catch(() => null),
-    canAward
-      ? api.get<GymCustomBadge[]>(`/gyms/${user.gymId}/badges/custom`).catch(() => [] as GymCustomBadge[])
-      : Promise.resolve([] as GymCustomBadge[]),
+  const gym = `/gyms/${user.gymId}`;
+  const [member, visits, renewals, plans, collection, customBadges] = await Promise.all([
+    api.get<MemberDetail>(`${gym}/members/${memberId}`).catch(() => null),
+    canSeeVisits
+      ? api.get<CheckInsPage>(`${gym}/checkins?memberId=${memberId}&limit=${RECENT_VISITS}`).catch(() => null)
+      : Promise.resolve(null),
+    canSeeRenewals
+      ? api.get<RenewalRecord[]>(`${gym}/members/${memberId}/renewals?limit=${RECENT_RENEWALS}`).catch(() => null)
+      : Promise.resolve(null),
+    allowedActions.renew ? api.get<MembershipPlan[]>(`${gym}/plans`).catch(() => [] as MembershipPlan[]) : Promise.resolve([]),
+    api.get<BadgeCollection>(`${gym}/members/${memberId}/badges/collection`).catch(() => null),
+    canAward ? api.get<GymCustomBadge[]>(`${gym}/badges/custom`).catch(() => [] as GymCustomBadge[]) : Promise.resolve([]),
   ]);
 
   if (!member) notFound();
@@ -107,9 +104,11 @@ export default async function MemberDetailPage({ params }: Props) {
         }]
       : [],
   );
+  // History is newest first, so an open visit is always the first one.
+  const openVisit = visits?.data[0] && !visits.data[0].checkedOutAt ? visits.data[0] : null;
 
   return (
-    <PageContainer width="form">
+    <PageContainer>
       <PageHeader
         title={member.user.fullName}
         description={<span className="font-mono">{member.membershipNumber}</span>}
@@ -124,108 +123,40 @@ export default async function MemberDetailPage({ params }: Props) {
           <>
             <BadgeStack badges={equipped} size={24} />
             <StatusPill tone={MEMBER_STATUS_TONE[member.status] ?? 'neutral'}>{enumLabel(member.status)}</StatusPill>
+            {openVisit && <StatusPill tone="info">In the gym since {formatTime(openVisit.checkedInAt)}</StatusPill>}
           </>
         }
+        actions={<MemberActions member={member} plans={plans} checkedIn={!!openVisit} allowed={allowedActions} />}
       />
 
-      {/* Info card */}
-      <div className="bg-surface border border-border rounded-xl px-5 py-1">
-        <InfoRow label="Email" value={member.user.email} />
-        <InfoRow label="Phone" value={member.user.phone ?? '—'} />
-        <InfoRow label="Plan" value={member.membershipPlan?.name ?? '—'} />
-        <InfoRow
-          label="Expiry"
-          value={new Date(member.expiryDate).toLocaleDateString('en-US', {
-            month: 'long', day: 'numeric', year: 'numeric',
-          })}
-        />
-        <InfoRow
-          label="Joined"
-          value={new Date(member.joinedAt).toLocaleDateString('en-US', {
-            month: 'long', day: 'numeric', year: 'numeric',
-          })}
-        />
-      </div>
-
-      <MemberActions member={member} plans={plans} allowed={allowedActions} />
-
-      {/* Badges */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-semibold text-muted-foreground">
-            Badges
-          </h2>
-          {canAward && (
-            <AwardBadgeDialog gymId={user.gymId} memberId={memberId} customBadges={customBadges} />
-          )}
-        </div>
-        {collection === null ? (
-          <div className="bg-surface border border-border rounded-xl">
-            <p className="text-sm text-muted-foreground py-8 text-center">Could not load this member&apos;s badges.</p>
-          </div>
-        ) : collection.earnedCount === 0 ? (
-          <div className="bg-surface border border-border rounded-xl">
-            <p className="text-sm text-muted-foreground py-8 text-center">No badges earned yet.</p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <p className="text-xs text-muted-foreground">
-              {collection.earnedCount} of {collection.totalCount} badges earned
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
+        <div className="space-y-6">
+          {member.status === MemberStatus.DELETED && (
+            <p className="rounded-xl border border-border bg-surface px-5 py-4 text-sm text-muted-foreground">
+              This member deleted their account. Their payment and attendance history is kept.
             </p>
-            {collection.categories.map(({ category, badges }) => {
-              const earned = badges.filter((b) => b.earned);
-              if (earned.length === 0) return null;
-              return (
-                <div key={category} className="bg-surface border border-border rounded-xl overflow-hidden">
-                  <p className="px-5 pt-3 text-xs font-semibold text-muted-foreground">
-                    {CATEGORY_LABEL[category]}
-                  </p>
-                  <ul className="divide-y divide-border">
-                    {earned.map((b) => <EarnedBadgeRow key={b.key} badge={b} />)}
-                  </ul>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Renewal history */}
-      <div>
-        <h2 className="text-sm font-semibold text-muted-foreground mb-3">
-          Renewal history
-        </h2>
-        <div className="bg-surface border border-border rounded-xl overflow-hidden">
-          {renewals.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-8 text-center">No renewals yet.</p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {renewals.map((r) => (
-                <li key={r.id} className="px-5 py-3 flex items-start justify-between gap-4">
-                  <div>
-                    <p className="text-sm font-medium text-foreground">
-                      {formatPeso(r.amountPaid)}
-                      {r.paymentMethod && (
-                        <span className="text-muted-foreground font-normal"> · {r.paymentMethod}</span>
-                      )}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {new Date(r.previousExpiry).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                      {' → '}
-                      {new Date(r.newExpiry).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                    </p>
-                    {r.notes && <p className="text-xs text-muted-foreground mt-0.5 italic">{r.notes}</p>}
-                  </div>
-                  <div className="text-right shrink-0">
-                    <p className="text-xs text-muted-foreground">
-                      {new Date(r.renewedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{r.renewedByUser.fullName}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
           )}
+          <dl className="bg-surface border border-border rounded-xl px-5 py-1">
+            <InfoRow label="Plan" value={member.membershipPlan?.name ?? '—'} />
+            <InfoRow label="Expiry" value={member.expiryDate ? formatCalendarDate(member.expiryDate, 'long') : '—'} />
+            <InfoRow
+              label="Joined"
+              value={new Date(member.joinedAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+            />
+            <InfoRow label="Email" value={member.user.email} />
+            <InfoRow label="Phone" value={member.user.phone ?? '—'} />
+          </dl>
+        </div>
+
+        <div className="space-y-6">
+          {canSeeVisits && <RecentVisits visits={visits} />}
+          {canSeeRenewals && <RenewalHistory renewals={renewals} />}
+          <MemberBadges
+            gymId={user.gymId}
+            memberId={memberId}
+            collection={collection}
+            award={canAward ? { customBadges } : null}
+          />
         </div>
       </div>
     </PageContainer>

@@ -6,6 +6,7 @@ import { connectChatSocket, isSessionError, type ChatConnection } from '@/lib/ch
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { useToast } from '@/components/ui/toast-provider';
 import { BadgeStack } from '@/components/badges/badge-stack';
+import { formatShortDate, formatTime } from '@/lib/utils';
 import type { ChatMessage, EquippedBadge } from '@/types/api';
 
 const WS_URL = process.env.NEXT_PUBLIC_API_URL
@@ -18,18 +19,14 @@ function getInitials(name: string): string {
   return parts[0].slice(0, 2).toUpperCase();
 }
 
-function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-}
-
-function formatDate(iso: string): string {
+function dayLabel(iso: string): string {
   const d = new Date(iso);
   const today = new Date();
   if (d.toDateString() === today.toDateString()) return 'Today';
   const yesterday = new Date(today);
   yesterday.setDate(today.getDate() - 1);
   if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return formatShortDate(iso);
 }
 
 interface Props {
@@ -186,7 +183,7 @@ export function ChatFeed({ gymId, conversationId, initialMessages, currentUserId
   // Group messages by date
   const grouped: { date: string; msgs: ChatMessage[] }[] = [];
   for (const msg of messages) {
-    const label = formatDate(msg.sentAt);
+    const label = dayLabel(msg.sentAt);
     const last = grouped[grouped.length - 1];
     if (last?.date === label) {
       last.msgs.push(msg);
@@ -236,7 +233,7 @@ export function ChatFeed({ gymId, conversationId, initialMessages, currentUserId
                     {/* Sender name */}
                     <div className="flex items-center gap-1.5 px-1">
                       {!isOwn && <p className="text-xs text-muted-foreground font-medium">{msg.sender.fullName}</p>}
-                      <BadgeStack badges={equippedBadges[msg.senderId] ?? []} size={16} />
+                      <BadgeStack badges={equippedBadges[msg.senderId] ?? []} size={20} />
                     </div>
 
                     {/* Reply preview */}
@@ -307,9 +304,10 @@ export function ChatFeed({ gymId, conversationId, initialMessages, currentUserId
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              aria-label="Message"
               placeholder={connected ? 'Write a message…' : 'Connecting…'}
               disabled={sending || !connected}
-              className="flex-1 bg-surface py-2.5 text-sm border border-border rounded-md px-4 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition disabled:opacity-60"
+              className="flex-1 bg-surface py-2.5 text-sm border border-border rounded-md px-4 text-foreground placeholder:text-placeholder focus:outline-none focus:border-transparent focus:ring-2 focus:ring-focus-ring transition disabled:opacity-60"
             />
             <button
               type="submit"

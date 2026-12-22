@@ -26,7 +26,15 @@ describe('ListRenewalsUseCase', () => {
 
     await expect(useCase.execute('gym-1', 'member-1', staff())).resolves.toEqual([{ id: 'ren-1' }]);
     expect(repo.findMemberForRenewal).toHaveBeenCalledWith('member-1', 'gym-1');
-    expect(repo.listRenewals).toHaveBeenCalledWith('member-1');
+    expect(repo.listRenewals).toHaveBeenCalledWith('member-1', 50);
+  });
+
+  it('passes a smaller limit through', async () => {
+    repo.findMemberForRenewal.mockResolvedValue({ id: 'member-1' } as never);
+    repo.listRenewals.mockResolvedValue([] as never);
+
+    await useCase.execute('gym-1', 'member-1', staff(), 5);
+    expect(repo.listRenewals).toHaveBeenCalledWith('member-1', 5);
   });
 
   it("answers not found for another gym's member without reading their renewals", async () => {

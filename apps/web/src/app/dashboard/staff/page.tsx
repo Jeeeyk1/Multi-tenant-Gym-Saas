@@ -1,6 +1,6 @@
-import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getSessionUser } from '@/lib/auth';
+import { redirectWithoutAccess } from '@/lib/access';
 import { api } from '@/lib/api';
 import { StaffClient } from '@/components/staff/staff-client';
 import { StaffRole } from '@gym-saas/contracts';
@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: 'Staff' };
 export default async function StaffPage() {
   const user = await getSessionUser();
   if (!user) return null;
-  if (!user.permissions.includes('staff.manage')) redirect('/dashboard');
+  if (!user.permissions.includes('staff.manage')) redirectWithoutAccess('/dashboard/staff');
 
   const [entries, roles] = await Promise.all([
     api.get<StaffListEntry[]>(`/gyms/${user.gymId}/staff`).catch(() => [] as StaffListEntry[]),

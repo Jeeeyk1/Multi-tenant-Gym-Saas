@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { personOutline } from 'ionicons/icons';
 import { CommandPalette, cn, type CommandItem } from '@gym-saas/ui';
+import { searchMembers } from '@/lib/actions/member-search';
 import { Sidebar, type SidebarProps } from './sidebar';
 import { Topbar } from './topbar';
 import { isActiveHref, visibleNavGroups } from './nav-items';
@@ -20,7 +22,7 @@ interface AppShellProps extends Omit<SidebarProps, 'collapsed' | 'onNavigate'> {
 
 /**
  * Staff web frame: collapsible sidebar (remembered per browser), a drawer on small screens,
- * a top bar, and ⌘K search over the pages the user can open.
+ * a top bar, and ⌘K search over the pages the user can open and, for roles that can view members, the gym's members.
  */
 export function AppShell({ action, children, ...sidebar }: AppShellProps) {
   const pathname = usePathname();
@@ -122,8 +124,32 @@ export function AppShell({ action, children, ...sidebar }: AppShellProps) {
     [sidebar.permissions, dark],
   );
 
+  const canFindMembers = sidebar.permissions.includes('members.view');
+  const findMembers = useCallback(
+    async (query: string): Promise<CommandItem[]> => {
+      const members = await searchMembers(query);
+      return members.map((m) => ({
+        id: `member-${m.id}`,
+        label: m.fullName,
+        description: m.membershipNumber,
+        group: 'Members',
+        icon: personOutline,
+        onSelect: () => router.push(`/dashboard/members/${m.id}`),
+      }));
+    },
+    [router],
+  );
+  const searchLabel = canFindMembers ? 'Search members, pages and actions' : 'Search pages and actions';
+
   return (
     <div className="flex h-screen overflow-hidden bg-background">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-surface focus:px-4 focus:py-3 focus:text-label focus:text-foreground focus:shadow-1 focus:outline-none focus:ring-2 focus:ring-focus-ring"
+      >
+        Skip to content
+      </a>
+
       {/* Desktop sidebar */}
       <div className="hidden lg:flex">
         <Sidebar {...sidebar} collapsed={collapsed} />
@@ -167,12 +193,21 @@ export function AppShell({ action, children, ...sidebar }: AppShellProps) {
           menuControls={DRAWER_ID}
           onOpenMenu={() => setDrawerOpen(true)}
           onOpenSearch={() => setSearchOpen(true)}
+          searchLabel={searchLabel}
           action={action}
         />
-        <main className="flex-1 overflow-y-auto">{children}</main>
+        <main id="main" tabIndex={-1} className="flex-1 overflow-y-auto focus:outline-none">
+          {children}
+        </main>
       </div>
 
-      <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} items={commands} />
+      <CommandPalette
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        items={commands}
+        onSearch={canFindMembers ? findMembers : undefined}
+        placeholder={searchLabel}
+      />
     </div>
   );
 }

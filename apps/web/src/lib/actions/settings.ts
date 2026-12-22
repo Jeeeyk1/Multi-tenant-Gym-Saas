@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { SERVER_API_URL, proxyHeaders } from '@/lib/internal-api';
 import { api } from '@/lib/api';
 import { getSessionUser } from '@/lib/auth';
+import { SESSION_ENDED, sessionGymId } from '@/lib/session-gym';
 import { formatApiError } from '@/lib/format-error';
 import {
   EMAIL_MAX_LENGTH,
@@ -23,11 +24,6 @@ import type { GymDetail } from '@/types/api';
  * The gym is always the signed-in session's, never one passed in by the browser.
  */
 
-const SESSION_ENDED = 'Your session has ended. Sign in again.';
-
-async function sessionGymId(): Promise<string | null> {
-  return (await getSessionUser())?.gymId || null;
-}
 
 export async function uploadGymLogo(formData: FormData): Promise<{ url?: string; error?: string }> {
   const cookieStore = await cookies();
@@ -71,15 +67,16 @@ export async function updateGymSchedules(
   }
 }
 
+/** A missing field is left as it is; null clears it. */
 interface GymProfileUpdate {
   primaryColor?: string;
   secondaryColor?: string;
-  logoUrl?: string;
-  description?: string;
-  contactEmail?: string;
-  contactPhone?: string;
-  facebookUrl?: string;
-  instagramUrl?: string;
+  logoUrl?: string | null;
+  description?: string | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  facebookUrl?: string | null;
+  instagramUrl?: string | null;
 }
 
 function profileError(data: GymProfileUpdate): string | null {

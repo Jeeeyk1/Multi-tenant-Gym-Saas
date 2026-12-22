@@ -803,6 +803,41 @@ Response `200`:
 
 ---
 
+#### GET /gyms/:gymId/members/renewals-due?range=ALL&page=1&limit=25
+The staff renewals work queue (web Renewals → Due). Dates are the gym's own calendar.
+
+**Requires `members.details` permission** (expiry dates, plans and prices).
+
+Query params:
+- `range` — which memberships are due (default `ALL`):
+  - `ALL` — `NEXT_14_DAYS` plus `EXPIRED`;
+  - `NEXT_7_DAYS` — `ACTIVE`, ending today to 6 days from now (the same window and count as `members/expiring?days=7`);
+  - `NEXT_14_DAYS` — `ACTIVE`, ending today to 13 days from now;
+  - `EXPIRED` — `ACTIVE` or `EXPIRED`, whose expiry was 1 to 30 days ago (an `ACTIVE` one there is waiting for the
+    nightly expiry job).
+  - Suspended and deleted members are never listed. Any other value answers `400`.
+- `page` (max 10,000), `limit` (default 25, max 100).
+
+Sorted by expiry date, oldest first, so the expired ones come before the ones still to end.
+
+Response `200`:
+```json
+{
+  "range": "ALL",
+  "today": "2026-12-22",
+  "data": [{
+    "id": "<memberId>", "membershipNumber": "MBR-00123", "status": "EXPIRED", "expiryDate": "2026-12-17",
+    "user": { "id": "<userId>", "fullName": "Jo Lim" },
+    "membershipPlan": { "id": "<planId>", "name": "Monthly", "type": "MONTHLY", "price": "1500", "durationDays": 30 },
+    "lastCheckInAt": "2026-12-15T10:02:00.000Z"
+  }],
+  "meta": { "total": 12, "page": 1, "limit": 25, "totalPages": 1 }
+}
+```
+`lastCheckInAt` is `null` for a member who has never checked in. `membershipPlan` is `null` without a plan.
+
+---
+
 #### GET /gyms/:gymId/members/:id
 Member detail.
 
@@ -1165,6 +1200,8 @@ Query params:
 - `search` — member name. Also matches the membership number for callers with `members.details`.
 - `days` — only check-ins from the last N days of the gym's local calendar, today included (`1` = today, max 366).
   Omit for all time.
+- `memberId` — only this member's check-ins (member detail's recent visits). A member of another gym matches
+  nothing (`200`, empty). A malformed id answers `400`.
 
 Response `200`: paginated check-in history.
 
@@ -1314,12 +1351,15 @@ same member at once: one is recorded, the other answers `409 RENEWAL_CONFLICT` (
 
 ---
 
-#### GET /gyms/:gymId/members/:id/renewals
-Renewal history for a member.
+#### GET /gyms/:gymId/members/:id/renewals?limit=50
+Renewal history for a member, newest first.
 
-**Requires `members.view` permission.**
+**Requires `members.details` permission.**
 
-Response `200`: array of renewal records.
+Query params:
+- `limit` — default 50, max 200.
+
+Response `200`: array of renewal records. `404 MEMBER_NOT_FOUND` for a member of another gym.
 
 ---
 

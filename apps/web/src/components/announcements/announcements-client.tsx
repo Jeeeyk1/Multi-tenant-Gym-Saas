@@ -1,21 +1,23 @@
 'use client';
 
 import { useState } from 'react';
-import { addOutline, archiveOutline, createOutline } from 'ionicons/icons';
-import { Button, Icon, PageHeader, RowActionsMenu, StatusPill, type RowAction, type StatusTone } from '@gym-saas/ui';
-import { cn, enumLabel } from '@/lib/utils';
+import { addOutline, archiveOutline, createOutline, pinOutline } from 'ionicons/icons';
+import { Button, Icon, PageHeader, RowActionsMenu, SegmentedControl, StatusPill, type RowAction, type StatusTone } from '@gym-saas/ui';
+import { cn, enumLabel, formatDateTime, formatShortDate } from '@/lib/utils';
 import { archiveAnnouncement } from '@/lib/actions/announcements';
 import { useToast } from '@/components/ui/toast-provider';
 import { AnnouncementModal } from './announcement-modal';
 import type { StaffAnnouncement } from '@/types/api';
 
-type StatusFilter = 'ALL' | 'PUBLISHED' | 'SCHEDULED' | 'DRAFT' | 'ARCHIVED' | 'EXPIRED';
+type AnnouncementStatus = StaffAnnouncement['status'];
+type StatusFilter = 'ALL' | AnnouncementStatus;
 
 const TABS: { label: string; value: StatusFilter }[] = [
   { label: 'All', value: 'ALL' },
   { label: 'Published', value: 'PUBLISHED' },
   { label: 'Scheduled', value: 'SCHEDULED' },
   { label: 'Draft', value: 'DRAFT' },
+  { label: 'Expired', value: 'EXPIRED' },
   { label: 'Archived', value: 'ARCHIVED' },
 ];
 
@@ -27,18 +29,20 @@ const STATUS_TONE: Record<StaffAnnouncement['status'], StatusTone> = {
   ARCHIVED: 'neutral',
 };
 
-const ARCHIVABLE = new Set(['PUBLISHED', 'SCHEDULED', 'DRAFT']);
-const ENDED = new Set(['ARCHIVED', 'EXPIRED']);
+const ARCHIVABLE = new Set<AnnouncementStatus>(['PUBLISHED', 'SCHEDULED', 'DRAFT']);
+const ENDED = new Set<AnnouncementStatus>(['ARCHIVED', 'EXPIRED']);
 
 // Header and rows share one template so the columns line up.
 const COLUMNS = 'md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.2fr)_6.5rem_2rem]';
 
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return '—';
-  return new Date(iso).toLocaleDateString('en-US', {
-    month: 'short', day: 'numeric', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
-  });
+/** One line: "Published Jun 6 · Ended Jun 13", "Publishes Jun 20, 9:00 AM", "Created Jun 2". */
+function scheduleLine(a: StaffAnnouncement): string {
+  if (a.status === 'DRAFT') return `Created ${formatShortDate(a.createdAt)}`;
+  const start =
+    a.status === 'SCHEDULED' ? `Publishes ${formatDateTime(a.publishAt ?? a.createdAt)}` : `Published ${formatShortDate(a.publishAt ?? a.createdAt)}`;
+  if (!a.expiresAt) return start;
+  const ended = new Date(a.expiresAt).getTime() <= Date.now();
+  return `${start} · ${ended ? 'Ended' : 'Ends'} ${formatShortDate(a.expiresAt)}`;
 }
 
 interface Props {
@@ -101,30 +105,15 @@ export function AnnouncementsClient({ gymId, announcements }: Props) {
       />
 
       <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        <div className="flex w-max gap-1 bg-surface border border-border rounded-xl p-1">
-          {TABS.map((t) => {
-            const count = t.value === 'ALL'
-              ? announcements.length
-              : announcements.filter((a) => a.status === t.value).length;
-            return (
-              <button
-                key={t.value}
-                onClick={() => setTab(t.value)}
-                className={cn(
-                  'px-3 py-1.5 rounded-lg text-sm font-medium transition',
-                  tab === t.value
-                    ? 'bg-primary text-primary-foreground font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {t.label}
-                {count > 0 && (
-                  <span className="ml-1.5 text-xs opacity-70">{count}</span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedControl
+          label="Status filter"
+          value={tab}
+          onChange={setTab}
+          options={TABS.map((t) => ({
+            value: t.value,
+            label: `${t.label} · ${t.value === 'ALL' ? announcements.length : announcements.filter((a) => a.status === t.value).length}`,
+          }))}
+        />
       </div>
 
       {/* List */}
@@ -150,28 +139,25 @@ export function AnnouncementsClient({ gymId, announcements }: Props) {
                 className={cn('grid grid-cols-1 gap-2 md:gap-4 items-center px-5 py-3 hover:bg-hover transition-colors', COLUMNS)}
               >
                 <div className="min-w-0 order-first md:order-none">
-                  <p className="text-sm font-medium text-foreground truncate">
-                    {a.isPinned && <span className="mr-1.5" role="img" aria-label="Pinned">📌</span>}
-                    {a.title}
-                  </p>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <p className="text-sm font-medium text-foreground truncate">{a.title}</p>
+                    {a.isPinned && (
+                      <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-muted">
+                        <Icon icon={pinOutline} size={14} />
+                        Pinned
+                      </span>
+                    )}
+                  </div>
                   <p className="text-xs text-muted-foreground truncate">{a.content}</p>
                 </div>
                 <p className="text-sm text-muted-foreground truncate">{a.createdByUser.fullName}</p>
-                <div className="text-xs text-muted-foreground space-y-0.5">
-                  {a.publishAt && (
-                    <p>
-                      {a.status === 'SCHEDULED' ? 'Publishes' : 'Published'} {formatDate(a.publishAt)}
-                    </p>
-                  )}
-                  {a.expiresAt && <p>Expires {formatDate(a.expiresAt)}</p>}
-                  {!a.publishAt && !a.expiresAt && <p>Created {formatDate(a.createdAt)}</p>}
-                </div>
+                <p className="text-xs text-muted-foreground">{scheduleLine(a)}</p>
                 {/* Under the title when the row stacks. */}
                 <div className="-order-1 md:order-none">
                   <StatusPill tone={STATUS_TONE[a.status] ?? 'neutral'}>{enumLabel(a.status)}</StatusPill>
                 </div>
                 <div className="flex md:justify-end">
-                  <RowActionsMenu label={`Actions for ${a.title}`} actions={actionsFor(a)} />
+                  <RowActionsMenu className="max-sm:h-control max-sm:w-11" label={`Actions for ${a.title}`} actions={actionsFor(a)} />
                 </div>
               </li>
             ))}

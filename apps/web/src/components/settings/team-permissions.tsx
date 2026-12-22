@@ -6,17 +6,16 @@ import { updateRoleSetting, type RoleSetting } from '@/lib/actions/role-settings
 import { roleLabel } from '@/lib/roles';
 import { useToast } from '@/components/ui/toast-provider';
 import { useConfirm } from '@/components/ui/confirm-dialog';
+import { SettingsSection } from './settings-section';
 
 /** The owner's switches for what Staff and Trainers may do in this gym. */
 export function TeamPermissions({ settings }: { settings: RoleSetting[] | null }) {
   return (
-    <section className="bg-card border border-border rounded-xl p-6 space-y-4">
-      <div>
-        <h2 className="text-sm font-semibold text-foreground">Team permissions</h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          Every gym runs differently. Choose what your team can do; changes apply within 15 minutes.
-        </p>
-      </div>
+    <SettingsSection
+      id="team"
+      title="Team permissions"
+      description="Every gym runs differently. Choose what your team can do. Each switch saves straight away and applies within 15 minutes."
+    >
       {settings === null ? (
         <p className="text-sm text-muted-foreground">Could not load team permissions. Refresh to try again.</p>
       ) : (
@@ -26,7 +25,7 @@ export function TeamPermissions({ settings }: { settings: RoleSetting[] | null }
           ))}
         </ul>
       )}
-    </section>
+    </SettingsSection>
   );
 }
 

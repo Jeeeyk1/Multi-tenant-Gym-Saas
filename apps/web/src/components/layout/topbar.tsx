@@ -15,6 +15,8 @@ interface TopbarProps {
   menuControls: string;
   onOpenMenu: () => void;
   onOpenSearch: () => void;
+  /** What ⌘K searches, e.g. "Search members, pages and actions". */
+  searchLabel: string;
   /** The page-wide primary action, e.g. "Check in member". */
   action?: ReactNode;
 }
@@ -31,6 +33,7 @@ export function Topbar({
   menuControls,
   onOpenMenu,
   onOpenSearch,
+  searchLabel,
   action,
 }: TopbarProps) {
   return (
@@ -60,12 +63,13 @@ export function Topbar({
       <button
         type="button"
         onClick={onOpenSearch}
-        className="ml-auto flex h-control shrink-0 items-center gap-2 rounded-md border border-border bg-background px-3.5 text-sm text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring sm:w-72"
-        aria-label="Search pages and actions"
+        className="ml-auto flex h-control w-11 shrink-0 items-center justify-center gap-2 rounded-md border border-border bg-background text-sm text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring sm:w-60 sm:justify-start md:w-80 sm:px-3.5"
+        aria-label={searchLabel}
+        aria-haspopup="dialog"
         aria-keyshortcuts="Meta+K Control+K"
       >
-        <Icon icon={searchOutline} size={16} />
-        <span className="hidden sm:inline">Search pages and actions</span>
+        <Icon icon={searchOutline} size={18} className="shrink-0" />
+        <span className="hidden truncate sm:inline">{searchLabel}</span>
         <kbd className="ml-auto hidden rounded-sm border border-border bg-surface px-1.5 font-mono text-[11px] sm:inline">⌘K</kbd>
       </button>
       {action}

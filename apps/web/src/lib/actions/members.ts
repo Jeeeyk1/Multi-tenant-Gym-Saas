@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { api } from '@/lib/api';
 import { formatApiError } from '@/lib/format-error';
+import { SESSION_ENDED, isUuid, sessionGymId } from '@/lib/session-gym';
 import {
   EMAIL_MAX_LENGTH,
   MAX_RENEWAL_AMOUNT,
@@ -13,11 +14,21 @@ import {
 } from '@/lib/form-validation';
 import type { RenewalRecord } from '@/types/api';
 
+/** The gym comes from the session; a member id must be a UUID before it goes into an API path. */
+async function target(memberId?: string): Promise<{ gymId: string } | { error: string }> {
+  const gymId = await sessionGymId();
+  if (!gymId) return { error: SESSION_ENDED };
+  if (memberId !== undefined && !isUuid(memberId)) return { error: 'Member not found.' };
+  return { gymId };
+}
+
 export async function registerMember(
-  gymId: string,
   _prev: { error?: string },
   formData: FormData,
 ): Promise<{ error?: string; memberId?: string; emailSent?: boolean }> {
+  const t = await target();
+  if ('error' in t) return t;
+  const { gymId } = t;
   const fullName = (formData.get('fullName') as string | null)?.trim() ?? '';
   const email = (formData.get('email') as string | null)?.trim().toLowerCase() ?? '';
   const phone = (formData.get('phone') as string | null)?.trim() || undefined;
@@ -50,7 +61,10 @@ export async function registerMember(
   return { memberId: member.memberId, emailSent: member.emailSent };
 }
 
-export async function suspendMember(gymId: string, memberId: string): Promise<{ error?: string }> {
+export async function suspendMember(memberId: string): Promise<{ error?: string }> {
+  const t = await target(memberId);
+  if ('error' in t) return t;
+  const { gymId } = t;
   try {
     await api.patch(`/gyms/${gymId}/members/${memberId}/suspend`);
     revalidatePath(`/dashboard/members/${memberId}`);
@@ -60,7 +74,10 @@ export async function suspendMember(gymId: string, memberId: string): Promise<{ 
   }
 }
 
-export async function reactivateMember(gymId: string, memberId: string): Promise<{ error?: string }> {
+export async function reactivateMember(memberId: string): Promise<{ error?: string }> {
+  const t = await target(memberId);
+  if ('error' in t) return t;
+  const { gymId } = t;
   try {
     await api.patch(`/gyms/${gymId}/members/${memberId}/reactivate`);
     revalidatePath(`/dashboard/members/${memberId}`);
@@ -71,11 +88,13 @@ export async function reactivateMember(gymId: string, memberId: string): Promise
 }
 
 export async function renewMember(
-  gymId: string,
   memberId: string,
   _prev: { error?: string },
   formData: FormData,
 ): Promise<{ error?: string }> {
+  const t = await target(memberId);
+  if ('error' in t) return t;
+  const { gymId } = t;
   const amountPaid = parseFloat((formData.get('amountPaid') as string | null) ?? '0');
   const planId = (formData.get('planId') as string | null) || undefined;
   const paymentMethod = (formData.get('paymentMethod') as string | null)?.trim() || undefined;
@@ -101,7 +120,10 @@ export async function renewMember(
   }
 }
 
-export async function removeMember(gymId: string, memberId: string): Promise<{ error?: string }> {
+export async function removeMember(memberId: string): Promise<{ error?: string }> {
+  const t = await target(memberId);
+  if ('error' in t) return t;
+  const { gymId } = t;
   try {
     await api.delete(`/gyms/${gymId}/members/${memberId}`);
   } catch (err: unknown) {

@@ -52,24 +52,38 @@ function Frame({
   );
 }
 
-export type TextFieldProps = FieldFrameProps & InputHTMLAttributes<HTMLInputElement>;
+export type TextFieldProps = FieldFrameProps &
+  InputHTMLAttributes<HTMLInputElement> & {
+    /** Inside the input's right edge, e.g. a "Show" button on a password field. */
+    trailing?: ReactNode;
+  };
 
 /** Labelled text input with hint and error, wired for screen readers. */
 export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
-  { label, hint, error, hideLabel, className, id, ...props },
+  { label, hint, error, hideLabel, className, id, trailing, ...props },
   ref,
 ) {
   const { controlId, messageId } = useFieldIds(id);
+  const input = (
+    <input
+      ref={ref}
+      id={controlId}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={error || hint ? messageId : undefined}
+      className={cn(CONTROL, 'h-control', trailing ? 'pr-20' : null)}
+      {...props}
+    />
+  );
   return (
     <Frame {...{ label, hint, error, hideLabel, className, controlId, messageId }}>
-      <input
-        ref={ref}
-        id={controlId}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error || hint ? messageId : undefined}
-        className={cn(CONTROL, 'h-control')}
-        {...props}
-      />
+      {trailing ? (
+        <div className="relative">
+          {input}
+          <div className="absolute inset-y-0 right-0 flex items-center">{trailing}</div>
+        </div>
+      ) : (
+        input
+      )}
     </Frame>
   );
 });

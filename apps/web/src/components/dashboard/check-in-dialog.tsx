@@ -1,7 +1,7 @@
 'use client';
 
-import { addOutline } from 'ionicons/icons';
-import { Button, Dialog, Icon, StatusPill, buttonClasses } from '@gym-saas/ui';
+import { addOutline, checkmarkCircle } from 'ionicons/icons';
+import { Button, Dialog, Icon, Spinner, StatusPill, buttonClasses } from '@gym-saas/ui';
 import { useEffect, useRef, useState } from 'react';
 import { loadMembers, checkInMember } from '@/lib/actions/checkins';
 import { useToast } from '@/components/ui/toast-provider';
@@ -121,25 +121,30 @@ export function CheckInDialog({ gymId }: Props) {
         >
         <div>
           <input
-            type="text"
+            type="search"
             placeholder="Search name, membership # or email…"
             aria-label="Search members"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             autoFocus
-            className="w-full bg-surface py-2 text-sm border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            enterKeyHint="search"
+            className="h-control w-full rounded-md border border-border bg-surface px-3 text-body text-foreground placeholder:text-placeholder transition focus:border-transparent focus:outline-none focus:ring-2 focus:ring-focus-ring"
           />
         </div>
         {error && (
-          <div className="px-3 py-2 bg-destructive-bg border border-destructive rounded-md">
+          <div role="alert" className="px-3 py-2 bg-destructive-bg border border-destructive rounded-md">
             <p className="text-xs text-destructive">{error}</p>
           </div>
         )}
         <div className="max-h-[50vh] overflow-y-auto -mx-2">
           {loadingMembers ? (
-            <div className="py-8 text-center text-sm text-muted-foreground">Loading…</div>
+            <div role="status" className="py-8 text-center text-sm text-muted-foreground">Loading…</div>
           ) : filtered.length === 0 ? (
-            <div className="py-8 text-center text-sm text-muted-foreground">
+            <div role="status" className="py-8 text-center text-sm text-muted-foreground">
               {search.trim() ? 'No members match your search' : 'No members found'}
             </div>
           ) : (
@@ -152,7 +157,8 @@ export function CheckInDialog({ gymId }: Props) {
                   onClick={() => handleCheckIn(member)}
                   disabled={isChecking || !!successId}
                   className={cn(
-                    'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition hover:bg-hover disabled:opacity-60',
+                    'w-full flex min-h-control items-center gap-3 px-3 py-2.5 rounded-xl text-left transition hover:bg-hover disabled:opacity-60',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring',
                     isSuccess && 'bg-success-bg',
                   )}
                 >
@@ -169,9 +175,12 @@ export function CheckInDialog({ gymId }: Props) {
                   </div>
                   <div className="shrink-0">
                     {isChecking ? (
-                      <span className="text-xs text-muted-foreground">…</span>
+                      <Spinner className="text-muted" label={`Checking in ${member.user.fullName}`} />
                     ) : isSuccess ? (
-                      <span className="text-xs text-success font-medium">✓ Done</span>
+                      <span className="flex items-center gap-1 text-xs font-medium text-success">
+                        <Icon icon={checkmarkCircle} size={16} />
+                        Done
+                      </span>
                     ) : (
                       <StatusPill tone={MEMBER_STATUS_TONE[member.status] ?? 'neutral'}>
                         {enumLabel(member.status)}

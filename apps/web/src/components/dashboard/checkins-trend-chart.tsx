@@ -2,11 +2,18 @@
 
 import { useState, useTransition } from 'react';
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { SegmentedControl } from '@gym-saas/ui';
 import { getCheckinsTrend } from '@/lib/actions/reports';
 import { cn } from '@/lib/utils';
 import type { CheckinsTrendPoint } from '@/types/api';
 
-type RangeOption = 7 | 30;
+type RangeOption = '7' | '30';
+
+const RANGE_OPTIONS: { value: RangeOption; label: string }[] = [
+  { value: '7', label: '7 days' },
+  { value: '30', label: '30 days' },
+];
+const RANGE_DAYS: Record<RangeOption, 7 | 30> = { '7': 7, '30': 30 };
 
 function formatDayLabel(dateStr: string): string {
   return new Date(`${dateStr}T00:00:00`).toLocaleDateString('en-US', {
@@ -22,7 +29,7 @@ export function CheckinsTrendChart({
   gymId: string;
   initialData: CheckinsTrendPoint[];
 }) {
-  const [range, setRange] = useState<RangeOption>(7);
+  const [range, setRange] = useState<RangeOption>('7');
   const [data, setData] = useState(initialData);
   const [isPending, startTransition] = useTransition();
 
@@ -30,47 +37,52 @@ export function CheckinsTrendChart({
     if (next === range) return;
     setRange(next);
     startTransition(async () => {
-      const trend = await getCheckinsTrend(gymId, next);
+      const trend = await getCheckinsTrend(gymId, RANGE_DAYS[next]);
       setData(trend);
     });
   };
 
   const chartData = data.map((point) => ({ ...point, label: formatDayLabel(point.date) }));
+  const caption = `Check-ins per day, last ${range} days`;
 
   return (
-    <div className="bg-surface border border-border rounded-xl p-5">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-sm font-semibold text-muted-foreground">
-          Check-ins Trend
+    <section aria-labelledby="trend-heading" className="bg-surface border border-border rounded-xl p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h2 id="trend-heading" className="text-body font-semibold text-foreground">
+          Check-ins per day
         </h2>
-        <div className="flex items-center gap-1 bg-segment-track border border-transparent rounded-lg p-1">
-          {([7, 30] as const).map((option) => (
-            <button
-              key={option}
-              type="button"
-              onClick={() => handleRangeChange(option)}
-              className={cn(
-                'px-3 py-1 text-xs font-semibold rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring',
-                range === option
-                  ? 'bg-surface text-foreground'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {option}d
-            </button>
-          ))}
-        </div>
+        <SegmentedControl options={RANGE_OPTIONS} value={range} onChange={handleRangeChange} label="Chart range" />
       </div>
 
-      <div className={cn('h-56 transition-opacity', isPending && 'opacity-50')}>
+      {/* Screen readers get the numbers as a table; the drawn chart is hidden from them. */}
+      <table className="sr-only">
+        <caption>{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Day</th>
+            <th scope="col">Check-ins</th>
+          </tr>
+        </thead>
+        <tbody>
+          {chartData.map((point) => (
+            <tr key={point.date}>
+              <td>{point.label}</td>
+              <td>{point.count}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <div aria-hidden="true" className={cn('h-56 transition-opacity', isPending && 'opacity-50')}>
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={chartData}>
+          {/* No accessibility layer: it makes the SVG a Tab stop with no name, and the table above carries the data. */}
+          <BarChart data={chartData} accessibilityLayer={false}>
             <XAxis
               dataKey="label"
               tick={{ fontSize: 11, fill: 'hsl(var(--muted))' }}
               axisLine={false}
               tickLine={false}
-              interval={range === 30 ? 4 : 0}
+              interval={range === '30' ? 4 : 0}
             />
             <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'hsl(var(--muted))' }} axisLine={false} tickLine={false} width={28} />
             <Tooltip
@@ -96,6 +108,6 @@ export function CheckinsTrendChart({
           </BarChart>
         </ResponsiveContainer>
       </div>
-    </div>
+    </section>
   );
 }

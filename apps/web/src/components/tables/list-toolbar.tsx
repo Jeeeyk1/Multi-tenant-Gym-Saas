@@ -57,17 +57,24 @@ export function ListToolbar({ searchLabel, statuses, filterParam = 'status', fil
       <label className="flex h-control w-full items-center gap-2 rounded-md border border-border bg-surface px-3 focus-within:ring-2 focus-within:ring-focus-ring sm:w-80">
         <span className="sr-only">{searchLabel}</span>
         <Icon icon={searchOutline} size={16} className="text-icon-muted" />
+        {/* 16 px text on phones: iOS zooms into smaller inputs on focus. */}
         <input
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={searchLabel}
-          className="h-full flex-1 bg-transparent text-sm outline-none placeholder:text-placeholder"
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          enterKeyHint="search"
+          className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-placeholder sm:text-sm"
         />
         {pending ? <Spinner className="text-muted" label="Updating results" /> : null}
       </label>
       {statuses ? (
         <SegmentedControl
+          className="max-w-full overflow-x-auto"
           label={filterLabel}
           options={statuses}
           value={params.get(filterParam) ?? ''}

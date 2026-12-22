@@ -1,12 +1,7 @@
-import { cn } from '@/lib/utils';
+import { cn, formatCalendarDate } from '@/lib/utils';
 import type { AiUsageView } from '@/types/api';
 
 const WARN_AT_PCT = 80;
-
-/** `day` is a calendar date (YYYY-MM-DD) in the gym's timezone, so it's formatted as-is, not shifted. */
-function formatDay(day: string): string {
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-}
 
 export type UsageState = 'ok' | 'warning' | 'paused' | 'unavailable';
 
@@ -26,7 +21,15 @@ export function usageState(usage: AiUsageView | null): UsageState {
   return 'ok';
 }
 
-/** This month's AI allowance and today's questions, next to the input. */
+/** "1 question left today", "12 questions left today". */
+function questionsLeft(left: number): string {
+  return `${left} ${left === 1 ? 'question' : 'questions'} left today`;
+}
+
+/**
+ * The limit staff will hit first, next to the input: today's questions, or this month's allowance once it is
+ * past 80%. The bar shows the same limit as the text.
+ */
 export function UsageMeter({ usage }: { usage: AiUsageView | null }) {
   const state = usageState(usage);
   if (state === 'unavailable') {
@@ -38,16 +41,19 @@ export function UsageMeter({ usage }: { usage: AiUsageView | null }) {
   }
   const a = usage?.assistant;
   if (!a) return null;
-  const monthLeft = a.pool.usedPct >= 100;
-  const message = monthLeft
-    ? `This month's AI allowance is used up. It resets on ${formatDay(a.pool.resetsOn)}.`
-    : a.today.used >= a.today.limit
-      ? `You've used today's ${a.today.limit} questions. The assistant is available again tomorrow.`
-      : state === 'warning'
-        ? a.pool.usedPct >= WARN_AT_PCT
-          ? `${a.pool.usedPct}% of this month's AI allowance used · resets ${formatDay(a.pool.resetsOn)}`
-          : `${a.today.limit - a.today.used} questions left today`
-        : `${a.today.used} of ${a.today.limit} questions today · ${a.pool.usedPct}% of this month's allowance`;
+  const showMonth = a.pool.usedPct >= WARN_AT_PCT;
+  const todayLeft = Math.max(0, a.today.limit - a.today.used);
+  const message =
+    a.pool.usedPct >= 100
+      ? `This month's AI allowance is used up. It resets on ${formatCalendarDate(a.pool.resetsOn)}.`
+      : todayLeft === 0
+        ? `You've used today's ${a.today.limit} questions. The assistant is available again tomorrow.`
+        : showMonth
+          ? `${a.pool.usedPct}% of this month's AI allowance used · Resets ${formatCalendarDate(a.pool.resetsOn)}`
+          : questionsLeft(todayLeft);
+  const meter = showMonth
+    ? { label: 'AI allowance used this month', pct: a.pool.usedPct }
+    : { label: 'Questions used today', pct: a.today.limit > 0 ? Math.round((a.today.used / a.today.limit) * 100) : 100 };
 
   return (
     <div
@@ -62,14 +68,14 @@ export function UsageMeter({ usage }: { usage: AiUsageView | null }) {
       <div
         className="h-1.5 w-24 shrink-0 rounded-pill bg-border overflow-hidden"
         role="meter"
-        aria-label="AI allowance used this month"
+        aria-label={meter.label}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={a.pool.usedPct}
+        aria-valuenow={meter.pct}
       >
         <div
           className={cn('h-full', state === 'paused' ? 'bg-destructive' : state === 'warning' ? 'bg-warning-solid' : 'bg-primary')}
-          style={{ width: `${a.pool.usedPct}%` }}
+          style={{ width: `${Math.min(100, meter.pct)}%` }}
         />
       </div>
       <span>{message}</span>

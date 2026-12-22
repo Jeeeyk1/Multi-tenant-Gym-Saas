@@ -1,8 +1,8 @@
-import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PageContainer, PageHeader } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
+import { redirectWithoutAccess } from '@/lib/access';
 import { api } from '@/lib/api';
 import { PendingClient } from '@/components/leaderboard/pending-client';
 import type { PrSubmission } from '@/types/api';
@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: 'Pending lifts' };
 export default async function PendingApprovalsPage() {
   const user = await getSessionUser();
   if (!user) return null;
-  if (!user.permissions.includes('leaderboard.review')) redirect('/dashboard');
+  if (!user.permissions.includes('leaderboard.review')) redirectWithoutAccess('/dashboard/leaderboard/pending');
 
   const submissions = await api
     .get<PrSubmission[]>(`/gyms/${user.gymId}/leaderboard/submissions/pending`)

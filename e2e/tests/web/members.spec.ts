@@ -39,7 +39,7 @@ test('owner checks the member in', async ({ page }) => {
   await page.getByRole('banner').getByRole('button', { name: 'Check in member' }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Check in member' });
-  await dialog.getByRole('textbox', { name: 'Search members' }).fill(member.email);
+  await dialog.getByRole('searchbox', { name: 'Search members' }).fill(member.email);
   await dialog.getByRole('button', { name: new RegExp(member.fullName) }).click();
   await expect(page.getByText(`${member.fullName} checked in.`)).toBeVisible();
 
@@ -49,18 +49,20 @@ test('owner checks the member in', async ({ page }) => {
 test('owner renews the membership', async ({ page }) => {
   test.skip(!memberUrl, 'needs the member registered above');
   await page.goto(memberUrl);
-  await page.getByRole('button', { name: 'Renew membership' }).click();
+  await page.getByRole('button', { name: 'Renew', exact: true }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Renew membership' });
   await dialog.getByLabel(/Amount paid/).fill('1500');
   await dialog.getByLabel(/Payment method/).fill('Cash');
   await dialog.getByRole('button', { name: 'Confirm renewal' }).click();
-  await expect(dialog.getByText('Renewed successfully')).toBeVisible();
+  await expect(dialog.getByRole('status').getByText('Renewed')).toBeVisible();
 
   await page.reload();
-  const history = page.getByRole('heading', { name: 'Renewal history', level: 2 }).locator('..');
-  await expect(history.getByText('No renewals yet.')).toHaveCount(0);
+  const history = page.getByRole('region', { name: 'Renewal history' });
+  await expect(history).toBeVisible();
+  await expect(history.getByText('No renewals yet')).toHaveCount(0);
 
-  await page.goto('/dashboard/renewals');
+  // A renewed member is no longer due, so the payment shows on the History tab.
+  await page.goto('/dashboard/renewals?tab=history');
   await expect(page.getByText(member.fullName).first()).toBeVisible();
 });

@@ -63,7 +63,7 @@ export function JoinRequestsQueue({ gymId, result }: { gymId: string; result: Jo
           pageSize={meta.limit}
           hrefFor={(p) => `/dashboard/chat/requests?page=${p}`}
           linkAs={Link}
-          noun="requests"
+          noun={{ one: 'request', other: 'requests' }}
         />
       )}
     </div>

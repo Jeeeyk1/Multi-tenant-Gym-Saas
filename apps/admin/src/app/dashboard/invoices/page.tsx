@@ -99,7 +99,7 @@ export default async function InvoicesPage({
           pageSize={limit}
           hrefFor={(p) => (p > 1 ? `/dashboard/invoices?page=${p}` : '/dashboard/invoices')}
           linkAs={Link}
-          noun="invoices"
+          noun={{ one: 'invoice', other: 'invoices' }}
         />
       ) : null}
     </div>

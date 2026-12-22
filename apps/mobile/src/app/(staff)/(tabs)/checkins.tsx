@@ -449,6 +449,7 @@ export default function CheckInsScreen() {
                     data={members}
                     keyExtractor={(item) => item.id}
                     keyboardShouldPersistTaps="handled"
+                    keyboardDismissMode="on-drag"
                     contentContainerStyle={styles.memberListContent}
                     ItemSeparatorComponent={() => <View style={styles.separator} />}
                     ListEmptyComponent={

@@ -109,6 +109,7 @@ export class BillingRepository {
           where: { id: subscriptionId },
           data: {
             status: SubscriptionStatus.ACTIVE,
+            updatedAt: now,
             ...(extend
               ? {
                   currentPeriodStart: now,
@@ -210,7 +211,7 @@ export class BillingRepository {
   markPastDue(subscriptionId: string) {
     return this.prisma.subscription.update({
       where: { id: subscriptionId },
-      data: { status: SubscriptionStatus.PAST_DUE },
+      data: { status: SubscriptionStatus.PAST_DUE, updatedAt: new Date() },
     });
   }
 
@@ -235,7 +236,7 @@ export class BillingRepository {
   async markSuspended(subscriptionId: string, organizationId: string) {
     await this.prisma.subscription.update({
       where: { id: subscriptionId },
-      data: { status: SubscriptionStatus.SUSPENDED },
+      data: { status: SubscriptionStatus.SUSPENDED, updatedAt: new Date() },
     });
     const gyms = await this.prisma.gym.findMany({ where: { organizationId }, select: { id: true } });
     return gyms.map((g) => g.id);
@@ -263,7 +264,7 @@ export class BillingRepository {
       }),
       this.prisma.subscription.update({
         where: { id: subscriptionId },
-        data: { status: SubscriptionStatus.TRIALING, currentPeriodEnd: newPeriodEnd },
+        data: { status: SubscriptionStatus.TRIALING, currentPeriodEnd: newPeriodEnd, updatedAt: new Date() },
       }),
     ]);
     const gyms = await this.prisma.gym.findMany({ where: { organizationId }, select: { id: true } });
@@ -310,7 +311,7 @@ export class BillingRepository {
       }),
       this.prisma.subscription.update({
         where: { id: subscriptionId },
-        data: { status: SubscriptionStatus.PENDING_PAYMENT },
+        data: { status: SubscriptionStatus.PENDING_PAYMENT, updatedAt: new Date() },
       }),
     ]);
     const gyms = await this.prisma.gym.findMany({ where: { organizationId }, select: { id: true } });

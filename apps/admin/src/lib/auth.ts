@@ -91,7 +91,8 @@ const ACCOUNT_LOCK_MINUTES = 15;
 
 function waitMessage(minutes: number): string {
   return minutes <= 1
-    ? 'Too many attempts. Wait a minute, then try again.'
+    // The per-IP throttle can answer before the account lock is seen, so the account may already be locked.
+    ? 'Too many attempts. Wait a minute, then try again. After repeated failures, sign-in is locked for 15 minutes.'
     : `Too many attempts. Wait ${minutes} minutes, then try again.`;
 }
 

@@ -44,7 +44,8 @@ const FIELD_IDS: Record<Field, string> = {
 const NAME_MAX_LENGTH = 100;
 const OWNER_NAME_MIN_LENGTH = 2;
 const GYM_CODE_PATTERN = /^[A-Z0-9]{3,12}$/;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// The API's IsEmail also wants a top-level domain of at least two letters (name@example.c is refused).
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 
 interface GymFormValues {
   gymName: string;

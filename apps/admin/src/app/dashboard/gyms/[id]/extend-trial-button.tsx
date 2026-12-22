@@ -38,7 +38,11 @@ export function ExtendTrialButton({ gymId, lapsed }: { gymId: string; lapsed: bo
 
   return (
     <div className="flex items-center gap-2">
+      <label htmlFor="extend-trial-days" className="sr-only">
+        Days to add to the trial
+      </label>
       <input
+        id="extend-trial-days"
         type="number"
         min={1}
         max={365}

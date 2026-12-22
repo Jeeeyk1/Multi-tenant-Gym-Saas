@@ -22,6 +22,9 @@ const LOCK_SECONDS = 15 * 60;
 const ATTEMPT_WINDOW_SECONDS = 60;
 
 const TOO_MANY = 'Too many attempts, try again later.';
+/** Codes on the 429s, so a client can say how long to wait: about 15 minutes for a lock, about a minute otherwise. */
+export const LOGIN_LOCKED = 'LOGIN_LOCKED';
+export const LOGIN_RATE_LIMITED = 'LOGIN_RATE_LIMITED';
 
 /**
  * Per-account sign-in limits, on top of the per-IP route throttle.
@@ -71,10 +74,10 @@ export class LoginLockoutService {
     };
 
     if ((await this.rateLimiter.isBlocked(keys.ipLock)) || (await this.rateLimiter.isBlocked(keys.accountLock))) {
-      throw new TooManyRequestsError(TOO_MANY);
+      throw new TooManyRequestsError(TOO_MANY, LOGIN_LOCKED);
     }
     if (!(await this.rateLimiter.hit(keys.attempts, ACCOUNT_ATTEMPTS_PER_MINUTE, ATTEMPT_WINDOW_SECONDS))) {
-      throw new TooManyRequestsError(TOO_MANY);
+      throw new TooManyRequestsError(TOO_MANY, LOGIN_RATE_LIMITED);
     }
 
     // Reserve this attempt as a failure up front (atomic INCR), then decide.
@@ -86,7 +89,7 @@ export class LoginLockoutService {
     };
     if (ipFailures > LOGIN_FAILURE_LIMIT || accountFailures > accountLimit) {
       await giveBack();
-      throw new TooManyRequestsError(TOO_MANY);
+      throw new TooManyRequestsError(TOO_MANY, LOGIN_LOCKED);
     }
 
     let result: T;

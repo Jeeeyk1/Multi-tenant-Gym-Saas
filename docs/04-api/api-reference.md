@@ -327,6 +327,13 @@ Response `200`, first sign-in: `{ "mfaSetupRequired": true, "mfaToken": "<jwt>" 
 
 Errors: `401 INVALID_CREDENTIALS`, `429` while locked.
 
+The sign-in 429s carry a code:
+- `LOGIN_LOCKED`: too many failures; wait about 15 minutes.
+- `LOGIN_RATE_LIMITED`: more than 30 attempts for the account in a minute.
+- No code: the per-IP route throttle, 10 a minute.
+
+The codes are the same on the gym, org and admin sign-ins.
+
 ##### POST /auth/admin/mfa/setup
 
 Request: `{ "mfaToken": "<jwt>" }`

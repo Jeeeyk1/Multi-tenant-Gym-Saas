@@ -86,7 +86,7 @@ function apiFailure(err: unknown): ApiFailure | null {
  * The API's code for the per-account sign-in limits (LoginLockoutService), which lock for 15 minutes.
  * The per-IP route throttle (10 a minute) answers 429 without a code.
  */
-const ACCOUNT_LOCK_CODE = 'TOO_MANY_REQUESTS';
+const ACCOUNT_LOCK_CODE = 'LOGIN_LOCKED';
 const ACCOUNT_LOCK_MINUTES = 15;
 
 function waitMessage(minutes: number): string {

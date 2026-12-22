@@ -1,10 +1,6 @@
 import type { StatusTone } from '@gym-saas/ui';
-import { cn, enumLabel } from '@/lib/utils';
+import { cn, enumLabel, formatPeso } from '@/lib/utils';
 import { memberStatusTone } from '@/lib/member-status';
-
-function formatPhp(amount: number): string {
-  return `₱${amount.toLocaleString('en-PH', { maximumFractionDigits: 2 })}`;
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -265,7 +261,7 @@ function PlanListCard({ rows }: { rows: PlanRow[] }) {
         {rows.map((r) => (
           <li key={r.id} className="flex items-center justify-between py-2 first:pt-0 last:pb-0">
             <span className="text-foreground font-medium">{r.name}</span>
-            <span className="text-xs text-muted-foreground">{formatPhp(r.price)} · {r.durationDays}d</span>
+            <span className="text-xs text-muted-foreground">{formatPeso(r.price)} · {r.durationDays}d</span>
           </li>
         ))}
       </ul>

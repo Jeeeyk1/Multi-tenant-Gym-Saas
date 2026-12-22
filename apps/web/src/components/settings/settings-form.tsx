@@ -4,6 +4,7 @@ import { useRef, useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { updateGymProfile, uploadGymLogo } from '@/lib/actions/settings';
 import { formatApiError } from '@/lib/format-error';
+import { PHONE_HINT, PHONE_MAX_LENGTH, isPhone, isWebUrl } from '@/lib/form-validation';
 import { useToast } from '@/components/ui/toast-provider';
 import type { GymDetail } from '@/types/api';
 import { onAccent } from '@/lib/accent';
@@ -101,9 +102,25 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
   };
 
   const handleSave = async () => {
-    setSaving(true);
     setError(null);
     setSuccess(false);
+    const badLink = [
+      { label: 'Facebook', url: facebookUrl },
+      { label: 'Instagram', url: instagramUrl },
+    ].find((link) => link.url && !isWebUrl(link.url));
+    if (contactPhone && !isPhone(contactPhone)) {
+      const message = `Check the phone number. ${PHONE_HINT}.`;
+      setError(message);
+      toast.error(message);
+      return;
+    }
+    if (badLink) {
+      const message = `Enter the full ${badLink.label} link, starting with https://`;
+      setError(message);
+      toast.error(message);
+      return;
+    }
+    setSaving(true);
     try {
       let finalLogoUrl = logoUrl;
       if (pendingFile) {
@@ -325,6 +342,8 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
             <input
               type="tel"
               value={contactPhone}
+              maxLength={PHONE_MAX_LENGTH}
+              title={PHONE_HINT}
               onChange={(e) => setContactPhone(e.target.value)}
               placeholder="+63 912 345 6789"
               className="w-full bg-surface py-2 text-sm border border-border rounded-md px-3 text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring placeholder:text-placeholder focus:border-focus-ring"

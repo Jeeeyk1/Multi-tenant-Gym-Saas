@@ -6,10 +6,22 @@ import { createAnnouncement, updateAnnouncement } from '@/lib/actions/announceme
 import { useToast } from '@/components/ui/toast-provider';
 import type { StaffAnnouncement } from '@/types/api';
 
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** datetime-local has no zone, so it shows and edits the instant in the browser's local time. */
 function toDatetimeLocal(iso: string | null | undefined): string {
   if (!iso) return '';
-  // datetime-local expects "YYYY-MM-DDTHH:MM"
-  return new Date(iso).toISOString().slice(0, 16);
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/**
+ * Converts the input's local value to an ISO instant here in the browser. The server action runs in the server's
+ * timezone, so it must never parse the zoneless value itself.
+ */
+function localInputToIso(fd: FormData, name: string) {
+  const value = fd.get(name);
+  if (typeof value === 'string' && value) fd.set(name, new Date(value).toISOString());
 }
 
 interface Props {
@@ -35,6 +47,8 @@ export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
 
     const fd = new FormData(e.currentTarget);
     fd.set('isPinned', String(isPinned));
+    localInputToIso(fd, 'publishAt');
+    localInputToIso(fd, 'expiresAt');
 
     try {
       const result = isEdit

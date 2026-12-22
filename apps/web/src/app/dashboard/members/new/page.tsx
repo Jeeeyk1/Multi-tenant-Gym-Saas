@@ -28,7 +28,7 @@ export default async function NewMemberPage() {
       />
 
       <div className="bg-surface border border-border rounded-xl p-6">
-        <RegisterMemberForm gymId={user.gymId} plans={plans} />
+        <RegisterMemberForm plans={plans} />
       </div>
     </PageContainer>
   );

@@ -19,7 +19,6 @@ function formatVisit(iso: string | null): string {
 }
 
 interface Props {
-  gymId: string;
   members: RenewalDueMember[];
   /** The gym's local date the list was counted from, YYYY-MM-DD. */
   today: string;
@@ -31,7 +30,7 @@ interface Props {
  * From `md` up, a row per member under column headers. Narrower, each row is a card: name and Renew, then how soon
  * it ends and the plan, then the last visit. The name's link covers the row; Renew sits above it.
  */
-export function DueList({ gymId, members, today, plans, canRenew }: Props) {
+export function DueList({ members, today, plans, canRenew }: Props) {
   const [renewing, setRenewing] = useState<RenewalDueMember | null>(null);
   const closeRenew = useCallback(() => setRenewing(null), []);
 
@@ -97,7 +96,6 @@ export function DueList({ gymId, members, today, plans, canRenew }: Props) {
 
       {renewing && (
         <RenewDialog
-          gymId={gymId}
           member={{ id: renewing.id, fullName: renewing.user.fullName, membershipPlan: renewing.membershipPlan }}
           plans={plans}
           onClose={closeRenew}

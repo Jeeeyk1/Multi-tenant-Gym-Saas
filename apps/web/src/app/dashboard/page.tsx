@@ -73,7 +73,7 @@ function versusYesterday(today: number, yesterday: number) {
 
 interface Props {
   /** Set when another page sent the user here because they can't open it. */
-  searchParams: Promise<{ denied?: string }>;
+  searchParams: Promise<{ denied?: string | string[] }>;
 }
 
 export default async function DashboardPage({ searchParams }: Props) {

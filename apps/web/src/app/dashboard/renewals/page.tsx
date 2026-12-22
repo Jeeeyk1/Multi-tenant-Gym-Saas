@@ -93,7 +93,7 @@ async function DueTab({ gymId, range, page }: { gymId: string; range: RenewalDue
           <EmptyState icon={calendarOutline} title={DUE_EMPTY[range].title} message={DUE_EMPTY[range].message} />
         ) : (
           // The page already requires members.renew, which the Renew button needs.
-          <DueList gymId={gymId} members={due.data} today={due.today} plans={plans} canRenew />
+          <DueList members={due.data} today={due.today} plans={plans} canRenew />
         )}
       </div>
       {due && due.meta.total > 0 ? (

@@ -20,14 +20,13 @@ export interface RenewTarget {
 }
 
 interface Props {
-  gymId: string;
   member: RenewTarget;
   plans: MembershipPlan[];
   onClose: () => void;
 }
 
 /** Records a renewal for one member. Mount it to open it; it refreshes the page once the renewal is saved. */
-export function RenewDialog({ gymId, member, plans, onClose }: Props) {
+export function RenewDialog({ member, plans, onClose }: Props) {
   const toast = useToast();
   const router = useRouter();
   const activePlans = plans.filter((p) => p.isActive);
@@ -63,7 +62,7 @@ export function RenewDialog({ gymId, member, plans, onClose }: Props) {
     setError(null);
     setPending(true);
     try {
-      const result = await renewMember(gymId, member.id, {}, new FormData(e.currentTarget));
+      const result = await renewMember(member.id, {}, new FormData(e.currentTarget));
       if (result.error) {
         setError(result.error);
         toast.error(result.error);

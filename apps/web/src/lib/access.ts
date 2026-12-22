@@ -12,8 +12,9 @@ export function redirectWithoutAccess(path: string): never {
  * The nav label for the page in `?denied=`, e.g. "Settings" for /dashboard/settings or a page under it. Anything
  * else gives null, so a link can't put its own text on the dashboard.
  */
-export function deniedPageLabel(path: string | undefined): string | null {
-  if (!path) return null;
+export function deniedPageLabel(path: string | string[] | undefined): string | null {
+  // A repeated ?denied= arrives as an array; only a single value is ever ours.
+  if (typeof path !== 'string' || !path) return null;
   const item = NAV_GROUPS.flatMap((g) => g.items).find(
     (i) => i.href !== '/dashboard' && (path === i.href || path.startsWith(`${i.href}/`)),
   );

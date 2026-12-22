@@ -4,6 +4,7 @@ import { notFound, redirect } from 'next/navigation';
 import { MemberStatus } from '@gym-saas/contracts';
 import { PageContainer, PageHeader, StatusPill } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
+import { isUuid } from '@/lib/session-gym';
 import { api } from '@/lib/api';
 import { enumLabel } from '@/lib/utils';
 import { MEMBER_STATUS_TONE } from '@/lib/member-status';
@@ -55,6 +56,8 @@ export default async function MemberDetailPage({ params }: Props) {
   const [user, { id: memberId }] = await Promise.all([getSessionUser(), params]);
   if (!user) return null;
   if (!user.permissions.includes('members.view')) redirect('/dashboard');
+  // The id goes into API paths below, so anything but a UUID is simply not a member.
+  if (!isUuid(memberId)) notFound();
 
   // The same permissions the API checks for each read and action.
   const can = (permission: string) => user.permissions.includes(permission);

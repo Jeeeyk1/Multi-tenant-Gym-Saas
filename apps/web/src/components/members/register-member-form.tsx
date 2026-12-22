@@ -15,7 +15,6 @@ import { useToast } from '@/components/ui/toast-provider';
 import type { MembershipPlan } from '@/types/api';
 
 interface Props {
-  gymId: string;
   plans: MembershipPlan[];
 }
 
@@ -25,7 +24,7 @@ function expiryFromToday(days: number): string {
   return date.toISOString();
 }
 
-export function RegisterMemberForm({ gymId, plans }: Props) {
+export function RegisterMemberForm({ plans }: Props) {
   const router = useRouter();
   const toast = useToast();
   const [isPending, setIsPending] = useState(false);
@@ -41,7 +40,7 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
     setIsPending(true);
     try {
       const fd = new FormData(e.currentTarget);
-      const result = await registerMember(gymId, {}, fd);
+      const result = await registerMember({}, fd);
       if (result.memberId) {
         // Stay pending while navigating, so it can't submit twice.
         if (result.emailSent) toast.success(`Member registered. Invite email sent to ${String(fd.get('email') ?? '').trim()}.`);

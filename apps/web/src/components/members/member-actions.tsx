@@ -71,7 +71,7 @@ export function MemberActions({ member, plans, checkedIn, allowed }: Props) {
         confirmLabel: 'Suspend',
         variant: 'destructive',
       },
-      onSelect: () => run(() => suspendMember(member.gymId, member.id), 'Member suspended.'),
+      onSelect: () => run(() => suspendMember(member.id), 'Member suspended.'),
     });
   }
   if (allowed.reactivate && (member.status === MemberStatus.SUSPENDED || member.status === MemberStatus.EXPIRED)) {
@@ -79,7 +79,7 @@ export function MemberActions({ member, plans, checkedIn, allowed }: Props) {
       id: 'reactivate',
       label: 'Reactivate',
       icon: playCircleOutline,
-      onSelect: () => run(() => reactivateMember(member.gymId, member.id), 'Member reactivated.'),
+      onSelect: () => run(() => reactivateMember(member.id), 'Member reactivated.'),
     });
   }
   if (allowed.remove) {
@@ -95,7 +95,7 @@ export function MemberActions({ member, plans, checkedIn, allowed }: Props) {
         variant: 'destructive',
       },
       onSelect: async () => {
-        const result = await removeMember(member.gymId, member.id);
+        const result = await removeMember(member.id);
         if (result.error) {
           toast.error(result.error);
           return;
@@ -132,7 +132,6 @@ export function MemberActions({ member, plans, checkedIn, allowed }: Props) {
       />
       {renewOpen && (
         <RenewDialog
-          gymId={member.gymId}
           member={{ id: member.id, fullName: member.user.fullName, membershipPlan: member.membershipPlan }}
           plans={plans}
           onClose={closeRenew}

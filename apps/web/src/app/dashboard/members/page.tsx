@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { MembersTable } from '@/components/members/members-table';
 import { BulkInviteButton } from '@/components/members/bulk-invite-button';
 import { ListToolbar } from '@/components/tables/list-toolbar';
+import { pageFromParam, redirectPastLastPage } from '@/lib/pagination';
 import type { MembersPage } from '@/types/api';
 
 export const metadata: Metadata = { title: 'Members' };
@@ -32,7 +33,7 @@ export default async function MembersPage({ searchParams }: Props) {
   if (!user) return null;
   if (!user.permissions.includes('members.view')) redirect('/dashboard');
 
-  const page = Math.max(1, parseInt(params.page ?? '1', 10) || 1);
+  const page = pageFromParam(params.page);
   const search = params.search?.trim() ?? '';
   const status = STATUS_VALUES.includes(params.status ?? '') ? params.status! : '';
 
@@ -50,6 +51,7 @@ export default async function MembersPage({ searchParams }: Props) {
     const qs = q.toString();
     return qs ? `/dashboard/members?${qs}` : '/dashboard/members';
   };
+  redirectPastLastPage(page, result?.meta, hrefFor);
 
   return (
     <PageContainer>

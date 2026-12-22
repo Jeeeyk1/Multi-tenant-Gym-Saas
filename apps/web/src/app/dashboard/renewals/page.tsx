@@ -11,6 +11,7 @@ import { RenewalsTabs, type RenewalsTab } from '@/components/renewals/renewals-t
 import { DueRangeFilter } from '@/components/renewals/due-range-filter';
 import { DueList } from '@/components/renewals/due-list';
 import { HistoryList } from '@/components/renewals/history-list';
+import { pageFromParam, redirectPastLastPage } from '@/lib/pagination';
 import type { GymRenewal, MembershipPlan, RenewalsDuePage } from '@/types/api';
 
 export const metadata: Metadata = { title: 'Renewals' };
@@ -53,7 +54,7 @@ export default async function RenewalsPage({ searchParams }: Props) {
         <DueTab
           gymId={user.gymId}
           range={isDueRange(params.range) ? params.range : RenewalDueRange.ALL}
-          page={Math.max(1, parseInt(params.page ?? '1', 10) || 1)}
+          page={pageFromParam(params.page)}
         />
       ) : (
         <HistoryTab gymId={user.gymId} />
@@ -76,6 +77,7 @@ async function DueTab({ gymId, range, page }: { gymId: string; range: RenewalDue
     const qs = q.toString();
     return qs ? `/dashboard/renewals?${qs}` : '/dashboard/renewals';
   };
+  redirectPastLastPage(page, due?.meta, hrefFor);
 
   return (
     <>

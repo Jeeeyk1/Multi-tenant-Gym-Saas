@@ -5,6 +5,7 @@ import { getSessionUser } from '@/lib/auth';
 import { redirectWithoutAccess } from '@/lib/access';
 import { api } from '@/lib/api';
 import { JoinRequestsQueue } from '@/components/chat/join-requests-queue';
+import { pageFromParam, redirectPastLastPage } from '@/lib/pagination';
 import type { JoinRequestPage } from '@/types/api';
 
 export const metadata: Metadata = { title: 'Join requests' };
@@ -21,7 +22,7 @@ export default async function ChannelJoinRequestsPage({ searchParams }: Props) {
   if (!user.permissions.includes('chat.channels.manage')) redirectWithoutAccess('/dashboard/chat/requests');
 
   const { page: pageParam } = await searchParams;
-  const page = Math.max(1, Number.parseInt(pageParam ?? '1', 10) || 1);
+  const page = pageFromParam(pageParam);
 
   let result: JoinRequestPage | null = null;
   try {
@@ -29,6 +30,7 @@ export default async function ChannelJoinRequestsPage({ searchParams }: Props) {
   } catch {
     result = null;
   }
+  redirectPastLastPage(page, result?.meta, (p) => `/dashboard/chat/requests?page=${p}`);
 
   return (
     <PageContainer>

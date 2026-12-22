@@ -5,6 +5,7 @@ import { getSessionUser } from '@/lib/auth';
 import { redirectWithoutAccess } from '@/lib/access';
 import { api } from '@/lib/api';
 import { ReportsQueue } from '@/components/chat/reports-queue';
+import { pageFromParam, redirectPastLastPage } from '@/lib/pagination';
 import type { ReportQueuePage } from '@/types/api';
 
 export const metadata: Metadata = { title: 'Reported messages' };
@@ -21,7 +22,7 @@ export default async function ChatReportsPage({ searchParams }: Props) {
   if (!user.permissions.includes('chat.manage')) redirectWithoutAccess('/dashboard/chat/reports');
 
   const { page: pageParam } = await searchParams;
-  const page = Math.max(1, Number.parseInt(pageParam ?? '1', 10) || 1);
+  const page = pageFromParam(pageParam);
 
   let result: ReportQueuePage | null = null;
   try {
@@ -29,6 +30,7 @@ export default async function ChatReportsPage({ searchParams }: Props) {
   } catch {
     result = null;
   }
+  redirectPastLastPage(page, result?.meta, (p) => `/dashboard/chat/reports?page=${p}`);
 
   return (
     <PageContainer>

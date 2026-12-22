@@ -10,6 +10,7 @@ import { CheckInDialog } from '@/components/dashboard/check-in-dialog';
 import { CheckInRowActions } from '@/components/dashboard/check-in-row-actions';
 import { RetryButton } from '@/components/dashboard/retry-button';
 import { ListToolbar } from '@/components/tables/list-toolbar';
+import { pageFromParam, redirectPastLastPage } from '@/lib/pagination';
 import type { StaffCheckIn, CheckInsPage } from '@/types/api';
 
 export const metadata: Metadata = { title: 'Check-ins' };
@@ -63,7 +64,7 @@ export default async function CheckInsPage({ searchParams }: Props) {
   if (!user) return null;
   if (!user.permissions.includes('checkins.manage')) redirectWithoutAccess('/dashboard/check-ins');
 
-  const page = Math.max(1, parseInt(params.page ?? '1', 10) || 1);
+  const page = pageFromParam(params.page);
   const search = params.search?.trim() ?? '';
   const days = RANGE_VALUES.includes(params.days ?? '') ? params.days! : '';
 
@@ -88,6 +89,7 @@ export default async function CheckInsPage({ searchParams }: Props) {
     const qs = q.toString();
     return qs ? `/dashboard/check-ins?${qs}` : '/dashboard/check-ins';
   };
+  redirectPastLastPage(page, history?.meta, hrefFor);
 
   return (
     <PageContainer className="space-y-8">

@@ -10,7 +10,7 @@ export const MAX_RENEWAL_AMOUNT = 10_000_000;
 export const STAFF_NAME_MIN_LENGTH = 2;
 export const STAFF_NAME_MAX_LENGTH = 100;
 
-/** An http(s) link. The API's IsUrl check also rejects other schemes, such as javascript:. */
+/** An http(s) link with its scheme, the same rule as the API's profile DTO. */
 export function isWebUrl(value: string): boolean {
   try {
     const { protocol } = new URL(value);

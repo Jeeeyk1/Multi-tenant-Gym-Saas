@@ -25,4 +25,11 @@ describe('UpdateGymProfileDto limits', () => {
     expect(errors({ contactPhone: '+63 2 8123-4567' })).toEqual([]);
     expect(errors({ contactPhone: 'call us' })).toEqual(['contactPhone']);
   });
+
+  it('accepts only http(s) links with a scheme', () => {
+    expect(errors({ facebookUrl: 'http://facebook.com/devgym' })).toEqual([]);
+    expect(errors({ facebookUrl: 'facebook.com/devgym' })).toEqual(['facebookUrl']);
+    expect(errors({ instagramUrl: 'ftp://instagram.com/devgym' })).toEqual(['instagramUrl']);
+    expect(errors({ logoUrl: 'javascript:x@example.com' })).toEqual(['logoUrl']);
+  });
 });

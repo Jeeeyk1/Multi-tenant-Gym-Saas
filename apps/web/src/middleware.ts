@@ -47,10 +47,10 @@ async function tryRefresh(request: NextRequest, refreshToken: string): Promise<R
  * How long a refresh result is shared. The browser often sends several requests at once with the same expired
  * session (a navigation plus prefetches, parallel server actions). Only the first may rotate the refresh token:
  * the API refuses the rotated one, and treating that refusal as a sign-out deleted the new cookies. So requests
- * carrying the same refresh token share one refresh and all get the new cookies. Kept short, and well inside the
- * API's reuse grace window (REFRESH_REUSE_GRACE_MS, 30 s).
+ * carrying the same refresh token share one refresh and all get the new cookies. Kept to a few seconds: within it,
+ * the old refresh token also gets the new pair, which the API's reuse check (REFRESH_REUSE_GRACE_MS) can't see.
  */
-const SHARED_REFRESH_MS = 10_000;
+const SHARED_REFRESH_MS = 3_000;
 
 /** Refreshes in flight or just finished, by a hash of the refresh token (the token itself isn't kept). */
 const sharedRefreshes = new Map<string, { result: Promise<RefreshedTokens | null>; until: number }>();

@@ -2,6 +2,9 @@ import { IsString, IsOptional, IsUrl, IsEmail, IsHexColor, MaxLength } from 'cla
 import { NormalizeEmail } from '../../../../common/dto/normalize-email';
 import { IsPhoneNumber } from '../../../../common/dto/phone-number';
 
+/** Links are shown and opened by the apps, so only http(s) with an explicit scheme. */
+const WEB_URL = { protocols: ['http', 'https'], require_protocol: true };
+
 /** The gym_profile URL columns are varchar(500). */
 const URL_MAX_LENGTH = 500;
 
@@ -12,12 +15,12 @@ export class UpdateGymProfileDto {
   description?: string;
 
   @IsOptional()
-  @IsUrl()
+  @IsUrl(WEB_URL)
   @MaxLength(URL_MAX_LENGTH)
   logoUrl?: string;
 
   @IsOptional()
-  @IsUrl()
+  @IsUrl(WEB_URL)
   @MaxLength(URL_MAX_LENGTH)
   coverPhotoUrl?: string;
 
@@ -33,12 +36,12 @@ export class UpdateGymProfileDto {
   contactPhone?: string;
 
   @IsOptional()
-  @IsUrl()
+  @IsUrl(WEB_URL)
   @MaxLength(URL_MAX_LENGTH)
   facebookUrl?: string;
 
   @IsOptional()
-  @IsUrl()
+  @IsUrl(WEB_URL)
   @MaxLength(URL_MAX_LENGTH)
   instagramUrl?: string;
 

@@ -15,6 +15,17 @@ export interface CreateGymClientInput {
   trialDays?: number;
 }
 
+/** "Iron Temple's  Gym" → "iron-temples-gym". Empty when the name has no letters or digits. */
+function slugFromName(name: string): string {
+  // Split and join rather than trimming hyphens with a regex, which is linear on any input.
+  return name
+    .toLowerCase()
+    .replace(/['\u2019]/g, '')
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .join('-');
+}
+
 @Injectable()
 export class CreateGymClientUseCase {
   private readonly logger = new Logger(CreateGymClientUseCase.name);
@@ -32,9 +43,10 @@ export class CreateGymClientUseCase {
     if (emailTaken) throw new ConflictError('An account with this email already exists', 'EMAIL_TAKEN');
 
     const plan = await this.repo.findPlanById(input.planId);
-    if (!plan) throw new NotFoundError('Plan not found', 'PLAN_NOT_FOUND');
+    // A retired plan is not offered to new gyms, so it reads as not found.
+    if (!plan || !plan.isActive) throw new NotFoundError('Plan not found', 'PLAN_NOT_FOUND');
 
-    const orgSlug = input.gymName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+    const orgSlug = slugFromName(input.gymName) || input.gymCode.toLowerCase();
     let slug = orgSlug;
     let attempt = 0;
     while (await this.repo.findOrgBySlug(slug)) {

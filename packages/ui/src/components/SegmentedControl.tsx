@@ -44,7 +44,8 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
             aria-checked={selected}
             onClick={() => onChange(o.value)}
             className={cn(
-              'relative z-[1] h-8 rounded-sm px-3 text-sm font-semibold transition-colors',
+              // 44 px tall on phones, where it is tapped.
+              'relative z-[1] h-11 shrink-0 whitespace-nowrap rounded-sm px-3 text-sm font-semibold transition-colors sm:h-8',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring',
               selected ? 'text-foreground' : 'text-muted hover:text-foreground',
             )}

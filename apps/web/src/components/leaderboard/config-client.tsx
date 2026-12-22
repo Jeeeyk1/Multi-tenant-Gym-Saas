@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Switch } from '@gym-saas/ui';
+import { Button, Switch } from '@gym-saas/ui';
 import { updateLeaderboardConfig } from '@/lib/actions/leaderboard';
 import { useToast } from '@/components/ui/toast-provider';
 import type { Exercise, LeaderboardConfigItem } from '@/types/api';
@@ -50,35 +50,30 @@ export function LeaderboardConfigClient({
   config: LeaderboardConfigItem[];
   gymId: string;
 }) {
-  const [exercises, setExercises] = useState<ExerciseState[]>(
-    () => buildState(allExercises, config),
+  const [exercises, setExercises] = useState<ExerciseState[]>(() => buildState(allExercises, config));
+  /** The lifts shown as last saved, to count and discard unsaved changes. */
+  const [savedIds, setSavedIds] = useState<Set<string>>(
+    () => new Set(config.filter((c) => c.isActive).map((c) => c.exercise.id)),
   );
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const toast = useToast();
   const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
 
   function toggle(exerciseId: string) {
-    setExercises((prev) =>
-      prev.map((e) =>
-        e.exerciseId === exerciseId ? { ...e, isActive: !e.isActive } : e,
-      ),
-    );
-    setSaved(false);
+    setExercises((prev) => prev.map((e) => (e.exerciseId === exerciseId ? { ...e, isActive: !e.isActive } : e)));
+  }
+
+  function discard() {
+    setExercises((prev) => prev.map((e) => ({ ...e, isActive: savedIds.has(e.exerciseId) })));
+    setError(null);
   }
 
   async function handleSave() {
     setSaving(true);
-    setSaved(false);
     setError(null);
 
-    const payload = exercises
-      .filter((e) => e.isActive)
-      .map((e, idx) => ({
-        exerciseId: e.exerciseId,
-        isActive: true,
-        displayOrder: idx,
-      }));
+    const shown = exercises.filter((e) => e.isActive);
+    const payload = shown.map((e, idx) => ({ exerciseId: e.exerciseId, isActive: true, displayOrder: idx }));
 
     const res = await updateLeaderboardConfig(gymId, payload).catch(() => ({ error: 'Could not save leaderboard. Check your connection and try again.' }));
     setSaving(false);
@@ -87,7 +82,7 @@ export function LeaderboardConfigClient({
       toast.error(res.error);
     } else {
       toast.success('Leaderboard saved.');
-      setSaved(true);
+      setSavedIds(new Set(shown.map((e) => e.exerciseId)));
     }
   }
 
@@ -97,25 +92,13 @@ export function LeaderboardConfigClient({
   }, {});
 
   const activeCount = exercises.filter((e) => e.isActive).length;
+  const changes = exercises.filter((e) => e.isActive !== savedIds.has(e.exerciseId)).length;
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
-          {activeCount} exercise{activeCount !== 1 ? 's' : ''} enabled
-        </p>
-        <div className="flex items-center gap-3">
-          {saved && <span className="text-xs text-success">✓ Saved</span>}
-          {error && <span className="text-xs text-destructive">{error}</span>}
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            className="px-5 py-2 text-sm bg-primary text-primary-foreground font-semibold rounded-md hover:bg-primary-hover transition disabled:bg-disabled disabled:text-disabled-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-          >
-            {saving ? 'Saving…' : 'Save changes'}
-          </button>
-        </div>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        {activeCount} {activeCount === 1 ? 'lift' : 'lifts'} on the leaderboard
+      </p>
 
       {Object.entries(byCategory).map(([category, items]) => (
         <div key={category} className="bg-surface border border-border rounded-xl overflow-hidden">
@@ -125,30 +108,53 @@ export function LeaderboardConfigClient({
             </h3>
           </div>
           <div className="divide-y divide-border">
-            {items.map((ex) => (
-              <div
-                key={ex.exerciseId}
-                className="flex items-center justify-between px-5 py-3.5"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="text-sm text-foreground font-medium">{ex.name}</span>
-                  {!ex.isGlobal && (
-                    <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-pill font-semibold">
-                      Custom
-                    </span>
-                  )}
-                </div>
-                <Switch
-                  checked={ex.isActive}
-                  onChange={() => toggle(ex.exerciseId)}
-                  label={`Show ${ex.name} on the leaderboard`}
-                  disabled={saving}
-                />
-              </div>
-            ))}
+            {items.map((ex) => {
+              const switchId = `lift-${ex.exerciseId}`;
+              return (
+                // The whole row toggles the switch.
+                <label
+                  key={ex.exerciseId}
+                  htmlFor={switchId}
+                  className="flex cursor-pointer items-center justify-between px-5 py-3.5 transition-colors hover:bg-hover"
+                >
+                  <span className="flex items-center gap-3">
+                    <span className="text-sm text-foreground font-medium">{ex.name}</span>
+                    {!ex.isGlobal && (
+                      <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-pill font-semibold">
+                        Custom
+                      </span>
+                    )}
+                  </span>
+                  <Switch
+                    id={switchId}
+                    checked={ex.isActive}
+                    onChange={() => toggle(ex.exerciseId)}
+                    label={`Show ${ex.name} on the leaderboard`}
+                    disabled={saving}
+                  />
+                </label>
+              );
+            })}
           </div>
         </div>
       ))}
+
+      {/* Appears once something changes, and stays in view while scrolling the list. */}
+      {changes > 0 && (
+        <div className="sticky bottom-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-5 py-3 shadow-1">
+          <p className="text-sm text-foreground" role="status">
+            {error ? <span className="text-destructive-text">{error}</span> : `${changes} unsaved ${changes === 1 ? 'change' : 'changes'}`}
+          </p>
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" onClick={discard} disabled={saving}>
+              Discard
+            </Button>
+            <Button onClick={handleSave} disabled={saving}>
+              {saving ? 'Saving…' : 'Save'}
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

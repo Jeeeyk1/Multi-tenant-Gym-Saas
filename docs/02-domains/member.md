@@ -113,6 +113,17 @@ Registering without a plan takes an expiry date of today or later; an earlier on
 `users.is_active = false` is the only platform-level login block. It is set by SUPER_ADMIN, or when a person deletes
 their account (below), never by gym staff.
 
+## Renewals due
+
+Staff follow up on memberships that are about to end or have just ended (web Renewals → Due,
+`GET /gyms/:gymId/members/renewals-due`). In the gym's own calendar, a membership is **due** when it is:
+- `ACTIVE` and ends in the next 14 days, today included; or
+- `ACTIVE` or `EXPIRED` and ended 1 to 30 days ago. An `ACTIVE` one there is waiting for the nightly expiry job.
+
+Older expiries are lapsed members rather than renewals, and suspended members are left to staff. The list is sorted
+by expiry date, oldest first. "Next 7 days" is the same window as the dashboard's "Expiring in 7 days" count.
+The rule lives in `modules/members/domain/renewals-due.ts`.
+
 ## Deleting an account (member-initiated)
 Required by the App Store and Play. `POST /gyms/:gymId/members/me/delete-account` with the member's password.
 The account is anonymised rather than removed, so the gym's records still add up:

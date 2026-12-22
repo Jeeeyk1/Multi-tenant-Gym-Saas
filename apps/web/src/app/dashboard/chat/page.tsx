@@ -1,13 +1,14 @@
-import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { cloudOfflineOutline } from 'ionicons/icons';
-import { EmptyState, PageHeader, buttonClasses } from '@gym-saas/ui';
+import { chevronBackOutline, cloudOfflineOutline } from 'ionicons/icons';
+import { EmptyState, Icon, PageHeader, buttonClasses } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
+import { redirectWithoutAccess } from '@/lib/access';
 import { getOr } from '@/lib/api';
 import { ChatFeed } from '@/components/chat/chat-feed';
 import { ChannelList } from '@/components/chat/channel-list';
 import { equippedByUser } from '@/components/badges/equipped';
+import { cn } from '@/lib/utils';
 import type { ChannelView, ChatMessage, EquippedBadgeRow, JoinRequestPage, ReportQueuePage } from '@/types/api';
 
 export const metadata: Metadata = { title: 'Chat' };
@@ -19,7 +20,7 @@ interface Props {
 export default async function CommunityChatPage({ searchParams }: Props) {
   const user = await getSessionUser();
   if (!user) return null;
-  if (!user.permissions.includes('chat.manage')) redirect('/dashboard');
+  if (!user.permissions.includes('chat.manage')) redirectWithoutAccess('/dashboard/chat');
   const canManageChannels = user.permissions.includes('chat.channels.manage');
 
   const { channel: channelParam } = await searchParams;
@@ -50,8 +51,8 @@ export default async function CommunityChatPage({ searchParams }: Props) {
   return (
     <div className="flex flex-col h-full">
       <PageHeader
-        title="Community chat"
-        description="Gym community channels · staff moderation enabled"
+        title="Chat"
+        description="Talk with your members in the gym's channels, and review what they report."
         className="shrink-0 border-b border-border p-4 sm:px-8 sm:pt-8 sm:pb-6"
         actions={
           <>
@@ -77,8 +78,14 @@ export default async function CommunityChatPage({ searchParams }: Props) {
           />
         </div>
       ) : (
+        // On phones the channel list and the conversation are two views: the list until a channel is opened.
         <div className="flex-1 min-h-0 flex flex-col md:flex-row">
-          <aside className="shrink-0 max-h-56 overflow-y-auto border-b border-border md:max-h-none md:w-64 md:border-b-0 md:border-r">
+          <aside
+            className={cn(
+              'overflow-y-auto md:block md:w-64 md:shrink-0 md:border-r md:border-border',
+              channelParam ? 'hidden' : 'flex-1 md:flex-none',
+            )}
+          >
             <ChannelList
               gymId={user.gymId}
               channels={channels}
@@ -87,16 +94,26 @@ export default async function CommunityChatPage({ searchParams }: Props) {
               canManage={canManageChannels}
             />
           </aside>
-          <div className="flex-1 min-h-0 min-w-0">
-            <ChatFeed
-              key={selected.id}
-              gymId={user.gymId}
-              conversationId={selected.id}
-              initialMessages={messages}
-              currentUserId={user.id}
-              equippedBadges={equipped}
-              archived={selected.archived}
-            />
+          <div className={cn('flex-1 min-h-0 min-w-0 flex-col md:flex', channelParam ? 'flex' : 'hidden')}>
+            <Link
+              href="/dashboard/chat"
+              className="flex min-h-control shrink-0 items-center gap-1 border-b border-border px-4 text-label text-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring md:hidden"
+            >
+              <Icon icon={chevronBackOutline} size={16} />
+              Channels
+              <span className="ml-auto truncate pl-3 text-sm font-semibold text-foreground">{selected.name}</span>
+            </Link>
+            <div className="flex-1 min-h-0">
+              <ChatFeed
+                key={selected.id}
+                gymId={user.gymId}
+                conversationId={selected.id}
+                initialMessages={messages}
+                currentUserId={user.id}
+                equippedBadges={equipped}
+                archived={selected.archived}
+              />
+            </div>
           </div>
         </div>
       )}

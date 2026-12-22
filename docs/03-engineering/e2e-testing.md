@@ -87,6 +87,32 @@ Flows that change or delete an account (onboarding, delete account) use a throwa
 `db/qa/throwaway-member.ts '<command>'` creates one with a random password, runs the command with it in
 `QA_NEW_EMAIL` / `QA_NEW_PASSWORD` and removes it afterwards (see `db/qa/README.md`).
 
+The admin console needs a system admin with an authenticator. `db/qa/admin-qa.ts` keeps one for local QA,
+`qa-admin@example.test`, with the authenticator already on:
+
+```bash
+pnpm exec tsx db/qa/admin-qa.ts create   # creates the QA admin, or resets it with a new password and secret
+pnpm exec tsx db/qa/admin-qa.ts delete   # removes it and its backup codes, and deletes the local file
+```
+
+- **Local only:** it refuses any database that is not on this machine, with the same check as the other `db/qa`
+  scripts (`db/qa/local-db.ts`).
+- **Where the sign-in goes:** `create` writes `QA_ADMIN_EMAIL`, `QA_ADMIN_PASSWORD` and `QA_ADMIN_TOTP_SECRET` to
+  `db/qa/.admin-qa.env` (gitignored, mode 600). It prints only "created" or "reset" and the email.
+- **Keys:** `DATABASE_URL` and `MFA_ENCRYPTION_KEY` come from the root `.env`, so run it from the checkout whose
+  `.env` the local API uses. With another key, the API can't read the secret and every code is refused.
+- **Using it:** `with-fixture-env.sh` exports the three variables when the file exists. A Playwright script gets a
+  code from `currentTotp(process.env.QA_ADMIN_TOTP_SECRET)` in `db/qa/totp.ts`:
+
+  ```bash
+  db/qa/with-fixture-env.sh 'pnpm exec tsx .qa-output/admin/sign-in.ts'
+  ```
+
+- **One code per step:** the API accepts each 30-second code once. A second sign-in within the same step needs
+  `currentTotp(secret, Date.now() + 30_000)`.
+- **Never print** the variables, the file or a code, and don't record a Playwright trace of the sign-in (traces
+  include typed values).
+
 New area agents copy `qa-checkin-home.md` (the newest template) and change the area, the spec, the exploration list
 and the severity rules.
 

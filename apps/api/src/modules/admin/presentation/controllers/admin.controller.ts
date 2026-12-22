@@ -7,7 +7,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -15,6 +14,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
+import { UuidParamPipe } from '../../../../common/pipes/uuid-param.pipe';
 import { SystemAdminGuard } from '../guards/system-admin.guard';
 import { GetPlatformStatsUseCase } from '../../application/use-cases/get-platform-stats.use-case';
 import { ListGymsUseCase } from '../../application/use-cases/list-gyms.use-case';
@@ -86,21 +86,21 @@ export class AdminController {
 
   /** GET /admin/signup-requests/:id — prefill data for the "Convert" flow. */
   @Get('signup-requests/:id')
-  signupRequest(@Param('id') id: string) {
+  signupRequest(@Param('id', UuidParamPipe) id: string) {
     return this.getSignupRequest.execute(id);
   }
 
   /** PATCH /admin/signup-requests/:id/status — mark CONTACTED or REJECTED. */
   @Patch('signup-requests/:id/status')
   @HttpCode(HttpStatus.OK)
-  updateSignupRequestStatusAction(@Param('id') id: string, @Body() dto: UpdateSignupRequestStatusDto) {
+  updateSignupRequestStatusAction(@Param('id', UuidParamPipe) id: string, @Body() dto: UpdateSignupRequestStatusDto) {
     return this.updateSignupRequestStatus.execute(id, dto.status, dto.notes);
   }
 
   /** POST /admin/signup-requests/:id/convert — link the gym created for this lead. */
   @Post('signup-requests/:id/convert')
   @HttpCode(HttpStatus.OK)
-  convertSignupRequestAction(@Param('id') id: string, @Body() dto: ConvertSignupRequestDto) {
+  convertSignupRequestAction(@Param('id', UuidParamPipe) id: string, @Body() dto: ConvertSignupRequestDto) {
     return this.convertSignupRequest.execute(id, dto.gymId);
   }
 
@@ -120,18 +120,22 @@ export class AdminController {
     return this.billing.listAllInvoices(query.page ?? 1, query.limit ?? 20);
   }
 
-  /** POST /admin/invoices/:id/verify — confirm payment → activate the subscription. */
+  /** POST /admin/invoices/:id/verify — confirm payment → activate the subscription. Records the signed-in admin. */
   @Post('invoices/:id/verify')
   @HttpCode(HttpStatus.OK)
-  verifyPayment(@Param('id') id: string) {
-    return this.markInvoicePaid.execute(id);
+  verifyPayment(@Param('id', UuidParamPipe) id: string, @Req() req: Request & { admin: SystemAdminAuthUser }) {
+    return this.markInvoicePaid.execute(id, req.admin.sub);
   }
 
   /** POST /admin/invoices/:id/reject — reject the submitted reference; owner resubmits. */
   @Post('invoices/:id/reject')
   @HttpCode(HttpStatus.OK)
-  rejectPaymentAction(@Param('id') id: string, @Body() dto: RejectPaymentDto) {
-    return this.rejectPayment.execute(id, dto.reason);
+  rejectPaymentAction(
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: RejectPaymentDto,
+    @Req() req: Request & { admin: SystemAdminAuthUser },
+  ) {
+    return this.rejectPayment.execute(id, dto.reason, req.admin.sub);
   }
 
   @Get('stats')
@@ -146,7 +150,7 @@ export class AdminController {
   }
 
   @Get('gyms/:id')
-  gym(@Param('id') id: string) {
+  gym(@Param('id', UuidParamPipe) id: string) {
     return this.getGymDetail.execute(id);
   }
 
@@ -159,7 +163,7 @@ export class AdminController {
   /** PATCH /admin/billing-plans/:id — set the plan's monthly AI allowances per gym, in dollars. */
   @Patch('billing-plans/:id')
   updateBillingPlanCaps(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', UuidParamPipe) id: string,
     @Body() dto: UpdateBillingPlanAiCapsDto,
     @Req() req: Request & { admin: SystemAdminAuthUser },
   ) {
@@ -183,19 +187,19 @@ export class AdminController {
   /** POST /admin/gyms/:id/extend-trial — grant a gym more trial days (or reopen a lapsed trial). */
   @Post('gyms/:id/extend-trial')
   @HttpCode(HttpStatus.OK)
-  extendGymTrial(@Param('id') gymId: string, @Body() dto: ExtendTrialDto) {
+  extendGymTrial(@Param('id', UuidParamPipe) gymId: string, @Body() dto: ExtendTrialDto) {
     return this.extendTrial.execute(gymId, dto.days);
   }
 
   @Patch('gyms/:id/status')
   @HttpCode(HttpStatus.OK)
-  updateStatus(@Param('id') id: string, @Body() dto: UpdateGymStatusDto) {
+  updateStatus(@Param('id', UuidParamPipe) id: string, @Body() dto: UpdateGymStatusDto) {
     return this.updateGymStatus.execute(id, dto.status);
   }
 
   @Post('gyms/:id/resend-invite')
   @HttpCode(HttpStatus.OK)
-  resendGymOwnerInvite(@Param('id') id: string) {
+  resendGymOwnerInvite(@Param('id', UuidParamPipe) id: string) {
     return this.resendInvite.execute(id);
   }
 
@@ -218,13 +222,13 @@ export class AdminController {
 
   @Patch('plans/:id')
   @HttpCode(HttpStatus.OK)
-  patchPlan(@Param('id') id: string, @Body() dto: UpdatePlanDto) {
+  patchPlan(@Param('id', UuidParamPipe) id: string, @Body() dto: UpdatePlanDto) {
     return this.updatePlan.execute(id, dto);
   }
 
   @Delete('plans/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  removePlan(@Param('id') id: string) {
+  removePlan(@Param('id', UuidParamPipe) id: string) {
     return this.deletePlan.execute(id);
   }
 }

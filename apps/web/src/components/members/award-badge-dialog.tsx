@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Dialog } from '@gym-saas/ui';
@@ -55,9 +56,9 @@ export function AwardBadgeDialog({ gymId, memberId, customBadges }: Props) {
     return (
       <p className="text-xs text-muted-foreground">
         No custom badges yet.{' '}
-        <a href="/dashboard/badges" className="text-primary hover:underline">
+        <Link href="/dashboard/badges" className="text-primary hover:underline">
           Create one →
-        </a>
+        </Link>
       </p>
     );
   }
@@ -74,7 +75,7 @@ export function AwardBadgeDialog({ gymId, memberId, customBadges }: Props) {
       {open && (
         <Dialog open onClose={() => setOpen(false)} title="Award badge" size="sm" dismissible={!pending}>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form method="post" onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-muted-foreground">
                   Badge

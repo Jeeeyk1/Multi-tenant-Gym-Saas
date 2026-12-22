@@ -10,24 +10,29 @@ import {
   PHONE_MAX_LENGTH,
   PHONE_PATTERN,
 } from '@/lib/form-validation';
-import { formatPeso } from '@/lib/utils';
+import { formatDate, formatPeso } from '@/lib/utils';
 import { useToast } from '@/components/ui/toast-provider';
 import type { MembershipPlan } from '@/types/api';
 
 interface Props {
-  gymId: string;
   plans: MembershipPlan[];
 }
 
-export function RegisterMemberForm({ gymId, plans }: Props) {
+function expiryFromToday(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return date.toISOString();
+}
+
+export function RegisterMemberForm({ plans }: Props) {
   const router = useRouter();
   const toast = useToast();
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [selectedPlanId, setSelectedPlanId] = useState('');
-
   const activePlans = plans.filter((p) => p.isActive);
-  const hasPlanSelected = !!selectedPlanId;
+  // Most members join on a plan, so the form starts on the first one.
+  const [selectedPlanId, setSelectedPlanId] = useState(activePlans[0]?.id ?? '');
+  const selectedPlan = activePlans.find((p) => p.id === selectedPlanId);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -35,7 +40,7 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
     setIsPending(true);
     try {
       const fd = new FormData(e.currentTarget);
-      const result = await registerMember(gymId, {}, fd);
+      const result = await registerMember({}, fd);
       if (result.memberId) {
         // Stay pending while navigating, so it can't submit twice.
         if (result.emailSent) toast.success(`Member registered. Invite email sent to ${String(fd.get('email') ?? '').trim()}.`);
@@ -55,7 +60,7 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
+    <form method="post" onSubmit={handleSubmit} className="space-y-5">
       {/* Full name */}
       <div>
         <label htmlFor="fullName" className="block text-xs font-medium text-muted-foreground mb-1.5">
@@ -88,8 +93,12 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
           placeholder="jane@example.com"
           required
           disabled={isPending}
+          aria-describedby="email-hint"
           className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
         />
+        <p id="email-hint" className="mt-1.5 text-xs text-muted">
+          We&apos;ll email them a link to set up the app.
+        </p>
       </div>
 
       {/* Phone */}
@@ -127,18 +136,22 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
             disabled={isPending}
             className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
           >
-            <option value="">— No plan (set expiry manually) —</option>
             {activePlans.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name} · {p.durationDays}d · {formatPeso(p.price)}
               </option>
             ))}
+            <option value="">No plan (enter an expiry date)</option>
           </select>
+        )}
+        {/* A preview: the API sets the expiry the same way, from today. */}
+        {selectedPlan && (
+          <p className="mt-1.5 text-xs text-muted">Expires {formatDate(expiryFromToday(selectedPlan.durationDays))}</p>
         )}
       </div>
 
       {/* Expiry date — shown only when no plan selected */}
-      {!hasPlanSelected && (
+      {!selectedPlan && (
         <div>
           <label htmlFor="expiryDate" className="block text-xs font-medium text-muted-foreground mb-1.5">
             Expiry date <span className="text-destructive">*</span>
@@ -147,7 +160,7 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
             id="expiryDate"
             name="expiryDate"
             type="date"
-            required={!hasPlanSelected}
+            required
             disabled={isPending}
             className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
           />

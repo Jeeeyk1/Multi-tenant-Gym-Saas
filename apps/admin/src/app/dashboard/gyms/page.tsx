@@ -1,12 +1,14 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
-import { addOutline, businessOutline, cloudOfflineOutline } from 'ionicons/icons';
+import { addOutline, businessOutline } from 'ionicons/icons';
 import { GymStatus } from '@gym-saas/contracts';
 import { EmptyState, Icon, PageHeader, Pagination, StatusPill, buttonClasses, type StatusTone } from '@gym-saas/ui';
-import { api } from '@/lib/api';
-import { formatDate } from '@/lib/utils';
+import { load } from '@/lib/api';
+import { SEARCH_MAX_LENGTH, formatDate, pageFromParam } from '@/lib/utils';
 import { GymAvatar } from '@/components/gyms/gym-avatar';
 import { ListToolbar } from '@/components/tables/list-toolbar';
+import { LoadError } from '@/components/states/load-error';
 
 export const metadata: Metadata = { title: 'Gyms' };
 
@@ -47,14 +49,14 @@ type Search = { page?: string; search?: string; status?: string };
 
 export default async function GymsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const params = await searchParams;
-  const page = Math.max(1, Number(params.page) || 1);
-  const search = params.search?.trim() ?? '';
+  const page = pageFromParam(params.page);
+  const search = params.search?.trim().slice(0, SEARCH_MAX_LENGTH) ?? '';
   const status = Object.values(GymStatus).includes(params.status as GymStatus) ? params.status! : '';
 
   const query = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
   if (search) query.set('search', search);
   if (status) query.set('status', status);
-  const data = await api.get<GymsResponse>(`/v1/admin/gyms?${query}`).catch(() => null);
+  const { data, failure } = await load<GymsResponse>(`/v1/admin/gyms?${query}`);
 
   const hrefFor = (p: number) => {
     const q = new URLSearchParams();
@@ -64,6 +66,8 @@ export default async function GymsPage({ searchParams }: { searchParams: Promise
     const qs = q.toString();
     return qs ? `/dashboard/gyms?${qs}` : '/dashboard/gyms';
   };
+  // A stale link past the end (e.g. after gyms were removed) opens the last page instead of an empty one.
+  if (data && data.total > 0 && page > data.pages) redirect(hrefFor(data.pages));
   const filtered = Boolean(search || status);
 
   return (
@@ -83,8 +87,8 @@ export default async function GymsPage({ searchParams }: { searchParams: Promise
       <ListToolbar searchLabel="Search by name, code or city" statuses={STATUS_FILTERS} />
 
       <div className="overflow-hidden rounded-xl border border-border bg-surface">
-        {!data ? (
-          <EmptyState icon={cloudOfflineOutline} tone="error" title="Couldn't load gyms" message="Check that the API is running, then reload the page." />
+        {failure ? (
+          <LoadError what="gyms" failure={failure} />
         ) : data.gyms.length === 0 ? (
           <EmptyState
             icon={businessOutline}
@@ -92,7 +96,8 @@ export default async function GymsPage({ searchParams }: { searchParams: Promise
             message={filtered ? 'Try another search or status.' : 'Invite your first gym client to get started.'}
           />
         ) : (
-          <div className="overflow-x-auto">
+          // `relative` holds the sr-only header text inside the scroll box; without it, it widens the page.
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="border-b border-border bg-background text-left text-eyebrow text-muted">
@@ -127,7 +132,11 @@ export default async function GymsPage({ searchParams }: { searchParams: Promise
                     </td>
                     <td className="px-4 py-3 text-xs text-muted">{formatDate(gym.createdAt)}</td>
                     <td className="px-4 py-3 text-right">
-                      <Link href={`/dashboard/gyms/${gym.id}`} className="text-sm font-semibold text-primary hover:underline">
+                      <Link
+                        href={`/dashboard/gyms/${gym.id}`}
+                        aria-label={`Open ${gym.name}`}
+                        className="text-sm font-semibold text-primary hover:underline"
+                      >
                         Open
                       </Link>
                     </td>

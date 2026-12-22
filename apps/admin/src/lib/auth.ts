@@ -57,6 +57,8 @@ interface ApiFailure {
   status?: number;
   code?: string;
   message?: string;
+  /** From a numeric Retry-After header, when the API sends one. */
+  retryAfterSeconds?: number;
 }
 
 function decodeJwt(token: string): Record<string, unknown> {
@@ -71,7 +73,33 @@ function decodeJwt(token: string): Record<string, unknown> {
 function apiFailure(err: unknown): ApiFailure | null {
   if (!axios.isAxiosError(err) || !err.response) return null;
   const data = err.response.data as { code?: string; message?: string } | undefined;
-  return { status: err.response.status, code: data?.code, message: data?.message };
+  const retryAfter = Number(err.response.headers?.['retry-after']);
+  return {
+    status: err.response.status,
+    code: data?.code,
+    message: data?.message,
+    retryAfterSeconds: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
+  };
+}
+
+/**
+ * The API's code for the per-account sign-in limits (LoginLockoutService), which lock for 15 minutes.
+ * The per-IP route throttle (10 a minute) answers 429 without a code.
+ */
+const ACCOUNT_LOCK_CODE = 'LOGIN_LOCKED';
+const ACCOUNT_LOCK_MINUTES = 15;
+
+function waitMessage(minutes: number): string {
+  return minutes <= 1
+    // The per-IP throttle can answer before the account lock is seen, so the account may already be locked.
+    ? 'Too many attempts. Wait a minute, then try again. After repeated failures, sign-in is locked for 15 minutes.'
+    : `Too many attempts. Wait ${minutes} minutes, then try again.`;
+}
+
+/** A 429's message, with the wait the API asked for rather than always the longest one. */
+function tooManyAttempts(failure: ApiFailure): string {
+  if (failure.retryAfterSeconds !== undefined) return waitMessage(Math.ceil(failure.retryAfterSeconds / 60));
+  return waitMessage(failure.code === ACCOUNT_LOCK_CODE ? ACCOUNT_LOCK_MINUTES : 1);
 }
 
 const UNREACHABLE = 'Could not reach the server. Try again shortly.';
@@ -82,7 +110,7 @@ function codeStepError(err: unknown): { error: string; restart: boolean } {
   const failure = apiFailure(err);
   if (!failure) return { error: UNREACHABLE, restart: false };
   if (failure.code === 'MFA_TOKEN_INVALID') return { error: TIMED_OUT, restart: true };
-  if (failure.status === 429) return { error: 'Too many attempts. Wait 15 minutes, then try again.', restart: false };
+  if (failure.status === 429) return { error: tooManyAttempts(failure), restart: false };
   if (failure.code === 'MFA_CODE_INVALID') {
     return { error: 'That code didn’t work. Check your authenticator app and try again.', restart: false };
   }
@@ -141,7 +169,7 @@ export async function adminLogin(_prev: LoginState, formData: FormData): Promise
   } catch (err) {
     const failure = apiFailure(err);
     if (failure?.status === 401 || failure?.status === 400) return { step: 'password', error: 'Invalid email or password' };
-    if (failure?.status === 429) return { step: 'password', error: 'Too many attempts. Wait 15 minutes, then try again.' };
+    if (failure?.status === 429) return { step: 'password', error: tooManyAttempts(failure) };
     return { step: 'password', error: failure?.message ?? UNREACHABLE };
   }
 }

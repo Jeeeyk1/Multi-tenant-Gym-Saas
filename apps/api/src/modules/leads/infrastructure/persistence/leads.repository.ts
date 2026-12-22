@@ -33,6 +33,10 @@ export class LeadsRepository {
     });
   }
 
+  findGym(gymId: string) {
+    return this.prisma.gym.findUnique({ where: { id: gymId }, select: { id: true } });
+  }
+
   markConverted(id: string, gymId: string) {
     return this.prisma.signupRequest.update({
       where: { id },

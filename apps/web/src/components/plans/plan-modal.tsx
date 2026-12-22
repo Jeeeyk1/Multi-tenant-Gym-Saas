@@ -71,7 +71,7 @@ export function PlanModal({ gymId, plan, onClose }: Props) {
             ✓ Plan {isEdit ? 'updated' : 'created'} successfully
           </p>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form method="post" onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1.5">
                 Plan name <span className="text-destructive">*</span>

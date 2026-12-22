@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { NotFoundError } from '../../../../common/errors';
+import { AdminErrorCode } from '../../../../common/enums';
 import { AdminRepository } from '../../infrastructure/persistence/admin.repository';
 
 const MICROS_PER_USD = 1_000_000;
@@ -13,7 +14,7 @@ export class UpdateBillingPlanAiCapsUseCase {
 
   async execute(planId: string, input: { assistantAiCapUsd: number; memberAiCapUsd: number }, adminId: string) {
     const plan = await this.repo.findBillingPlan(planId);
-    if (!plan) throw new NotFoundError('Billing plan not found', 'PLAN_NOT_FOUND');
+    if (!plan) throw new NotFoundError('Billing plan not found', AdminErrorCode.PLAN_NOT_FOUND);
 
     const updated = await this.repo.updateBillingPlanAiCaps(planId, {
       assistantAiCapUsdMicros: Math.round(input.assistantAiCapUsd * MICROS_PER_USD),

@@ -29,6 +29,12 @@ const DEFAULT_SCHEDULES = [0, 1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({
   isClosed: false,
 }));
 
+/**
+ * Who counts as a user on the admin console (the Overview total and the Users page). Anonymised logins and
+ * "Deleted member" placeholders are records, not users to manage.
+ */
+const LISTED_USER: Prisma.UserWhereInput = { deletedAt: null };
+
 export interface CreateGymClientInput {
   orgName: string;
   orgSlug: string;
@@ -55,7 +61,7 @@ export class AdminRepository {
         },
       }),
       this.prisma.gym.count({ where: { status: 'ACTIVE' } }),
-      this.prisma.user.count(),
+      this.prisma.user.count({ where: LISTED_USER }),
     ]);
   }
 
@@ -188,6 +194,10 @@ export class AdminRepository {
     return token.raw;
   }
 
+  findGymStatus(gymId: string) {
+    return this.prisma.gym.findUnique({ where: { id: gymId }, select: { id: true, status: true } });
+  }
+
   updateGymStatus(gymId: string, status: string) {
     return this.prisma.gym.update({
       where: { id: gymId },
@@ -200,9 +210,8 @@ export class AdminRepository {
     const skip = (page - 1) * limit;
     const { gymId } = filters;
     const search = filters.search ? literalLikeText(filters.search) : undefined;
-    // Anonymised logins and "Deleted member" placeholders are records, not users to manage.
     const where: Prisma.UserWhereInput = {
-      deletedAt: null,
+      ...LISTED_USER,
       AND: [
         ...(gymId ? [{ OR: [{ gymMembers: { some: { gymId } } }, { gymStaff: { some: { gymId } } }] }] : []),
         ...(search
@@ -403,6 +412,10 @@ export class AdminRepository {
       data: caps,
       select: { id: true, name: true, tier: true, assistantAiCapUsdMicros: true, memberAiCapUsdMicros: true },
     });
+  }
+
+  findPlan(id: string) {
+    return this.prisma.saasPlan.findUnique({ where: { id }, select: { id: true } });
   }
 
   listPlans() {

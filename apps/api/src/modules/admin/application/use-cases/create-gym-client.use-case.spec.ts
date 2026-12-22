@@ -81,6 +81,15 @@ describe('CreateGymClientUseCase', () => {
     expect(repo.createGymClient).toHaveBeenCalledWith(expect.objectContaining({ orgSlug: 'iron-temples-gym-2' }));
   });
 
+  it.each([
+    ['- Iron & Steel  Gym -', 'iron-steel-gym'],
+    ['!!!', 'iron'],
+  ])('makes a clean organization slug from %j', async (gymName, orgSlug) => {
+    await useCase.execute({ ...input, gymName });
+
+    expect(repo.createGymClient).toHaveBeenCalledWith(expect.objectContaining({ orgSlug }));
+  });
+
   it('refuses a gym code that is taken', async () => {
     repo.findGymByCode.mockResolvedValue({ id: 'gym-x' } as never);
 
@@ -97,6 +106,13 @@ describe('CreateGymClientUseCase', () => {
 
   it('refuses an unknown plan', async () => {
     repo.findPlanById.mockResolvedValue(null);
+
+    await expect(useCase.execute(input)).rejects.toMatchObject({ code: 'PLAN_NOT_FOUND', statusCode: 404 });
+    expect(repo.createGymClient).not.toHaveBeenCalled();
+  });
+
+  it('refuses a plan that is no longer active', async () => {
+    repo.findPlanById.mockResolvedValue({ id: 'plan-1', isActive: false } as never);
 
     await expect(useCase.execute(input)).rejects.toMatchObject({ code: 'PLAN_NOT_FOUND', statusCode: 404 });
     expect(repo.createGymClient).not.toHaveBeenCalled();

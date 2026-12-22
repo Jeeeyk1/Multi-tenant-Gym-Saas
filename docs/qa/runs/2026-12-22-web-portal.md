@@ -176,3 +176,217 @@ verification note. BUG-0152 stays open with a note until the suite result is in.
   this run), so the first owner race went to `/`. After a fresh sign-in all owner runs passed.
 - No secrets were printed. Scripts and screenshots are in `.qa-output/web/r3/` and `.qa-output/web/shots/r3-*`
   (gitignored).
+
+## Run 3: the new web round (Renewals Due/History, member hub, ⌘K, phone front desk, UX round)
+
+- **Build:** `integ/beta-round@667c4c4` (merge of `integ/web-stage`: `feat/web-renewals-hub`, `feat/web-cmdk-phone`,
+  `fix/web-ux-round`). Local dev servers on 9001 (API), 9002 (portal) and 9003 (admin console), already running; not
+  restarted or rebuilt. The e2e smoke suite wasn't run (it passed 13/13 on this code before this run).
+- **Browser and widths:** Chromium (Playwright 1.65), 1440 x 900, 1024, 1023, 768 and 390 x 844 (390 x 600 for the
+  sticky dialog footer).
+- **Who:** `qa-web-portal` agent, third run for the area today.
+- **Roles:** owner, staff and trainer (trainer: sign-in, redirects and the API only, as trainers use the app).
+- **Test data:** 38 throwaway members (`qa+r4…@example.com`, "QA Due …", "QA Zed …", "QA Remove …", "QA R4 Reg …"),
+  their expiry dates and statuses set in the database to hit each Due boundary, and three check-ins inserted with known
+  durations. The plan "QA R4 Plan", six "QA R4" announcements, one staff invitation, and three join requests and three
+  reports (the Run 2 chat seed). All removed at the end: members through the API's `DELETE` (accounts went with them),
+  the plan, announcements and invitation from the database, the chat seed with its `clean` step. The gym profile and
+  opening hours match the snapshot taken before the run (only `updated_at` changed); the logo was restored from it.
+- **AI:** 1 request (owner).
+- **Admin console:** the QA admin was created with `db/qa/admin-qa.ts create` and removed with `delete` afterwards.
+
+### Renewals Due/History
+
+| Check | Result |
+|-------|--------|
+| WA-W72 Due opens by default. With members ending today, +6, +7, +10, +13 and +14 days, ended 1 day ago (Active and Expired), 30 and 31 days ago, and two suspended: All has 29 (today to +13 and 1–30 days ago), never +14, −31 or suspended; oldest expiry first. "Ends today", "Expired yesterday", "Ends in 3 days". Owner and staff | pass |
+| WA-W73 All 29 (1–25 and 26–29), 7 days 20, 14 days 26 (two pages), Expired 3; `?range=` set, the selected filter checked; page 2 survives refresh, Back returns to page 1 of the same filter, Forward to page 2; History is `?tab=history` and Back returns to Due. Filters use `replace`, so Back skips filter changes (not filed). A `range=junk` falls back to All | pass |
+| WA-W74 Renew from a Due row: plan price pre-filled (₱1,500.00); a member with no plan must pick one, which fills the price. One renewal on a double click (owner and staff), "<name>'s membership is renewed.", the member leaves Due and is first in History with the renewer; DB status ACTIVE, expiry +30 days | pass |
+| WA-W75 Dashboard "Expiring in 7 days" shows 20, the same as the 7 days filter, and links to `?range=NEXT_7_DAYS` (owner and staff; 19 and 16 after renewals) | pass |
+| WA-W76 390 px: cards (no table), Renew per card, no sideways scroll; 768 px the same | pass |
+| WA-W77 `GET renewals-due` answers 403 `PERMISSION_DENIED` for the trainer (all ranges), 400 for a bad range, 403 for another gym; staff 200 | pass |
+| WA-W78 `?page=99` / `?page=3` on Due and Members show the empty "Nobody is due" / "No members yet" state with a footer like "2451–29 of 29"; `?page=10001` shows "Couldn't load renewals due" | fail (BUG-0171) |
+| Staff without `members.details` don't see the Due list | not tested (no web role lacks it: staff have it, trainers can't open the portal; the API side is WA-W77) |
+
+### Member detail hub
+
+| Check | Result |
+|-------|--------|
+| WA-W79 Two columns at 1440 and 1024 px (membership and contact left; Recent visits, Renewal history, Badges right), one column at 1023, 768 and 390 px, no sideways scroll | pass |
+| WA-W80 Check in is primary; after it, "In the gym since 4:12 PM" and a disabled "In the gym"; a double click saves one check-in; the same member from a second tab gets "This member is already checked in."; the visit shows under Recent visits. Owner and staff | pass |
+| WA-W81 ⋮: owner has Suspend and Remove member (Reactivate when suspended or expired), staff Suspend/Reactivate only. Suspend and Remove ask first, Escape cancels; "Member suspended." / "Member reactivated."; while suspended Check in is hidden and Renew is primary. Staff and trainer `DELETE /members/:id` answer 403 | pass |
+| WA-W82 Remove member opens Members | fail (BUG-0174, 2 of 15: stayed on the removed member, shown Active) |
+| WA-W83 Expired member: no Check in, Renew is primary | pass |
+| WA-W84 `/dashboard/members/not-a-uuid` and another gym's member id: "Member not found" with Back to members inside the shell (owner and staff, 1440 and 390 px). API: another gym's member 404, its check-ins empty, `memberId=not-a-uuid` 400 | pass |
+| WA-W85 Empty states: "No visits yet", "No renewals yet", "No badges earned yet" | pass |
+| Error states (a section that fails to load) | not tested (needs a failing API) |
+
+### ⌘K
+
+| Check | Result |
+|-------|--------|
+| WA-W86 Results by name ("QA Zed": 3), email (`qa+r4plain`) and membership number, each with a "Searching…" status then "N results"; Enter opens the member; "zzzznomatch" says "No results for …". Owner and staff | pass |
+| WA-W87 Keyboard only: Tab to the button, Enter opens with focus in the input, arrows move the highlight, Escape closes and focus returns to the button; ⌘K and Ctrl+K open it | pass |
+| WA-W111 Escape with text typed | fail (BUG-0172: the first Escape only clears the field; same in the admin console) |
+| WA-W88 390 px: a 44 x 44 search button; the palette at the top (input at y 17), 16 px `type="search"` input, 52 px options | pass |
+| WA-W89 `50%` finds only "QA Zed 50%off", `n_d` and `Un_der` only "QA Zed Un_der"; a single `%` or `_` doesn't search (2-character minimum) | pass |
+| Roles without `members.view` get no member results | not tested (every web role has `members.view`) |
+
+### Phone front desk (390 px, owner and staff)
+
+| Check | Result |
+|-------|--------|
+| WA-W90 Check-in dialog: search input 16 px, 44 px, autocorrect off, Search key; rows 56 px | pass |
+| WA-W91 Check-ins: tapping a row opens the member; 44 px Check out; "In 3:30 PM · 1 h 5 min"; history rows show date and time; date filter buttons 44 px | pass |
+| WA-W92 Members: search 44 px (16 px text), filter buttons 44 px | pass |
+| WA-W93 Announcement dialog: Publish at and Expires at stacked; at 390 x 600 Cancel and Publish stay at the bottom while the form scrolls; "Pin to the top" is a labelled switch that toggles | pass |
+
+### UX round
+
+| Check | Result |
+|-------|--------|
+| WA-W94 "Skip to content" is the first Tab stop (dashboard and Members, owner and staff, 1440, 768 and 390 px) and moves focus to `main` | pass |
+| WA-W95 `/nope`: "Page not found" with Go to sign-in (404); `/dashboard/nope` and `/dashboard/a/b/c`: "Page not found" inside the shell; signed out, `/dashboard/nope` goes to sign-in | pass |
+| WA-W96 Owner cards link to Check-ins, Check-ins?days=1, Renewals 7 days and Members; staff the same without Check-ins today (owner-only card); the chart has no Tab stop. Staff plain cards for pages they can't open: not reachable with the default roles | pass |
+| WA-W97 "3:30 PM", "Under 1 min", "22 min", "1 h 5 min" on Check-ins and the dashboard | pass |
+| WA-W98 Nobody in: "In the gym now (0) / No one is in right now." on one line (82 px); the header has Check in member | pass |
+| WA-W39 Plans is a table (grid list with column headers); create (one on a double click; Type required), edit name and price (₱475.50), Deactivate asks first and Escape cancels, then Inactive; staff have no actions | pass |
+| WA-W99 Announcements: counts on every filter ("All · 4", "Published · 2", "Scheduled · 1", "Draft · 0", "Expired · 1", "Archived · 0"); one-line schedule "Publishes Dec 23, 10:00 PM · Ends Dec 25"; an announcement past its expiry moved to Expired once the publisher job ran | pass |
+| WA-W100 Chat: Join requests "3 requests", Reports "3 messages"; at 390 px the channel list and the conversation are separate views with a "Channels" back link | pass |
+| WA-W101 Leaderboard lifts: a row click toggles; "2 unsaved changes" bar sticks to the bottom; Discard restores and the bar goes; nothing saved | pass |
+| WA-W102 Settings: the four section links jump to their sections; Save profile doesn't save an unsaved Branding colour | pass |
+| WA-W103 Phone and Facebook link set then cleared: saved as null, empty after reload; Remove logo + Save branding: null, "Upload logo" after reload (logo restored afterwards). 1440 and 390 px | pass |
+| WA-W104 Opening hours: Monday 23:00–05:00, Wednesday 10:00–10:00 and Friday 18:00–09:00 name all three days inline and in "Check the hours for Monday, Wednesday, and Friday."; an empty Tuesday closing time says "Tuesday: Enter an opening and a closing time."; nothing saved; no sideways scroll at 390 px | pass |
+| WA-W105 AI assistant: owner "40 questions left today", 39 after one question; staff "15 questions left today" | pass |
+| WA-W106 Register member starts on "Monthly Plan · 30d · ₱1,500.00" with "Expires Jan 21, 2027" and no date field; "No plan" shows the date field | pass |
+| WA-W107 Staff opening Settings, Billing or Staff land on the dashboard with "You don't have access to Settings. Ask your gym owner if you need it." once; gone after reload. A forged `?denied=` path shows nothing | pass |
+| WA-W108 A 2 px progress bar at the top on link navigation (owner and staff) | pass |
+| WA-W109 Sign-in: Tab goes Email, Password, Show password, Sign in; Enter and Space toggle the password | pass |
+
+### Regression
+
+| Check | Result |
+|-------|--------|
+| Sign in and sign out: owner and staff go to `/`, token cookies gone, `/dashboard` goes to sign-in | pass |
+| WA-W17 Trainer: sign-in and every `/dashboard` URL (also `not-a-uuid` and an unknown page) go to "Trainers use the mobile app" | pass |
+| WA-W110 Trainer sign out | fail (BUG-0173: no Sign out; "Back to login" leaves a session the API accepts) |
+| WA-W24 Register (owner 1440, staff 390, click and double click): one member per email, member page opens, "Member registered, but the invite email could not be sent." | pass |
+| WA-W30, WA-W31 Check in from the hub and the top-bar dialog; staff check out four members at 390 px | pass |
+| WA-W32 Suspend and Reactivate (owner and staff) | pass |
+| WA-W44 Announcements create (double click: one saved, scheduled and published now) and edit title, owner and staff | pass |
+| WA-W53 Invite staff (one on a double click, Invite pending), then Cancel invite after confirming; row gone, DB CANCELLED | pass |
+| WA-W08 Billing loads with the Growth plan and the open invoice | pass |
+| WA-W19 Another gym: renewals-due 403, its member 404 and its renewals 404, check-ins by its member empty, ⌘K search for its name empty; nothing from another gym seen on any page | pass |
+
+### Admin console
+
+| Check | Result |
+|-------|--------|
+| WA-A38 Footers after the kit change: Gyms "4 gyms", Invoices "5 invoices", Users "1–20 of 73 users" and "21–40 of 73 users"; Next and Previous work, twice | pass |
+| WA-A39 ⌘K and Ctrl+K open the palette, "pay" lists Payments, Enter opens it, Escape closes an empty palette | pass |
+| WA-A40 Escape with text typed in the palette | fail (BUG-0172, same kit component) |
+
+## Bugs filed (Run 3)
+
+| Id | Severity | Title |
+|----|----------|-------|
+| BUG-0171 | low | Out-of-range page: Renewals Due says "Nobody is due" and Members "No members yet", with a footer like "2451–29 of 29" |
+| BUG-0172 | low | ⌘K: Escape with text typed only clears the search; a second Escape is needed to close the palette |
+| BUG-0173 | medium | Trainer signed in on the web can't sign out: "Back to login" keeps a working session |
+| BUG-0174 | medium | Member hub: after Remove member, the page sometimes stays on the removed member, still shown as Active |
+
+## Not tested, and why (Run 3)
+
+- **Smoke suite:** not run here (13/13 on this code before the run).
+- **Staff without `members.details` / roles without `members.view`:** no web role lacks them, and changing role
+  permissions would change the fixtures. The API refusals are covered (WA-W77, WA-W81).
+- **Hub error states:** need a failing API.
+- **Dashboard plain cards for staff:** default staff can open every linked page.
+
+## Notes (Run 3)
+
+- Reactivate has no confirmation (only Suspend and Remove do). Not filed: it's the safe direction, and the code chooses it.
+- The first "14 days" click after "7 days" once didn't apply on the first page load (dev compile); 18 later switches at
+  300–1500 ms gaps all applied. Not filed.
+- Two contexts started from the same stored session rotate the refresh token, and the second one is signed out
+  (WA-W70's intended behaviour). Scripts now save the session after each context.
+- The coordinator relayed API requests from the admin UI agent (separate rate-limit codes and `Retry-After`, BUG-0160
+  plan limits, stable invite codes). They are code changes, outside this QA agent's scope, so none were made.
+- No secrets were printed. Scripts and screenshots are in `.qa-output/web/r4/`, `.qa-output/web/shots/r4-*` and
+  `.qa-output/admin/30-r4.ts`, `31-next.ts` (gitignored).
+
+## Run 4: re-test of BUG-0171 to BUG-0174 and a quick regression
+
+- **Build:** `integ/beta-round@1897ca0`. API 9001, portal 9002 and admin console 9003 already running from this
+  checkout; nothing restarted or built. The smoke suite was not run (13/13 on this code before the run).
+- **Browser and widths:** Chromium (Playwright 1.65), 1440 x 900 and 390 x 844.
+- **Who:** `qa-web-portal` agent. Owner and staff signed in through the real form; trainer, member and older-session
+  tokens came from API sign-ins inside `db/qa/with-fixture-env.sh`.
+- **Test data:** 30 QA members due for renewal ("QA R5 Due 01" to "30", `qa+r5due…@example.com`; 27 ending in 3 to 5
+  days, 3 expired 3 days ago, set in the database), 28 check-ins of them (checked in and out through the API), two
+  join requests and two reported messages ("QA R5 Approval 1/2", "QA R5 report me 1/2"), 15 members removed through
+  the hub plus 8 for the failure cases (`qa+r5rm…@example.com`), two registered members, one renewal each by owner
+  and staff, plan "QA R5 Plan" and two "QA R5 Ann" announcements. All removed at the end (members through the API,
+  join requests declined, reports removed, then the channels, announcements and the plan deleted from the local
+  database). DEVGYM is back to 26 active members; the fixtures weren't changed.
+- **AI:** not used.
+
+### Bug re-tests (each case at least twice)
+
+| Bug | Check | Result |
+|-----|-------|--------|
+| BUG-0171 | Renewals `?page=99` and `?page=10001` open `?page=2` "26–30 of 30 memberships"; `?range=EXPIRED&page=2` opens `?range=EXPIRED` "3 memberships"; Members `?page=99` opens `?page=3` "51–56 of 56 members"; Check-ins `?page=999&days=7` opens page 2 "26–28 of 28 check-ins" (with 3 check-ins, the one page "3 check-ins"); chat Join requests and Reports `?page=50` open `?page=1` "2 requests" / "2 messages". Owner 1440, staff 390 | pass |
+| BUG-0171 | `page=0`, `-1`, `abc` and `2.5` show page 1 on all five lists | pass |
+| BUG-0172 | ⌘K opened with Enter on the search button, "Zed Pl" typed, one Escape: the palette closes and focus is back on the button. 1440 and 390 px, twice each | pass |
+| BUG-0173 | Trainer web sign-in: "Trainers use the mobile app" with Back to login, no `access_token`, `refresh_token` or `session_user` cookie, the refresh token from that sign-in revoked in the DB; `/dashboard` then goes to `/`. Twice | pass |
+| BUG-0173 | Member web sign-in: "Members use the mobile app", the same. Twice | pass |
+| BUG-0173 | Older session (trainer and member cookies set by hand): `/dashboard` opens the not-staff page with Sign out; after it the three cookies are gone, `/auth/refresh` with the old token answers 401, and the page is `/DEVGYM/login`. Twice each | pass |
+| BUG-0174 | 15 of 15 removals (8 at 1440, 7 at 390; each set starts in a fresh browser, the second after Suspend and Reactivate): "Member removed.", Members opens, the row is gone, Back doesn't return to the removed member, its URL shows "Member not found". One cold first action took 13 s and still landed | pass |
+| BUG-0174 | A member removed behind the page: Remove stays on the member with "Member not found (Ref: …)"; staff replaying the remove server action get "Missing permission: members.delete (Ref: …)" and the member is kept (staff menu has only Suspend; the API answers staff 403). Twice each | pass |
+
+### Regression
+
+| Check | Result |
+|-------|--------|
+| Sign in and sign out, owner and staff: Sign out leaves no token cookie and `/dashboard` goes to `/` (twice) | pass (one owner Sign out took over 2.5 s on the dev server) |
+| WA-W24 Register: owner 1440 and staff 390, double click, one member each, member page opens, "Member registered, but the invite email could not be sent." | pass |
+| WA-W30, WA-W31 Check in from the hub ("In the gym since …"), check out from the Check-ins ⋮ menu, owner and staff | pass |
+| WA-W74 Renew from a Due row: "Monthly Plan · 30d · ₱1,500.00" and 1500.00 pre-filled, Confirm renewal on a double click saves one renewal (owner and staff) | pass |
+| WA-W86 ⌘K "QA R5 Due 0": 8 results, Enter opens the member (owner and staff) | pass |
+| WA-W39 Plans: owner creates "QA R5 Plan" on a double click (one row), deactivates after confirming; staff have no actions | pass |
+| WA-W44 Announcement published (owner and staff) | pass |
+| WA-W82 Member hub Suspend and Reactivate (in the BUG-0174 runs) | pass |
+
+### New check
+
+| Check | Result |
+|-------|--------|
+| WA-W112 Sign-in submitted before the page's JavaScript runs (JavaScript off, or Enter as soon as the fields show): the form submits as a GET and the email and password land in the URL (`/DEVGYM/login?email=…&password=…`). 4 of 4 with dummy values. The admin console's sign-in posts (not affected) | fail (BUG-0179) |
+
+## Bugs (Run 4)
+
+Fixed and closed on the board (`fixedIn: integ/beta-round@1897ca0`): BUG-0171, BUG-0172, BUG-0173, BUG-0174.
+
+Filed:
+
+| Id | Severity | Title |
+|----|----------|-------|
+| BUG-0179 | high | Web sign-in submitted before the page's JS loads puts the email and password in the URL |
+
+## Not tested, and why (Run 4)
+
+- **Smoke suite:** not run (13/13 on this code).
+- **Chat queues with more than one page:** 26 join requests or reports would need 26 channels; the redirect was
+  checked with one page (`?page=50` to `?page=1`).
+
+## Notes (Run 4)
+
+- **A fixture password was printed once.** The first trainer sign-in of this run filled the form before the page had
+  hydrated (BUG-0179), the browser put the email and password in the URL, and the script printed the URL. Only the
+  local dev fixture trainer's password, in the agent's own tool output; it wasn't written to the repo, the board or a
+  screenshot. Scripts now wait for the page to load and mask `email=` and `password=` in any URL they print.
+- After one Escape the palette sometimes keeps the typed text for the next open and sometimes doesn't (5 of 8 kept
+  it). Not filed.
+- The dev server was slow (9 s for the sign-in page at times), so scripts used long timeouts. Two contexts started
+  from the same stored session signed each other out (refresh rotation); scripts now save the session after each one.
+- Scripts and screenshots: `.qa-output/web/r5/`, `.qa-output/web/shots/r5-*` (gitignored).

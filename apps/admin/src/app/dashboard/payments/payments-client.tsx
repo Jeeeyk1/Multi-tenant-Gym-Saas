@@ -4,8 +4,12 @@ import { useConfirm, usePrompt } from '@gym-saas/ui';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { clientApi } from '@/lib/client-api';
+import { formatApiError } from '@/lib/format-error';
 import { formatDate } from '@/lib/utils';
 import type { PendingPayment } from './page';
+
+/** RejectPaymentDto.reason. */
+const REJECT_REASON_MAX_LENGTH = 300;
 
 function formatPhp(amount: number): string {
   return `₱${Number(amount).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -31,8 +35,7 @@ export function PaymentsClient({ initialPayments }: { initialPayments: PendingPa
       await clientApi.post(`/api/admin/invoices/${id}/verify`);
       router.refresh();
     } catch (err) {
-      const e = err as { message?: string };
-      setError(e.message ?? 'Failed to verify payment');
+      setError(formatApiError(err, 'Couldn’t verify the payment. Try again.'));
     } finally {
       setPendingId(null);
     }
@@ -44,6 +47,7 @@ export function PaymentsClient({ initialPayments }: { initialPayments: PendingPa
       message: 'The gym owner sees this reason and can submit a new reference.',
       label: 'Reason',
       required: true,
+      maxLength: REJECT_REASON_MAX_LENGTH,
       confirmLabel: 'Reject payment',
       variant: 'destructive',
     });
@@ -54,8 +58,7 @@ export function PaymentsClient({ initialPayments }: { initialPayments: PendingPa
       await clientApi.post(`/api/admin/invoices/${id}/reject`, { reason });
       router.refresh();
     } catch (err) {
-      const e = err as { message?: string };
-      setError(e.message ?? 'Failed to reject payment');
+      setError(formatApiError(err, 'Couldn’t reject the payment. Try again.'));
     } finally {
       setPendingId(null);
     }

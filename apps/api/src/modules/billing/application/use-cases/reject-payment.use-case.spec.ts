@@ -16,17 +16,24 @@ describe('RejectPaymentUseCase', () => {
     repo.findInvoiceById.mockResolvedValue({ id: 'inv-1', status: InvoiceStatus.AWAITING_VERIFICATION } as never);
     repo.rejectPayment.mockResolvedValue({ id: 'inv-1', status: InvoiceStatus.OPEN } as never);
 
-    await expect(useCase.execute('inv-1', 'Reference not found')).resolves.toEqual({
+    await expect(useCase.execute('inv-1', 'Reference not found', 'admin-1')).resolves.toEqual({
       id: 'inv-1',
       status: InvoiceStatus.OPEN,
     });
     expect(repo.rejectPayment).toHaveBeenCalledWith('inv-1', 'Reference not found');
   });
 
+  it('refuses when a verify paid the invoice between the check and the update', async () => {
+    repo.findInvoiceById.mockResolvedValue({ id: 'inv-1', status: InvoiceStatus.AWAITING_VERIFICATION } as never);
+    repo.rejectPayment.mockResolvedValue(null as never);
+
+    await expect(useCase.execute('inv-1', 'x', 'admin-1')).rejects.toMatchObject({ code: 'INVOICE_NOT_AWAITING', statusCode: 409 });
+  });
+
   it('answers not found for an unknown invoice', async () => {
     repo.findInvoiceById.mockResolvedValue(null);
 
-    await expect(useCase.execute('inv-x', 'x')).rejects.toMatchObject({ code: 'INVOICE_NOT_FOUND', statusCode: 404 });
+    await expect(useCase.execute('inv-x', 'x', 'admin-1')).rejects.toMatchObject({ code: 'INVOICE_NOT_FOUND', statusCode: 404 });
     expect(repo.rejectPayment).not.toHaveBeenCalled();
   });
 
@@ -35,7 +42,7 @@ describe('RejectPaymentUseCase', () => {
     async (status) => {
       repo.findInvoiceById.mockResolvedValue({ id: 'inv-1', status } as never);
 
-      await expect(useCase.execute('inv-1', 'x')).rejects.toMatchObject({
+      await expect(useCase.execute('inv-1', 'x', 'admin-1')).rejects.toMatchObject({
         code: 'INVOICE_NOT_AWAITING',
         statusCode: 409,
       });

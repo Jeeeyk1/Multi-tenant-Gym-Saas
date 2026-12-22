@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
-import { api } from '@/lib/api';
+import { load } from '@/lib/api';
 import { formatNumber } from '@/lib/utils';
+import { LoadError } from '@/components/states/load-error';
 
 export const metadata: Metadata = { title: 'Overview' };
 
@@ -29,7 +30,7 @@ function StatCard({ label, value, sub }: { label: string; value: string | number
 }
 
 export default async function DashboardPage() {
-  const stats = await api.get<Stats>('/v1/admin/stats').catch(() => null);
+  const { data: stats, failure } = await load<Stats>('/v1/admin/stats');
 
   return (
     <div className="p-8">
@@ -37,8 +38,10 @@ export default async function DashboardPage() {
       <h1 className="text-2xl font-bold text-foreground mb-1">Platform overview</h1>
       <p className="text-sm text-muted-foreground mb-8">Real-time snapshot across all gyms.</p>
 
-      {!stats ? (
-        <p className="text-muted-foreground text-sm">Could not load stats.</p>
+      {failure ? (
+        <div className="rounded-xl border border-border bg-surface">
+          <LoadError what="the overview" failure={failure} />
+        </div>
       ) : (
         <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
           <StatCard label="MRR" value={formatPhp(stats.mrr)} />

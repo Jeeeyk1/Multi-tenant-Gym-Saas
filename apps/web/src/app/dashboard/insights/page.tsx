@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { PageHeader } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
-import { redirect } from 'next/navigation';
+import { redirectWithoutAccess } from '@/lib/access';
 import { InsightsChatClient } from '@/components/insights/chat-client';
 import { AssistantHelp } from '@/components/insights/assistant-help';
 import { getOr } from '@/lib/api';
@@ -14,7 +14,7 @@ export default async function InsightsPage() {
   if (!user) return null;
 
   if (!user.permissions.includes('insights.query')) {
-    redirect('/dashboard');
+    redirectWithoutAccess('/dashboard/insights');
   }
 
   const usage = await getOr<AiUsageView, null>(`/gyms/${user.gymId}/insights/usage`, null);

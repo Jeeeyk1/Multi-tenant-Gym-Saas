@@ -83,6 +83,7 @@ export function TrialForm() {
 
   return (
     <form
+      method="post"
       onSubmit={handleSubmit}
       className="grid w-full max-w-[720px] grid-cols-1 gap-3 text-left sm:grid-cols-2"
     >

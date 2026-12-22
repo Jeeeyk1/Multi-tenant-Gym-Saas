@@ -5,6 +5,8 @@ import {
   ADMIN_ACCOUNT_FAILURE_LIMIT,
   LoginLockoutService,
   LOGIN_FAILURE_LIMIT,
+  LOGIN_LOCKED,
+  LOGIN_RATE_LIMITED,
 } from './login-lockout.service';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
 import { InvalidMfaCodeError } from '../../domain/errors/invalid-mfa-code.error';
@@ -129,7 +131,7 @@ describe('LoginLockoutService', () => {
     const attempt = jest.fn().mockResolvedValue('tokens');
     const keys = keysFor('gym', 'member@gym.com');
 
-    await expect(service.run(LoginType.GYM, 'member@gym.com', IP, attempt)).rejects.toThrow(TooManyRequestsError);
+    await expect(service.run(LoginType.GYM, 'member@gym.com', IP, attempt)).rejects.toMatchObject({ code: LOGIN_LOCKED });
     expect(attempt).not.toHaveBeenCalled();
     expect(mockRateLimiter.undo).toHaveBeenCalledWith(keys.ipFailures);
     expect(mockRateLimiter.undo).toHaveBeenCalledWith(keys.accountFailures);
@@ -167,7 +169,7 @@ describe('LoginLockoutService', () => {
     mockRateLimiter.hit.mockResolvedValue(false);
     const attempt = jest.fn().mockResolvedValue('ok');
 
-    await expect(service.run(LoginType.GYM, 'member@gym.com', IP, attempt)).rejects.toThrow(TooManyRequestsError);
+    await expect(service.run(LoginType.GYM, 'member@gym.com', IP, attempt)).rejects.toMatchObject({ code: LOGIN_RATE_LIMITED });
     expect(mockRateLimiter.hit).toHaveBeenCalledWith(keysFor('gym', 'member@gym.com').attempts, ACCOUNT_ATTEMPTS_PER_MINUTE, 60);
     expect(attempt).not.toHaveBeenCalled();
     expect(mockRateLimiter.increment).not.toHaveBeenCalled();
@@ -176,7 +178,7 @@ describe('LoginLockoutService', () => {
   it('keeps separate counters per login type', async () => {
     mockRateLimiter.isBlocked.mockImplementation(async (key: string) => key.startsWith('login-lockout:org:'));
 
-    await expect(service.run(LoginType.ORG, 'a@b.com', IP, async () => 'ok')).rejects.toThrow(TooManyRequestsError);
+    await expect(service.run(LoginType.ORG, 'a@b.com', IP, async () => 'ok')).rejects.toMatchObject({ code: LOGIN_LOCKED });
     await expect(service.run(LoginType.GYM, 'a@b.com', IP, async () => 'ok')).resolves.toBe('ok');
   });
 

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EmailService } from '../../../../common/email/email.service';
 import { ConflictError, NotFoundError } from '../../../../common/errors';
+import { AdminErrorCode } from '../../../../common/enums';
 import { AdminRepository } from '../../infrastructure/persistence/admin.repository';
 
 @Injectable()
@@ -15,7 +16,7 @@ export class ResendInviteUseCase {
   /** Replaces the owner's activation link and emails the new one. The link is never returned. */
   async execute(gymId: string): Promise<{ email: string; emailSent: boolean }> {
     const owner = await this.repo.findGymOwnerByGymId(gymId);
-    if (!owner) throw new NotFoundError('Gym or gym owner not found');
+    if (!owner) throw new NotFoundError('Gym or gym owner not found', AdminErrorCode.GYM_NOT_FOUND);
 
     if (owner.emailVerifiedAt) {
       throw new ConflictError(

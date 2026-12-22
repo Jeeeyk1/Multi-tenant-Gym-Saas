@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, FlatList, TextInput, StyleSheet, RefreshControl, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import { View, FlatList, TextInput, StyleSheet, RefreshControl, TouchableOpacity, ScrollView, ActivityIndicator, Pressable, Keyboard } from 'react-native';
 import { Text } from '../../../components/Text';
 import { AVATAR_INITIALS_MAX_FONT_SCALE } from '../../../theme/typography';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -157,7 +157,10 @@ export default function MembersScreen() {
 
   return (
     <View style={styles.container}>
-      <StaffHeader title="Members" subtitle={counts.all === undefined ? undefined : `${counts.all} total`} />
+      {/* Tapping the header closes the search keyboard, which otherwise covers the tab bar. */}
+      <Pressable onPress={Keyboard.dismiss} accessible={false}>
+        <StaffHeader title="Members" subtitle={counts.all === undefined ? undefined : `${counts.all} total`} />
+      </Pressable>
 
       {/* Search bar */}
       <View style={styles.searchWrapper}>
@@ -182,6 +185,7 @@ export default function MembersScreen() {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.chipsRow}
         style={styles.chipsScroll}
+        keyboardShouldPersistTaps="handled"
       >
         {filters.map((f) => {
           const active = filter === f.key;

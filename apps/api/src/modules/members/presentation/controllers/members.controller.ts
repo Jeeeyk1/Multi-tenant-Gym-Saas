@@ -40,6 +40,7 @@ import { ValidateBulkInviteUseCase } from '../../application/use-cases/validate-
 import { BulkInviteMembersUseCase } from '../../application/use-cases/bulk-invite-members.use-case';
 import { DeleteMyAccountUseCase } from '../../application/use-cases/delete-my-account.use-case';
 import { GetExpiringMembershipsUseCase } from '../../application/use-cases/get-expiring-memberships.use-case';
+import { ListRenewalsDueUseCase } from '../../application/use-cases/list-renewals-due.use-case';
 import { RegisterMemberDto } from '../dto/register-member.dto';
 import { BulkInviteDto } from '../dto/bulk-invite.dto';
 import { ListMembersQueryDto } from '../dto/list-members-query.dto';
@@ -49,6 +50,7 @@ import { RegisterDeviceTokenDto } from '../dto/register-device-token.dto';
 import { UpdateMyPrivacyDto } from '../dto/update-my-privacy.dto';
 import { DeleteMyAccountDto } from '../dto/delete-my-account.dto';
 import { ExpiringMembersQueryDto } from '../dto/expiring-members-query.dto';
+import { RenewalsDueQueryDto } from '../dto/renewals-due-query.dto';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 
 @Controller('gyms/:gymId/members')
@@ -60,6 +62,7 @@ export class MembersController {
     private readonly bulkInviteMembersUseCase: BulkInviteMembersUseCase,
     private readonly deleteMyAccountUseCase: DeleteMyAccountUseCase,
     private readonly getExpiringMembershipsUseCase: GetExpiringMembershipsUseCase,
+    private readonly listRenewalsDueUseCase: ListRenewalsDueUseCase,
     private readonly listMembersUseCase: ListMembersUseCase,
     private readonly getMemberUseCase: GetMemberUseCase,
     private readonly getMyMemberUseCase: GetMyMemberUseCase,
@@ -178,6 +181,20 @@ export class MembersController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.getExpiringMembershipsUseCase.execute(gymId, query.days, user);
+  }
+
+  /**
+   * GET /gyms/:gymId/members/renewals-due?range=ALL&page=1&limit=25
+   * Memberships expiring in the next 14 days or expired in the last 30 (gym's local dates), soonest expiry first,
+   * with plan and last visit. Requires members.details. Declared before :memberId to avoid a route conflict.
+   */
+  @Get('renewals-due')
+  renewalsDue(
+    @Param('gymId') gymId: string,
+    @Query() query: RenewalsDueQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.listRenewalsDueUseCase.execute(gymId, { range: query.range, page: query.page, limit: query.limit }, user);
   }
 
   /**

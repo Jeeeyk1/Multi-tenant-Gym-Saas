@@ -37,7 +37,7 @@ function reasonSummary(reports: ReportedMessage['reports']): string {
 }
 
 
-export function ReportsQueue({ gymId, result }: { gymId: string; result: ReportQueuePage | null }) {
+export function ReportsQueue({ result }: { result: ReportQueuePage | null }) {
   if (!result) {
     return (
       <EmptyState
@@ -72,7 +72,7 @@ export function ReportsQueue({ gymId, result }: { gymId: string; result: ReportQ
         </div>
         <ul className="divide-y divide-border">
           {result.data.map((item) => (
-            <ReportRow key={item.messageId} gymId={gymId} item={item} />
+            <ReportRow key={item.messageId} item={item} />
           ))}
         </ul>
       </div>
@@ -92,7 +92,7 @@ export function ReportsQueue({ gymId, result }: { gymId: string; result: ReportQ
   );
 }
 
-function ReportRow({ gymId, item }: { gymId: string; item: ReportedMessage }) {
+function ReportRow({ item }: { item: ReportedMessage }) {
   const toast = useToast();
   const router = useRouter();
 
@@ -137,7 +137,7 @@ function ReportRow({ gymId, item }: { gymId: string; item: ReportedMessage }) {
               id: 'dismiss',
               label: 'Dismiss',
               icon: checkmarkOutline,
-              onSelect: () => run(() => dismissReport(gymId, item.messageId), 'Report dismissed. The message stays.'),
+              onSelect: () => run(() => dismissReport(item.messageId), 'Report dismissed. The message stays.'),
             },
             {
               id: 'remove',
@@ -150,7 +150,7 @@ function ReportRow({ gymId, item }: { gymId: string; item: ReportedMessage }) {
                 confirmLabel: 'Remove message',
                 variant: 'destructive',
               },
-              onSelect: () => run(() => removeReportedMessage(gymId, item.messageId), 'Message removed.'),
+              onSelect: () => run(() => removeReportedMessage(item.messageId), 'Message removed.'),
             },
           ]}
         />

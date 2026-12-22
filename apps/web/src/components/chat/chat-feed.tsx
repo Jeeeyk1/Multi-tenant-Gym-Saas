@@ -30,7 +30,6 @@ function dayLabel(iso: string): string {
 }
 
 interface Props {
-  gymId: string;
   conversationId: string;
   initialMessages: ChatMessage[];
   currentUserId: string;
@@ -39,7 +38,7 @@ interface Props {
   archived?: boolean;
 }
 
-export function ChatFeed({ gymId, conversationId, initialMessages, currentUserId, equippedBadges, archived = false }: Props) {
+export function ChatFeed({ conversationId, initialMessages, currentUserId, equippedBadges, archived = false }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([...initialMessages].reverse());
   const messagesRef = useRef(messages);
   useEffect(() => {
@@ -164,7 +163,7 @@ export function ChatFeed({ gymId, conversationId, initialMessages, currentUserId
             });
         });
       } else {
-        const result = await deleteMessage(gymId, conversationId, msgId);
+        const result = await deleteMessage(conversationId, msgId);
         if (result.error) {
           toast.error(result.error);
         } else {

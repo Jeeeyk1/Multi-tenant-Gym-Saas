@@ -23,10 +23,8 @@ function formatDayLabel(dateStr: string): string {
 }
 
 export function CheckinsTrendChart({
-  gymId,
   initialData,
 }: {
-  gymId: string;
   initialData: CheckinsTrendPoint[];
 }) {
   const [range, setRange] = useState<RangeOption>('7');
@@ -37,7 +35,7 @@ export function CheckinsTrendChart({
     if (next === range) return;
     setRange(next);
     startTransition(async () => {
-      const trend = await getCheckinsTrend(gymId, RANGE_DAYS[next]);
+      const trend = await getCheckinsTrend(RANGE_DAYS[next]);
       setData(trend);
     });
   };

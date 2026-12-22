@@ -3,7 +3,7 @@
 import { cookies } from 'next/headers';
 import { SERVER_API_URL, proxyHeaders } from '@/lib/internal-api';
 import { revalidatePath } from 'next/cache';
-import { getSessionUser } from '@/lib/auth';
+import { sessionGymId } from '@/lib/session-gym';
 
 export type BulkInviteRowStatus = 'ready' | 'duplicate_in_file' | 'already_registered' | 'invalid';
 
@@ -30,8 +30,8 @@ export interface BulkInviteResult {
 export async function validateBulkInvite(
   formData: FormData,
 ): Promise<{ preview?: BulkInvitePreview; error?: string }> {
-  const user = await getSessionUser();
-  if (!user) return { error: 'Not authenticated' };
+  const gymId = await sessionGymId();
+  if (!gymId) return { error: 'Not authenticated' };
   const token = (await cookies()).get('access_token')?.value;
 
   const file = formData.get('file');
@@ -41,7 +41,7 @@ export async function validateBulkInvite(
   fd.append('file', file);
 
   try {
-    const res = await fetch(`${SERVER_API_URL}/gyms/${user.gymId}/members/bulk-invite/validate`, {
+    const res = await fetch(`${SERVER_API_URL}/gyms/${gymId}/members/bulk-invite/validate`, {
       method: 'POST',
       headers: { ...(await proxyHeaders()), Authorization: `Bearer ${token}` },
       body: fd,
@@ -58,12 +58,12 @@ export async function validateBulkInvite(
 export async function bulkInviteMembers(
   members: { email: string; fullName: string; expiryDate: string }[],
 ): Promise<{ result?: BulkInviteResult; error?: string }> {
-  const user = await getSessionUser();
-  if (!user) return { error: 'Not authenticated' };
+  const gymId = await sessionGymId();
+  if (!gymId) return { error: 'Not authenticated' };
   const token = (await cookies()).get('access_token')?.value;
 
   try {
-    const res = await fetch(`${SERVER_API_URL}/gyms/${user.gymId}/members/bulk-invite`, {
+    const res = await fetch(`${SERVER_API_URL}/gyms/${gymId}/members/bulk-invite`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await proxyHeaders()), Authorization: `Bearer ${token}` },
       body: JSON.stringify({ members }),

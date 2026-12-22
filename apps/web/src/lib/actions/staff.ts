@@ -4,10 +4,13 @@ import { revalidatePath } from 'next/cache';
 import { StaffRole } from '@gym-saas/contracts';
 import { api } from '@/lib/api';
 import { formatApiError } from '@/lib/format-error';
+import { actionGym } from '@/lib/session-gym';
 import { PHONE_HINT, STAFF_NAME_MAX_LENGTH, STAFF_NAME_MIN_LENGTH, isPhone } from '@/lib/form-validation';
 
+const STAFF_NOT_FOUND = 'Staff member not found.';
+const INVITE_GONE = 'This invite was already accepted or cancelled.';
+
 export async function inviteStaff(
-  gymId: string,
   _prev: { error?: string },
   formData: FormData,
 ): Promise<{ error?: string; invited?: { email: string; emailSent: boolean } }> {
@@ -22,9 +25,11 @@ export async function inviteStaff(
     return { error: `Name must be ${STAFF_NAME_MIN_LENGTH} to ${STAFF_NAME_MAX_LENGTH} characters.` };
   if (phone && !isPhone(phone)) return { error: `Check the phone number. ${PHONE_HINT}.` };
   if (!role) return { error: 'Choose a role.' };
+  const t = await actionGym([]);
+  if ('error' in t) return t;
 
   try {
-    const result = await api.post<{ invitationId: string; emailSent: boolean }>(`/gyms/${gymId}/staff`, {
+    const result = await api.post<{ invitationId: string; emailSent: boolean }>(`/gyms/${t.gymId}/staff`, {
       fullName,
       email,
       phone,
@@ -41,9 +46,11 @@ export async function inviteStaff(
   }
 }
 
-export async function deactivateStaff(gymId: string, staffId: string): Promise<{ error?: string }> {
+export async function deactivateStaff(staffId: string): Promise<{ error?: string }> {
+  const t = await actionGym([staffId], STAFF_NOT_FOUND);
+  if ('error' in t) return t;
   try {
-    await api.delete(`/gyms/${gymId}/staff/${staffId}`);
+    await api.delete(`/gyms/${t.gymId}/staff/${encodeURIComponent(staffId)}`);
     revalidatePath('/dashboard/staff');
     return {};
   } catch (err: unknown) {
@@ -52,11 +59,15 @@ export async function deactivateStaff(gymId: string, staffId: string): Promise<{
 }
 
 export async function resendStaffInvite(
-  gymId: string,
   staffId: string,
 ): Promise<{ error?: string; email?: string; emailSent?: boolean }> {
+  const t = await actionGym([staffId], STAFF_NOT_FOUND);
+  if ('error' in t) return t;
   try {
-    const result = await api.post<{ email: string; emailSent: boolean }>(`/gyms/${gymId}/staff/${staffId}/resend-invite`, {});
+    const result = await api.post<{ email: string; emailSent: boolean }>(
+      `/gyms/${t.gymId}/staff/${encodeURIComponent(staffId)}/resend-invite`,
+      {},
+    );
     return { email: result.email, emailSent: result.emailSent };
   } catch (err: unknown) {
     const e = err as { code?: string };
@@ -67,12 +78,13 @@ export async function resendStaffInvite(
 }
 
 export async function resendStaffInvitation(
-  gymId: string,
   invitationId: string,
 ): Promise<{ error?: string; email?: string; emailSent?: boolean }> {
+  const t = await actionGym([invitationId], INVITE_GONE);
+  if ('error' in t) return t;
   try {
     const result = await api.post<{ email: string; emailSent: boolean }>(
-      `/gyms/${gymId}/staff/invitations/${invitationId}/resend`,
+      `/gyms/${t.gymId}/staff/invitations/${encodeURIComponent(invitationId)}/resend`,
       {},
     );
     revalidatePath('/dashboard/staff');
@@ -85,9 +97,11 @@ export async function resendStaffInvitation(
   }
 }
 
-export async function cancelStaffInvitation(gymId: string, invitationId: string): Promise<{ error?: string }> {
+export async function cancelStaffInvitation(invitationId: string): Promise<{ error?: string }> {
+  const t = await actionGym([invitationId], INVITE_GONE);
+  if ('error' in t) return t;
   try {
-    await api.delete(`/gyms/${gymId}/staff/invitations/${invitationId}`);
+    await api.delete(`/gyms/${t.gymId}/staff/invitations/${encodeURIComponent(invitationId)}`);
     revalidatePath('/dashboard/staff');
     return {};
   } catch (err: unknown) {
@@ -98,13 +112,11 @@ export async function cancelStaffInvitation(gymId: string, invitationId: string)
   }
 }
 
-export async function assignRole(
-  gymId: string,
-  staffId: string,
-  roleId: string,
-): Promise<{ error?: string }> {
+export async function assignRole(staffId: string, roleId: string): Promise<{ error?: string }> {
+  const t = await actionGym([staffId, roleId], STAFF_NOT_FOUND);
+  if ('error' in t) return t;
   try {
-    await api.post(`/gyms/${gymId}/staff/${staffId}/roles`, { roleId });
+    await api.post(`/gyms/${t.gymId}/staff/${encodeURIComponent(staffId)}/roles`, { roleId });
     revalidatePath('/dashboard/staff');
     return {};
   } catch (err: unknown) {
@@ -112,13 +124,11 @@ export async function assignRole(
   }
 }
 
-export async function removeRole(
-  gymId: string,
-  staffId: string,
-  roleId: string,
-): Promise<{ error?: string }> {
+export async function removeRole(staffId: string, roleId: string): Promise<{ error?: string }> {
+  const t = await actionGym([staffId, roleId], STAFF_NOT_FOUND);
+  if ('error' in t) return t;
   try {
-    await api.delete(`/gyms/${gymId}/staff/${staffId}/roles/${roleId}`);
+    await api.delete(`/gyms/${t.gymId}/staff/${encodeURIComponent(staffId)}/roles/${encodeURIComponent(roleId)}`);
     revalidatePath('/dashboard/staff');
     return {};
   } catch (err: unknown) {

@@ -4,8 +4,8 @@ import { useActionState, useEffect } from 'react';
 import { submitPayment } from '@/lib/actions/billing';
 import { useToast } from '@/components/ui/toast-provider';
 
-export function PaymentForm({ gymId, invoiceId }: { gymId: string; invoiceId: string }) {
-  const [state, action, pending] = useActionState(submitPayment.bind(null, gymId, invoiceId), {});
+export function PaymentForm({ invoiceId }: { invoiceId: string }) {
+  const [state, action, pending] = useActionState(submitPayment.bind(null, invoiceId), {});
   const toast = useToast();
 
   // Runs once per submit result.

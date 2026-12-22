@@ -40,7 +40,7 @@ export default async function ChatReportsPage({ searchParams }: Props) {
         back={{ href: '/dashboard/chat', label: 'Chat' }}
         linkAs={Link}
       />
-      <ReportsQueue gymId={user.gymId} result={result} />
+      <ReportsQueue result={result} />
     </PageContainer>
   );
 }

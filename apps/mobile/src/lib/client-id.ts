@@ -1,16 +1,13 @@
+import { uuid } from 'expo-modules-core';
+
 /**
- * A random RFC 4122 version 4 UUID.
+ * A random RFC 4122 version 4 UUID from the platform's secure generator (Expo's native uuid, already in the app).
  *
  * Used for ids that only need to be unique within one member's own data, such as the clientSessionId that makes a
- * workout save safe to retry (the API looks it up per member). Hermes has no Web Crypto, so this uses Math.random;
- * don't use it for anything secret or guessable-sensitive.
+ * workout save safe to retry (the API looks it up per member).
  */
 export function randomUuidV4(): string {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
-    const r = Math.floor(Math.random() * 16);
-    const v = char === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
+  return uuid.v4();
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

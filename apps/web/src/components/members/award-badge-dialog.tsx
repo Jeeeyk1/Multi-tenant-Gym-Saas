@@ -9,12 +9,11 @@ import { useToast } from '@/components/ui/toast-provider';
 import type { GymCustomBadge } from '@/types/api';
 
 interface Props {
-  gymId: string;
   memberId: string;
   customBadges: GymCustomBadge[];
 }
 
-export function AwardBadgeDialog({ gymId, memberId, customBadges }: Props) {
+export function AwardBadgeDialog({ memberId, customBadges }: Props) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [selectedId, setSelectedId] = useState('');
@@ -29,7 +28,7 @@ export function AwardBadgeDialog({ gymId, memberId, customBadges }: Props) {
     setError(null);
     setPending(true);
     try {
-      const result = await awardBadge(gymId, memberId, {
+      const result = await awardBadge(memberId, {
         customBadgeId: selectedId,
         proofNotes: proofNotes.trim() || undefined,
       });

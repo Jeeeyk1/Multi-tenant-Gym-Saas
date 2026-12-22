@@ -219,7 +219,7 @@ export default async function DashboardPage({ searchParams }: Props) {
       )}
 
       {/* Check-ins trend */}
-      {canViewReports && trend && <CheckinsTrendChart gymId={user.gymId} initialData={trend} />}
+      {canViewReports && trend && <CheckinsTrendChart initialData={trend} />}
 
       {/* Who's in right now */}
       <section aria-labelledby="active-heading">
@@ -281,7 +281,6 @@ export default async function DashboardPage({ searchParams }: Props) {
 
                     <div className="shrink-0">
                       <CheckInRowActions
-                        gymId={user.gymId}
                         checkinId={checkin.id}
                         memberId={checkin.member.id}
                         memberName={checkin.member.user.fullName}

@@ -2,13 +2,15 @@
 
 import { revalidatePath } from 'next/cache';
 import { api } from '@/lib/api';
+import { actionGym } from '@/lib/session-gym';
 
-export async function approveSubmission(
-  gymId: string,
-  submissionId: string,
-): Promise<{ error?: string }> {
+const SUBMISSION_NOT_FOUND = 'This submission is no longer pending.';
+
+export async function approveSubmission(submissionId: string): Promise<{ error?: string }> {
+  const t = await actionGym([submissionId], SUBMISSION_NOT_FOUND);
+  if ('error' in t) return t;
   try {
-    await api.patch(`/gyms/${gymId}/leaderboard/submissions/${submissionId}/approve`, {});
+    await api.patch(`/gyms/${t.gymId}/leaderboard/submissions/${encodeURIComponent(submissionId)}/approve`, {});
     revalidatePath('/dashboard/leaderboard/pending');
     revalidatePath('/dashboard/leaderboard');
     return {};
@@ -18,13 +20,11 @@ export async function approveSubmission(
   }
 }
 
-export async function rejectSubmission(
-  gymId: string,
-  submissionId: string,
-  reason: string,
-): Promise<{ error?: string }> {
+export async function rejectSubmission(submissionId: string, reason: string): Promise<{ error?: string }> {
+  const t = await actionGym([submissionId], SUBMISSION_NOT_FOUND);
+  if ('error' in t) return t;
   try {
-    await api.patch(`/gyms/${gymId}/leaderboard/submissions/${submissionId}/reject`, { reason });
+    await api.patch(`/gyms/${t.gymId}/leaderboard/submissions/${encodeURIComponent(submissionId)}/reject`, { reason });
     revalidatePath('/dashboard/leaderboard/pending');
     return {};
   } catch (err: unknown) {
@@ -34,11 +34,13 @@ export async function rejectSubmission(
 }
 
 export async function updateLeaderboardConfig(
-  gymId: string,
   exercises: { exerciseId: string; isActive: boolean; displayOrder: number }[],
 ): Promise<{ error?: string }> {
+  if (!Array.isArray(exercises)) return { error: 'Invalid leaderboard.' };
+  const t = await actionGym(exercises.map((e) => e?.exerciseId), 'Exercise not found.');
+  if ('error' in t) return t;
   try {
-    await api.put(`/gyms/${gymId}/leaderboard/config`, { exercises });
+    await api.put(`/gyms/${t.gymId}/leaderboard/config`, { exercises });
     revalidatePath('/dashboard/leaderboard/config');
     revalidatePath('/dashboard/leaderboard');
     return {};

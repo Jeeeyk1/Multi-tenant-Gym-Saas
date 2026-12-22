@@ -87,7 +87,6 @@ export default async function CommunityChatPage({ searchParams }: Props) {
             )}
           >
             <ChannelList
-              gymId={user.gymId}
               channels={channels}
               archived={archived}
               selectedId={selected.id}
@@ -106,7 +105,6 @@ export default async function CommunityChatPage({ searchParams }: Props) {
             <div className="flex-1 min-h-0">
               <ChatFeed
                 key={selected.id}
-                gymId={user.gymId}
                 conversationId={selected.id}
                 initialMessages={messages}
                 currentUserId={user.id}

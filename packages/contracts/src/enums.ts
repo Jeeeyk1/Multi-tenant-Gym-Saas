@@ -57,3 +57,11 @@ export enum JoinRequestStatus {
   APPROVED = 'APPROVED',
   DECLINED = 'DECLINED',
 }
+
+/** Which part of the renewals-due list to show (apps/api/src/common/enums/renewal-due-range.enum.ts). */
+export enum RenewalDueRange {
+  ALL = 'ALL',
+  NEXT_7_DAYS = 'NEXT_7_DAYS',
+  NEXT_14_DAYS = 'NEXT_14_DAYS',
+  EXPIRED = 'EXPIRED',
+}

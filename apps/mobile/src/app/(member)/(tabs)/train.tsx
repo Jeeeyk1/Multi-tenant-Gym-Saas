@@ -411,15 +411,23 @@ export default function TrainScreen() {
               <Text style={s.sectionTitle}>All time</Text>
             </View>
             <View style={s.allTimeCard}>
-              <View style={s.allTimeRow}>
+              <View style={s.allTimeRow} accessible accessibilityLabel={`Total sessions: ${summary.totalSessions}`}>
                 <Text style={s.allTimeLabel}>Total sessions</Text>
                 <Text style={s.allTimeValue}>{summary.totalSessions}</Text>
               </View>
-              <View style={[s.allTimeRow, s.allTimeRowBorder]}>
+              <View
+                style={[s.allTimeRow, s.allTimeRowBorder]}
+                accessible
+                accessibilityLabel={`Total minutes: ${summary.totalMinutes}`}
+              >
                 <Text style={s.allTimeLabel}>Total minutes</Text>
                 <Text style={s.allTimeValue}>{summary.totalMinutes}</Text>
               </View>
-              <View style={[s.allTimeRow, s.allTimeRowBorder, { borderBottomWidth: 0 }]}>
+              <View
+                style={[s.allTimeRow, s.allTimeRowBorder, { borderBottomWidth: 0 }]}
+                accessible
+                accessibilityLabel={`Most trained: ${summary.mostTrainedType ?? 'none yet'}`}
+              >
                 <Text style={s.allTimeLabel}>Most trained</Text>
                 <Text style={s.allTimeValue}>{summary.mostTrainedType ?? '—'}</Text>
               </View>

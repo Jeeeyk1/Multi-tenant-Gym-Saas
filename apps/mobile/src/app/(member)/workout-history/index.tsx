@@ -160,22 +160,23 @@ export default function WorkoutHistoryScreen() {
           <>
             {summary && summary.totalSessions > 0 ? (
               <View style={styles.summaryStrip}>
-                <View style={styles.summaryItem}>
-                  <Text style={[styles.summaryNum, { color: theme.accentText }]}>{summary.totalSessions}</Text>
-                  <Text style={styles.summaryLabel}>Sessions</Text>
-                </View>
-                <View style={styles.summaryDivider} />
-                <View style={styles.summaryItem}>
-                  <Text style={[styles.summaryNum, { color: theme.accentText }]}>{summary.totalMinutes}</Text>
-                  <Text style={styles.summaryLabel}>Total min</Text>
-                </View>
-                <View style={styles.summaryDivider} />
-                <View style={styles.summaryItem}>
-                  <Text style={[styles.summaryNum, { color: theme.accentText }]}>
-                    {Math.round(summary.totalMinutes / summary.totalSessions)}
-                  </Text>
-                  <Text style={styles.summaryLabel}>Avg min</Text>
-                </View>
+                {[
+                  { label: 'Sessions', spoken: 'Sessions', value: summary.totalSessions },
+                  { label: 'Total min', spoken: 'Total minutes', value: summary.totalMinutes },
+                  {
+                    label: 'Avg min',
+                    spoken: 'Average minutes',
+                    value: Math.round(summary.totalMinutes / summary.totalSessions),
+                  },
+                ].map((item, i) => (
+                  <React.Fragment key={item.label}>
+                    {i > 0 ? <View style={styles.summaryDivider} /> : null}
+                    <View style={styles.summaryItem} accessible accessibilityLabel={`${item.spoken}: ${item.value}`}>
+                      <Text style={[styles.summaryNum, { color: theme.accentText }]}>{item.value}</Text>
+                      <Text style={styles.summaryLabel}>{item.label}</Text>
+                    </View>
+                  </React.Fragment>
+                ))}
               </View>
             ) : null}
 

@@ -106,6 +106,10 @@ expiry date, the same rule as check-in). Once it has, reactivate returns `409 ME
 comes back through a renewal, which sets the new expiry and `ACTIVE` together. Otherwise staff would see an active
 member who is still refused at check-in.
 
+**A new member's expiry can't be in the past.**
+Registering without a plan takes an expiry date of today or later; an earlier one answers
+`422 INVALID_EXPIRY_DATE`. A new member starts `ACTIVE`, and with the date passed they would be refused at check-in.
+
 `users.is_active = false` is the only platform-level login block. It is set by SUPER_ADMIN, or when a person deletes
 their account (below), never by gym staff.
 

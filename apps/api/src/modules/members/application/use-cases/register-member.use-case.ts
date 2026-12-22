@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { EmailService } from '../../../../common/email/email.service';
-import { ConflictError, ForbiddenError, NotFoundError } from '../../../../common/errors';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../../common/errors';
 import { MembersRepository } from '../../infrastructure/persistence/members.repository';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
 import { MemberInviteLimits } from '../member-invite-limits';
+import { hasMembershipExpired } from '../../domain/membership-expiry';
 
 export interface RegisterMemberInput {
   email: string;
@@ -42,6 +43,11 @@ export class RegisterMemberUseCase {
       expiryDate = addDays(new Date(), plan.durationDays);
     } else if (input.expiryDate) {
       expiryDate = new Date(input.expiryDate);
+      // A new member starts ACTIVE. With the expiry already passed they would show as active but be refused at
+      // check-in (the same rule as reactivating), so the expiry must be today or later.
+      if (hasMembershipExpired(expiryDate)) {
+        throw new ValidationError('Expiry date cannot be in the past', 'INVALID_EXPIRY_DATE');
+      }
     } else {
       throw new ForbiddenError(
         'Either planId or expiryDate must be provided',

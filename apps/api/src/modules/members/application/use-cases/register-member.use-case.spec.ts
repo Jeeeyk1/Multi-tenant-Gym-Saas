@@ -75,16 +75,23 @@ describe('RegisterMemberUseCase', () => {
     );
   });
 
-  it('registers a member with explicit expiryDate (no plan)', async () => {
-    await useCase.execute(
-      'gym-1',
-      { email: 'new@test.com', fullName: 'New User', expiryDate: '2026-12-31' },
-      gymCaller,
-    );
-    expect(mockRepo.findPlanById).not.toHaveBeenCalled();
-    expect(mockRepo.registerMember).toHaveBeenCalledWith(
-      expect.objectContaining({ expiryDate: new Date('2026-12-31') }),
-    );
+  describe('with an explicit expiryDate (no plan)', () => {
+    beforeEach(() => jest.useFakeTimers({ now: new Date(2026, 11, 15, 10, 0) }));
+    afterEach(() => jest.useRealTimers());
+
+    it.each(['2026-12-31', '2026-12-15'])('registers the member when it is today or later (%s)', async (expiryDate) => {
+      await useCase.execute('gym-1', { email: 'new@test.com', fullName: 'New User', expiryDate }, gymCaller);
+      expect(mockRepo.findPlanById).not.toHaveBeenCalled();
+      expect(mockRepo.registerMember).toHaveBeenCalledWith(expect.objectContaining({ expiryDate: new Date(expiryDate) }));
+    });
+
+    it('refuses an expiry date in the past, so no active member is refused at check-in', async () => {
+      await expect(
+        useCase.execute('gym-1', { email: 'new@test.com', fullName: 'New User', expiryDate: '2026-12-10' }, gymCaller),
+      ).rejects.toMatchObject({ code: 'INVALID_EXPIRY_DATE', statusCode: 422 });
+      expect(mockRepo.registerMember).not.toHaveBeenCalled();
+      expect(mockEmail.sendMemberInvite).not.toHaveBeenCalled();
+    });
   });
 
   it('throws ConflictError when email is already taken', async () => {

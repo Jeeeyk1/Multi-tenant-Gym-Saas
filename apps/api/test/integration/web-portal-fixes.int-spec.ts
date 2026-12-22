@@ -37,4 +37,23 @@ describe('Web portal fixes', () => {
       expect(res.status).toBe(201);
     });
   });
+
+  describe('registering a member', () => {
+    const isoDate = (offsetDays: number) => new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10);
+
+    it('refuses an expiry date in the past and saves nobody', async () => {
+      const email = uniqueEmail('past-expiry');
+      const res = await api(t.app).post(`${gym()}/members`, { email, fullName: 'Past Expiry', expiryDate: isoDate(-5) }, owner);
+      expect(res.status).toBe(422);
+      expect(res.body.code).toBe('INVALID_EXPIRY_DATE');
+      expect(await t.prisma.user.findUnique({ where: { email } })).toBeNull();
+    });
+
+    it('registers a member whose expiry is in the future as ACTIVE', async () => {
+      const res = await api(t.app).post(`${gym()}/members`, { email: uniqueEmail('future-expiry'), fullName: 'Future Expiry', expiryDate: isoDate(30) }, owner);
+      expect(res.status).toBe(201);
+      const member = await t.prisma.gymMember.findUnique({ where: { id: res.body.memberId } });
+      expect(member?.status).toBe('ACTIVE');
+    });
+  });
 });

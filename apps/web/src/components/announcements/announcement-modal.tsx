@@ -78,7 +78,7 @@ export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
                 placeholder="Announcement title…"
                 required
                 disabled={isPending}
-                className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
+                className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
               />
             </div>
             <div>
@@ -92,7 +92,7 @@ export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
                 placeholder="Write your announcement here…"
                 required
                 disabled={isPending}
-                className="w-full bg-surface border border-border rounded-md px-3 py-2.5 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition resize-none"
+                className="w-full bg-surface border border-border rounded-md px-3 py-2.5 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition resize-none"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">

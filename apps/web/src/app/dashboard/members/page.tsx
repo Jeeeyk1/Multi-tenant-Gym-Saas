@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { addOutline, cloudOfflineOutline, peopleOutline } from 'ionicons/icons';
 import { MemberStatus } from '@gym-saas/contracts';
-import { EmptyState, Icon, PageHeader, Pagination, buttonClasses } from '@gym-saas/ui';
+import { EmptyState, PageContainer, Icon, PageHeader, Pagination, buttonClasses } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { MembersTable } from '@/components/members/members-table';
@@ -52,7 +52,7 @@ export default async function MembersPage({ searchParams }: Props) {
   };
 
   return (
-    <div className="space-y-6 p-4 sm:p-8">
+    <PageContainer>
       <PageHeader
         title="Members"
         description={
@@ -98,6 +98,6 @@ export default async function MembersPage({ searchParams }: Props) {
           noun="members"
         />
       ) : null}
-    </div>
+    </PageContainer>
   );
 }

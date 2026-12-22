@@ -103,7 +103,7 @@ export function AwardBadgeDialog({ gymId, memberId, customBadges }: Props) {
                   onChange={(e) => setProofNotes(e.target.value)}
                   rows={3}
                   placeholder="Describe what the member achieved…"
-                  className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring resize-none focus:border-focus-ring"
+                  className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring resize-none focus:border-focus-ring"
                 />
               </div>
 

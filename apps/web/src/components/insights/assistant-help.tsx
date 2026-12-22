@@ -16,7 +16,6 @@ export function AssistantHelp({ canAskRevenue }: { canAskRevenue: boolean }) {
         title="What the AI assistant can do"
         className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
       >
-        {/* Filled: outline icons render solid through Icon's mask. */}
         <Icon icon={helpCircle} size={18} />
       </button>
 

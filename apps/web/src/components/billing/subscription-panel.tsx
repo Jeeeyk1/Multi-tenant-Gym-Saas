@@ -1,3 +1,4 @@
+import { PageContainer, PageHeader } from '@gym-saas/ui';
 import { getMySubscription } from '@/lib/actions/billing';
 import { formatDate } from '@/lib/utils';
 import { PaymentForm } from './payment-form';
@@ -15,9 +16,10 @@ export async function SubscriptionPanel({ gymId }: { gymId: string }) {
   } catch (err) {
     const e = err as { message?: string };
     return (
-      <div className="p-8 max-w-2xl mx-auto">
+      <PageContainer width="form">
+        <PageHeader title="Billing" />
         <p className="text-sm text-destructive">{e.message ?? 'Could not load subscription.'}</p>
-      </div>
+      </PageContainer>
     );
   }
 
@@ -26,16 +28,18 @@ export async function SubscriptionPanel({ gymId }: { gymId: string }) {
   const awaitingVerification = invoice && invoice.status === 'AWAITING_VERIFICATION';
 
   return (
-    <div className="p-8 max-w-2xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground mb-1">Billing</h1>
-        <p className="text-sm text-muted-foreground">
-          {subscription.plan.name} plan ·{' '}
-          {subscription.billingCycle === 'YEARLY' && subscription.plan.priceYearly != null
-            ? `${formatPhp(subscription.plan.priceYearly)} / year`
-            : `${formatPhp(subscription.plan.priceMonthly)} / month`}
-        </p>
-      </div>
+    <PageContainer width="form">
+      <PageHeader
+        title="Billing"
+        description={
+          <>
+            {subscription.plan.name} plan ·{' '}
+            {subscription.billingCycle === 'YEARLY' && subscription.plan.priceYearly != null
+              ? `${formatPhp(subscription.plan.priceYearly)} / year`
+              : `${formatPhp(subscription.plan.priceMonthly)} / month`}
+          </>
+        }
+      />
 
       {subscription.status === 'PENDING_PAYMENT' && (
         <div className="bg-destructive-bg border border-destructive/30 rounded-xl p-4">
@@ -124,6 +128,6 @@ export async function SubscriptionPanel({ gymId }: { gymId: string }) {
           <a href={PRIVACY_URL} className="hover:underline">Privacy</a>
         </p>
       </div>
-    </div>
+    </PageContainer>
   );
 }

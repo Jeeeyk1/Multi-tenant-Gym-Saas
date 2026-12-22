@@ -21,6 +21,8 @@
   --hover:                   216 33.3% 97.1%;   /* #F5F7FA */
   --disabled:                214.3 31.8% 91.4%; /* #E2E8F0 */
   --disabled-fg:             215.4 16.3% 46.9%; /* #64748B */
+  --placeholder:             215.4 16.3% 46.9%; /* #64748B, 4.8:1 on surface: readable but lighter than entered text */
+  --logo-surface:            0 0% 100%;         /* #FFFFFF in both themes: gym logos are made for light backgrounds */
   --segment-track:           222.9 16.3% 91.6%; /* #E6E8ED */
 
   --primary:                 224.3 76.3% 48%;   /* #1D4ED8 */
@@ -59,6 +61,7 @@
   --hover:                   210.5 62.9% 19%;   /* #12304F */
   --disabled:                214.2 52% 24.5%;   /* #1E3A5F */
   --disabled-fg:             213.8 22% 65.3%;   /* #93A4BA */
+  --placeholder:             213.8 22% 65.3%;   /* #93A4BA */
   --segment-track:           210.5 62.9% 19%;   /* #12304F */
 
   --primary:                 211.7 96.4% 78.4%; /* #93C5FD */

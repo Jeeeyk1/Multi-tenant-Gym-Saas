@@ -210,7 +210,7 @@ export function MemberActions({ member, plans }: Props) {
                     step="0.01"
                     placeholder="0.00"
                     required
-                    className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
+                    className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
                   />
                 </div>
                 <div>
@@ -222,7 +222,7 @@ export function MemberActions({ member, plans }: Props) {
                     name="paymentMethod"
                     type="text"
                     placeholder="Cash, GCash, card…"
-                    className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
+                    className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
                   />
                 </div>
                 <div>
@@ -234,7 +234,7 @@ export function MemberActions({ member, plans }: Props) {
                     name="notes"
                     rows={2}
                     placeholder="Any notes about this renewal…"
-                    className="w-full bg-surface border border-border rounded-md px-3 py-2.5 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition resize-none"
+                    className="w-full bg-surface border border-border rounded-md px-3 py-2.5 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition resize-none"
                   />
                 </div>
 

@@ -46,6 +46,8 @@ module.exports = {
           foreground: 'hsl(var(--disabled-fg))',
         },
         'segment-track': 'hsl(var(--segment-track))',
+        placeholder: 'hsl(var(--placeholder))',
+        'logo-surface': 'hsl(var(--logo-surface))',
         link: 'hsl(var(--link))',
         'nav-active': {
           DEFAULT: 'hsl(var(--nav-active))',

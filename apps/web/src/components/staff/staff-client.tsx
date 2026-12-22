@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { banOutline, closeCircleOutline, createOutline, mailOutline } from 'ionicons/icons';
-import { Button, Dialog, RowActionsMenu, StatusPill, type RowAction } from '@gym-saas/ui';
+import { addOutline, banOutline, closeCircleOutline, createOutline, mailOutline } from 'ionicons/icons';
+import { Button, Dialog, Icon, PageHeader, RowActionsMenu, StatusPill, type RowAction } from '@gym-saas/ui';
 import { cn } from '@/lib/utils';
 import {
   inviteStaff,
@@ -38,19 +38,24 @@ export function StaffClient({ gymId, staff, invitations, roles, canGrantOwner, c
 
   return (
     <>
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
-          {staff.filter((s) => s.isActive).length} active · {staff.filter((s) => !s.isActive).length} inactive
-          {invitations.length > 0 && <> · {invitations.length} invited</>}
-        </p>
-        <button
-          onClick={() => setInviteOpen(true)}
-          className="inline-flex items-center gap-2 bg-primary text-primary-foreground text-sm py-2 font-semibold px-4 rounded-md hover:bg-primary-hover transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-        >
-          <span className="text-base leading-none">+</span>
-          Invite staff
-        </button>
-      </div>
+      <PageHeader
+        title="Staff"
+        description={
+          <>
+            <p>Invite your team and choose what each person does. One person can hold more than one role.</p>
+            <p>
+              {staff.filter((s) => s.isActive).length} active · {staff.filter((s) => !s.isActive).length} inactive
+              {invitations.length > 0 && <> · {invitations.length} invited</>}
+            </p>
+          </>
+        }
+        actions={
+          <Button onClick={() => setInviteOpen(true)}>
+            <Icon icon={addOutline} size={18} />
+            Invite staff
+          </Button>
+        }
+      />
 
       {staff.length === 0 && invitations.length === 0 ? (
         <div className="bg-surface border border-border rounded-xl p-12 text-center">
@@ -309,14 +314,14 @@ function InviteModal({ gymId, canGrantOwner, onClose }: { gymId: string; canGran
             Full name <span className="text-destructive">*</span>
           </label>
           <input id="invite-full-name" name="fullName" type="text" required placeholder="Jane Doe" disabled={isPending}
-            className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition" />
+            className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition" />
         </div>
         <div>
           <label htmlFor="invite-email" className="block text-xs font-medium text-muted-foreground mb-1.5">
             Email <span className="text-destructive">*</span>
           </label>
           <input id="invite-email" name="email" type="email" required placeholder="jane@example.com" disabled={isPending}
-            className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition" />
+            className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition" />
         </div>
         <fieldset>
           <legend className="block text-xs font-medium text-muted-foreground mb-1.5">
@@ -353,7 +358,7 @@ function InviteModal({ gymId, canGrantOwner, onClose }: { gymId: string; canGran
             Phone <span className="text-muted-foreground font-normal normal-case">(optional)</span>
           </label>
           <input id="invite-phone" name="phone" type="tel" placeholder="+63 912 345 6789" disabled={isPending}
-            className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition" />
+            className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition" />
         </div>
         {error && (
           <div className="bg-destructive-bg border border-destructive rounded-md px-3 py-2">

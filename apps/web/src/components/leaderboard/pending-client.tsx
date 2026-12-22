@@ -114,7 +114,7 @@ function SubmissionCard({
           {rejecting ? (
             <div className="space-y-2">
               <textarea
-                className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground resize-none focus:outline-none focus:border-focus-ring focus:ring-1 focus:ring-focus-ring"
+                className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-foreground placeholder:text-placeholder resize-none focus:outline-none focus:border-focus-ring focus:ring-1 focus:ring-focus-ring"
                 rows={2}
                 placeholder="Reason for rejection…"
                 value={reason}

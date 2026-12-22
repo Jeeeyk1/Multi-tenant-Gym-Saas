@@ -4,7 +4,7 @@ import { forwardRef, useId, type InputHTMLAttributes, type ReactNode, type Selec
 import { cn } from '../cn';
 
 const CONTROL =
-  'w-full rounded-md border border-border bg-surface px-3 text-body text-foreground placeholder:text-muted ' +
+  'w-full rounded-md border border-border bg-surface px-3 text-body text-foreground placeholder:text-placeholder ' +
   'transition-[border-color,box-shadow] duration-snappy ease-snappy ' +
   'focus:outline-none focus:border-transparent focus:ring-2 focus:ring-focus-ring ' +
   'disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-foreground ' +

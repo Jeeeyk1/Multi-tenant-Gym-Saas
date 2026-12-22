@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cloudOfflineOutline, enterOutline } from 'ionicons/icons';
-import { EmptyState, StatCard, StatusPill } from '@gym-saas/ui';
+import { EmptyState, PageContainer, PageHeader, StatCard, StatusPill } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { CheckInRowActions } from '@/components/dashboard/check-in-row-actions';
@@ -102,14 +102,15 @@ export default async function DashboardPage() {
   const dateLabel = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 
   return (
-    <div className="space-y-8 p-4 sm:p-8">
-      {/* Header */}
-      <div>
-        <p className="text-sm text-muted-foreground">
-          {getGreeting()}, <span className="font-semibold text-foreground">{firstName}</span> · {dateLabel}
-        </p>
-        <h1 className="mt-1 font-heading text-heading text-foreground">Dashboard</h1>
-      </div>
+    <PageContainer className="space-y-8">
+      <PageHeader
+        title="Dashboard"
+        eyebrow={
+          <>
+            {getGreeting()}, <span className="font-semibold text-foreground">{firstName}</span> · {dateLabel}
+          </>
+        }
+      />
 
       {/* KPIs */}
       <div className={cn('grid grid-cols-1 gap-4 sm:grid-cols-2', kpiCount === 3 && 'xl:grid-cols-3', kpiCount === 4 && 'xl:grid-cols-4')}>
@@ -264,6 +265,6 @@ export default async function DashboardPage() {
           )}
         </div>
       </section>
-    </div>
+    </PageContainer>
   );
 }

@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cloudOfflineOutline, enterOutline, timeOutline } from 'ionicons/icons';
-import { EmptyState, PageHeader, Pagination, StatusPill } from '@gym-saas/ui';
+import { EmptyState, PageContainer, PageHeader, Pagination, StatusPill } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -101,7 +101,7 @@ export default async function CheckInsPage({ searchParams }: Props) {
   };
 
   return (
-    <div className="space-y-8 p-4 sm:p-8">
+    <PageContainer className="space-y-8">
       <PageHeader title="Check-ins" description={active ? `${active.length} in the gym now` : undefined} />
 
       {/* In the gym now */}
@@ -263,6 +263,6 @@ export default async function CheckInsPage({ searchParams }: Props) {
           />
         ) : null}
       </section>
-    </div>
+    </PageContainer>
   );
 }

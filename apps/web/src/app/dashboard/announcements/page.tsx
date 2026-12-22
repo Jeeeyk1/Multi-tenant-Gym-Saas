@@ -4,6 +4,7 @@ import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { AnnouncementsClient } from '@/components/announcements/announcements-client';
 import type { StaffAnnouncement } from '@/types/api';
+import { PageContainer } from '@gym-saas/ui';
 
 export const metadata: Metadata = { title: 'Announcements' };
 
@@ -23,15 +24,8 @@ export default async function AnnouncementsPage() {
   });
 
   return (
-    <div className="p-8 space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-foreground">Announcements</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Create and broadcast announcements to your gym members.
-        </p>
-      </div>
-
+    <PageContainer>
       <AnnouncementsClient gymId={user.gymId} announcements={sorted} />
-    </div>
+    </PageContainer>
   );
 }

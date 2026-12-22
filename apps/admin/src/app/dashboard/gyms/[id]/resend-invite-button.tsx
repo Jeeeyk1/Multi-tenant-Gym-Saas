@@ -3,6 +3,7 @@
 import { useConfirm, useToast } from '@gym-saas/ui';
 import { useState } from 'react';
 import { clientApi } from '@/lib/client-api';
+import { formatApiError } from '@/lib/format-error';
 
 interface ResendInviteResult {
   email: string;
@@ -28,7 +29,7 @@ export function ResendInviteButton({ gymId }: { gymId: string }) {
       if (result.emailSent) toast.success(`Invite email sent to ${result.email}`);
       else toast.error(`The invite email to ${result.email} could not be sent. Try again shortly.`);
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Failed to resend the invite');
+      toast.error(formatApiError(err, 'Couldn’t resend the invite. Try again.'));
     } finally {
       setPending(false);
     }

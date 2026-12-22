@@ -5,11 +5,13 @@ export interface ApiError {
   message: string;
   code?: string;
   statusCode?: number;
+  /** The API's request id, for support. */
+  requestId?: string;
 }
 
 function normalizeError(err: unknown): never {
   if (axios.isAxiosError(err)) {
-    const e = err as AxiosError<{ message?: string; code?: string }>;
+    const e = err as AxiosError<{ message?: string; code?: string; requestId?: string }>;
     const message = e.response?.data?.message ?? e.message ?? 'Request failed';
     const code = e.response?.data?.code;
     const statusCode = e.response?.status;
@@ -18,6 +20,7 @@ function normalizeError(err: unknown): never {
     const apiErr = new Error(message) as Error & ApiError;
     apiErr.code = code;
     apiErr.statusCode = statusCode;
+    apiErr.requestId = e.response?.data?.requestId;
     throw apiErr;
   }
   throw err;

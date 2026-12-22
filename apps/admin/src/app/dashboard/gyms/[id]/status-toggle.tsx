@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { GymStatus } from '@gym-saas/contracts';
 import { clientApi } from '@/lib/client-api';
+import { formatApiError } from '@/lib/format-error';
 
 export function GymStatusToggle({ gymId, currentStatus }: { gymId: string; currentStatus: GymStatus }) {
   const router = useRouter();
@@ -32,7 +33,7 @@ export function GymStatusToggle({ gymId, currentStatus }: { gymId: string; curre
       toast.success(isActive ? 'Gym suspended' : 'Gym activated');
       router.refresh();
     } catch (err) {
-      toast.error((err as { message?: string }).message ?? 'Failed to update the gym');
+      toast.error(formatApiError(err, 'Couldn’t update the gym. Try again.'));
     } finally {
       setPending(false);
     }

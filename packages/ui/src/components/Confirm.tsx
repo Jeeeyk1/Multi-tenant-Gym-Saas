@@ -19,6 +19,8 @@ export interface PromptOptions extends ConfirmOptions {
   placeholder?: string;
   /** Disable confirm until something is typed. */
   required?: boolean;
+  /** The most characters the text may have, matching the API's limit for it. */
+  maxLength?: number;
 }
 
 type ConfirmFn = (options: ConfirmOptions) => Promise<boolean>;
@@ -113,6 +115,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             placeholder={promptOptions.placeholder}
             value={text}
             onChange={(e) => setText(e.target.value)}
+            maxLength={promptOptions.maxLength}
             rows={3}
             autoFocus
             hint={promptOptions.required ? undefined : 'Optional'}

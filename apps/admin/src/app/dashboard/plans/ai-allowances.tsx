@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { clientApi } from '@/lib/client-api';
+import { formatApiError } from '@/lib/format-error';
 import { enumLabel } from '@/lib/utils';
 
 export interface BillingPlanCaps {
@@ -53,7 +54,7 @@ function PlanRow({ plan }: { plan: BillingPlanCaps }) {
       setSaved(next);
       setStatus({ kind: 'ok', text: 'Saved' });
     } catch (e: unknown) {
-      setStatus({ kind: 'error', text: (e as Error).message || 'Something went wrong' });
+      setStatus({ kind: 'error', text: formatApiError(e, 'Couldn’t save the allowances. Try again.') });
     } finally {
       setSaving(false);
     }

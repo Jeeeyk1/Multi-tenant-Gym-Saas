@@ -39,7 +39,7 @@ test('owner checks the member in', async ({ page }) => {
   await page.getByRole('banner').getByRole('button', { name: 'Check in member' }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Check in member' });
-  await dialog.getByRole('textbox', { name: 'Search members' }).fill(member.email);
+  await dialog.getByRole('searchbox', { name: 'Search members' }).fill(member.email);
   await dialog.getByRole('button', { name: new RegExp(member.fullName) }).click();
   await expect(page.getByText(`${member.fullName} checked in.`)).toBeVisible();
 

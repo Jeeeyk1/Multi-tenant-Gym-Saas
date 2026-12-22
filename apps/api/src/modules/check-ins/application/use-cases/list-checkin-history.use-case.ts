@@ -15,7 +15,7 @@ export class ListCheckinHistoryUseCase {
 
   async execute(
     gymId: string,
-    query: { page?: number; limit?: number; search?: string; days?: number },
+    query: { page?: number; limit?: number; search?: string; days?: number; memberId?: string },
     caller: AuthenticatedUser,
     now: Date = new Date(),
   ) {
@@ -33,7 +33,12 @@ export class ListCheckinHistoryUseCase {
       since = startOfLocalDayUtc(addDays(localDate(now, timeZone), -(query.days - 1)), timeZone);
     }
     // Trainers see names only, so they may only search by name (not membership number).
-    const filters = { search: query.search, since, matchDetails: hasPermission(caller, Permission.MEMBERS_DETAILS) };
+    const filters = {
+      search: query.search,
+      since,
+      memberId: query.memberId,
+      matchDetails: hasPermission(caller, Permission.MEMBERS_DETAILS),
+    };
 
     const [data, total] = await Promise.all([
       this.repo.listCheckinHistory(gymId, skip, limit, filters),

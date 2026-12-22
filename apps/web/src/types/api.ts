@@ -1,6 +1,6 @@
 // Shapes returned by the API — kept in sync with the backend response selects
 
-import type { BadgeCategory, BadgeRarity, BadgeTier, JoinRequestStatus } from '@gym-saas/contracts';
+import type { BadgeCategory, BadgeRarity, BadgeTier, JoinRequestStatus, RenewalDueRange } from '@gym-saas/contracts';
 
 export interface MembershipPlan {
   id: string;
@@ -92,6 +92,26 @@ export interface GymRenewal extends RenewalRecord {
     user: { id: string; fullName: string };
     membershipPlan: { id: string; name: string; type: string } | null;
   };
+}
+
+/** A row of GET members/renewals-due: a membership expiring soon or recently expired. */
+export interface RenewalDueMember {
+  id: string;
+  membershipNumber: string;
+  status: MemberListItem['status'];
+  /** Calendar date, YYYY-MM-DD. */
+  expiryDate: string;
+  user: { id: string; fullName: string };
+  membershipPlan: MemberDetail['membershipPlan'];
+  lastCheckInAt: string | null;
+}
+
+export interface RenewalsDuePage {
+  range: RenewalDueRange;
+  /** The gym's local date the windows were counted from, YYYY-MM-DD. */
+  today: string;
+  data: RenewalDueMember[];
+  meta: { total: number; page: number; limit: number; totalPages: number };
 }
 
 export interface ChatMessage {

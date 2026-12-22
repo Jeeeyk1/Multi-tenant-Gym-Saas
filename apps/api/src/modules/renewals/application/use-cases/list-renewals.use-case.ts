@@ -5,11 +5,14 @@ import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
 
+/** Newest first; a member renewing monthly reaches this in four years. */
+const DEFAULT_LIMIT = 50;
+
 @Injectable()
 export class ListRenewalsUseCase {
   constructor(private readonly repo: RenewalsRepository) {}
 
-  async execute(gymId: string, memberId: string, caller: AuthenticatedUser) {
+  async execute(gymId: string, memberId: string, caller: AuthenticatedUser, limit = DEFAULT_LIMIT) {
     assertGymAccess(caller, gymId);
     assertPermission(caller, Permission.MEMBERS_DETAILS);
 
@@ -18,6 +21,6 @@ export class ListRenewalsUseCase {
       throw new NotFoundError('Member not found', 'MEMBER_NOT_FOUND');
     }
 
-    return this.repo.listRenewals(memberId);
+    return this.repo.listRenewals(memberId, limit);
   }
 }

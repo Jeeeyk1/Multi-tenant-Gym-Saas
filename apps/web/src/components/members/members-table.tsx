@@ -3,20 +3,11 @@ import { MemberStatus } from '@gym-saas/contracts';
 import { StatusPill } from '@gym-saas/ui';
 import { cn, enumLabel } from '@/lib/utils';
 import { MEMBER_STATUS_TONE } from '@/lib/member-status';
+import { formatCalendarDate } from './calendar-date';
 import type { MemberListItem } from '@/types/api';
 
 // Header and rows share one template so the columns line up.
 const COLUMNS = 'md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem_7rem_6.5rem]';
-
-/** Expiry is a calendar date (YYYY-MM-DD); format it without shifting into the viewer's timezone. */
-function formatDate(isoDate: string): string {
-  return new Date(`${isoDate.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-}
 
 interface Props {
   /** One page of members, already searched and filtered by the API. */
@@ -40,7 +31,7 @@ export function MembersTable({ members }: Props) {
 
       <ul className="divide-y divide-border">
         {members.map((m) => {
-          const expiry = formatDate(m.expiryDate);
+          const expiry = formatCalendarDate(m.expiryDate);
           // By date, not status: a suspended member's past expiry still reads "Expired".
           const expired = m.status === MemberStatus.EXPIRED || (!!m.expiryDate && new Date(m.expiryDate) < new Date());
           return (

@@ -105,8 +105,8 @@ export class CheckInsController {
   }
 
   /**
-   * GET /gyms/:gymId/checkins
-   * Paginated check-in history. Requires checkins.view permission.
+   * GET /gyms/:gymId/checkins?page=&limit=&search=&days=&memberId=
+   * Paginated check-in history, optionally for one member. Requires checkins.view permission.
    */
   @Get()
   listHistory(
@@ -116,7 +116,7 @@ export class CheckInsController {
   ) {
     return this.listCheckinHistoryUseCase.execute(
       gymId,
-      { page: query.page, limit: query.limit, search: query.search, days: query.days },
+      { page: query.page, limit: query.limit, search: query.search, days: query.days, memberId: query.memberId },
       user,
     );
   }

@@ -21,6 +21,7 @@ import { UnregisterDeviceTokenUseCase } from './application/use-cases/unregister
 import { RegisterDeviceTokenUseCase } from './application/use-cases/register-device-token.use-case';
 import { UpdateMyPrivacyUseCase } from './application/use-cases/update-my-privacy.use-case';
 import { GetExpiringMembershipsUseCase } from './application/use-cases/get-expiring-memberships.use-case';
+import { ListRenewalsDueUseCase } from './application/use-cases/list-renewals-due.use-case';
 import { DeleteMyAccountUseCase } from './application/use-cases/delete-my-account.use-case';
 import { MembersController } from './presentation/controllers/members.controller';
 import { StorageModule } from '../../common/adapters/storage/storage.module';
@@ -53,6 +54,7 @@ import { IdentityModule } from '../identity/identity.module';
     RemoveMemberUseCase,
     DeleteMyAccountUseCase,
     GetExpiringMembershipsUseCase,
+    ListRenewalsDueUseCase,
     RateLimiterService,
     MemberInviteLimits,
   ],

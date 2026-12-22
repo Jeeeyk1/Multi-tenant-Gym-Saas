@@ -56,3 +56,4 @@ export { MemberAiErrorCode } from './member-ai-error-code.enum';
 export { IdempotencyErrorCode } from './idempotency-error-code.enum';
 export { AnnouncementErrorCode } from './announcement-error-code.enum';
 export { ChatLimitErrorCode } from './chat-limit-error-code.enum';
+export { RenewalDueRange } from './renewal-due-range.enum';

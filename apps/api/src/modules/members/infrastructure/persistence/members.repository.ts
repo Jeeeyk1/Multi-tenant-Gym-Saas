@@ -7,6 +7,7 @@ import { MemberStatus, UserTokenType } from '../../../../common/enums';
 import { inviteExpiresAt } from '../../../../common/auth/invite-expiry';
 import { issueOneTimeToken } from '../../../../common/auth/token-hash';
 import { normalizeEmail } from '../../../../common/dto/normalize-email';
+import type { DateWindow, DueWindows } from '../../domain/renewals-due';
 
 const MEMBERSHIP_NUMBER_PREFIX = 'MBR';
 const SAFE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -101,6 +102,43 @@ export class MembersRepository {
 
   countExpiredMembers(gymId: string) {
     return this.prisma.gymMember.count({ where: { gymId, status: MemberStatus.EXPIRED } });
+  }
+
+  /**
+   * Active members ending in `expiring`, plus active or expired members whose expiry fell in `expired` (an active
+   * one there is just waiting for the nightly expiry job). Suspended and deleted members are never due.
+   */
+  private renewalsDueWhere(gymId: string, windows: DueWindows): Prisma.GymMemberWhereInput {
+    const between = ({ from, to }: DateWindow) => ({ gte: new Date(from), lte: new Date(to) });
+    const or: Prisma.GymMemberWhereInput[] = [];
+    if (windows.expiring) or.push({ status: MemberStatus.ACTIVE, expiryDate: between(windows.expiring) });
+    if (windows.expired) {
+      or.push({ status: { in: [MemberStatus.ACTIVE, MemberStatus.EXPIRED] }, expiryDate: between(windows.expired) });
+    }
+    return { gymId, OR: or };
+  }
+
+  /** Soonest expiry first; each with the plan the renew dialog prefills from and the last visit. */
+  listRenewalsDue(gymId: string, windows: DueWindows, skip: number, take: number) {
+    return this.prisma.gymMember.findMany({
+      where: this.renewalsDueWhere(gymId, windows),
+      skip,
+      take,
+      select: {
+        id: true,
+        membershipNumber: true,
+        status: true,
+        expiryDate: true,
+        user: { select: { id: true, fullName: true } },
+        membershipPlan: { select: { id: true, name: true, type: true, price: true, durationDays: true } },
+        checkIns: { select: { checkedInAt: true }, orderBy: { checkedInAt: 'desc' }, take: 1 },
+      },
+      orderBy: [{ expiryDate: 'asc' }, { joinedAt: 'asc' }, { id: 'asc' }],
+    });
+  }
+
+  countRenewalsDue(gymId: string, windows: DueWindows) {
+    return this.prisma.gymMember.count({ where: this.renewalsDueWhere(gymId, windows) });
   }
 
   findUserByEmail(email: string) {

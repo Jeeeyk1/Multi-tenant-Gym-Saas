@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, UseGuards, UseInterceptors } from '@nestjs/common';
+import { LimitQueryDto } from '../../../../common/dto/pagination-query.dto';
 import { IdempotencyInterceptor } from '../../../../common/idempotency/idempotency.interceptor';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
@@ -38,15 +39,16 @@ export class RenewalsController {
   }
 
   /**
-   * GET /gyms/:gymId/members/:memberId/renewals
-   * List renewal history for a member. Requires members.view permission.
+   * GET /gyms/:gymId/members/:memberId/renewals?limit=50
+   * A member's renewal history, newest first (at most 200). Requires members.details.
    */
   @Get('renewals')
   listRenewals(
     @Param('gymId') gymId: string,
     @Param('memberId') memberId: string,
+    @Query() query: LimitQueryDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.listRenewalsUseCase.execute(gymId, memberId, user);
+    return this.listRenewalsUseCase.execute(gymId, memberId, user, query.limit);
   }
 }

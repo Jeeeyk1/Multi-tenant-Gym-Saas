@@ -140,7 +140,7 @@ export default async function CheckInsPage({ searchParams }: Props) {
                         <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                           <span>{c.member.membershipNumber}</span>
                           <span className="tabular sm:hidden">
-                            In {formatTime(c.checkedInAt)} · {formatMinutes(mins)}
+                            In {formatTime(c.checkedInAt)} · {formatDuration(mins)}
                           </span>
                           {c.isOutOfHours && <StatusPill tone="warning">Out of hours</StatusPill>}
                           {longStay && <StatusPill tone="warning">Over 2 hours, missed check-out?</StatusPill>}

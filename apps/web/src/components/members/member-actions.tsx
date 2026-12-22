@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { MemberStatus } from '@gym-saas/contracts';
 import { Button, Dialog } from '@gym-saas/ui';
 import { suspendMember, reactivateMember, renewMember, removeMember } from '@/lib/actions/members';
 import { MAX_RENEWAL_AMOUNT } from '@/lib/form-validation';
@@ -13,9 +14,11 @@ import type { MemberDetail, MembershipPlan } from '@/types/api';
 interface Props {
   member: MemberDetail;
   plans: MembershipPlan[];
+  /** Which actions the signed-in staff member's permissions allow. */
+  allowed: { renew: boolean; suspend: boolean; reactivate: boolean; remove: boolean };
 }
 
-export function MemberActions({ member, plans }: Props) {
+export function MemberActions({ member, plans, allowed }: Props) {
   const toast = useToast();
   const router = useRouter();
   const confirm = useConfirm();
@@ -130,21 +133,38 @@ export function MemberActions({ member, plans }: Props) {
     }
   }
 
-  // A deleted account is kept only for the gym's records; the API refuses changes to it.
-  if (member.status === 'DELETED') {
-    return <p className="text-sm text-muted-foreground">This member deleted their account. Their payment and attendance history is kept.</p>;
+  const showSuspend = allowed.suspend && member.status === MemberStatus.ACTIVE;
+  const showReactivate =
+    allowed.reactivate && (member.status === MemberStatus.SUSPENDED || member.status === MemberStatus.EXPIRED);
+  const isDeleted = member.status === MemberStatus.DELETED;
+  if (!isDeleted && !allowed.renew && !showSuspend && !showReactivate && !allowed.remove) return null;
+
+  const card = 'bg-surface border border-border rounded-xl p-5 space-y-2';
+  const heading = <p className="text-xs font-semibold text-muted-foreground mb-3">Actions</p>;
+
+  if (isDeleted) {
+    // A deleted account is kept only for the gym's records; the API refuses changes to it.
+    return (
+      <div className={card}>
+        {heading}
+        <p className="text-sm text-muted-foreground">This member deleted their account. Their payment and attendance history is kept.</p>
+      </div>
+    );
   }
 
   return (
-    <>
+    <div className={card}>
+      {heading}
       <div className="flex flex-wrap gap-3">
-        <button
-          onClick={openRenew}
-          className="px-4 py-2 text-sm font-semibold bg-primary text-primary-foreground rounded-md hover:bg-primary-hover transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-        >
-          Renew membership
-        </button>
-        {member.status === 'ACTIVE' && (
+        {allowed.renew && (
+          <button
+            onClick={openRenew}
+            className="px-4 py-2 text-sm font-semibold bg-primary text-primary-foreground rounded-md hover:bg-primary-hover transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          >
+            Renew membership
+          </button>
+        )}
+        {showSuspend && (
           <button
             onClick={handleSuspend}
             disabled={!!actionPending}
@@ -153,7 +173,7 @@ export function MemberActions({ member, plans }: Props) {
             {actionPending === 'suspend' ? 'Suspending…' : 'Suspend'}
           </button>
         )}
-        {(member.status === 'SUSPENDED' || member.status === 'EXPIRED') && (
+        {showReactivate && (
           <button
             onClick={handleReactivate}
             disabled={!!actionPending}
@@ -162,13 +182,15 @@ export function MemberActions({ member, plans }: Props) {
             {actionPending === 'reactivate' ? 'Reactivating…' : 'Reactivate'}
           </button>
         )}
-        <button
-          onClick={() => setRemoveOpen(true)}
-          disabled={!!actionPending}
-          className="px-4 py-2 text-sm font-semibold bg-destructive text-destructive-foreground rounded-md hover:opacity-90 transition disabled:opacity-50 ml-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-        >
-          Remove member
-        </button>
+        {allowed.remove && (
+          <button
+            onClick={() => setRemoveOpen(true)}
+            disabled={!!actionPending}
+            className="px-4 py-2 text-sm font-semibold bg-destructive text-destructive-foreground rounded-md hover:opacity-90 transition disabled:opacity-50 ml-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          >
+            Remove member
+          </button>
+        )}
       </div>
       {removeOpen && (
         <Dialog
@@ -301,6 +323,6 @@ export function MemberActions({ member, plans }: Props) {
             )}
         </Dialog>
       )}
-    </>
+    </div>
   );
 }

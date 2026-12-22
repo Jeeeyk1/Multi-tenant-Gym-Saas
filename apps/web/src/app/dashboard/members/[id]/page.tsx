@@ -71,6 +71,13 @@ export default async function MemberDetailPage({ params }: Props) {
   if (!user.permissions.includes('members.view')) redirect('/dashboard');
 
   const canAward = user.permissions?.includes('badges.award') ?? false;
+  // The same permissions the API checks for each action.
+  const allowedActions = {
+    renew: user.permissions.includes('members.renew'),
+    suspend: user.permissions.includes('members.suspend'),
+    reactivate: user.permissions.includes('members.edit'),
+    remove: user.permissions.includes('members.delete'),
+  };
 
   const [member, renewals, plans, collection, customBadges] = await Promise.all([
     api.get<MemberDetail>(`/gyms/${user.gymId}/members/${memberId}`).catch(() => null),
@@ -140,11 +147,7 @@ export default async function MemberDetailPage({ params }: Props) {
         />
       </div>
 
-      {/* Actions */}
-      <div className="bg-surface border border-border rounded-xl p-5 space-y-2">
-        <p className="text-xs font-semibold text-muted-foreground mb-3">Actions</p>
-        <MemberActions member={member} plans={plans} />
-      </div>
+      <MemberActions member={member} plans={plans} allowed={allowedActions} />
 
       {/* Badges */}
       <div>

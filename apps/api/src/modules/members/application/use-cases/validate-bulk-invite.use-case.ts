@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { MembersRepository } from '../../infrastructure/persistence/members.repository';
 import { parseMemberSpreadsheet } from '../bulk-invite/spreadsheet-parser';
-import { BulkInvitePreview, BulkInviteRowResult, EMAIL_RE } from '../bulk-invite/bulk-invite.types';
+import { BulkInvitePreview, BulkInviteRowResult } from '../bulk-invite/bulk-invite.types';
+import { looksLikeEmail } from '../../../../common/dto/email-shape';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
@@ -24,14 +25,14 @@ export class ValidateBulkInviteUseCase {
 
     const parsed = await parseMemberSpreadsheet(buffer);
 
-    const candidateEmails = [...new Set(parsed.filter((r) => EMAIL_RE.test(r.email)).map((r) => r.email))];
+    const candidateEmails = [...new Set(parsed.filter((r) => looksLikeEmail(r.email)).map((r) => r.email))];
     // Only people already in this gym are flagged: whether an email has an account elsewhere is not
     // this gym's business (those rows show as ready, and the import skips them if they exist).
     const existing = candidateEmails.length ? await this.repo.findEmailsOfGymMembers(gymId, candidateEmails) : new Set<string>();
 
     const seenInFile = new Set<string>();
     const rows: BulkInviteRowResult[] = parsed.map((row) => {
-      if (!row.email || !EMAIL_RE.test(row.email)) {
+      if (!row.email || !looksLikeEmail(row.email)) {
         return { ...row, status: 'invalid', reason: 'Missing or invalid email' };
       }
       if (!row.fullName) {

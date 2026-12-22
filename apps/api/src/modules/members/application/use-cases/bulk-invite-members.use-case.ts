@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { NotFoundError } from '../../../../common/errors';
 import { MembersRepository } from '../../infrastructure/persistence/members.repository';
-import { EMAIL_RE } from '../bulk-invite/bulk-invite.types';
+import { looksLikeEmail } from '../../../../common/dto/email-shape';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
@@ -48,7 +48,7 @@ export class BulkInviteMembersUseCase {
 
     // People already in this gym are named as such; for anyone else a failed row gets the same generic
     // reason, so the import doesn't say whether an email has an account at another gym.
-    const candidates = members.map((m) => m.email?.trim().toLowerCase() ?? '').filter((e) => EMAIL_RE.test(e));
+    const candidates = members.map((m) => m.email?.trim().toLowerCase() ?? '').filter(looksLikeEmail);
     const alreadyHere = candidates.length ? await this.repo.findEmailsOfGymMembers(gymId, candidates) : new Set<string>();
 
     const skipped: BulkInviteResult['skipped'] = [];
@@ -61,7 +61,7 @@ export class BulkInviteMembersUseCase {
       const expiry = new Date(raw.expiryDate);
 
       // Server-side re-validation — never trust the client's classification.
-      if (!EMAIL_RE.test(email)) { skipped.push({ email, reason: 'Invalid email' }); continue; }
+      if (!looksLikeEmail(email)) { skipped.push({ email, reason: 'Invalid email' }); continue; }
       if (!fullName) { skipped.push({ email, reason: 'Missing name' }); continue; }
       if (Number.isNaN(expiry.getTime())) { skipped.push({ email, reason: 'Invalid expiry date' }); continue; }
       if (seen.has(email)) { skipped.push({ email, reason: 'Duplicate in request' }); continue; }

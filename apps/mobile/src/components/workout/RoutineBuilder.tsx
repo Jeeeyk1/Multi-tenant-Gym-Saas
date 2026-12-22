@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { AccessibilityInfo, Alert, KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Alert, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRouter } from 'expo-router';
@@ -49,6 +49,12 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
   const [initial] = useState(() => draftFromRoutine(routine));
   const [draft, dispatch] = useReducer(routineDraftReducer, initial);
   const [pickerOpen, setPickerOpen] = useState(false);
+  // Blur the name field first: iOS gives focus back to it when the picker closes, and the keyboard would hide the
+  // exercises just added.
+  const openPicker = () => {
+    Keyboard.dismiss();
+    setPickerOpen(true);
+  };
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -271,7 +277,7 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
 
           {count === 0 ? (
             <PressableScale
-              onPress={() => setPickerOpen(true)}
+              onPress={openPicker}
               style={styles.emptyCard}
               accessibilityRole="button"
               accessibilityLabel="Add your first exercise"
@@ -309,7 +315,7 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
 
           {count > 0 ? (
             <PressableScale
-              onPress={() => setPickerOpen(true)}
+              onPress={openPicker}
               disabled={remaining === 0}
               style={[styles.addButton, remaining === 0 && styles.dimmed]}
               accessibilityRole="button"

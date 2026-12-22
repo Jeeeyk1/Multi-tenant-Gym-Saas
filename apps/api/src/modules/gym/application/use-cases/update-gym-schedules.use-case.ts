@@ -4,6 +4,7 @@ import { GymRepository } from '../../infrastructure/persistence/gym.repository';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { hasPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
+import { scheduleTimeMinutes } from '../../domain/schedule-time';
 
 export interface ScheduleInput {
   dayOfWeek: number;
@@ -46,6 +47,14 @@ export class UpdateGymSchedulesUseCase {
         throw new ValidationError(
           `dayOfWeek must be 0–6 (got ${s.dayOfWeek})`,
           'INVALID_DAY_OF_WEEK',
+        );
+      }
+      // Hours are one span within the day (check-in flags anything outside [open, close)), so an open day
+      // closes after it opens. 24-hour gyms use is_247 instead.
+      if (!s.isClosed && s.openTime && s.closeTime && scheduleTimeMinutes(s.closeTime) <= scheduleTimeMinutes(s.openTime)) {
+        throw new ValidationError(
+          `closeTime must be after openTime (day ${s.dayOfWeek})`,
+          'INVALID_SCHEDULE_TIMES',
         );
       }
     }

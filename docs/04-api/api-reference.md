@@ -469,6 +469,10 @@ Request:
 }
 ```
 
+Times are 24-hour `HH:MM` in the gym's timezone, the same format `GET /gyms/:gymId/detail` returns. Another format
+answers `400 VALIDATION_FAILED`; an open day whose `closeTime` isn't after its `openTime` answers
+`422 INVALID_SCHEDULE_TIMES` (24-hour gyms use `is247`).
+
 Response `200`: updated schedule array.
 
 ---

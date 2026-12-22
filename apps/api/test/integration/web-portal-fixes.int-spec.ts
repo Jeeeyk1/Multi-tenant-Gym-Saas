@@ -77,6 +77,31 @@ describe('Web portal fixes', () => {
     expect(await search('\\')).toEqual([]);
   });
 
+  it('opening hours come back as HH:MM, and saving them unchanged keeps them', async () => {
+    const http = api(t.app);
+    const week = [
+      { dayOfWeek: 0, openTime: null, closeTime: null, isClosed: true },
+      ...[1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({ dayOfWeek, openTime: '00:00', closeTime: '23:59', isClosed: false })),
+    ];
+    expect((await http.patch(`${gym()}/schedules`, { schedules: week }, owner)).status).toBe(200);
+
+    const detail = await http.get(`${gym()}/detail`, owner);
+    expect(detail.status).toBe(200);
+    expect(detail.body.schedules).toEqual(week);
+
+    // What the form sends back when nothing was changed.
+    expect((await http.patch(`${gym()}/schedules`, { schedules: detail.body.schedules }, owner)).status).toBe(200);
+    expect((await http.get(`${gym()}/detail`, owner)).body.schedules).toEqual(week);
+
+    const timestamp = await http.patch(`${gym()}/schedules`, { schedules: [{ dayOfWeek: 1, openTime: '1970-01-01T00:00:00.000Z', closeTime: '23:59', isClosed: false }] }, owner);
+    expect(timestamp.status).toBe(400);
+    expect(timestamp.body.code).toBe('VALIDATION_FAILED');
+
+    const backwards = await http.patch(`${gym()}/schedules`, { schedules: [{ dayOfWeek: 1, openTime: '22:00', closeTime: '06:00', isClosed: false }] }, owner);
+    expect(backwards.status).toBe(422);
+    expect(backwards.body.code).toBe('INVALID_SCHEDULE_TIMES');
+  });
+
   it('leaderboard config: a lift left out of the saved list is switched off, in this gym only', async () => {
     const http = api(t.app);
     const lift = world.a.leaderboardExerciseId;

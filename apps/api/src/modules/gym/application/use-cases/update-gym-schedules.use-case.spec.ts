@@ -35,7 +35,22 @@ describe('UpdateGymSchedulesUseCase', () => {
     expect(repo.updateSchedules).not.toHaveBeenCalled();
   });
 
-  it('refuses staff without gym.settings, and another gym', async () => {
+  it.each([
+    ['closes before it opens', '22:00', '06:00'],
+    ['closes when it opens', '09:00', '09:00'],
+  ])('refuses an open day that %s', async (_label, openTime, closeTime) => {
+    await expect(
+      useCase.execute('gym-1', [{ dayOfWeek: 2, openTime, closeTime, isClosed: false }], manager()),
+    ).rejects.toMatchObject({ code: 'INVALID_SCHEDULE_TIMES', statusCode: 422 });
+    expect(repo.updateSchedules).not.toHaveBeenCalled();
+  });
+
+  it('keeps the times of a closed day without checking them', async () => {
+    const closed = [{ dayOfWeek: 0, openTime: '22:00', closeTime: '06:00', isClosed: true }];
+    await expect(useCase.execute('gym-1', closed, manager())).resolves.toBeUndefined();
+  });
+
+    it('refuses staff without gym.settings, and another gym', async () => {
     await expect(useCase.execute('gym-1', week, manager([]))).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
     await expect(useCase.execute('gym-2', week, manager())).rejects.toMatchObject({ code: 'GYM_ACCESS_DENIED' });
     expect(repo.updateSchedules).not.toHaveBeenCalled();

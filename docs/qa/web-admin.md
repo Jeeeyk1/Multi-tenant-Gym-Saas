@@ -5,18 +5,19 @@ main flow. How each check is tested: **pw** means a Playwright spec in `e2e/test
 "E2E smoke (web + admin)"); **explore** means a manual
 exploration run with Playwright scripts by the `qa-web-portal` agent. How to run them: [`docs/03-engineering/e2e-testing.md`](../03-engineering/e2e-testing.md).
 
-Latest results: **pw** checks from `test/web-admin-e2e` (from `develop@4710331`), Run 1 in
-`runs/2026-12-10-web-admin.md`. **explore** checks (exploration per role by the `qa-web-portal` agent) from
-`ux/web-review@76993c2`, Run 1 in `runs/2026-12-15-web-portal.md`.
+Latest results: **pw** checks from `fix/web-portal-round@ad99905` (Run 1 in `runs/2026-12-22-web-portal.md`;
+first run `runs/2026-12-10-web-admin.md`). **explore** checks (exploration per role by the `qa-web-portal` agent)
+from `fix/web-portal-round@ad99905`, Run 1 in `runs/2026-12-22-web-portal.md`; checks not repeated there keep their
+result from `ux/web-review@76993c2` (`runs/2026-12-15-web-portal.md`).
 
 ## Web portal
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
 | WA-W01 | Owner signs in with gym code, email and password; lands on the dashboard with Billing in the menu | pw `web/auth.setup.ts` | pass |
-| WA-W02 | Owner registers a member with a plan; the member page opens and the member is in the list | pw `web/members.spec.ts` | pass (with a plan created by the suite; the seeded plan fails, E2E-2) |
-| WA-W03 | Owner checks the new member in from the top bar; they show under In the gym now | pw `web/members.spec.ts` | pass (E2E-1 fixed) |
-| WA-W04 | Owner renews the membership; renewal history and the Renewals page show it | pw `web/members.spec.ts` | pass |
+| WA-W02 | Owner registers a member with a plan; the member page opens and the member is in the list | pw `web/members.spec.ts` | fail (BUG-0152: the suite's plan label expects the old price format; pass with it updated) |
+| WA-W03 | Owner checks the new member in from the top bar; they show under In the gym now | pw `web/members.spec.ts` | pass (with the label updated, BUG-0152) |
+| WA-W04 | Owner renews the membership; renewal history and the Renewals page show it | pw `web/members.spec.ts` | pass (with the label updated, BUG-0152) |
 | WA-W05 | Owner invites a staff member; the row shows Invite pending | pw `web/staff.spec.ts` | pass |
 | WA-W06 | Owner dismisses a reported chat message (it leaves the queue) | pw `web/chat-moderation.spec.ts` | pass |
 | WA-W07 | Owner removes a reported chat message after confirming (it leaves the queue) | pw `web/chat-moderation.spec.ts` | pass |
@@ -32,48 +33,53 @@ Latest results: **pw** checks from `test/web-admin-e2e` (from `develop@4710331`)
 | WA-W17 | Trainer: sign-in and every `/dashboard` URL go to "Trainers use the mobile app" | explore | pass |
 | WA-W18 | The API refuses what staff and trainer can't do (owner-only and trainer-excluded endpoints) | explore | pass |
 | WA-W19 | Another gym's members, member ids, plans and announcements are refused or "not found" for every role | explore | pass |
-| WA-W20 | Staff don't see owner-only actions (plans, Remove member) | explore | fail (BUG-0143) |
+| WA-W20 | Staff don't see owner-only actions (plans, Remove member) | explore | pass (fixed) |
 | WA-W21 | Register: empty form, bad email, duplicate email are refused with clear messages | explore | pass |
 | WA-W22 | Register: a double click creates one member | explore | pass |
 | WA-W23 | Register with the seeded plan | explore | pass (E2E-2 fixed) |
-| WA-W24 | Register: a past expiry date is refused | explore | fail (BUG-0146) |
-| WA-W25 | Long or large inputs (member name, plan name and price, announcement title, links) give a clear message | explore | fail (BUG-0144) |
-| WA-W26 | Register: the phone must look like a phone number | explore | fail (BUG-0148) |
+| WA-W24 | Register: a past expiry date is refused | explore | pass (fixed) |
+| WA-W25 | Long or large inputs (member name, plan name and price, announcement title, links) give a clear message | explore | fail (BUG-0144: the API answers 400 now, but the forms show its text) |
+| WA-W26 | Register: the phone must look like a phone number | explore | pass (fixed) |
 | WA-W27 | Members list: status filters, search by email and number, no-match state, next page | explore | pass |
-| WA-W28 | Members search with `%` or `_` matches only those characters | explore | fail (BUG-0149) |
-| WA-W29 | An unknown member id stays in the app with "not found" | explore | fail (BUG-0138) |
+| WA-W28 | Members search with `%` or `_` matches only those characters | explore | pass (fixed) |
+| WA-W29 | An unknown member id stays in the app with "not found" | explore | pass (fixed) |
 | WA-W30 | Check in from the top bar; already checked in, expired and suspended members are refused | explore | pass |
 | WA-W31 | Staff check a member out from In the gym now | explore | pass |
 | WA-W32 | Suspend after confirming, then Reactivate | explore | pass |
 | WA-W33 | Renew with a plan: one renewal on a double click, expiry + plan days, listed on Renewals | explore | pass |
 | WA-W34 | Renew: a negative amount is refused | explore | pass |
-| WA-W35 | Renew: Amount paid is filled from the chosen plan | explore | fail (BUG-0139) |
-| WA-W36 | Renew, invite and settings errors are plain language | explore | fail (BUG-0147) |
+| WA-W35 | Renew: Amount paid is filled from the chosen plan | explore | pass (fixed) |
+| WA-W36 | Renew, invite and settings errors are plain language | explore | pass (fixed) |
 | WA-W37 | Owner removes members (also with renewals and check-ins); staff are refused | explore | pass |
 | WA-W38 | Plan form: empty, negative price, zero and fractional days are refused | explore | pass |
 | WA-W39 | Plan: create (one on a double click), edit, deactivate after confirming | explore | pass |
-| WA-W40 | Plan duration and price have upper limits | explore | fail (BUG-0145, BUG-0144) |
-| WA-W41 | Prices are formatted (`₱1,500.00`) | explore | fail (BUG-0150) |
+| WA-W40 | Plan duration and price have upper limits | explore | pass (BUG-0145 fixed; the limit message is raw API text, BUG-0144) |
+| WA-W41 | Prices are formatted (`₱1,500.00`) | explore | pass (fixed) |
 | WA-W42 | Announcement: empty or whitespace refused; expiry before publish or in the past refused | explore | pass |
 | WA-W43 | Announcement: staff post; scheduled shows Scheduled; archive after confirming | explore | pass |
-| WA-W44 | Announcement edit keeps its publish and expiry times | explore | fail (BUG-0140) |
+| WA-W44 | Announcement edit keeps its publish and expiry times | explore | pass (fixed) |
 | WA-W45 | Custom badge: owner creates one (one on a double click); staff have no New badge | explore | pass |
 | WA-W46 | Award a custom badge from the member page (staff and owner) | explore | pass |
 | WA-W47 | Leaderboard: enabling a lift shows it and adds a default ladder; ladder Save is off for an invalid order | explore | pass |
-| WA-W48 | Leaderboard: switching a lift off removes it | explore | fail (BUG-0141) |
+| WA-W48 | Leaderboard: switching a lift off removes it | explore | pass (fixed) |
 | WA-W49 | "Staff can manage the leaderboard" off: staff lose Configure after a new sign-in and the API refuses; back on works | explore | pass |
 | WA-W50 | Chat: send as owner and staff, whitespace can't be sent, delete after confirming | explore | pass |
 | WA-W51 | Chat: create a channel, a duplicate name (any case) is refused, archive after confirming | explore | pass |
 | WA-W52 | Reported messages: staff dismiss one and remove one | explore | pass |
 | WA-W53 | Staff invite: pending, duplicate pending (any case), already on the team, resend, cancel | explore | pass |
 | WA-W54 | Settings: gym profile saves; an invalid link is refused | explore | pass |
-| WA-W55 | Settings: opening hours show the saved times and save unchanged | explore | fail (BUG-0142) |
+| WA-W55 | Settings: opening hours show the saved times and save unchanged | explore | pass (fixed) |
 | WA-W56 | Assistant: owner question answered; staff revenue question declined | explore | pass |
-| WA-W57 | Sidebar shows the signed-in name; the greeting has the first name | explore | fail (BUG-0135) |
-| WA-W58 | `/<unknown code>/login` says "Code not found" | explore | fail (BUG-0136) |
-| WA-W59 | Phone: the menu drawer takes focus and closes with Escape | explore | fail (BUG-0137) |
+| WA-W57 | Sidebar shows the signed-in name; the greeting has the first name | explore | pass (fixed) |
+| WA-W58 | `/<unknown code>/login` says "Code not found" | explore | pass (fixed) |
+| WA-W59 | Phone: the menu drawer takes focus and closes with Escape | explore | pass (fixed) |
 | WA-W60 | Phone and keyboard: renew and check-in dialogs fit at 390 px, Tab stays inside, Escape closes | explore | pass |
-| WA-W61 | An expired session refreshed by two requests at once stays signed in | explore | fail (BUG-0151) |
+| WA-W61 | An expired session refreshed by two requests at once stays signed in | explore | fail (BUG-0151: parallel requests pass; a request handled about 3 s after the refresh signs out) |
+| WA-W62 | Announcement times don't move when edited with the browser in UTC+8 (scheduled and published now; DB `publish_at` and `expires_at` checked) | explore | pass |
+| WA-W63 | Opening hours: a close time before the open time gives a plain message | explore | fail (BUG-0153) |
+| WA-W64 | Members search: `_` and `%` find a member whose name or email contains them, and nothing else | explore | pass |
+| WA-W65 | Members list footer reads correctly for a single result | explore | fail (BUG-0154) |
+| WA-W66 | The signed-in name stays in the sidebar after an expired session is refreshed | explore | pass |
 
 Staff invitation API rules (no existence leak, typed data only, single use, other gyms) are covered by
 `apps/api/test/integration/staff-invitations.int-spec.ts`. Run record: `runs/2026-12-11-staff-invitations.md`.
@@ -87,4 +93,4 @@ Staff invitation API rules (no existence leak, typed data only, single use, othe
 | WA-A03 | Admin verifies a submitted payment; it leaves Payments and the invoice shows Paid | pw `admin/admin.spec.ts` | pass |
 | WA-A04 | Signed out, `/` and `/dashboard` go to the sign-in page | explore | pass |
 | WA-A05 | A wrong email or password says "Invalid email or password" without telling which | explore | pass |
-| WA-A06 | Gyms, plans, invoices, payments, leads and users per page | explore | blocked (no local admin account; MFA) |
+| WA-A06 | Gyms, plans, invoices, payments, leads and users per page | explore | blocked (no local admin sign-in; MFA. The CI admin specs WA-A01 to WA-A03 pass) |

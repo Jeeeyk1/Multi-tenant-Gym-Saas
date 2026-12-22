@@ -5,6 +5,34 @@
  */
 export const SESSION_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 
+/**
+ * Who signed in (`{ id, fullName, email }` from the sign-in response), for the sidebar and greeting: the access
+ * token carries ids, roles and permissions only. Display only; `getSessionUser` uses it when its id matches the
+ * access token's subject. Same options and lifetime as the session cookies.
+ */
+export const SESSION_USER_COOKIE = 'session_user';
+
+export interface SessionUserProfile {
+  id: string;
+  fullName: string;
+  email: string;
+}
+
+export function readSessionUserProfile(value: string | undefined): SessionUserProfile | null {
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(value) as Partial<SessionUserProfile>;
+    if (typeof parsed.id !== 'string') return null;
+    return {
+      id: parsed.id,
+      fullName: typeof parsed.fullName === 'string' ? parsed.fullName : '',
+      email: typeof parsed.email === 'string' ? parsed.email : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
 export const SESSION_COOKIE_OPTS = {
   httpOnly: true,
   secure: process.env.NODE_ENV === 'production',

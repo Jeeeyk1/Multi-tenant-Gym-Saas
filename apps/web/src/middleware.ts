@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { SESSION_COOKIE_OPTS } from './lib/session-cookie';
+import { SESSION_COOKIE_OPTS, SESSION_USER_COOKIE } from './lib/session-cookie';
 import { cspForRequest, withCspRequestHeaders, type RequestCsp } from './lib/content-security-policy';
 import { internalProxyHeaders } from '@gym-saas/utils';
 
@@ -19,6 +19,7 @@ function redirectToLogin(request: NextRequest): NextResponse {
   const res = NextResponse.redirect(new URL('/', request.url));
   res.cookies.delete('access_token');
   res.cookies.delete('refresh_token');
+  res.cookies.delete(SESSION_USER_COOKIE);
   return res;
 }
 

@@ -4,6 +4,8 @@ import { SESSION_COOKIE_OPTS, SESSION_USER_COOKIE } from './lib/session-cookie';
 import { cspForRequest, withCspRequestHeaders, type RequestCsp } from './lib/content-security-policy';
 import { internalProxyHeaders } from '@gym-saas/utils';
 
+type RefreshedTokens = { accessToken: string; refreshToken: string };
+
 function decodeJwtPayload(token: string): Record<string, unknown> {
   try {
     const segment = token.split('.')[1];
@@ -23,10 +25,7 @@ function redirectToLogin(request: NextRequest): NextResponse {
   return res;
 }
 
-async function tryRefresh(
-  request: NextRequest,
-  refreshToken: string,
-): Promise<{ accessToken: string; refreshToken: string } | null> {
+async function tryRefresh(request: NextRequest, refreshToken: string): Promise<RefreshedTokens | null> {
   try {
     const apiUrl = process.env.API_URL ?? 'http://localhost:9001';
     const res = await fetch(`${apiUrl}/api/v1/auth/refresh`, {
@@ -38,10 +37,44 @@ async function tryRefresh(
       body: JSON.stringify({ refreshToken }),
     });
     if (!res.ok) return null;
-    return res.json() as Promise<{ accessToken: string; refreshToken: string }>;
+    return (await res.json()) as RefreshedTokens;
   } catch {
     return null;
   }
+}
+
+/**
+ * How long a refresh result is shared. The browser often sends several requests at once with the same expired
+ * session (a navigation plus prefetches, parallel server actions). Only the first may rotate the refresh token:
+ * the API refuses the rotated one, and treating that refusal as a sign-out deleted the new cookies. So requests
+ * carrying the same refresh token share one refresh and all get the new cookies. Kept short, and well inside the
+ * API's reuse grace window (REFRESH_REUSE_GRACE_MS, 30 s).
+ */
+const SHARED_REFRESH_MS = 10_000;
+
+/** Refreshes in flight or just finished, by a hash of the refresh token (the token itself isn't kept). */
+const sharedRefreshes = new Map<string, { result: Promise<RefreshedTokens | null>; until: number }>();
+
+async function tokenKey(refreshToken: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(refreshToken));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function refreshShared(request: NextRequest, refreshToken: string): Promise<RefreshedTokens | null> {
+  const now = Date.now();
+  for (const [key, entry] of sharedRefreshes) if (entry.until <= now) sharedRefreshes.delete(key);
+
+  const key = await tokenKey(refreshToken);
+  const running = sharedRefreshes.get(key);
+  if (running) return running.result;
+
+  const result = tryRefresh(request, refreshToken);
+  sharedRefreshes.set(key, { result, until: now + SHARED_REFRESH_MS });
+  // A failed refresh isn't kept: the next request tries again.
+  void result.then((tokens) => {
+    if (!tokens) sharedRefreshes.delete(key);
+  });
+  return result;
 }
 
 /** Every page response carries the Content-Security-Policy; auth runs only on /dashboard and /org. */
@@ -75,7 +108,7 @@ async function authenticate(request: NextRequest, csp: RequestCsp): Promise<Next
       const refreshToken = request.cookies.get('refresh_token')?.value;
 
       if (refreshToken) {
-        const newTokens = await tryRefresh(request, refreshToken);
+        const newTokens = await refreshShared(request, refreshToken);
         if (newTokens) {
           const preserved = request.cookies
             .getAll()

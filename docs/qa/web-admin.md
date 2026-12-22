@@ -6,21 +6,23 @@ main flow. How each check is tested: **pw** means a Playwright spec in `e2e/test
 exploration run with Playwright scripts by the `qa-web-portal` agent. How to run them: [`docs/03-engineering/e2e-testing.md`](../03-engineering/e2e-testing.md).
 
 Latest results: **pw** checks from `fix/web-portal-round@ad99905` (Run 1 in `runs/2026-12-22-web-portal.md`;
-first run `runs/2026-12-10-web-admin.md`); the suite on `@9c367e8` is being run separately, so WA-W02 to WA-W04 keep
-their Run 1 result. **explore** checks (exploration per role by the `qa-web-portal` agent) from
-`fix/web-portal-round@9c367e8`, Run 2 in `runs/2026-12-22-web-portal.md`; checks not repeated there keep their
-result from `fix/web-portal-round@ad99905` (Run 1, same file) or `ux/web-review@76993c2`
-(`runs/2026-12-15-web-portal.md`). Admin console **explore** checks (WA-A04 to WA-A37) from `integ/beta-round@d40083a`, Run 1 in
-`runs/2026-12-22-admin-console.md`; the console has no dark theme, so dark mode isn't a check.
+first run `runs/2026-12-10-web-admin.md`); the suite passed 13/13 on `integ/beta-round@667c4c4` before Run 3, so
+WA-W02 to WA-W04 pass with the label fix (BUG-0152). **explore** checks (exploration per role by the `qa-web-portal`
+agent): WA-W72 to WA-W111 and the regression rows re-run there (WA-W08, WA-W17, WA-W19, WA-W24, WA-W30 to WA-W32,
+WA-W39, WA-W44, WA-W53) from `integ/beta-round@667c4c4`, Run 3 in `runs/2026-12-22-web-portal.md`; the rest from
+`fix/web-portal-round@9c367e8` (Run 2, same file), `fix/web-portal-round@ad99905` (Run 1) or `ux/web-review@76993c2`
+(`runs/2026-12-15-web-portal.md`). Admin console **explore** checks WA-A04 to WA-A37 from `integ/beta-round@d40083a`
+(Run 1 in `runs/2026-12-22-admin-console.md`), WA-A38 to WA-A40 from `integ/beta-round@667c4c4` (Run 3 of the web
+portal file); the console has no dark theme, so dark mode isn't a check.
 
 ## Web portal
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
 | WA-W01 | Owner signs in with gym code, email and password; lands on the dashboard with Billing in the menu | pw `web/auth.setup.ts` | pass |
-| WA-W02 | Owner registers a member with a plan; the member page opens and the member is in the list | pw `web/members.spec.ts` | fail (BUG-0152: the suite's plan label expects the old price format; pass with it updated) |
-| WA-W03 | Owner checks the new member in from the top bar; they show under In the gym now | pw `web/members.spec.ts` | pass (with the label updated, BUG-0152) |
-| WA-W04 | Owner renews the membership; renewal history and the Renewals page show it | pw `web/members.spec.ts` | pass (with the label updated, BUG-0152) |
+| WA-W02 | Owner registers a member with a plan; the member page opens and the member is in the list | pw `web/members.spec.ts` | pass (BUG-0152 fixed) |
+| WA-W03 | Owner checks the new member in from the top bar; they show under In the gym now | pw `web/members.spec.ts` | pass |
+| WA-W04 | Owner renews the membership; renewal history and the Renewals page show it | pw `web/members.spec.ts` | pass |
 | WA-W05 | Owner invites a staff member; the row shows Invite pending | pw `web/staff.spec.ts` | pass |
 | WA-W06 | Owner dismisses a reported chat message (it leaves the queue) | pw `web/chat-moderation.spec.ts` | pass |
 | WA-W07 | Owner removes a reported chat message after confirming (it leaves the queue) | pw `web/chat-moderation.spec.ts` | pass |
@@ -88,6 +90,46 @@ result from `fix/web-portal-round@ad99905` (Run 1, same file) or `ux/web-review@
 | WA-W69 | A token rotated by a parallel request less than 30 s ago: 307 to the same URL with the cookies kept, the retry with the newer cookies loads; after 3 retries it signs out | explore | pass |
 | WA-W70 | A rotated refresh token presented after 30 s signs out and revokes the person's refresh tokens; Sign out leaves the old refresh token refused | explore | pass |
 | WA-W71 | Check-ins and both chat queues: one page reads "N items", more than one page shows a range (chat queues show no count on a single page) | explore | pass |
+| WA-W72 | Renewals opens on Due: ACTIVE ending today to 13 days ahead, ACTIVE or EXPIRED that ended 1–30 days ago, never suspended, oldest expiry first | explore | pass |
+| WA-W73 | Due filters All, 7 days, 14 days and Expired (`?range=`) and paging; tab, filter and page survive refresh, Back and Forward | explore | pass |
+| WA-W74 | Renew from Due pre-fills the plan's price; one renewal on a double click; the member leaves Due and shows in History | explore | pass |
+| WA-W75 | Dashboard "Expiring in 7 days" equals the 7 days filter and links to it | explore | pass |
+| WA-W76 | Due at 390 and 768 px: cards, no sideways scroll | explore | pass |
+| WA-W77 | `GET members/renewals-due`: trainer 403, bad range 400, another gym 403 | explore | pass |
+| WA-W78 | An out-of-range `?page=` on Due and Members shows a sensible state and footer | explore | fail (BUG-0171) |
+| WA-W79 | Member hub: two columns from 1024 px, one below; status, plan, expiry, contact, visits, renewals, badges | explore | pass |
+| WA-W80 | Hub Check in: one check-in on a double click, "In the gym since" pill, button disabled, a second attempt gets a plain message | explore | pass |
+| WA-W81 | Hub ⋮: Suspend and Remove ask first, Reactivate; staff have no Remove and the API refuses staff and trainer `DELETE` | explore | pass |
+| WA-W82 | Remove member from the hub opens Members | explore | fail (BUG-0174, intermittent) |
+| WA-W83 | Expired or suspended member: no Check in, Renew is primary | explore | pass |
+| WA-W84 | Bad or another gym's member id on the hub: "Member not found" inside the shell | explore | pass |
+| WA-W85 | Hub empty states: no visits, no renewals, no badges | explore | pass |
+| WA-W86 | ⌘K finds members by name, email and membership number with a searching status; Enter opens the member | explore | pass |
+| WA-W87 | ⌘K keyboard only: Tab to the button, arrows, Escape on an empty palette closes, focus returns; ⌘K and Ctrl+K | explore | pass |
+| WA-W88 | ⌘K on a phone: 44 px button, palette at the top, 16 px input, 44 px+ options | explore | pass |
+| WA-W89 | ⌘K matches `%` and `_` literally | explore | pass |
+| WA-W90 | Phone check-in dialog: 16 px, 44 px search input, rows at least 44 px | explore | pass |
+| WA-W91 | Phone Check-ins: row tap opens the member, 44 px Check out, time and duration, 44 px date filter | explore | pass |
+| WA-W92 | Phone Members search and filter are 44 px with 16 px text | explore | pass |
+| WA-W93 | Phone announcement dialog: stacked dates, sticky Cancel/Publish, labelled pin switch | explore | pass |
+| WA-W94 | "Skip to content" is the first Tab stop and moves focus to the main content | explore | pass |
+| WA-W95 | `/nope` shows the portal's not-found page; `/dashboard/nope` shows it inside the shell | explore | pass |
+| WA-W96 | Dashboard stat cards link to their pages; the chart isn't a Tab stop | explore | pass |
+| WA-W97 | Time and duration formats: "4:42 PM", "Under 1 min", "1 h 5 min" | explore | pass |
+| WA-W98 | Check-ins with nobody in is one line; the header has Check in member | explore | pass |
+| WA-W99 | Announcements: Expired filter, a count on every filter, one-line schedule | explore | pass |
+| WA-W100 | Chat queues show a count on one page; at 390 px channels and conversation are separate views | explore | pass |
+| WA-W101 | Leaderboard lifts: row click toggles, sticky "N unsaved changes" bar, Discard restores | explore | pass |
+| WA-W102 | Settings section links jump to their section; each section saves on its own | explore | pass |
+| WA-W103 | Settings: clearing the phone, Facebook link and logo saves and stays empty after reload | explore | pass |
+| WA-W104 | Opening hours name every wrong day; an open day with an empty time shows an error; no sideways scroll at 390 px | explore | pass |
+| WA-W105 | AI assistant shows "N questions left today" and counts down | explore | pass |
+| WA-W106 | Register member starts on a plan with an expiry preview; "No plan" shows the date field | explore | pass |
+| WA-W107 | Staff opening an owner page land on the dashboard with the access message once | explore | pass |
+| WA-W108 | A progress bar shows on link navigation | explore | pass |
+| WA-W109 | Sign-in: Show password is a Tab stop and toggles with Enter and Space | explore | pass |
+| WA-W110 | A trainer signed in on the web can sign out | explore | fail (BUG-0173) |
+| WA-W111 | ⌘K: Escape with text typed closes the palette | explore | fail (BUG-0172) |
 
 Staff invitation API rules (no existence leak, typed data only, single use, other gyms) are covered by
 `apps/api/test/integration/staff-invitations.int-spec.ts`. Run record: `runs/2026-12-11-staff-invitations.md`.
@@ -133,3 +175,6 @@ Staff invitation API rules (no existence leak, typed data only, single use, othe
 | WA-A35 | The admin token is refused on gym routes and as a refresh token | explore | pass |
 | WA-A36 | Console BFF refuses a cross-site or missing Origin (403) and a non-JSON body (415) | explore | pass |
 | WA-A37 | Unknown or non-UUID ids on the admin API give 404 or 400, not 500 | explore | fail (BUG-0159) |
+| WA-A38 | List footers and Next/Previous after the kit change (gyms, users, invoices) | explore | pass |
+| WA-A39 | ⌘K and Ctrl+K palette: opens, filters, Enter navigates, Escape closes an empty palette | explore | pass |
+| WA-A40 | Palette: Escape with text typed closes it | explore | fail (BUG-0172) |

@@ -56,4 +56,22 @@ describe('Web portal fixes', () => {
       expect(member?.status).toBe('ACTIVE');
     });
   });
+
+  it('member search matches % and _ literally', async () => {
+    const http = api(t.app);
+    const registered = await http.post(`${gym()}/members`, { email: uniqueEmail('wildcard'), fullName: 'Snake_Case 100%', planId: world.a.planId }, owner);
+    expect(registered.status).toBe(201);
+
+    const search = async (text: string) => {
+      const res = await http.get(`${gym()}/members?search=${encodeURIComponent(text)}`, owner);
+      expect(res.status).toBe(200);
+      return (res.body.data as { id: string }[]).map((m) => m.id);
+    };
+
+    expect(await search('_')).toEqual([registered.body.memberId]);
+    expect(await search('%')).toEqual([registered.body.memberId]);
+    expect(await search('e_c')).toEqual([registered.body.memberId]);
+    expect(await search('Q%')).toEqual([]);
+    expect(await search('\\')).toEqual([]);
+  });
 });

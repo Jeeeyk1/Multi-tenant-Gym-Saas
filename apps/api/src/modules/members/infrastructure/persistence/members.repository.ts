@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
+import { literalLikeText } from '../../../../common/prisma/like-pattern';
 import { MemberStatus, UserTokenType } from '../../../../common/enums';
 import { inviteExpiresAt } from '../../../../common/auth/invite-expiry';
 import { issueOneTimeToken } from '../../../../common/auth/token-hash';
@@ -203,7 +204,8 @@ export class MembersRepository {
 
   /** Shared where-clause for the staff member list and its count. */
   private memberListWhere(gymId: string, filters: MemberListFilters = {}): Prisma.GymMemberWhereInput {
-    const { search, status, matchDetails, expiryFrom, expiryTo } = filters;
+    const { status, matchDetails, expiryFrom, expiryTo } = filters;
+    const search = filters.search ? literalLikeText(filters.search) : undefined;
     const or: Prisma.GymMemberWhereInput[] = search
       ? [
           { user: { fullName: { contains: search, mode: 'insensitive' } } },

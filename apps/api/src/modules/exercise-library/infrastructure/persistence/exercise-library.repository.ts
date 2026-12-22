@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
+import { literalLikeText } from '../../../../common/prisma/like-pattern';
 
 const LIBRARY_EXERCISE_SELECT = {
   id: true,
@@ -31,7 +32,7 @@ export class ExerciseLibraryRepository {
   /** Common exercises first, then by name. */
   async search(query: LibrarySearch): Promise<{ items: LibraryExerciseRow[]; total: number }> {
     const where: Prisma.LibraryExerciseWhereInput = {
-      ...(query.search && { name: { contains: query.search, mode: 'insensitive' } }),
+      ...(query.search && { name: { contains: literalLikeText(query.search), mode: 'insensitive' } }),
       ...(query.primaryMuscle && { primaryMuscles: { has: query.primaryMuscle } }),
       ...(query.category && { category: query.category }),
     };

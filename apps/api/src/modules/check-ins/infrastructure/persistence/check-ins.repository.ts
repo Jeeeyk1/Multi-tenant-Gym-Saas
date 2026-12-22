@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
+import { literalLikeText } from '../../../../common/prisma/like-pattern';
 
 export interface CheckinHistoryFilters {
   search?: string;
@@ -151,7 +152,8 @@ export class CheckInsRepository {
 
   /** Shared where-clause for the staff check-in history and its count. */
   private historyWhere(gymId: string, filters: CheckinHistoryFilters = {}): Prisma.CheckInWhereInput {
-    const { search, since, matchDetails } = filters;
+    const { since, matchDetails } = filters;
+    const search = filters.search ? literalLikeText(filters.search) : undefined;
     return {
       gymId,
       ...(since && { checkedInAt: { gte: since } }),

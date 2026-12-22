@@ -1,13 +1,17 @@
 import type { Metadata } from 'next';
 import { LoginForm } from '@/components/auth/login-form';
 import Link from 'next/link';
+import { buttonClasses } from '@gym-saas/ui';
 import { FitOpsLockup } from '@/components/brand/fitops-mark';
 import { VerSolutionsEndorsement } from '@/components/brand/versolutions-endorsement';
 import { SERVER_API_URL, proxyHeaders } from '@/lib/internal-api';
 
 export const metadata: Metadata = { title: 'Sign in' };
 
-async function fetchGymName(code: string): Promise<string | null> {
+/** `unknown`: the API couldn't be reached. Show the form anyway; signing in reports the problem. */
+type CodeLookup = { status: 'found'; name: string | null } | { status: 'not-found' } | { status: 'unknown' };
+
+async function lookUpCode(code: string): Promise<CodeLookup> {
   try {
     const res = await fetch(`${SERVER_API_URL}/auth/resolve-code`, {
       method: 'POST',
@@ -15,11 +19,12 @@ async function fetchGymName(code: string): Promise<string | null> {
       body: JSON.stringify({ code }),
       next: { revalidate: 300 },
     });
-    if (!res.ok) return null;
-    const data = await res.json() as { name?: string };
-    return data.name ?? null;
+    if (res.status === 404) return { status: 'not-found' };
+    if (!res.ok) return { status: 'unknown' };
+    const data = (await res.json()) as { name?: string };
+    return { status: 'found', name: data.name ?? null };
   } catch {
-    return null;
+    return { status: 'unknown' };
   }
 }
 
@@ -34,7 +39,8 @@ export default async function LoginPage({ params, searchParams }: Props) {
   const loginType = type === 'org' ? 'org' : 'gym';
 
   // Always from the API, never from the URL: a link could otherwise put any text on this page.
-  const gymName = await fetchGymName(code);
+  const lookup = await lookUpCode(code);
+  const gymName = lookup.status === 'found' ? lookup.name : null;
 
   return (
     <>
@@ -47,26 +53,37 @@ export default async function LoginPage({ params, searchParams }: Props) {
             <p className="text-sm text-muted-foreground mt-1 font-mono uppercase tracking-widest">{code}</p>
           </div>
 
-          {activated === '1' && (
-            <div className="mb-4 px-4 py-3 rounded-xl bg-success-bg border border-success/30 text-sm text-success text-center font-medium">
-              ✓ Account activated! Sign in below to get started.
+          {lookup.status === 'not-found' ? (
+            <div role="alert" className="bg-surface border border-border rounded-xl p-6 text-center space-y-4">
+              <p className="text-sm text-foreground">Code not found. Check with your gym and try again.</p>
+              <Link href="/" className={buttonClasses('primary', 'md', 'w-full')}>
+                Change code
+              </Link>
             </div>
-          )}
-          {joined === '1' && (
-            <div className="mb-4 px-4 py-3 rounded-xl bg-success-bg border border-success/30 text-sm text-success text-center font-medium">
-              ✓ You&apos;ve joined the team. Sign in below to get started.
-            </div>
-          )}
+          ) : (
+            <>
+              {activated === '1' && (
+                <div className="mb-4 px-4 py-3 rounded-xl bg-success-bg border border-success/30 text-sm text-success text-center font-medium">
+                  ✓ Account activated! Sign in below to get started.
+                </div>
+              )}
+              {joined === '1' && (
+                <div className="mb-4 px-4 py-3 rounded-xl bg-success-bg border border-success/30 text-sm text-success text-center font-medium">
+                  ✓ You&apos;ve joined the team. Sign in below to get started.
+                </div>
+              )}
 
-          <div className="bg-surface border border-border rounded-xl p-6">
-            <LoginForm code={code} type={loginType} />
-          </div>
+              <div className="bg-surface border border-border rounded-xl p-6">
+                <LoginForm code={code} type={loginType} />
+              </div>
 
-          <p className="text-center text-xs text-muted-foreground mt-6">
-            <Link href="/" className="text-primary hover:underline">
-              ← Change code
-            </Link>
-          </p>
+              <p className="text-center text-xs text-muted-foreground mt-6">
+                <Link href="/" className="text-primary hover:underline">
+                  ← Change code
+                </Link>
+              </p>
+            </>
+          )}
 
           <VerSolutionsEndorsement className="text-center mt-4" />
         </div>

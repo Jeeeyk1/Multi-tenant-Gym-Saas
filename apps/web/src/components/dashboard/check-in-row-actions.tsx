@@ -8,7 +8,6 @@ import { checkOutMember } from '@/lib/actions/checkins';
 import { useToast } from '@/components/ui/toast-provider';
 
 interface Props {
-  gymId: string;
   checkinId: string;
   memberId: string;
   memberName: string;
@@ -18,14 +17,14 @@ interface Props {
  * Check-out on an active check-in row: a ⋮ menu from `sm` up. On phones a 32 px menu is too small to tap, so it is a
  * Check out button, and the member's name link covers View member.
  */
-export function CheckInRowActions({ gymId, checkinId, memberId, memberName }: Props) {
+export function CheckInRowActions({ checkinId, memberId, memberName }: Props) {
   const router = useRouter();
   const toast = useToast();
   const [checkingOut, setCheckingOut] = useState(false);
 
   async function handleCheckOut() {
     try {
-      await checkOutMember(gymId, checkinId);
+      await checkOutMember(checkinId);
       toast.success(`${memberName} checked out.`);
     } catch {
       toast.error('Check-out failed. Please try again.');

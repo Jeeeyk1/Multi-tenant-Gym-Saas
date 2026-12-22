@@ -20,7 +20,6 @@ const LADDER_ICON = 'barbell';
 const LADDER_COLOR = '#1F2937';
 
 interface Props {
-  gymId: string;
   customBadges: GymCustomBadge[] | null;
   ladders: BadgeLadder[] | null;
   olderMilestones: ExerciseMilestoneBadge[];
@@ -28,22 +27,20 @@ interface Props {
   canCreateBadges: boolean;
 }
 
-export function BadgesClient({ gymId, customBadges, ladders, olderMilestones, canCreateBadges }: Props) {
+export function BadgesClient({ customBadges, ladders, olderMilestones, canCreateBadges }: Props) {
   return (
     <div className="space-y-10">
-      <LaddersSection gymId={gymId} ladders={ladders} />
-      <CustomBadgesSection gymId={gymId} badges={customBadges} canCreate={canCreateBadges} />
+      <LaddersSection ladders={ladders} />
+      <CustomBadgesSection badges={customBadges} canCreate={canCreateBadges} />
       {olderMilestones.length > 0 && <OlderMilestonesSection badges={olderMilestones} />}
     </div>
   );
 }
 
 function CustomBadgesSection({
-  gymId,
   badges,
   canCreate,
 }: {
-  gymId: string;
   badges: GymCustomBadge[] | null;
   canCreate: boolean;
 }) {
@@ -60,7 +57,7 @@ function CustomBadgesSection({
     setError(null);
     setPending(true);
     try {
-      const result = await createCustomBadge(gymId, {
+      const result = await createCustomBadge({
         name: form.name,
         description: form.description || undefined,
         icon: form.icon,
@@ -206,7 +203,7 @@ function CustomBadgesSection({
   );
 }
 
-function LaddersSection({ gymId, ladders }: { gymId: string; ladders: BadgeLadder[] | null }) {
+function LaddersSection({ ladders }: { ladders: BadgeLadder[] | null }) {
   return (
     <div>
       <div className="mb-4">
@@ -226,7 +223,7 @@ function LaddersSection({ gymId, ladders }: { gymId: string; ladders: BadgeLadde
         ) : (
           <ul className="divide-y divide-border">
             {ladders.map((l) => (
-              <LadderRow key={l.exercise.id} gymId={gymId} ladder={l} />
+              <LadderRow key={l.exercise.id} ladder={l} />
             ))}
           </ul>
         )}
@@ -251,7 +248,7 @@ function toInputs(w: LadderWeights): Record<BadgeTier, string> {
   return { BRONZE: String(w.BRONZE), SILVER: String(w.SILVER), GOLD: String(w.GOLD) };
 }
 
-function LadderRow({ gymId, ladder }: { gymId: string; ladder: BadgeLadder }) {
+function LadderRow({ ladder }: { ladder: BadgeLadder }) {
   const saved = ladder.weights ?? ladder.suggested;
   const [values, setValues] = useState(toInputs(saved));
   const [pending, setPending] = useState(false);
@@ -281,7 +278,7 @@ function LadderRow({ gymId, ladder }: { gymId: string; ladder: BadgeLadder }) {
     setError(null);
     setPending(true);
     try {
-      const result = await saveLadder(gymId, ladder.exercise.id, enabled ? { enabled, weights: parsed } : { enabled });
+      const result = await saveLadder(ladder.exercise.id, enabled ? { enabled, weights: parsed } : { enabled });
       if (result.error) {
         setError(result.error);
         toast.error(result.error);

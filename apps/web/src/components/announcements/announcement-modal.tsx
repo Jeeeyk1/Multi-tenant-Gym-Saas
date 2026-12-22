@@ -27,12 +27,11 @@ function localInputToIso(fd: FormData, name: string) {
 }
 
 interface Props {
-  gymId: string;
   announcement?: StaffAnnouncement;
   onClose: () => void;
 }
 
-export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
+export function AnnouncementModal({ announcement, onClose }: Props) {
   const toast = useToast();
   const isEdit = !!announcement;
   const [isPending, setIsPending] = useState(false);
@@ -55,8 +54,8 @@ export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
 
     try {
       const result = isEdit
-        ? await updateAnnouncement(gymId, announcement.id, {}, fd)
-        : await createAnnouncement(gymId, {}, fd);
+        ? await updateAnnouncement(announcement.id, {}, fd)
+        : await createAnnouncement({}, fd);
 
       if (result.error) {
         setError(result.error);

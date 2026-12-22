@@ -13,13 +13,12 @@ const NAME_MAX = 40;
 const DESCRIPTION_MAX = 200;
 
 interface Props {
-  gymId: string;
   /** Omit to create a new channel. */
   channel?: ChannelView;
   onClose: () => void;
 }
 
-export function ChannelDialog({ gymId, channel, onClose }: Props) {
+export function ChannelDialog({ channel, onClose }: Props) {
   const toast = useToast();
   const router = useRouter();
   const isEdit = !!channel;
@@ -42,7 +41,7 @@ export function ChannelDialog({ gymId, channel, onClose }: Props) {
     setError(null);
     try {
       if (isEdit) {
-        const result = await updateChannel(gymId, channel.id, {
+        const result = await updateChannel(channel.id, {
           name: trimmedName,
           description: trimmedDescription,
           ...(channel.isDefault ? {} : { requiresApproval }),
@@ -51,7 +50,7 @@ export function ChannelDialog({ gymId, channel, onClose }: Props) {
         toast.success('Channel saved.');
         router.refresh();
       } else {
-        const result = await createChannel(gymId, { name: trimmedName, description: trimmedDescription, requiresApproval });
+        const result = await createChannel({ name: trimmedName, description: trimmedDescription, requiresApproval });
         if (result.error) return fail(result.error);
         toast.success('Channel created.');
         if (result.channel) router.push(`/dashboard/chat?channel=${result.channel.id}`);

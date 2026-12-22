@@ -96,7 +96,7 @@ export default async function CheckInsPage({ searchParams }: Props) {
       <PageHeader
         title="Check-ins"
         description={active ? `${active.length} in the gym now` : undefined}
-        actions={<CheckInDialog gymId={user.gymId} />}
+        actions={<CheckInDialog />}
       />
 
       {/* In the gym now */}
@@ -158,7 +158,7 @@ export default async function CheckInsPage({ searchParams }: Props) {
                         {formatDuration(mins)}
                       </p>
                       <div className="flex justify-end">
-                        <CheckInRowActions gymId={user.gymId} checkinId={c.id} memberId={c.member.id} memberName={c.member.user.fullName} />
+                        <CheckInRowActions checkinId={c.id} memberId={c.member.id} memberName={c.member.user.fullName} />
                       </div>
                     </li>
                   );

@@ -22,13 +22,12 @@ const TYPE_LABELS: Record<string, string> = {
 const COLUMNS = 'md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_6rem_8rem_6.5rem_2rem]';
 
 interface Props {
-  gymId: string;
   plans: MembershipPlan[];
   /** Create, edit and (de)activate. Without it the page is read-only. */
   canManage: boolean;
 }
 
-export function PlansClient({ gymId, plans, canManage }: Props) {
+export function PlansClient({ plans, canManage }: Props) {
   const [createOpen, setCreateOpen] = useState(false);
   const [editPlan, setEditPlan] = useState<MembershipPlan | null>(null);
 
@@ -83,25 +82,23 @@ export function PlansClient({ gymId, plans, canManage }: Props) {
           </div>
           <ul className="divide-y divide-border">
             {[...active, ...inactive].map((p) => (
-              <PlanRow key={p.id} gymId={gymId} plan={p} canManage={canManage} onEdit={() => setEditPlan(p)} />
+              <PlanRow key={p.id} plan={p} canManage={canManage} onEdit={() => setEditPlan(p)} />
             ))}
           </ul>
         </div>
       )}
 
-      {createOpen && <PlanModal gymId={gymId} onClose={() => setCreateOpen(false)} />}
-      {editPlan && <PlanModal gymId={gymId} plan={editPlan} onClose={() => setEditPlan(null)} />}
+      {createOpen && <PlanModal onClose={() => setCreateOpen(false)} />}
+      {editPlan && <PlanModal plan={editPlan} onClose={() => setEditPlan(null)} />}
     </>
   );
 }
 
 function PlanRow({
-  gymId,
   plan,
   canManage,
   onEdit,
 }: {
-  gymId: string;
   plan: MembershipPlan;
   canManage: boolean;
   onEdit: () => void;
@@ -110,7 +107,7 @@ function PlanRow({
 
   async function setActive(isActive: boolean) {
     try {
-      const result = await togglePlanActive(gymId, plan.id, isActive);
+      const result = await togglePlanActive(plan.id, isActive);
       if (result.error) toast.error(result.error);
       else toast.success(`${plan.name} ${isActive ? 'activated' : 'deactivated'}.`);
     } catch {

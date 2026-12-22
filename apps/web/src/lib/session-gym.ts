@@ -17,3 +17,17 @@ export async function sessionGymId(): Promise<string | null> {
 export function isUuid(value: unknown): value is string {
   return typeof value === 'string' && UUID.test(value);
 }
+
+/**
+ * The gym for a server action: the session's, after every id the browser sent has been checked to be a UUID.
+ * The action still puts each id into its API path with `encodeURIComponent`.
+ */
+export async function actionGym(
+  ids: readonly unknown[],
+  notFound = 'Not found.',
+): Promise<{ gymId: string } | { error: string }> {
+  const gymId = await sessionGymId();
+  if (!gymId) return { error: SESSION_ENDED };
+  if (!ids.every(isUuid)) return { error: notFound };
+  return { gymId };
+}

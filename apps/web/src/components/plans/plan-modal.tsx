@@ -22,12 +22,11 @@ const PLAN_TYPES = [
 ];
 
 interface Props {
-  gymId: string;
   plan?: MembershipPlan;
   onClose: () => void;
 }
 
-export function PlanModal({ gymId, plan, onClose }: Props) {
+export function PlanModal({ plan, onClose }: Props) {
   const toast = useToast();
   const isEdit = !!plan;
   const [isPending, setIsPending] = useState(false);
@@ -43,8 +42,8 @@ export function PlanModal({ gymId, plan, onClose }: Props) {
     try {
       const fd = new FormData(e.currentTarget);
       const result = isEdit
-        ? await updatePlan(gymId, plan.id, {}, fd)
-        : await createPlan(gymId, {}, fd);
+        ? await updatePlan(plan.id, {}, fd)
+        : await createPlan({}, fd);
 
       if (result.error) {
         setError(result.error);

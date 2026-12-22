@@ -80,7 +80,7 @@ export const SetRow = memo(function SetRow({
   const [editing, setEditing] = useState<{ field: Field; text: string } | null>(null);
   const [focused, setFocused] = useState<Field | null>(null);
 
-  const accessoryId = `set-${set.key}`;
+  const accessoryId = (field: Field) => `set-${set.key}-${field}`;
   const amountKey = mode === 'time' ? 'durationSeconds' : 'reps';
   const amountMax = mode === 'time' ? WORKOUT_LIMITS.maxDurationSeconds : WORKOUT_LIMITS.maxReps;
   const amountStep = mode === 'time' ? SECONDS_STEP : REPS_STEP;
@@ -133,15 +133,15 @@ export const SetRow = memo(function SetRow({
     else complete();
   };
 
-  // ± on the keyboard bar nudges whichever field is focused, starting from the greyed-out value.
-  const step = (direction: 1 | -1) => {
+  // ± on the keyboard bar nudges its field, starting from the greyed-out value.
+  const step = (field: Field, direction: 1 | -1) => {
     haptic.tap();
-    if (focused === 'weight') {
+    if (field === 'weight') {
       const currentKg = set.weightKg ?? ghost.weightKg ?? 0;
       const current = Number(formatWeight(currentKg, unit));
       const next = Math.max(0, current + direction * WEIGHT_STEP[unit]);
       changeWeight(String(Math.round(next * 100) / 100));
-    } else if (focused === 'amount') {
+    } else {
       const current = set[amountKey] ?? ghost[amountKey] ?? 0;
       changeAmount(String(Math.max(0, current + direction * amountStep)));
     }
@@ -151,6 +151,21 @@ export const SetRow = memo(function SetRow({
     if (e.nativeEvent.actionName === 'remove') onRemove(exerciseKey, set.key);
   };
 
+  // One bar per input, rendered right after it. Fabric attaches a bar only to the first input in the window with
+  // its nativeID, and a recycled input keeps the bar it last had, so a bar shared by both inputs left the reps field
+  // showing another set's bar, whose Done set ticked that set (BUG-0187).
+  const keyboardBar = (field: Field) =>
+    Platform.OS === 'ios' ? (
+      <SetKeyboardBar
+        nativeID={accessoryId(field)}
+        submitLabel={field === 'weight' ? 'Next' : 'Done set'}
+        onStep={(direction) => step(field, direction)}
+        onSubmit={() => advance(field)}
+        styles={styles}
+        theme={theme}
+      />
+    ) : null;
+
   const inputProps = (field: Field) => ({
     onFocus: () => setFocused(field),
     onBlur: () => {
@@ -158,7 +173,7 @@ export const SetRow = memo(function SetRow({
       setEditing(null);
       onEditEnd(exerciseKey, set.key);
     },
-    inputAccessoryViewID: Platform.OS === 'ios' ? accessoryId : undefined,
+    inputAccessoryViewID: Platform.OS === 'ios' ? accessoryId(field) : undefined,
     selectTextOnFocus: true,
     placeholderTextColor: C.textMuted,
   });
@@ -209,6 +224,7 @@ export const SetRow = memo(function SetRow({
             {...inputProps('weight')}
           />
         ) : null}
+        {usesWeight ? keyboardBar('weight') : null}
 
         <TextInput
           ref={amountRef}
@@ -224,6 +240,7 @@ export const SetRow = memo(function SetRow({
           maxLength={5}
           {...inputProps('amount')}
         />
+        {keyboardBar('amount')}
 
         <PressableScale
           onPress={toggleDone}
@@ -245,31 +262,43 @@ export const SetRow = memo(function SetRow({
         </PressableScale>
       </View>
 
-      {Platform.OS === 'ios' ? (
-        <InputAccessoryView nativeID={accessoryId}>
-          <View style={styles.accessory}>
-            <PressableScale onPress={() => step(-1)} style={styles.accessoryStep} accessibilityRole="button" accessibilityLabel="Decrease">
-              <Icon name="remove" size={24} color={C.text} />
-            </PressableScale>
-            <PressableScale onPress={() => step(1)} style={styles.accessoryStep} accessibilityRole="button" accessibilityLabel="Increase">
-              <Icon name="add" size={24} color={C.text} />
-            </PressableScale>
-            <View style={styles.flex} />
-            <PressableScale
-              onPress={() => advance(focused ?? 'amount')}
-              style={[styles.accessoryNext, { backgroundColor: theme.primary }]}
-              accessibilityRole="button"
-            >
-              <Text style={[styles.accessoryNextText, { color: theme.onPrimary }]}>
-                {focused === 'weight' ? 'Next' : 'Done set'}
-              </Text>
-            </PressableScale>
-          </View>
-        </InputAccessoryView>
-      ) : null}
     </ReanimatedSwipeable>
   );
 });
+
+interface SetKeyboardBarProps {
+  nativeID: string;
+  submitLabel: string;
+  onStep: (direction: 1 | -1) => void;
+  onSubmit: () => void;
+  styles: ReturnType<typeof makeStyles>;
+  theme: GymTheme;
+}
+
+/** The bar above the number pad for one input: ± and Next (weight) or Done set (reps or seconds). */
+function SetKeyboardBar({ nativeID, submitLabel, onStep, onSubmit, styles, theme }: SetKeyboardBarProps) {
+  const C = theme.colors;
+  return (
+    <InputAccessoryView nativeID={nativeID}>
+      <View style={styles.accessory}>
+        <PressableScale onPress={() => onStep(-1)} style={styles.accessoryStep} accessibilityRole="button" accessibilityLabel="Decrease">
+          <Icon name="remove" size={24} color={C.text} />
+        </PressableScale>
+        <PressableScale onPress={() => onStep(1)} style={styles.accessoryStep} accessibilityRole="button" accessibilityLabel="Increase">
+          <Icon name="add" size={24} color={C.text} />
+        </PressableScale>
+        <View style={styles.flex} />
+        <PressableScale
+          onPress={onSubmit}
+          style={[styles.accessoryNext, { backgroundColor: theme.primary }]}
+          accessibilityRole="button"
+        >
+          <Text style={[styles.accessoryNextText, { color: theme.onPrimary }]}>{submitLabel}</Text>
+        </PressableScale>
+      </View>
+    </InputAccessoryView>
+  );
+}
 
 /** Column widths shared with the card's header row so the labels line up with the inputs. */
 export const SET_COLUMNS = { number: 32, input: 68, tick: 44 } as const;

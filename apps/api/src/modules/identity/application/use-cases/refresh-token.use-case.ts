@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AccessTokenService } from '../../../../common/auth/access-token.service';
 import { TokenInvalidError } from '../../domain/errors/token-invalid.error';
+import { TokenSupersededError } from '../../domain/errors/token-superseded.error';
 import { IdentityRepository, RefreshTokenContext } from '../../infrastructure/persistence/identity.repository';
 import type { OrgAuthUser, GymAuthUser } from '../../../../common/types/auth.types';
 import { gymClaims, memberHasAccess } from '../../domain/gym-claims';
@@ -16,8 +17,9 @@ export interface RefreshTokenResult {
 
 /**
  * A rotated token presented again within this window is most likely the same client refreshing
- * twice at once (e.g. parallel requests on app start). It is refused, but the user's other
- * sessions are left alone. Later than this, it means the token was copied.
+ * twice at once (e.g. parallel requests on app start). It is refused with TOKEN_SUPERSEDED, so the
+ * client can retry with the newer token, and the user's other sessions are left alone. Later than
+ * this, it means the token was copied.
  */
 export const REFRESH_REUSE_GRACE_MS = 30_000;
 
@@ -50,7 +52,7 @@ export class RefreshTokenUseCase {
     const stored = await this.repo.findRefreshToken(this.repo.hashToken(rawToken));
     if (!stored || stored.expiresAt.getTime() <= Date.now()) throw new TokenInvalidError();
     if (stored.isRevoked) {
-      await this.handleRevokedToken(stored);
+      if (await this.handleRevokedToken(stored)) throw new TokenSupersededError();
       throw new TokenInvalidError();
     }
 
@@ -79,7 +81,7 @@ export class RefreshTokenUseCase {
       context,
     });
     // Another request rotated the same token a moment ago (a race, not a copy).
-    if (!rotated) throw new TokenInvalidError();
+    if (!rotated) throw new TokenSupersededError();
 
     return { accessToken: this.tokens.signUser(payload), refreshToken: raw };
   }
@@ -88,16 +90,18 @@ export class RefreshTokenUseCase {
    * A rotated token used again after the grace window means two parties hold it, so every
    * refresh token of that user is revoked (the copy and the legitimate one: they sign in again).
    * Tokens revoked by sign-out, a password reset or a deactivation are simply refused.
+   * Returns true when the token was rotated inside the grace window (the same client racing itself).
    */
-  private async handleRevokedToken(stored: StoredRefreshToken): Promise<void> {
-    if (!stored.replacedAt) return;
+  private async handleRevokedToken(stored: StoredRefreshToken): Promise<boolean> {
+    if (!stored.replacedAt) return false;
     if (Date.now() - stored.replacedAt.getTime() <= REFRESH_REUSE_GRACE_MS) {
       this.logger.debug(`refresh token used twice within the grace window user=${stored.userId}`);
-      return;
+      return true;
     }
     const revoked = await this.repo.revokeAllRefreshTokens(stored.userId);
     this.logger.warn(`refresh token reuse detected user=${stored.userId}; revoked ${revoked} active refresh tokens`);
     this.sessions.disconnectChatEverywhere(stored.userId, SessionEndReason.SESSIONS_REVOKED);
+    return false;
   }
 
   /** The access token payload for the user's current state, or null when they no longer have access. */

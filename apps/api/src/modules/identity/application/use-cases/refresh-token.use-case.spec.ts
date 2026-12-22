@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { RefreshTokenUseCase, REFRESH_REUSE_GRACE_MS } from './refresh-token.use-case';
 import { TokenInvalidError } from '../../domain/errors/token-invalid.error';
+import { TokenSupersededError } from '../../domain/errors/token-superseded.error';
 import type { AccessTokenService } from '../../../../common/auth/access-token.service';
 import type { ConfigService } from '@nestjs/config';
 import type { IdentityRepository } from '../../infrastructure/persistence/identity.repository';
@@ -97,7 +98,7 @@ describe('RefreshTokenUseCase', () => {
       mockRepo.findGymMember.mockResolvedValue({ id: 'm-1', status: 'ACTIVE' });
       mockRepo.rotateRefreshToken.mockResolvedValue(false);
 
-      await expect(useCase.execute('raw')).rejects.toThrow(TokenInvalidError);
+      await expect(useCase.execute('raw')).rejects.toThrow(TokenSupersededError);
       expect(mockJwt.signUser).not.toHaveBeenCalled();
       expect(mockRepo.revokeAllRefreshTokens).not.toHaveBeenCalled();
     });
@@ -127,7 +128,7 @@ describe('RefreshTokenUseCase', () => {
     it('refuses without revoking the others inside the grace window (same client refreshing twice)', async () => {
       mockRepo.findRefreshToken.mockResolvedValue(stored({ isRevoked: true, replacedAt: new Date(Date.now() - 1000) }));
 
-      await expect(useCase.execute('raw')).rejects.toThrow(TokenInvalidError);
+      await expect(useCase.execute('raw')).rejects.toThrow(TokenSupersededError);
       expect(mockRepo.revokeAllRefreshTokens).not.toHaveBeenCalled();
     });
 

@@ -5,6 +5,15 @@ import { cspForRequest, withCspRequestHeaders, type RequestCsp } from './lib/con
 import { internalProxyHeaders } from '@gym-saas/utils';
 
 type RefreshedTokens = { accessToken: string; refreshToken: string };
+/** The token was rotated a moment ago by a parallel request; the browser gets the newer one from that response. */
+const SUPERSEDED = 'superseded';
+type RefreshResult = RefreshedTokens | typeof SUPERSEDED | null;
+
+/** Counts retries after TOKEN_SUPERSEDED, so the browser can't loop: after the last one it signs out. */
+const REFRESH_RETRY_COOKIE = 'refresh_retry';
+const SUPERSEDED_MAX_RETRIES = 3;
+/** Gives the parallel request's response time to reach the browser before the retry. */
+const SUPERSEDED_RETRY_DELAY_MS = 500;
 
 function decodeJwtPayload(token: string): Record<string, unknown> {
   try {
@@ -22,10 +31,19 @@ function redirectToLogin(request: NextRequest): NextResponse {
   res.cookies.delete('access_token');
   res.cookies.delete('refresh_token');
   res.cookies.delete(SESSION_USER_COOKIE);
+  res.cookies.delete(REFRESH_RETRY_COOKIE);
   return res;
 }
 
-async function tryRefresh(request: NextRequest, refreshToken: string): Promise<RefreshedTokens | null> {
+/** Sends the browser back to the same URL with its cookies untouched; by then it holds the rotated tokens. */
+async function retryWithNewerTokens(request: NextRequest, attempt: number): Promise<NextResponse> {
+  await new Promise((resolve) => setTimeout(resolve, SUPERSEDED_RETRY_DELAY_MS));
+  const res = NextResponse.redirect(request.nextUrl, 307);
+  res.cookies.set(REFRESH_RETRY_COOKIE, String(attempt), { ...SESSION_COOKIE_OPTS, maxAge: 30 });
+  return res;
+}
+
+async function tryRefresh(request: NextRequest, refreshToken: string): Promise<RefreshResult> {
   try {
     const apiUrl = process.env.API_URL ?? 'http://localhost:9001';
     const res = await fetch(`${apiUrl}/api/v1/auth/refresh`, {
@@ -36,7 +54,10 @@ async function tryRefresh(request: NextRequest, refreshToken: string): Promise<R
       },
       body: JSON.stringify({ refreshToken }),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { code?: string } | null;
+      return body?.code === 'TOKEN_SUPERSEDED' ? SUPERSEDED : null;
+    }
     return (await res.json()) as RefreshedTokens;
   } catch {
     return null;
@@ -53,14 +74,14 @@ async function tryRefresh(request: NextRequest, refreshToken: string): Promise<R
 const SHARED_REFRESH_MS = 3_000;
 
 /** Refreshes in flight or just finished, by a hash of the refresh token (the token itself isn't kept). */
-const sharedRefreshes = new Map<string, { result: Promise<RefreshedTokens | null>; until: number }>();
+const sharedRefreshes = new Map<string, { result: Promise<RefreshResult>; until: number }>();
 
 async function tokenKey(refreshToken: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(refreshToken));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function refreshShared(request: NextRequest, refreshToken: string): Promise<RefreshedTokens | null> {
+async function refreshShared(request: NextRequest, refreshToken: string): Promise<RefreshResult> {
   const now = Date.now();
   for (const [key, entry] of sharedRefreshes) if (entry.until <= now) sharedRefreshes.delete(key);
 
@@ -70,9 +91,9 @@ async function refreshShared(request: NextRequest, refreshToken: string): Promis
 
   const result = tryRefresh(request, refreshToken);
   sharedRefreshes.set(key, { result, until: now + SHARED_REFRESH_MS });
-  // A failed refresh isn't kept: the next request tries again.
+  // Only new tokens are shared; after a refusal the next request asks the API again.
   void result.then((tokens) => {
-    if (!tokens) sharedRefreshes.delete(key);
+    if (!tokens || tokens === SUPERSEDED) sharedRefreshes.delete(key);
   });
   return result;
 }
@@ -109,10 +130,17 @@ async function authenticate(request: NextRequest, csp: RequestCsp): Promise<Next
 
       if (refreshToken) {
         const newTokens = await refreshShared(request, refreshToken);
+        // Another process or tab refreshed first. Retry with the cookies its response sets; if they never arrive
+        // (that response was cancelled), sign out as before.
+        if (newTokens === SUPERSEDED) {
+          const retries = Number(request.cookies.get(REFRESH_RETRY_COOKIE)?.value ?? 0) || 0;
+          if (retries >= SUPERSEDED_MAX_RETRIES) return redirectToLogin(request);
+          return retryWithNewerTokens(request, retries + 1);
+        }
         if (newTokens) {
           const preserved = request.cookies
             .getAll()
-            .filter((c) => c.name !== 'access_token' && c.name !== 'refresh_token')
+            .filter((c) => c.name !== 'access_token' && c.name !== 'refresh_token' && c.name !== REFRESH_RETRY_COOKIE)
             .map((c) => `${c.name}=${c.value}`)
             .join('; ');
           const newCookieHeader = [
@@ -133,6 +161,7 @@ async function authenticate(request: NextRequest, csp: RequestCsp): Promise<Next
           );
           response.cookies.set('access_token', newTokens.accessToken, SESSION_COOKIE_OPTS);
           response.cookies.set('refresh_token', newTokens.refreshToken, SESSION_COOKIE_OPTS);
+          response.cookies.delete(REFRESH_RETRY_COOKIE);
           return response;
         }
       }
@@ -150,7 +179,9 @@ async function authenticate(request: NextRequest, csp: RequestCsp): Promise<Next
       return NextResponse.redirect(new URL('/org', request.url));
     }
 
-    return next(request, csp);
+    const response = next(request, csp);
+    if (request.cookies.has(REFRESH_RETRY_COOKIE)) response.cookies.delete(REFRESH_RETRY_COOKIE);
+    return response;
   } catch {
     return redirectToLogin(request);
   }

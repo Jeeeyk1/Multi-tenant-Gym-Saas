@@ -217,6 +217,8 @@ access, so a deactivated staff member or a suspended or removed member gets `401
 Errors:
 - `401 TOKEN_INVALID` — unknown, expired, already used or revoked. Sending a token that was already rotated, more
   than 30 seconds after it was rotated, also signs that user out on every device.
+- `401 TOKEN_SUPERSEDED` — the token was rotated less than 30 seconds ago, usually by a parallel request of the same
+  client. Nothing is revoked; retry with the newer token if the client has it, otherwise treat it as signed out.
 
 ---
 

@@ -21,7 +21,7 @@ export function CodeEntryForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form method="post" onSubmit={handleSubmit} className="space-y-4">
       <div>
         <label htmlFor="code" className="block text-xs font-medium text-muted-foreground mb-1.5">
           Code

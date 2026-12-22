@@ -29,6 +29,9 @@ export class SubmitPaymentUseCase {
       throw new ConflictError(`Invoice is not open for payment (status: ${invoice.status})`, 'INVOICE_NOT_OPEN');
     }
 
-    return this.repo.submitPayment(invoiceId, input.reference, input.method);
+    const submitted = await this.repo.submitPayment(invoiceId, org.organizationId, input.reference, input.method);
+    // Voided or paid between the check and the update.
+    if (!submitted) throw new ConflictError('Invoice is not open for payment', 'INVOICE_NOT_OPEN');
+    return submitted;
   }
 }

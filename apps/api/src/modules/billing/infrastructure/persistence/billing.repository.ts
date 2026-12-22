@@ -55,9 +55,13 @@ export class BillingRepository {
     });
   }
 
-  submitPayment(invoiceId: string, reference: string, method?: string) {
-    return this.prisma.invoice.update({
-      where: { id: invoiceId },
+  /**
+   * Only while the invoice is still OPEN and the organisation's: an admin may void or pay it at the same moment, and
+   * that must not be overwritten back to AWAITING_VERIFICATION. Null when nothing changed.
+   */
+  async submitPayment(invoiceId: string, organizationId: string, reference: string, method?: string) {
+    const { count } = await this.prisma.invoice.updateMany({
+      where: { id: invoiceId, organizationId, status: InvoiceStatus.OPEN },
       data: {
         status: InvoiceStatus.AWAITING_VERIFICATION,
         paymentReference: reference,
@@ -65,8 +69,8 @@ export class BillingRepository {
         paymentSubmittedAt: new Date(),
         rejectionReason: null,
       },
-      select: { id: true, status: true },
     });
+    return count === 1 ? { id: invoiceId, status: InvoiceStatus.AWAITING_VERIFICATION } : null;
   }
 
   /** Back to OPEN only while it is still awaiting verification (a verify may have won the race). Null otherwise. */

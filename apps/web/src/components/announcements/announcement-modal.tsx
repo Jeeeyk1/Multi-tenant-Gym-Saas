@@ -83,7 +83,7 @@ export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
             Announcement {isEdit ? 'updated' : 'created'}
           </p>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form method="post" onSubmit={handleSubmit} className="space-y-4">
             <TextField
               label="Title"
               name="title"

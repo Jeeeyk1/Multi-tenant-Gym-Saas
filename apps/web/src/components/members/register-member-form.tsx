@@ -60,7 +60,7 @@ export function RegisterMemberForm({ plans }: Props) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
+    <form method="post" onSubmit={handleSubmit} className="space-y-5">
       {/* Full name */}
       <div>
         <label htmlFor="fullName" className="block text-xs font-medium text-muted-foreground mb-1.5">

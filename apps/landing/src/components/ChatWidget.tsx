@@ -165,6 +165,7 @@ export function ChatWidget() {
           {/* Input */}
           <div className="px-3 py-3 border-t border-line bg-cloud">
             <form
+              method="post"
               onSubmit={(e) => { e.preventDefault(); sendMessage(input); }}
               className="flex items-center gap-2"
             >

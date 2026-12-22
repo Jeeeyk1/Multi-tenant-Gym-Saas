@@ -126,7 +126,7 @@ function CustomBadgesSection({
       </div>
       {open && (
         <Dialog open onClose={() => setOpen(false)} title="New custom badge" dismissible={!pending}>
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form method="post" onSubmit={handleSubmit} className="space-y-4">
               <Field label="Name *">
                 <input
                   value={form.name}

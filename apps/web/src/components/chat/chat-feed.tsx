@@ -299,7 +299,7 @@ export function ChatFeed({ gymId, conversationId, initialMessages, currentUserId
       ) : (
         <div className="border-t border-border p-4 shrink-0">
           {sendError && <p className="text-xs text-destructive mb-2">{sendError}</p>}
-          <form onSubmit={handleSend} className="flex gap-3">
+          <form method="post" onSubmit={handleSend} className="flex gap-3">
             <input
               type="text"
               value={input}

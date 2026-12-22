@@ -88,7 +88,7 @@ export function RenewDialog({ member, plans, onClose }: Props) {
           Renewed
         </p>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form method="post" onSubmit={handleSubmit} className="space-y-4">
           {activePlans.length === 0 && !member.membershipPlan && (
             <p className="text-sm text-muted-foreground">
               This member doesn&apos;t have a plan yet, and your gym has no active plans. Add a plan on the Plans page first.

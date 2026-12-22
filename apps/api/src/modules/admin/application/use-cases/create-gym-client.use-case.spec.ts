@@ -81,6 +81,15 @@ describe('CreateGymClientUseCase', () => {
     expect(repo.createGymClient).toHaveBeenCalledWith(expect.objectContaining({ orgSlug: 'iron-temples-gym-2' }));
   });
 
+  it.each([
+    ['- Iron & Steel  Gym -', 'iron-steel-gym'],
+    ['!!!', 'iron'],
+  ])('makes a clean organization slug from %j', async (gymName, orgSlug) => {
+    await useCase.execute({ ...input, gymName });
+
+    expect(repo.createGymClient).toHaveBeenCalledWith(expect.objectContaining({ orgSlug }));
+  });
+
   it('refuses a gym code that is taken', async () => {
     repo.findGymByCode.mockResolvedValue({ id: 'gym-x' } as never);
 

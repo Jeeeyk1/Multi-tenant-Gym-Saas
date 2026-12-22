@@ -2,8 +2,11 @@ import { IsEmail, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Match
 import { BillingCycle } from '../../../../common/enums';
 import { MAX_TRIAL_DAYS, MIN_TRIAL_DAYS } from '../../../billing/domain/billing.constants';
 import { NormalizeEmail } from '../../../../common/dto/normalize-email';
+import { TrimString } from '../../../../common/dto/trim-string';
 
 export class CreateGymClientDto {
+  /** Also the organization's name. Trimmed, so a name of only spaces is refused. */
+  @TrimString()
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
@@ -17,6 +20,7 @@ export class CreateGymClientDto {
   @IsEmail()
   declare ownerEmail: string;
 
+  @TrimString()
   @IsString()
   @IsNotEmpty()
   @MinLength(2)

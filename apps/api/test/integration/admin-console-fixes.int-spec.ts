@@ -112,4 +112,36 @@ describe('Admin console fixes', () => {
       expect((await t.prisma.signupRequest.findUniqueOrThrow({ where: { id: lead.id } })).convertedGymId).toBeNull();
     });
   });
+
+  describe('BUG-0160: subscription plan limits', () => {
+    const plan = { name: 'QA Limits Plan', priceMonthly: 100, features: ['Member app'], isActive: false };
+
+    it.each([
+      ['an empty name', { name: '' }],
+      ['a 5000-character name', { name: 'n'.repeat(5000) }],
+      ['a price the column cannot hold', { priceMonthly: 1_000_000_000 }],
+      ['a huge sort order', { sortOrder: 1e12 }],
+      ['a huge member limit', { memberLimit: 1e12 }],
+    ])('refuses %s with 400 VALIDATION_FAILED on create and edit', async (_label, override) => {
+      const created = await api(t.app).post('/admin/plans', { ...plan, ...override }, admin);
+      expect(created.status).toBe(400);
+      expect(created.body.code).toBe('VALIDATION_FAILED');
+
+      const existing = await t.prisma.saasPlan.create({ data: { ...plan, name: `QA Edit ${uniqueTag()}` } });
+      const edited = await api(t.app).patch(`/admin/plans/${existing.id}`, override, admin);
+      expect(edited.status).toBe(400);
+      expect(edited.body.code).toBe('VALIDATION_FAILED');
+      await t.prisma.saasPlan.delete({ where: { id: existing.id } });
+    });
+
+    it('saves a plan at the limits', async () => {
+      const res = await api(t.app).post(
+        '/admin/plans',
+        { ...plan, name: 'n'.repeat(100), priceMonthly: 10_000_000, priceYearly: 10_000_000, memberLimit: 1_000_000, sortOrder: 1000 },
+        admin,
+      );
+      expect(res.status).toBe(201);
+      await t.prisma.saasPlan.delete({ where: { id: res.body.id } });
+    });
+  });
 });

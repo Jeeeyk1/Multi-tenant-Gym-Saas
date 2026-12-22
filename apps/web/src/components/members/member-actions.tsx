@@ -26,6 +26,30 @@ export function MemberActions({ member, plans }: Props) {
   const [renewSuccess, setRenewSuccess] = useState(false);
 
   const activePlans = plans.filter((p) => p.isActive);
+  // The current plan preselected when it's still offered; otherwise "Keep current plan".
+  const initialRenewPlanId = activePlans.find((p) => p.id === member.membershipPlan?.id)?.id ?? '';
+  const [renewPlanId, setRenewPlanId] = useState(initialRenewPlanId);
+  const [renewAmount, setRenewAmount] = useState('');
+
+  /** A suggestion staff can change: the chosen plan's price, or the current plan's when it's kept. */
+  function planPrice(planId: string): string {
+    const price = planId ? activePlans.find((p) => p.id === planId)?.price : member.membershipPlan?.price;
+    // Number(): Decimal prices arrive from the API as strings.
+    return price === undefined ? '' : Number(price).toFixed(2);
+  }
+
+  function openRenew() {
+    setRenewPlanId(initialRenewPlanId);
+    setRenewAmount(planPrice(initialRenewPlanId));
+    setRenewOpen(true);
+    setRenewError(null);
+    setRenewSuccess(false);
+  }
+
+  function chooseRenewPlan(planId: string) {
+    setRenewPlanId(planId);
+    setRenewAmount(planPrice(planId));
+  }
 
   async function handleSuspend() {
     const ok = await confirm({
@@ -113,7 +137,7 @@ export function MemberActions({ member, plans }: Props) {
     <>
       <div className="flex flex-wrap gap-3">
         <button
-          onClick={() => { setRenewOpen(true); setRenewError(null); setRenewSuccess(false); }}
+          onClick={openRenew}
           className="px-4 py-2 text-sm font-semibold bg-primary text-primary-foreground rounded-md hover:bg-primary-hover transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         >
           Renew membership
@@ -186,7 +210,8 @@ export function MemberActions({ member, plans }: Props) {
                     <select
                       id="r-planId"
                       name="planId"
-                      defaultValue={member.membershipPlan?.id ?? ''}
+                      value={renewPlanId}
+                      onChange={(e) => chooseRenewPlan(e.target.value)}
                       className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
                     >
                       <option value="">— Keep current plan —</option>
@@ -209,6 +234,8 @@ export function MemberActions({ member, plans }: Props) {
                     min="1"
                     step="0.01"
                     placeholder="0.00"
+                    value={renewAmount}
+                    onChange={(e) => setRenewAmount(e.target.value)}
                     required
                     className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
                   />

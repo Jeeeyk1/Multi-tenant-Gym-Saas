@@ -161,4 +161,17 @@ describe('Admin console fixes', () => {
       expect(invoice.paidAt).not.toBeNull();
     });
   });
+
+  describe('BUG-0167: Overview total users', () => {
+    it('leaves out deleted accounts, matching the Users page', async () => {
+      await t.prisma.user.create({ data: { email: uniqueEmail('deleted'), fullName: 'Deleted member', deletedAt: new Date() } });
+
+      const stats = await api(t.app).get('/admin/stats', admin);
+      const users = await api(t.app).get('/admin/users?limit=1', admin);
+      expect(stats.status).toBe(200);
+      expect(users.status).toBe(200);
+      expect(stats.body.totalUsers).toBe(await t.prisma.user.count({ where: { deletedAt: null } }));
+      expect(stats.body.totalUsers).toBe(users.body.total);
+    });
+  });
 });

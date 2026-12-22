@@ -18,6 +18,11 @@ describe('UpdateGymProfileDto limits', () => {
     expect(errors({ facebookUrl: url(600) })).toEqual(['facebookUrl']);
     expect(errors({ instagramUrl: url(501) })).toEqual(['instagramUrl']);
     expect(errors({ description: 'd'.repeat(2001) })).toEqual(['description']);
-    expect(errors({ contactPhone: '1'.repeat(51) })).toEqual(['contactPhone']);
+    expect(errors({ contactPhone: '1'.repeat(21) })).toEqual(['contactPhone']);
+  });
+
+  it('accepts a phone number and refuses letters', () => {
+    expect(errors({ contactPhone: '+63 2 8123-4567' })).toEqual([]);
+    expect(errors({ contactPhone: 'call us' })).toEqual(['contactPhone']);
   });
 });

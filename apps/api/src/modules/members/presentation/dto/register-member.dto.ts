@@ -1,5 +1,6 @@
 import { IsDateString, IsEmail, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { NormalizeEmail } from '../../../../common/dto/normalize-email';
+import { IsPhoneNumber } from '../../../../common/dto/phone-number';
 
 export class RegisterMemberDto {
   @NormalizeEmail()
@@ -14,7 +15,7 @@ export class RegisterMemberDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(20)
+  @IsPhoneNumber()
   phone?: string;
 
   @IsOptional()

@@ -1,5 +1,6 @@
 import { IsString, IsOptional, IsUrl, IsEmail, IsHexColor, MaxLength } from 'class-validator';
 import { NormalizeEmail } from '../../../../common/dto/normalize-email';
+import { IsPhoneNumber } from '../../../../common/dto/phone-number';
 
 /** The gym_profile URL columns are varchar(500). */
 const URL_MAX_LENGTH = 500;
@@ -28,7 +29,7 @@ export class UpdateGymProfileDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(50)
+  @IsPhoneNumber()
   contactPhone?: string;
 
   @IsOptional()

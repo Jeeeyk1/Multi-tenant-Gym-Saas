@@ -18,4 +18,10 @@ describe('RegisterMemberDto limits', () => {
     expect(errors({ ...valid, fullName: 'n'.repeat(303) })).toEqual(['fullName']);
     expect(errors({ ...valid, phone: '1'.repeat(21) })).toEqual(['phone']);
   });
+
+  it('accepts a phone in a local or international format and refuses letters (BUG-0148)', () => {
+    expect(errors({ ...valid, phone: '+63 917 123 4567' })).toEqual([]);
+    expect(errors({ ...valid, phone: '(02) 8123-4567' })).toEqual([]);
+    expect(errors({ ...valid, phone: 'abcdef' })).toEqual(['phone']);
+  });
 });

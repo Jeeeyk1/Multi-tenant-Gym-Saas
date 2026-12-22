@@ -2,7 +2,7 @@ import { createTestApp, TestApp } from './support/test-app';
 import { buildWorld, uniqueEmail, World } from './support/world';
 import { api, gymLogin } from './support/http';
 
-/** Fixes from the web portal QA round (BUG-0141 to BUG-0149): limits, opening hours, expiry, search, leaderboard. */
+/** Fixes from the web portal QA round (BUG-0141 to BUG-0149): limits, phones, opening hours, expiry, search, leaderboard. */
 describe('Web portal fixes', () => {
   let t: TestApp;
   let world: World;
@@ -26,6 +26,8 @@ describe('Web portal fixes', () => {
       ['a plan duration', () => api(t.app).post(`${gym()}/plans`, { ...plan, durationDays: 99_999_999 }, owner)],
       ['an announcement title', () => api(t.app).post(`${gym()}/announcements`, { title: 't'.repeat(303), content: 'Hello' }, owner)],
       ['a Facebook link', () => api(t.app).patch(`${gym()}/profile`, { facebookUrl: `https://facebook.com/${'a'.repeat(600)}` }, owner)],
+      ['a phone with letters', () => api(t.app).post(`${gym()}/members`, { email: uniqueEmail('phone'), fullName: 'Phone Letters', phone: 'abcdef', expiryDate: '2099-01-01' }, owner)],
+      ['a gym phone with letters', () => api(t.app).patch(`${gym()}/profile`, { contactPhone: 'call us' }, owner)],
     ])('%s', async (_label, send) => {
       const res = await send();
       expect(res.status).toBe(400);

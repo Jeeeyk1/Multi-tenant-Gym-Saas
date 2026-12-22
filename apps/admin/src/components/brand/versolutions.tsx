@@ -1,10 +1,7 @@
-// Placeholder until the real VerSolutions logo file arrives.
+// Wordmark only until the real VerSolutions logo file arrives (a placeholder mark read as unfinished).
 export function VerSolutionsLogo({ className = '' }: { className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-2.5 ${className}`}>
-      <span className="w-7 h-7 rounded-lg border-[1.5px] border-dashed border-slate text-slate text-[8px] inline-flex items-center justify-center">
-        LOGO
-      </span>
+    <span className={`inline-flex items-center ${className}`}>
       <span className="font-heading text-[19px] font-extrabold tracking-[-0.03em]">VerSolutions</span>
     </span>
   );

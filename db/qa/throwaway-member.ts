@@ -24,10 +24,10 @@ import { spawnSync } from 'child_process';
 import { randomBytes, randomUUID } from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { Client } from 'pg';
+import { localDatabaseUrl } from './local-db';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 const GYM_CODE = process.env.QA_GYM_CODE ?? 'DEVGYM';
 const FULL_NAME = 'QA Throwaway';
 
@@ -39,12 +39,12 @@ function fail(message: string): never {
 }
 
 async function connect(): Promise<Client> {
-  const url = process.env.DATABASE_URL;
-  if (!url) fail('DATABASE_URL is not set.');
-  // pg lets ?host= / ?hostaddr= override the URL's host, so check those too.
-  const parsed = new URL(url);
-  const hosts = [parsed.hostname, ...parsed.searchParams.getAll('host'), ...parsed.searchParams.getAll('hostaddr')];
-  if (!hosts.every((h) => LOCAL_HOSTS.has(h))) fail('Refusing to run: DATABASE_URL is not a local database.');
+  let url: string;
+  try {
+    url = localDatabaseUrl();
+  } catch (e) {
+    fail((e as Error).message);
+  }
   const client = new Client({ connectionString: url });
   await client.connect();
   return client;

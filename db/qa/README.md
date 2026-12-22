@@ -53,3 +53,20 @@ db/qa/with-fixture-env.sh 'pnpm exec tsx db/qa/throwaway-member.ts '\''cd apps/m
 ```
 
 Use it for anything that changes or deletes the account (onboarding, delete account), never the fixture member.
+
+## QA admin
+
+`admin-qa.ts` keeps a local system admin for testing the admin console, `qa-admin@example.test`, with the
+authenticator already on. `create` makes it, or resets it with a new random password and TOTP secret; `delete`
+removes it and its backup codes and deletes the local file. It only runs against a local database.
+
+```bash
+pnpm exec tsx db/qa/admin-qa.ts create
+db/qa/with-fixture-env.sh 'pnpm exec tsx .qa-output/admin/sign-in.ts'
+pnpm exec tsx db/qa/admin-qa.ts delete
+```
+
+The sign-in is written to `.admin-qa.env` (gitignored, mode 600) and reaches commands only through
+`with-fixture-env.sh`, as `QA_ADMIN_EMAIL`, `QA_ADMIN_PASSWORD` and `QA_ADMIN_TOTP_SECRET`. `totp.ts` exports
+`currentTotp(secret)` for the code. `MFA_ENCRYPTION_KEY` must match the local API's, so run `create` from the checkout
+whose `.env` the API uses. Never print the values or a code.

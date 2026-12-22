@@ -48,6 +48,10 @@ coverage/
 # TypeScript incremental info
 *.tsbuildinfo
 
+# Local QA admin sign-in written by db/qa/admin-qa.ts
+db/qa/.admin-qa.env
+db/qa/.admin-qa.env.*.tmp
+
 # E2E test output (screenshots, logs)
 .qa-output/
 e2e/.state/

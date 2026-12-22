@@ -19,6 +19,7 @@ export { MemberStatus } from './member-status.enum';
 export { WorkoutFocus } from './workout-focus.enum';
 export { WorkoutEmphasis } from './workout-emphasis.enum';
 export { StaffRole, MEMBER_ROLE } from './staff-role.enum';
+export { OrgRole } from './org-role.enum';
 export { Sex } from './sex.enum';
 export { UnitSystem } from './unit-system.enum';
 export { GoalPace } from './goal-pace.enum';

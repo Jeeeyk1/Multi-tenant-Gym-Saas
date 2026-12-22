@@ -1,3 +1,5 @@
+import type { OrgRole } from '../enums';
+
 /**
  * JWT payload shapes for the two login tiers.
  *
@@ -17,7 +19,7 @@ export interface OrgAuthUser {
   sub: string;
   type: 'org';
   organizationId: string;
-  orgRole: 'OWNER' | 'CO_OWNER' | 'ORG_ADMIN';
+  orgRole: `${OrgRole}`;
 }
 
 export interface GymAuthUser {

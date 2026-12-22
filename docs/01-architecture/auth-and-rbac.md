@@ -176,8 +176,10 @@ assertPermission(caller, Permission.MEMBERS_CREATE);
 const canModerate = hasPermission(caller, Permission.CHAT_MANAGE);
 ```
 
-Org tokens pass permission checks (`GymAccessGuard` has already scoped them to their own gyms). Any
-other token type fails closed; system admin tokens never reach these checks because `JwtAuthGuard`
+Org tokens pass permission checks (`GymAccessGuard` has already scoped them to their own gyms) when their
+org role is one that manages gyms: `OWNER`, `CO_OWNER` and `ORG_ADMIN` today, listed in `authorization.ts`, so
+any other or missing role fails closed. Gym settings (profile, logo, schedules, role settings) use the same
+helpers as every other route. Any other token type fails closed; system admin tokens never reach these checks because `JwtAuthGuard`
 refuses them (see "Admin tokens" below). Don't
 copy these checks into a module; add a helper here if a new pattern is needed. `@RequirePermission` with
 `PermissionsGuard` also exists for controller-level checks.

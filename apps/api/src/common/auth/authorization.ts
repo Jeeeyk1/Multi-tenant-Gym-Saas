@@ -1,10 +1,16 @@
 import { ForbiddenError } from '../errors';
-import type { Permission } from '../enums';
+import { OrgRole, type Permission } from '../enums';
 import type { AuthenticatedUser } from '../types/auth.types';
 
 // Authorization checks shared by every use case. Org tokens (gym owners signed in through
-// the organization) are scoped by GymAccessGuard and hold every permission in their gyms.
-// Any other token type fails closed: nothing passes implicitly because it isn't a gym token.
+// the organization) are scoped by GymAccessGuard and hold every permission in their gyms when their
+// org role manages gyms. Any other token type, or org role, fails closed: nothing passes implicitly.
+
+/**
+ * Org roles that manage their organization's gyms (docs/01-architecture/auth-and-rbac.md): every role
+ * today. Listed rather than assumed, so a role added later gets no gym access until it is placed here.
+ */
+const ORG_ROLES_MANAGING_GYMS: ReadonlySet<string> = new Set<OrgRole>([OrgRole.OWNER, OrgRole.CO_OWNER, OrgRole.ORG_ADMIN]);
 
 /** A gym token may only act on its own gym; an org token was scoped by GymAccessGuard. */
 export function assertGymAccess(caller: AuthenticatedUser, gymId: string): void {
@@ -15,7 +21,7 @@ export function assertGymAccess(caller: AuthenticatedUser, gymId: string): void 
 }
 
 export function hasPermission(caller: AuthenticatedUser, permission: Permission): boolean {
-  if (caller.type === 'org') return true;
+  if (caller.type === 'org') return ORG_ROLES_MANAGING_GYMS.has(caller.orgRole);
   return caller.type === 'gym' && caller.permissions.includes(permission);
 }
 

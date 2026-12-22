@@ -16,7 +16,6 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
 import { ImageFilePipe, imageMimeFilter, LOGO_FORMATS } from '../../../../common/uploads/image-file';
-import { ForbiddenError } from '../../../../common/errors';
 import { LOGO_MAX_SIZE, STORAGE_PORT } from '../../../../common/adapters/storage/storage.port';
 import type { StoragePort } from '../../../../common/adapters/storage/storage.port';
 import { CreateGymUseCase } from '../../application/use-cases/create-gym.use-case';
@@ -28,7 +27,7 @@ import { CreateGymDto } from '../dto/create-gym.dto';
 import { UpdateGymProfileDto } from '../dto/update-gym-profile.dto';
 import { UpdateGymSchedulesDto } from '../dto/update-gym-schedules.dto';
 import type { AuthenticatedUser, OrgAuthUser } from '../../../../common/types/auth.types';
-import { hasPermission } from '../../../../common/auth/authorization';
+import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
 
 @Controller('gyms')
@@ -102,14 +101,8 @@ export class GymController {
     @UploadedFile(new ImageFilePipe(LOGO_FORMATS)) file: Express.Multer.File,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    if (user.type === 'gym') {
-      if (user.gymId !== gymId) {
-        throw new ForbiddenError('Access denied', 'GYM_ACCESS_DENIED');
-      }
-      if (!hasPermission(user, Permission.GYM_SETTINGS)) {
-        throw new ForbiddenError('gym.settings permission required', 'PERMISSION_DENIED');
-      }
-    }
+    assertGymAccess(user, gymId);
+    assertPermission(user, Permission.GYM_SETTINGS);
     const result = await this.storage.uploadImage(file.buffer, {
       folder: 'gym-saas/logos',
       publicId: `gym-${gymId}-logo`,

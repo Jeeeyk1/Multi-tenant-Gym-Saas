@@ -29,6 +29,19 @@ describe('authorization', () => {
     expect(() => assertGymAccess(orgUser, 'any-gym')).not.toThrow();
   });
 
+  it.each(['OWNER', 'CO_OWNER', 'ORG_ADMIN'] as const)('lets an org %s manage gyms', (orgRole) => {
+    expect(hasPermission({ ...orgUser, orgRole }, Permission.GYM_SETTINGS)).toBe(true);
+  });
+
+  it('fails closed for an org token whose role is not one that manages gyms', () => {
+    const unknown = { ...orgUser, orgRole: 'VIEWER' } as unknown as AuthenticatedUser;
+    const missing = { sub: 'o', type: 'org', organizationId: 'org-1' } as unknown as AuthenticatedUser;
+    for (const caller of [unknown, missing]) {
+      expect(hasPermission(caller, Permission.GYM_SETTINGS)).toBe(false);
+      expect(() => assertPermission(caller, Permission.GYM_SETTINGS)).toThrow(expect.objectContaining({ code: 'PERMISSION_DENIED' }));
+    }
+  });
+
   it('fails closed for any other token type (no implicit pass for non-gym tokens)', () => {
     const admin = { sub: 'a1', type: 'system_admin', email: 'a@x.com' } as unknown as AuthenticatedUser;
     expect(hasPermission(admin, Permission.MEMBERS_VIEW)).toBe(false);

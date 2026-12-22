@@ -3,7 +3,14 @@
 import { revalidatePath } from 'next/cache';
 import { api } from '@/lib/api';
 import { formatApiError } from '@/lib/format-error';
-import { MAX_RENEWAL_AMOUNT, PHONE_HINT, isPhone } from '@/lib/form-validation';
+import {
+  EMAIL_MAX_LENGTH,
+  MAX_RENEWAL_AMOUNT,
+  MEMBER_NAME_MAX_LENGTH,
+  PHONE_HINT,
+  isPhone,
+  tooLongMessage,
+} from '@/lib/form-validation';
 import type { RenewalRecord } from '@/types/api';
 
 export async function registerMember(
@@ -18,6 +25,8 @@ export async function registerMember(
   const expiryDate = (formData.get('expiryDate') as string | null) || undefined;
 
   if (!fullName || !email) return { error: 'Full name and email are required.' };
+  if (fullName.length > MEMBER_NAME_MAX_LENGTH) return { error: tooLongMessage('Full name', MEMBER_NAME_MAX_LENGTH) };
+  if (email.length > EMAIL_MAX_LENGTH) return { error: tooLongMessage('Email', EMAIL_MAX_LENGTH) };
   if (!planId && !expiryDate) return { error: 'Select a plan or enter an expiry date.' };
   if (phone && !isPhone(phone)) return { error: `Check the phone number. ${PHONE_HINT}.` };
 

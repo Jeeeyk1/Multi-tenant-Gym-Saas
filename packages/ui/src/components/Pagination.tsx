@@ -10,8 +10,8 @@ interface PaginationProps {
   hrefFor: (page: number) => string;
   /** The app's router link (e.g. Next's Link) for client-side navigation. Defaults to <a>. */
   linkAs?: ElementType;
-  /** e.g. "gyms": "21–40 of 45 gyms". */
-  noun?: string;
+  /** What is counted, in both forms: { one: 'gym', other: 'gyms' } gives "1 gym" and "21–40 of 45 gyms". */
+  noun: { one: string; other: string };
   className?: string;
 }
 
@@ -30,18 +30,22 @@ function windowed(page: number, pages: number): (number | 'gap')[] {
 const ITEM =
   'inline-flex h-9 min-w-9 items-center justify-center rounded-md px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring';
 
-/** "21–40 of 45" plus Previous / page numbers / Next, as links so pages are shareable and work without JS. */
+/** The count line: "3 members" when everything fits on one page, else "21–40 of 45 members". */
+function countLabel(page: number, pages: number, total: number, pageSize: number, noun: PaginationProps['noun']): string {
+  const counted = `${total.toLocaleString('en-US')} ${total === 1 ? noun.one : noun.other}`;
+  if (pages <= 1) return counted;
+  const from = (page - 1) * pageSize + 1;
+  const to = Math.min(page * pageSize, total);
+  return `${from}–${to} of ${counted}`;
+}
+
+/** The count plus Previous / page numbers / Next, as links so pages are shareable and work without JS. */
 export function Pagination({ page, pages, total, pageSize, hrefFor, linkAs, noun, className }: PaginationProps) {
   const Link = linkAs ?? 'a';
-  const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
-  const to = Math.min(page * pageSize, total);
 
   return (
     <nav aria-label="Pagination" className={cn('flex flex-wrap items-center justify-between gap-3', className)}>
-      <p className="tabular text-sm text-muted">
-        {from}–{to} of {total.toLocaleString('en-US')}
-        {noun ? ` ${noun}` : ''}
-      </p>
+      <p className="tabular text-sm text-muted">{countLabel(page, pages, total, pageSize, noun)}</p>
       {pages > 1 ? (
         <div className="flex items-center gap-1">
           {page > 1 ? (

@@ -87,7 +87,7 @@ export function ReportsQueue({ gymId, result }: { gymId: string; result: ReportQ
           pageSize={meta.limit}
           hrefFor={(p) => `/dashboard/chat/reports?page=${p}`}
           linkAs={Link}
-          noun="messages"
+          noun={{ one: 'message', other: 'messages' }}
         />
       )}
     </div>

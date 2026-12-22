@@ -12,6 +12,7 @@ const twMerge = extendTailwindMerge({
       radius: ['pill'],
       shadow: ['1'],
       ease: ['snappy', 'gentle', 'bouncy'],
+      animate: ['fade-in', 'pop-in', 'pop-out', 'toast-in', 'toast-out', 'shimmer', 'spin-fast'],
     },
     classGroups: {
       h: [{ h: ['control', 'nav-item', 'tile'] }],

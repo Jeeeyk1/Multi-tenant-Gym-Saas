@@ -41,6 +41,8 @@ export function MembersTable({ members }: Props) {
       <ul className="divide-y divide-border">
         {members.map((m) => {
           const expiry = formatDate(m.expiryDate);
+          // By date, not status: a suspended member's past expiry still reads "Expired".
+          const expired = m.status === MemberStatus.EXPIRED || (!!m.expiryDate && new Date(m.expiryDate) < new Date());
           return (
             <li
               key={m.id}
@@ -67,7 +69,7 @@ export function MembersTable({ members }: Props) {
                 <StatusPill tone={MEMBER_STATUS_TONE[m.status] ?? 'neutral'}>{enumLabel(m.status)}</StatusPill>
               </div>
               <p className="col-span-2 truncate text-sm text-muted-foreground md:hidden">
-                {m.membershipPlan?.name ?? 'No plan'} · {m.status === MemberStatus.EXPIRED ? 'Expired' : 'Expires'} {expiry}
+                {m.membershipPlan?.name ?? 'No plan'} · {expired ? 'Expired' : 'Expires'} {expiry}
               </p>
             </li>
           );

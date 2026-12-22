@@ -592,6 +592,9 @@ importers:
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
+      ionicons:
+        specifier: ^8.1.1
+        version: 8.1.1
       react:
         specifier: ^18.0.0
         version: 18.3.1

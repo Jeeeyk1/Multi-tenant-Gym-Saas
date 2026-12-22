@@ -7,6 +7,7 @@ import { LibraryMuscle } from '../../constants/enums';
 import { ROUTINE_LIMITS } from '../../constants/routine-limits';
 import { FONT, RADIUS, SIZE, SPACING } from '../../constants/theme';
 import { useExerciseLibrarySearch } from '../../hooks/exercise-library';
+import { useIsLargeText } from '../../hooks/large-text';
 import { enumLabel } from '../../lib/enum-label';
 import { exerciseMeta } from '../../lib/exercise-format';
 import { haptic } from '../../lib/haptics';
@@ -73,6 +74,7 @@ function PickerContent({ onClose, onAdd, addedIds, remaining }: Omit<ExercisePic
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
+  const largeText = useIsLargeText();
   // The Add button floats at the bottom; on iOS the page sheet doesn't resize for the keyboard, so lift
   // the button above it. Android's modal window already resizes.
   const keyboard = useAnimatedKeyboard();
@@ -142,6 +144,7 @@ function PickerContent({ onClose, onAdd, addedIds, remaining }: Omit<ExercisePic
           added={addedIds.has(item.id)}
           canSelect={order !== null || !isFull}
           onToggle={toggle}
+          largeText={largeText}
           styles={styles}
         />
       </>
@@ -215,7 +218,7 @@ function PickerContent({ onClose, onAdd, addedIds, remaining }: Omit<ExercisePic
   return (
     <View style={[styles.container, { paddingTop: insets.top + SPACING.md }]}>
       <View style={styles.header}>
-        <Text variant="h2" style={{ color: C.text }} accessibilityRole="header">
+        <Text variant="h2" style={styles.title} accessibilityRole="header">
           Add exercises
         </Text>
         <PressableScale onPress={onClose} style={styles.close} accessibilityRole="button" accessibilityLabel="Close">
@@ -274,7 +277,8 @@ function PickerContent({ onClose, onAdd, addedIds, remaining }: Omit<ExercisePic
             ) : null}
             <Button
               label={`Add ${selected.length} ${selected.length === 1 ? 'exercise' : 'exercises'}`}
-              icon="add"
+              // At the accessibility sizes the stacked icon makes the button tall enough to hide the list.
+              icon={largeText ? undefined : 'add'}
               onPress={() => onAdd(selected)}
             />
           </Animated.View>
@@ -313,7 +317,8 @@ function MuscleChip({ label, selected, onPress }: { label: string; selected: boo
 
 const chipStyles = StyleSheet.create({
   chip: {
-    height: SIZE.input,
+    minHeight: SIZE.input,
+    paddingVertical: SPACING.xs,
     paddingHorizontal: SPACING.md - 2,
     borderRadius: RADIUS.pill,
     borderWidth: 1,
@@ -331,6 +336,8 @@ interface ExercisePickerRowProps {
   /** False once the workout is full; tapping then gives an error haptic instead of selecting. */
   canSelect: boolean;
   onToggle: (exercise: LibraryExercise) => void;
+  /** At the accessibility sizes names and details wrap in full, so similar variants can be told apart. */
+  largeText: boolean;
   /** The picker's styles, made once per theme and shared by every row. */
   styles: PickerStyles;
 }
@@ -341,6 +348,7 @@ const ExercisePickerRow = memo(function ExercisePickerRow({
   added,
   canSelect,
   onToggle,
+  largeText,
   styles,
 }: ExercisePickerRowProps) {
   const { theme } = useTheme();
@@ -362,11 +370,11 @@ const ExercisePickerRow = memo(function ExercisePickerRow({
     >
       <ExerciseThumbnail uri={exercise.imageUrls[0]} width={THUMBNAIL_WIDTH} />
       <View style={styles.rowBody}>
-        <Text style={styles.rowName} numberOfLines={2}>
+        <Text style={styles.rowName} numberOfLines={largeText ? undefined : 2}>
           {exercise.name}
         </Text>
         <View style={styles.rowMetaLine}>
-          <Text variant="caption" style={{ color: C.textMuted, flexShrink: 1 }} numberOfLines={1}>
+          <Text variant="caption" style={{ color: C.textMuted, flexShrink: 1 }} numberOfLines={largeText ? undefined : 1}>
             {meta}
           </Text>
           {added ? (
@@ -398,9 +406,12 @@ function makeStyles(theme: GymTheme) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
+      gap: SPACING.sm,
       paddingHorizontal: SPACING.md,
       marginBottom: SPACING.sm,
     },
+    // Shrinks and wraps so the Close button always stays on screen.
+    title: { flex: 1, color: C.text },
     close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -SPACING.sm },
     searchBox: {
       flexDirection: 'row',
@@ -453,7 +464,7 @@ function makeStyles(theme: GymTheme) {
     },
     rowBody: { flex: 1, minWidth: 0, gap: 2 },
     rowName: { fontSize: 15, color: C.text, ...FONT.semibold },
-    rowMetaLine: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+    rowMetaLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.sm },
     addedTag: { paddingHorizontal: SPACING.sm - 2, paddingVertical: 1, borderRadius: RADIUS.pill, backgroundColor: theme.primaryMuted },
     addedText: { fontSize: 11, color: C.text, ...FONT.semibold },
     check: {

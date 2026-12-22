@@ -21,6 +21,9 @@ const CLASS_ATTRIBUTES: Record<string, string> = {
   'ionicon-stroke-width': "stroke-width='32'",
 };
 
+/** Ionicons glyphs are plain shapes; anything that could run script or load a resource is refused. */
+const UNSAFE_MARKUP = /<(?!\/?(svg|path|circle|rect|ellipse|line|polyline|polygon|g)[\s>/])|\son[a-z]+\s*=|href|javascript:|url\(/i;
+
 const markupCache = new Map<string, string>();
 
 function toInlineSvg(icon: string): string {
@@ -38,6 +41,7 @@ function toInlineSvg(icon: string): string {
         )
         .replace('<svg ', "<svg width='100%' height='100%' focusable='false' style='display:block' ")
     : '';
+  if (!markup.startsWith('<svg ') || UNSAFE_MARKUP.test(markup)) return '';
   markupCache.set(icon, markup);
   return markup;
 }
@@ -51,7 +55,7 @@ export function Icon({ icon, size = 20, className, label }: IconProps) {
       role={label ? 'img' : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
-      // Markup comes only from the `ionicons/icons` constants (anything else renders empty), never from user input.
+      // Only plain-shape SVG data URLs (the `ionicons/icons` constants) render; anything else renders empty.
       dangerouslySetInnerHTML={{ __html: toInlineSvg(icon) }}
     />
   );

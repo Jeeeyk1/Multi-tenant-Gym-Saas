@@ -1,5 +1,4 @@
 import { AuthErrorCode } from '../constants/enums';
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../constants/password-rules';
 
 const BAD_REQUEST = 400;
 const NOT_FOUND = 404;
@@ -45,8 +44,10 @@ export function activationErrorMessage(err: unknown): string {
   if (e?.code === AuthErrorCode.TOKEN_INVALID) {
     return 'This activation link has expired or was already used. Ask your gym to send a new one.';
   }
+  // The length rules are checked on the screen before sending, so a 400 here is a password the API refuses for
+  // another reason: today, one from the common-password list.
   if (e?.statusCode === BAD_REQUEST) {
-    return `Your password must be ${PASSWORD_MIN_LENGTH} to ${PASSWORD_MAX_LENGTH} characters.`;
+    return 'That password is too common. Choose one that is harder to guess.';
   }
   return generic(e, "Your account couldn't be activated. Please try again.");
 }

@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { Button, Dialog } from '@gym-saas/ui';
+import { useEffect, useId, useRef, useState } from 'react';
+import { checkmarkCircle } from 'ionicons/icons';
+import { Button, Dialog, Icon, Switch, TextAreaField, TextField } from '@gym-saas/ui';
 import { createAnnouncement, updateAnnouncement } from '@/lib/actions/announcements';
 import { useToast } from '@/components/ui/toast-provider';
 import { ANNOUNCEMENT_CONTENT_MAX_LENGTH, ANNOUNCEMENT_TITLE_MAX_LENGTH } from '@/lib/form-validation';
@@ -40,6 +41,7 @@ export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
   const closeTimer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(closeTimer.current), []);
   const [isPinned, setIsPinned] = useState(announcement?.isPinned ?? false);
+  const pinId = useId();
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -75,98 +77,70 @@ export function AnnouncementModal({ gymId, announcement, onClose }: Props) {
 
   return (
     <Dialog open onClose={onClose} title={isEdit ? 'Edit announcement' : 'New announcement'} dismissible={!isPending}>
-
         {success ? (
-          <p className="text-center text-success font-medium py-10">
-            ✓ Announcement {isEdit ? 'updated' : 'created'} successfully
+          <p role="status" className="flex items-center justify-center gap-2 py-10 font-medium text-success">
+            <Icon icon={checkmarkCircle} size={20} />
+            Announcement {isEdit ? 'updated' : 'created'}
           </p>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">
-                Title <span className="text-destructive">*</span>
-              </label>
-              <input
-                name="title"
-                type="text"
-                defaultValue={announcement?.title}
-                maxLength={ANNOUNCEMENT_TITLE_MAX_LENGTH}
-                placeholder="Announcement title…"
-                required
-                disabled={isPending}
-                className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">
-                Content <span className="text-destructive">*</span>
-              </label>
-              <textarea
-                name="content"
-                rows={5}
-                defaultValue={announcement?.content}
-                maxLength={ANNOUNCEMENT_CONTENT_MAX_LENGTH}
-                placeholder="Write your announcement here…"
-                required
-                disabled={isPending}
-                className="w-full bg-surface border border-border rounded-md px-3 py-2.5 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition resize-none"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1.5">
-                  Publish at
-                  <span className="text-muted-foreground font-normal normal-case ml-1">(leave blank to publish now)</span>
-                </label>
-                <input
-                  name="publishAt"
-                  type="datetime-local"
-                  defaultValue={toDatetimeLocal(announcement?.publishAt)}
-                  disabled={isPending}
-                  className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1.5">
-                  Expires at
-                  <span className="text-muted-foreground font-normal normal-case ml-1">(optional)</span>
-                </label>
-                <input
-                  name="expiresAt"
-                  type="datetime-local"
-                  defaultValue={toDatetimeLocal(announcement?.expiresAt)}
-                  disabled={isPending}
-                  className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
-                />
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsPinned((v) => !v)}
+            <TextField
+              label="Title"
+              name="title"
+              defaultValue={announcement?.title}
+              maxLength={ANNOUNCEMENT_TITLE_MAX_LENGTH}
+              placeholder="e.g. Holiday opening hours"
+              required
               disabled={isPending}
-              className={`flex items-center gap-3 w-full px-4 py-3 rounded-xl border transition ${
-                isPinned
-                  ? 'border-primary/50 bg-primary/10 text-primary'
-                  : 'border-border text-muted-foreground hover:border-foreground/20'
-              }`}
-            >
-              <span className="text-base">{isPinned ? '📌' : '📍'}</span>
-              <span className="text-sm font-medium">
-                {isPinned ? 'Pinned — will appear at the top' : 'Pin this announcement'}
-              </span>
-            </button>
+            />
+            <TextAreaField
+              label="Content"
+              name="content"
+              rows={5}
+              defaultValue={announcement?.content}
+              maxLength={ANNOUNCEMENT_CONTENT_MAX_LENGTH}
+              placeholder="Write your announcement here…"
+              required
+              disabled={isPending}
+            />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
+              <TextField
+                label="Publish at"
+                hint="Leave blank to publish now."
+                name="publishAt"
+                type="datetime-local"
+                defaultValue={toDatetimeLocal(announcement?.publishAt)}
+                disabled={isPending}
+              />
+              <TextField
+                label="Expires at"
+                hint="Optional."
+                name="expiresAt"
+                type="datetime-local"
+                defaultValue={toDatetimeLocal(announcement?.expiresAt)}
+                disabled={isPending}
+              />
+            </div>
+            <div className="flex min-h-control items-center justify-between gap-4 rounded-md border border-border px-4 py-2">
+              <label htmlFor={pinId} className="min-w-0 text-sm">
+                <span className="block font-medium text-foreground">Pin to the top</span>
+                <span className="block text-xs text-muted">Shows above the other announcements.</span>
+              </label>
+              <Switch id={pinId} checked={isPinned} onChange={setIsPinned} disabled={isPending} />
+            </div>
 
             {error && (
-              <div className="bg-destructive-bg border border-destructive rounded-md px-3 py-2">
+              <div role="alert" className="bg-destructive-bg border border-destructive rounded-md px-3 py-2">
                 <p className="text-sm text-destructive">{error}</p>
               </div>
             )}
 
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="secondary" onClick={onClose} disabled={isPending}>
+            {/* On phones the form scrolls under the keyboard, so the buttons stay in view at the bottom. */}
+            <div className="sticky bottom-0 -mx-6 -mb-6 flex justify-end gap-2 border-t border-border bg-surface px-6 py-4 sm:static sm:m-0 sm:border-0 sm:p-0 sm:pt-2">
+              <Button variant="secondary" onClick={onClose} disabled={isPending} className="flex-1 sm:flex-none">
                 Cancel
               </Button>
-              <Button type="submit" status={isPending ? 'loading' : 'idle'}>
+              <Button type="submit" status={isPending ? 'loading' : 'idle'} className="flex-1 sm:flex-none">
                 {isEdit ? 'Save changes' : 'Publish'}
               </Button>
             </div>

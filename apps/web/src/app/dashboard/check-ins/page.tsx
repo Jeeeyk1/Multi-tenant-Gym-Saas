@@ -35,7 +35,10 @@ const RANGE_VALUES = RANGE_FILTERS.map((r) => r.value).filter(Boolean);
 
 // Header and rows share one template so the columns line up.
 const ACTIVE_COLUMNS =
-  'grid-cols-[2.25rem_minmax(0,1fr)_2rem] sm:grid-cols-[2.25rem_minmax(0,1fr)_6.5rem_5.5rem_4.5rem_2rem]';
+  'grid-cols-[2.25rem_minmax(0,1fr)_auto] sm:grid-cols-[2.25rem_minmax(0,1fr)_6.5rem_5.5rem_4.5rem_2rem]';
+/** The name's link covers the whole row, so the row is the touch target. */
+const ROW_LINK =
+  'block truncate text-sm font-medium text-foreground transition after:absolute after:inset-0 hover:text-primary focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-focus-ring';
 const HISTORY_COLUMNS =
   'grid-cols-[2.25rem_minmax(0,1fr)_auto] sm:grid-cols-[2.25rem_minmax(0,1fr)_6.5rem_8.5rem_4.5rem_8.5rem]';
 
@@ -135,16 +138,19 @@ export default async function CheckInsPage({ searchParams }: Props) {
                   const mins = minutesBetween(c.checkedInAt);
                   const longStay = mins > LONG_STAY_MINUTES;
                   return (
-                    <li key={c.id} className={cn('grid items-center gap-4 px-5 py-3 transition-colors hover:bg-hover', ACTIVE_COLUMNS)}>
+                    <li key={c.id} className={cn('relative grid items-center gap-4 px-5 py-3 transition-colors hover:bg-hover', ACTIVE_COLUMNS)}>
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-background">
                         <span className="text-xs font-semibold text-primary">{getInitials(c.member.user.fullName)}</span>
                       </div>
                       <div className="min-w-0">
-                        <Link href={`/dashboard/members/${c.member.id}`} className="block truncate text-sm font-medium text-foreground transition hover:text-primary">
+                        <Link href={`/dashboard/members/${c.member.id}`} className={ROW_LINK}>
                           {c.member.user.fullName}
                         </Link>
                         <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                           <span>{c.member.membershipNumber}</span>
+                          <span className="tabular sm:hidden">
+                            In {formatTime(c.checkedInAt)} · {formatMinutes(mins)}
+                          </span>
                           {c.isOutOfHours && <StatusPill tone="warning">Out of hours</StatusPill>}
                           {longStay && <StatusPill tone="warning">Over 2 hours, missed check-out?</StatusPill>}
                         </div>
@@ -204,16 +210,17 @@ export default async function CheckInsPage({ searchParams }: Props) {
               </div>
               <ul className="divide-y divide-border">
                 {history.data.map((c) => (
-                  <li key={c.id} className={cn('grid items-center gap-4 px-5 py-3 transition-colors hover:bg-hover', HISTORY_COLUMNS)}>
+                  <li key={c.id} className={cn('relative grid items-center gap-4 px-5 py-3 transition-colors hover:bg-hover', HISTORY_COLUMNS)}>
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-background">
                       <span className="text-xs font-semibold text-primary">{getInitials(c.member.user.fullName)}</span>
                     </div>
                     <div className="min-w-0">
-                      <Link href={`/dashboard/members/${c.member.id}`} className="block truncate text-sm font-medium text-foreground transition hover:text-primary">
+                      <Link href={`/dashboard/members/${c.member.id}`} className={ROW_LINK}>
                         {c.member.user.fullName}
                       </Link>
                       <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <span>{c.member.membershipNumber}</span>
+                        <span className="tabular sm:hidden">{formatDateTime(c.checkedInAt)}</span>
                         {c.isOutOfHours && <StatusPill tone="warning">Out of hours</StatusPill>}
                       </div>
                     </div>

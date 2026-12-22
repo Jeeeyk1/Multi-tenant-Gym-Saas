@@ -171,7 +171,7 @@ export function AnnouncementsClient({ gymId, announcements }: Props) {
                   <StatusPill tone={STATUS_TONE[a.status] ?? 'neutral'}>{enumLabel(a.status)}</StatusPill>
                 </div>
                 <div className="flex md:justify-end">
-                  <RowActionsMenu label={`Actions for ${a.title}`} actions={actionsFor(a)} />
+                  <RowActionsMenu className="max-sm:h-control max-sm:w-11" label={`Actions for ${a.title}`} actions={actionsFor(a)} />
                 </div>
               </li>
             ))}

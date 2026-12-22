@@ -1,11 +1,12 @@
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { cloudOfflineOutline, enterOutline, timeOutline } from 'ionicons/icons';
+import { cloudOfflineOutline, timeOutline } from 'ionicons/icons';
 import { EmptyState, PageContainer, PageHeader, Pagination, StatusPill } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { cn, formatDateTime, formatDuration, formatTime } from '@/lib/utils';
+import { CheckInDialog } from '@/components/dashboard/check-in-dialog';
 import { CheckInRowActions } from '@/components/dashboard/check-in-row-actions';
 import { RetryButton } from '@/components/dashboard/retry-button';
 import { ListToolbar } from '@/components/tables/list-toolbar';
@@ -87,11 +88,15 @@ export default async function CheckInsPage({ searchParams }: Props) {
 
   return (
     <PageContainer className="space-y-8">
-      <PageHeader title="Check-ins" description={active ? `${active.length} in the gym now` : undefined} />
+      <PageHeader
+        title="Check-ins"
+        description={active ? `${active.length} in the gym now` : undefined}
+        actions={<CheckInDialog gymId={user.gymId} />}
+      />
 
       {/* In the gym now */}
       <section aria-labelledby="active-heading">
-        <h2 id="active-heading" className="mb-3 text-xs font-semibold text-muted-foreground">
+        <h2 id="active-heading" className="mb-3 text-body font-semibold text-foreground">
           In the gym now{active ? ` (${active.length})` : ''}
         </h2>
         <div className="overflow-hidden rounded-xl border border-border bg-surface">
@@ -104,7 +109,8 @@ export default async function CheckInsPage({ searchParams }: Props) {
               action={<RetryButton />}
             />
           ) : active.length === 0 ? (
-            <EmptyState icon={enterOutline} title="No one is checked in right now" message="Use Check in member at the top to add someone." />
+            // One line, so history isn't pushed down by an empty card.
+            <p className="px-5 py-3 text-sm text-muted">No one is in right now.</p>
           ) : (
             <>
               <div className={cn('hidden gap-4 border-b border-border px-5 py-3 sm:grid', ACTIVE_COLUMNS)}>
@@ -157,7 +163,7 @@ export default async function CheckInsPage({ searchParams }: Props) {
 
       {/* History */}
       <section aria-labelledby="history-heading" className="space-y-4">
-        <h2 id="history-heading" className="text-xs font-semibold text-muted-foreground">
+        <h2 id="history-heading" className="text-body font-semibold text-foreground">
           History
         </h2>
         <ListToolbar searchLabel="Search by member name or number" statuses={RANGE_FILTERS} filterParam="days" filterLabel="Date range" />

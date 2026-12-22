@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { RedirectType, redirect } from 'next/navigation';
 import { api } from '@/lib/api';
 import { formatApiError } from '@/lib/format-error';
 import { SESSION_ENDED, isUuid, sessionGymId } from '@/lib/session-gym';
@@ -120,7 +121,12 @@ export async function renewMember(
   }
 }
 
-export async function removeMember(memberId: string): Promise<{ error?: string }> {
+/**
+ * On success this opens Members itself, replacing the removed member's page in the history. A `router.push` after
+ * the action raced the router still applying the action, and sometimes left the page on the removed member.
+ * Only a failure returns.
+ */
+export async function removeMember(memberId: string): Promise<{ error: string }> {
   const t = await target(memberId);
   if ('error' in t) return t;
   const { gymId } = t;
@@ -129,6 +135,7 @@ export async function removeMember(memberId: string): Promise<{ error?: string }
   } catch (err: unknown) {
     return { error: formatApiError(err, 'Could not remove member.') };
   }
-  revalidatePath('/dashboard/members');
-  return {};
+  // 'layout' covers the list and every member page under it, so the removed member's page shows not found.
+  revalidatePath('/dashboard/members', 'layout');
+  redirect('/dashboard/members', RedirectType.replace);
 }

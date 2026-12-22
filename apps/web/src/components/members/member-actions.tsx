@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { unstable_rethrow, useRouter } from 'next/navigation';
 import { enterOutline, pauseCircleOutline, playCircleOutline, refreshOutline, trashOutline } from 'ionicons/icons';
 import { MemberStatus } from '@gym-saas/contracts';
 import { Button, RowActionsMenu, type RowAction } from '@gym-saas/ui';
@@ -10,6 +10,16 @@ import { checkInMember } from '@/lib/actions/checkins';
 import { useToast } from '@/components/ui/toast-provider';
 import { RenewDialog } from '@/components/renewals/renew-dialog';
 import type { MemberDetail, MembershipPlan } from '@/types/api';
+
+/** A redirect (or notFound) from a server action, which Next.js rejects the call with. */
+function isNextNavigation(err: unknown): boolean {
+  try {
+    unstable_rethrow(err);
+    return false;
+  } catch {
+    return true;
+  }
+}
 
 interface Props {
   member: MemberDetail;
@@ -95,13 +105,14 @@ export function MemberActions({ member, plans, checkedIn, allowed }: Props) {
         variant: 'destructive',
       },
       onSelect: async () => {
-        const result = await removeMember(member.id);
-        if (result.error) {
+        try {
+          const result = await removeMember(member.id);
           toast.error(result.error);
-          return;
+        } catch (err) {
+          // On success the action redirects to Members, which rejects this call; the router has already moved on.
+          if (!isNextNavigation(err)) throw err;
+          toast.success('Member removed.');
         }
-        toast.success('Member removed.');
-        router.push('/dashboard/members');
       },
     });
   }

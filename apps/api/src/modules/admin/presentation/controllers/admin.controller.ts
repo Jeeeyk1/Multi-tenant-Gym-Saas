@@ -120,18 +120,22 @@ export class AdminController {
     return this.billing.listAllInvoices(query.page ?? 1, query.limit ?? 20);
   }
 
-  /** POST /admin/invoices/:id/verify — confirm payment → activate the subscription. */
+  /** POST /admin/invoices/:id/verify — confirm payment → activate the subscription. Records the signed-in admin. */
   @Post('invoices/:id/verify')
   @HttpCode(HttpStatus.OK)
-  verifyPayment(@Param('id', UuidParamPipe) id: string) {
-    return this.markInvoicePaid.execute(id);
+  verifyPayment(@Param('id', UuidParamPipe) id: string, @Req() req: Request & { admin: SystemAdminAuthUser }) {
+    return this.markInvoicePaid.execute(id, req.admin.sub);
   }
 
   /** POST /admin/invoices/:id/reject — reject the submitted reference; owner resubmits. */
   @Post('invoices/:id/reject')
   @HttpCode(HttpStatus.OK)
-  rejectPaymentAction(@Param('id', UuidParamPipe) id: string, @Body() dto: RejectPaymentDto) {
-    return this.rejectPayment.execute(id, dto.reason);
+  rejectPaymentAction(
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: RejectPaymentDto,
+    @Req() req: Request & { admin: SystemAdminAuthUser },
+  ) {
+    return this.rejectPayment.execute(id, dto.reason, req.admin.sub);
   }
 
   @Get('stats')

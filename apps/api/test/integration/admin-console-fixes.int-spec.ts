@@ -144,4 +144,21 @@ describe('Admin console fixes', () => {
       await t.prisma.saasPlan.delete({ where: { id: res.body.id } });
     });
   });
+
+  describe('BUG-0164: verifying a payment records the admin', () => {
+    it('sets verified_by from the signed-in admin and ignores one in the body', async () => {
+      const invoiceId = world.b.invoiceId;
+      await t.prisma.invoice.update({
+        where: { id: invoiceId },
+        data: { status: 'AWAITING_VERIFICATION', paymentReference: 'QA-REF-1', paymentSubmittedAt: new Date() },
+      });
+
+      const res = await api(t.app).post(`/admin/invoices/${invoiceId}/verify`, { verifiedBy: world.a.owner.userId }, admin);
+      expect(res.status).toBe(200);
+
+      const invoice = await t.prisma.invoice.findUniqueOrThrow({ where: { id: invoiceId } });
+      expect(invoice).toMatchObject({ status: 'PAID', verifiedBy: adminId });
+      expect(invoice.paidAt).not.toBeNull();
+    });
+  });
 });

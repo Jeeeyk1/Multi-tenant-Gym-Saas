@@ -204,7 +204,15 @@ export const SetRow = memo(function SetRow({
           <Text style={[styles.setNumberText, set.done && { color: theme.accentText }]}>{index + 1}</Text>
         </View>
 
-        <Text style={styles.last} numberOfLines={1} importantForAccessibility="no" accessibilityElementsHidden>
+        <Text
+          style={styles.last}
+          numberOfLines={1}
+          // At the accessibility sizes "45 × 8" shrinks to fit rather than being cut to "4…".
+          adjustsFontSizeToFit
+          minimumFontScale={0.4}
+          importantForAccessibility="no"
+          accessibilityElementsHidden
+        >
           {formatLoggedSet(lastTime, unit)}
         </Text>
 

@@ -15,6 +15,8 @@ import { ghostValues, setRowMode, type ActiveExercise, type SetPatch } from './a
 import type { LastSets } from '../../types';
 
 const CLIP_HEIGHT = 150;
+/** Column labels shrink to fit their column at the accessibility sizes instead of breaking mid-word. */
+const COLUMN_LABEL_FIT = { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.4 } as const;
 
 interface ActiveExerciseCardProps {
   exercise: ActiveExercise;
@@ -94,12 +96,18 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({
       ) : null}
 
       <View style={styles.columns} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-        <Text style={[styles.columnLabel, { width: SET_COLUMNS.number }]}>Set</Text>
-        <Text style={[styles.columnLabel, styles.flex]}>Last</Text>
+        <Text {...COLUMN_LABEL_FIT} style={[styles.columnLabel, { width: SET_COLUMNS.number }]}>
+          Set
+        </Text>
+        <Text {...COLUMN_LABEL_FIT} style={[styles.columnLabel, styles.flex]}>
+          Last
+        </Text>
         {exercise.usesWeight ? (
-          <Text style={[styles.columnLabel, styles.centered, { width: SET_COLUMNS.input }]}>{unit}</Text>
+          <Text {...COLUMN_LABEL_FIT} style={[styles.columnLabel, styles.centered, { width: SET_COLUMNS.input }]}>
+            {unit}
+          </Text>
         ) : null}
-        <Text style={[styles.columnLabel, styles.centered, { width: SET_COLUMNS.input }]}>
+        <Text {...COLUMN_LABEL_FIT} style={[styles.columnLabel, styles.centered, { width: SET_COLUMNS.input }]}>
           {exercise.mode === 'time' ? 'Sec' : 'Reps'}
         </Text>
         <View style={{ width: SET_COLUMNS.tick }} />

@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import Link from 'next/link';
+import { buttonClasses } from '@gym-saas/ui';
 import { FitOpsMark } from '@/components/brand/fitops-mark';
+import { logoutToGymLogin } from '@/lib/auth';
 
 export const metadata: Metadata = { title: 'Use the app' };
 
@@ -21,8 +24,11 @@ const COPY = {
 } as const;
 
 export default async function NotStaffPage({ params, searchParams }: Props) {
-  const [{ code }, { as }] = await Promise.all([params, searchParams]);
+  const [{ code }, { as }, cookieStore] = await Promise.all([params, searchParams, cookies()]);
   const copy = as === 'trainer' ? COPY.trainer : COPY.member;
+  // Sign-in keeps no session for app-only users; one that started before they became app-only (the dashboard sends
+  // them here) is ended with the button.
+  const signedIn = cookieStore.has('access_token') || cookieStore.has('refresh_token');
 
   return (
     <main className="min-h-screen flex items-center justify-center bg-background px-4">
@@ -30,9 +36,17 @@ export default async function NotStaffPage({ params, searchParams }: Props) {
         <FitOpsMark size={64} className="mb-6" />
         <h1 className="text-xl font-bold text-foreground mb-2">{copy.title}</h1>
         <p className="text-sm text-muted-foreground mb-8 leading-relaxed">{copy.body}</p>
-        <Link href={`/${code}/login`} className="text-sm text-primary font-medium hover:underline">
-          ← Back to login
-        </Link>
+        {signedIn ? (
+          <form action={logoutToGymLogin.bind(null, code)}>
+            <button type="submit" className={buttonClasses('primary', 'md', 'w-full')}>
+              Sign out
+            </button>
+          </form>
+        ) : (
+          <Link href={`/${code}/login`} className="text-sm text-primary font-medium hover:underline">
+            ← Back to login
+          </Link>
+        )}
       </div>
     </main>
   );

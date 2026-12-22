@@ -79,6 +79,16 @@ export async function login(
     return { error: 'Could not reach the server. Try again shortly.' };
   }
 
+  const payload = decodeJwt(data.accessToken);
+
+  // Members and trainers use the app, so the browser keeps no session for them, not even an earlier one: on a
+  // shared front-desk computer nobody is left signed in.
+  if (type === 'gym' && !usesWebDashboard((payload.roles as string[]) ?? [])) {
+    await revokeRefreshToken(data.refreshToken);
+    await endSession();
+    redirect(isStaffToken(payload) ? `/${code}/not-staff?as=trainer` : `/${code}/not-staff`);
+  }
+
   const cookieStore = await cookies();
   cookieStore.set('access_token', data.accessToken, COOKIE_OPTS);
   cookieStore.set('refresh_token', data.refreshToken, COOKIE_OPTS);
@@ -89,39 +99,37 @@ export async function login(
     cookieStore.delete(SESSION_USER_COOKIE);
   }
 
-  const payload = decodeJwt(data.accessToken);
-
-  if (type === 'org') {
-    redirect('/org');
-  }
-
-  if (!isStaffToken(payload)) {
-    redirect(`/${code}/not-staff`);
-  }
-
-  if (!usesWebDashboard((payload.roles as string[]) ?? [])) {
-    redirect(`/${code}/not-staff?as=trainer`);
-  }
-
-  redirect('/dashboard');
+  redirect(type === 'org' ? '/org' : '/dashboard');
 }
 
-export async function logout(): Promise<void> {
+async function revokeRefreshToken(refreshToken: string): Promise<void> {
+  try {
+    await authClient.post('/auth/logout', { refreshToken });
+  } catch {
+    // best-effort — cookies are cleared regardless
+  }
+}
+
+/** Revokes the refresh token with the API and clears every session cookie. */
+async function endSession(): Promise<void> {
   const cookieStore = await cookies();
   const refreshToken = cookieStore.get('refresh_token')?.value;
-
-  if (refreshToken) {
-    try {
-      await authClient.post('/auth/logout', { refreshToken });
-    } catch {
-      // best-effort — cookies are cleared regardless
-    }
-  }
+  if (refreshToken) await revokeRefreshToken(refreshToken);
 
   cookieStore.delete('access_token');
   cookieStore.delete('refresh_token');
   cookieStore.delete(SESSION_USER_COOKIE);
+}
+
+export async function logout(): Promise<void> {
+  await endSession();
   redirect('/');
+}
+
+/** Sign out from the "use the app" page, back to that gym's sign-in. */
+export async function logoutToGymLogin(code: string): Promise<void> {
+  await endSession();
+  redirect(`/${encodeURIComponent(code)}/login`);
 }
 
 export async function getSessionUser(): Promise<{

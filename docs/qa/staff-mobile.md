@@ -9,9 +9,10 @@ How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro
 exploratory testing by `qa-staff-mobile` (in the app, or against the API where noted), and **phone** means a
 manual check on a real device.
 
-Latest results are from `ux/round-1@4185c1b` (UX round check and BUG-0100 re-test on 2026-12-11, Run 2 in
-`runs/2026-12-11-staff-mobile.md`) for the flow rows and the UX round section; rows not re-tested keep their
-Run 1 (`fix/qa-round-3@4ecc679`) or 2026-12-10 result.
+Latest results are from `integ/beta-round@fb48ea3` (BUG-0098 and BUG-0099 re-test and the keyboard section on
+2026-12-22, `runs/2026-12-22-staff-mobile.md`) for the flow rows, SM-B02, SM-E03 and the keyboard section; the UX
+round section is from `ux/round-1@4185c1b` (2026-12-11 Run 2), and rows not re-tested keep their 2026-12-11 Run 1
+(`fix/qa-round-3@4ecc679`) or 2026-12-10 result.
 
 ## Dashboard and More
 
@@ -31,7 +32,7 @@ Run 1 (`fix/qa-round-3@4ecc679`) or 2026-12-10 result.
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
 | SM-B01 | Members lists the gym's members with the total | flow 02 | pass (pages 30 at a time) |
-| SM-B02 | Search by name, email and membership number; the trainer matches names only | flow 02, explore | pass (on the server); keyboard can't be closed by scrolling (BUG-0099) |
+| SM-B02 | Search by name, email and membership number; the trainer matches names only | flow 02, explore | pass (on the server); the keyboard closes on scroll and on a header tap (BUG-0099 fixed) |
 | SM-B03 | Filters (All, Active, Expiring, Expired) and the dashboard tiles opening them | explore | pass |
 | SM-B04 | Member detail: status, expiry, joined, plan, actions and renewal history | flow 02, explore | pass |
 | SM-B05 | Renewal history amounts and methods | explore | pass ("₱1,500.00 · Cash") |
@@ -71,7 +72,7 @@ Run 1 (`fix/qa-round-3@4ecc679`) or 2026-12-10 result.
 |----|-------|-----|-------------|
 | SM-E01 | Plans lists the gym's plans with price and period | explore | pass (₱1,500.00, Monthly, 1 month) |
 | SM-E02 | Renewals lists the gym's renewals with amount, plan, method, new expiry and who renewed | explore | pass |
-| SM-E03 | Award a badge to a member | explore | search passes; the sheet hides behind the keyboard (BUG-0098); awarding not tried |
+| SM-E03 | Award a badge to a member | explore | pass for the sheet (BUG-0098 fixed: stays above the keyboard, first-tap select, closes on the dim area); awarding not tried (fixture members) |
 | SM-E04 | Leaderboard Pending: approve a PR submission | explore | pass |
 | SM-E05 | Leaderboard Pending: reject needs a reason; rejecting saves it | explore | pass |
 | SM-E06 | Leaderboard Config lists the lifts | explore | pass |
@@ -105,6 +106,18 @@ Run 1 (`fix/qa-round-3@4ecc679`) or 2026-12-10 result.
 | SM-U04 | Check-ins trend empty state | explore | not tested (the gym has check-ins) |
 | SM-U05 | Consistent tab headers; screens at XXL text after a relaunch | explore | fail (BUG-0115) |
 | SM-U06 | Announce filter chips with many announcements | explore | fail (BUG-0114) |
+
+## Keyboard and sheets (2026-12-22)
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| SM-K01 | Award badge sheet with the keyboard open: title, field, results and Award badge visible; results scroll | explore | pass (BUG-0098 fixed) |
+| SM-K02 | Award badge sheet: one match ('Yumi', 'Wes') sits above the keyboard; first tap selects; Note field keeps Award badge reachable; dim area closes | explore | pass |
+| SM-K03 | Members search: header title or count tap closes the keyboard and brings back the tab bar | explore | pass (BUG-0099 fixed) |
+| SM-K04 | Members search: scrolling closes the keyboard; a chip and a row work on the first tap with the keyboard open | explore | pass |
+| SM-K05 | Check-in sheet Search: sheet above the keyboard, scrolling closes it, a row's check-in button works with it open | explore | pass |
+| SM-K06 | Announcement composer: sheet above the keyboard for every field (also with Schedule for later); Publish and Cancel reachable by scrolling | explore | pass |
+| SM-K07 | Member detail Renew membership sheet: sheet above the keyboard (text and number pad); Confirm and Cancel reachable | explore | pass |
 
 ## Staff chat
 

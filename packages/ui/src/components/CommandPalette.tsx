@@ -192,6 +192,11 @@ export function CommandPalette({
             } else if (e.key === 'Enter') {
               e.preventDefault();
               run(active);
+            } else if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
+              // A search field uses the first Escape to clear itself, so the dialog's cancel never fires. Closing
+              // here also returns focus to the opener, as the native close does.
+              e.preventDefault();
+              onClose();
             }
           }}
           placeholder={placeholder}

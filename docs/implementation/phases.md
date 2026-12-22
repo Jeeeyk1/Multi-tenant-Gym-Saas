@@ -588,3 +588,7 @@ Phases 11 and 12 (web and mobile) can begin in parallel once the API phases they
 Phase 13 can begin as soon as Phase 11 (web) is stable — it is a prerequisite for Phases 14, 15, and 16.
 
 Phases 15 and 16 are independent of each other and can be built in parallel after Phase 14.
+
+## Beta
+
+The bar for the first beta build, and where each item stands, is in `docs/implementation/beta-readiness.md`.

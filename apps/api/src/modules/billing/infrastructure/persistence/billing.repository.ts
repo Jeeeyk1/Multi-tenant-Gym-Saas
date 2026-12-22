@@ -3,6 +3,9 @@ import { PrismaService } from '../../../../common/prisma/prisma.service';
 import { BillingCycle, InvoiceStatus, SubscriptionStatus } from '../../../../common/enums';
 import { addBillingPeriod, generateInvoiceNumber, RENEWAL_REMINDER_DAYS, GRACE_PERIOD_DAYS } from '../../domain/billing.constants';
 
+/** Invoices that may still be paid: an admin verifies AWAITING_VERIFICATION; a gateway may pay OPEN. */
+export const PAYABLE_INVOICE_STATUSES = [InvoiceStatus.OPEN, InvoiceStatus.AWAITING_VERIFICATION];
+
 @Injectable()
 export class BillingRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -66,25 +69,32 @@ export class BillingRepository {
     });
   }
 
-  rejectPayment(invoiceId: string, reason: string) {
-    return this.prisma.invoice.update({
-      where: { id: invoiceId },
+  /** Back to OPEN only while it is still awaiting verification (a verify may have won the race). Null otherwise. */
+  async rejectPayment(invoiceId: string, reason: string) {
+    const { count } = await this.prisma.invoice.updateMany({
+      where: { id: invoiceId, status: InvoiceStatus.AWAITING_VERIFICATION },
       data: { status: InvoiceStatus.OPEN, rejectionReason: reason, paymentSubmittedAt: null },
-      select: { id: true, status: true },
     });
+    return count === 1 ? { id: invoiceId, status: InvoiceStatus.OPEN } : null;
   }
 
   /**
    * Confirm payment: mark the invoice PAID and activate its subscription. Extends the period
    * for a renewal (period already elapsed); leaves a still-valid first period untouched.
    * Runs in a transaction and busts the cached subscription status.
+   * Only an OPEN or AWAITING_VERIFICATION invoice is paid, in one conditional update, so a VOID invoice never
+   * reactivates a subscription and two verifies at once can't both extend the period. Null when nothing changed.
    */
   async markInvoicePaid(invoiceId: string, subscriptionId: string | null, verifiedBy?: string) {
     const now = new Date();
     const result = await this.prisma.$transaction(async (tx) => {
-      const invoice = await tx.invoice.update({
-        where: { id: invoiceId },
+      const { count } = await tx.invoice.updateMany({
+        where: { id: invoiceId, status: { in: PAYABLE_INVOICE_STATUSES } },
         data: { status: InvoiceStatus.PAID, paidAt: now, verifiedBy: verifiedBy ?? null, rejectionReason: null },
+      });
+      if (count === 0) return null;
+      const invoice = await tx.invoice.findUniqueOrThrow({
+        where: { id: invoiceId },
         select: { id: true, status: true, organizationId: true },
       });
 

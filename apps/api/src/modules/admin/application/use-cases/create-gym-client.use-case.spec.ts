@@ -111,6 +111,13 @@ describe('CreateGymClientUseCase', () => {
     expect(repo.createGymClient).not.toHaveBeenCalled();
   });
 
+  it('refuses a plan that is no longer active', async () => {
+    repo.findPlanById.mockResolvedValue({ id: 'plan-1', isActive: false } as never);
+
+    await expect(useCase.execute(input)).rejects.toMatchObject({ code: 'PLAN_NOT_FOUND', statusCode: 404 });
+    expect(repo.createGymClient).not.toHaveBeenCalled();
+  });
+
   it('still creates the gym when the email fails, reports it and logs the gym only', async () => {
     email.sendOwnerInvite.mockResolvedValue(false);
 

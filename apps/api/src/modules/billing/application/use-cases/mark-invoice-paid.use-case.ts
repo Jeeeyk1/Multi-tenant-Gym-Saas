@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { NotFoundError } from '../../../../common/errors';
+import { ConflictError, NotFoundError } from '../../../../common/errors';
 import { InvoiceStatus } from '../../../../common/enums';
 import { CacheService } from '../../../../common/cache/cache.service';
-import { BillingRepository } from '../../infrastructure/persistence/billing.repository';
+import { BillingRepository, PAYABLE_INVOICE_STATUSES } from '../../infrastructure/persistence/billing.repository';
 
 /**
  * The single seam that confirms payment → activates the subscription. Called today by the
@@ -27,12 +27,18 @@ export class MarkInvoicePaidUseCase {
     if (invoice.status === InvoiceStatus.PAID) {
       return { id: invoice.id, status: InvoiceStatus.PAID };
     }
+    if (!PAYABLE_INVOICE_STATUSES.includes(invoice.status as InvoiceStatus)) {
+      throw new ConflictError('Invoice can no longer be paid', 'INVOICE_NOT_PAYABLE');
+    }
 
-    const { invoice: paid, gymIds } = await this.repo.markInvoicePaid(
-      invoiceId,
-      invoice.subscriptionId,
-      verifiedBy,
-    );
+    const marked = await this.repo.markInvoicePaid(invoiceId, invoice.subscriptionId, verifiedBy);
+    if (!marked) {
+      // Another request paid it a moment ago (still idempotent), or it is VOID/REJECTED and can't be paid.
+      const current = await this.repo.findInvoiceById(invoiceId);
+      if (current?.status === InvoiceStatus.PAID) return { id: invoiceId, status: InvoiceStatus.PAID };
+      throw new ConflictError('Invoice can no longer be paid', 'INVOICE_NOT_PAYABLE');
+    }
+    const { invoice: paid, gymIds } = marked;
 
     this.logger.log(`invoice marked paid invoice=${invoiceId} org=${invoice.organizationId} by=${verifiedBy ?? 'system'}`);
 

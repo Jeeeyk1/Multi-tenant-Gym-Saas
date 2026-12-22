@@ -37,6 +37,34 @@ describe('MarkInvoicePaidUseCase', () => {
     expect(repo.markInvoicePaid).not.toHaveBeenCalled();
   });
 
+  it('refuses a VOID invoice without touching the subscription', async () => {
+    repo.findInvoiceById.mockResolvedValue({ id: 'inv-1', organizationId: 'org-1', subscriptionId: 'sub-1', status: InvoiceStatus.VOID } as never);
+
+    await expect(useCase.execute('inv-1', 'admin-1')).rejects.toMatchObject({ code: 'INVOICE_NOT_PAYABLE' });
+    expect(repo.markInvoicePaid).not.toHaveBeenCalled();
+  });
+
+  it('answers paid when a concurrent verify won the conditional update', async () => {
+    repo.findInvoiceById
+      .mockResolvedValueOnce({ id: 'inv-1', organizationId: 'org-1', subscriptionId: 'sub-1', status: InvoiceStatus.AWAITING_VERIFICATION } as never)
+      .mockResolvedValueOnce({ id: 'inv-1', organizationId: 'org-1', subscriptionId: 'sub-1', status: InvoiceStatus.PAID } as never);
+    repo.markInvoicePaid.mockResolvedValue(null as never);
+
+    const result = await useCase.execute('inv-1', 'admin-1');
+
+    expect(result).toEqual({ id: 'inv-1', status: InvoiceStatus.PAID });
+    expect(cache.del).not.toHaveBeenCalled();
+  });
+
+  it('refuses when the invoice was voided between the check and the update', async () => {
+    repo.findInvoiceById
+      .mockResolvedValueOnce({ id: 'inv-1', organizationId: 'org-1', subscriptionId: 'sub-1', status: InvoiceStatus.OPEN } as never)
+      .mockResolvedValueOnce({ id: 'inv-1', organizationId: 'org-1', subscriptionId: 'sub-1', status: InvoiceStatus.VOID } as never);
+    repo.markInvoicePaid.mockResolvedValue(null as never);
+
+    await expect(useCase.execute('inv-1')).rejects.toMatchObject({ code: 'INVOICE_NOT_PAYABLE' });
+  });
+
   it('throws when the invoice does not exist', async () => {
     repo.findInvoiceById.mockResolvedValue(null);
     await expect(useCase.execute('missing')).rejects.toMatchObject({ code: 'INVOICE_NOT_FOUND' });

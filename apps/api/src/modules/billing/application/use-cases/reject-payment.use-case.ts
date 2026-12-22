@@ -18,6 +18,8 @@ export class RejectPaymentUseCase {
       throw new ConflictError('Invoice is not awaiting verification', 'INVOICE_NOT_AWAITING');
     }
     const rejected = await this.repo.rejectPayment(invoiceId, reason);
+    // Verified (or rejected) by someone else between the check and the update.
+    if (!rejected) throw new ConflictError('Invoice is not awaiting verification', 'INVOICE_NOT_AWAITING');
     this.logger.log(`payment rejected invoice=${invoiceId} org=${invoice.organizationId} by=${rejectedBy}`);
     return rejected;
   }

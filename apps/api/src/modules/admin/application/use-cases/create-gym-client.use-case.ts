@@ -41,7 +41,8 @@ export class CreateGymClientUseCase {
     if (emailTaken) throw new ConflictError('An account with this email already exists', 'EMAIL_TAKEN');
 
     const plan = await this.repo.findPlanById(input.planId);
-    if (!plan) throw new NotFoundError('Plan not found', 'PLAN_NOT_FOUND');
+    // A retired plan is not offered to new gyms, so it reads as not found.
+    if (!plan || !plan.isActive) throw new NotFoundError('Plan not found', 'PLAN_NOT_FOUND');
 
     const orgSlug = slugFromName(input.gymName) || input.gymCode.toLowerCase();
     let slug = orgSlug;

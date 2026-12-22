@@ -43,13 +43,15 @@ needs in its top comment.
 ## Throwaway members
 
 `throwaway-member.ts` creates a brand-new DEVGYM member (`qa+throwaway-<random>@example.com`, "QA Throwaway", no
-profile, so the app starts onboarding), runs a command with its sign-in in `QA_NEW_EMAIL` / `QA_NEW_PASSWORD`, and
-removes it afterwards. The password is random and never printed. If the app already deleted the account, or the
+profile, so the app starts onboarding), runs Maestro from `apps/mobile` with its sign-in added as
+`-e ONB_EMAIL=... -e ONB_PASSWORD=...` (and in `QA_NEW_EMAIL` / `QA_NEW_PASSWORD`), and removes it afterwards. Its
+arguments go to `maestro` as they are, with no shell. `--timeout <seconds>`, given first, stops Maestro after that long
+and still removes the member. The password is random and never printed. If the app already deleted the account, or the
 member left rows that can't be removed, its login is deactivated instead. It only runs against a local database.
 
 ```bash
-db/qa/with-fixture-env.sh 'pnpm exec tsx db/qa/throwaway-member.ts '\''cd apps/mobile && maestro test .maestro/auth-onboarding \
-  -e EMAIL="$QA_EMAIL" -e PASSWORD="$QA_PASSWORD" -e ONB_EMAIL="$QA_NEW_EMAIL" -e ONB_PASSWORD="$QA_NEW_PASSWORD" -e GYM_CODE=DEVGYM'\'''
+db/qa/with-fixture-env.sh 'pnpm exec tsx db/qa/throwaway-member.ts --timeout 600 test .maestro/auth-onboarding \
+  -e EMAIL="$QA_EMAIL" -e PASSWORD="$QA_PASSWORD" -e GYM_CODE=DEVGYM'
 ```
 
 Use it for anything that changes or deletes the account (onboarding, delete account), never the fixture member.

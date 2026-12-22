@@ -206,7 +206,7 @@ export function NewGymForm({ plans, leadId, lead }: { plans: BillingPlan[]; lead
         </div>
       )}
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-5 bg-surface border border-border rounded-xl p-6">
+      <form method="post" onSubmit={handleSubmit} noValidate className="space-y-5 bg-surface border border-border rounded-xl p-6">
         <TextField
           id={FIELD_IDS.gymName}
           name="gymName"

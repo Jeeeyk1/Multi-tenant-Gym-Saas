@@ -30,7 +30,7 @@ export function LoginForm({ code, type }: Props) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form method="post" onSubmit={handleSubmit} className="space-y-4">
       <TextField
         label="Email"
         id="email"

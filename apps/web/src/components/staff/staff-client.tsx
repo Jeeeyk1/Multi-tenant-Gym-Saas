@@ -315,7 +315,7 @@ function InviteModal({ gymId, canGrantOwner, onClose }: { gymId: string; canGran
 
   return (
     <Dialog open onClose={onClose} title="Invite to your team" size="sm" dismissible={!isPending}>
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form method="post" onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label htmlFor="invite-full-name" className="block text-xs font-medium text-muted-foreground mb-1.5">
             Full name <span className="text-destructive">*</span>

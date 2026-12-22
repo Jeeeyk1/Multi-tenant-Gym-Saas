@@ -71,7 +71,7 @@ export function ChannelDialog({ gymId, channel, onClose }: Props) {
 
   return (
     <Dialog open onClose={onClose} dismissible={!pending} title={isEdit ? `Edit ${channel.name}` : 'New channel'}>
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form method="post" onSubmit={handleSubmit} className="space-y-4">
         <TextField
           label="Name"
           value={name}

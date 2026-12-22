@@ -92,7 +92,8 @@ export default async function GymsPage({ searchParams }: { searchParams: Promise
             message={filtered ? 'Try another search or status.' : 'Invite your first gym client to get started.'}
           />
         ) : (
-          <div className="overflow-x-auto">
+          // `relative` holds the sr-only header text inside the scroll box; without it, it widens the page.
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="border-b border-border bg-background text-left text-eyebrow text-muted">

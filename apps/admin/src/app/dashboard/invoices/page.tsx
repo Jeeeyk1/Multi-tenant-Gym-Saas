@@ -59,34 +59,36 @@ export default async function InvoicesPage({
         </div>
       ) : (
         <div className="bg-surface border border-border rounded-xl overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border text-muted-foreground text-xs">
-                <th className="text-left px-4 py-3">Invoice</th>
-                <th className="text-left px-4 py-3">Organization</th>
-                <th className="text-left px-4 py-3">Amount</th>
-                <th className="text-left px-4 py-3">Status</th>
-                <th className="text-left px-4 py-3">Due</th>
-                <th className="text-left px-4 py-3">Paid</th>
-              </tr>
-            </thead>
-            <tbody>
-              {invoices.map((inv) => (
-                <tr key={inv.id} className="border-b border-border last:border-0 hover:bg-foreground/5 transition">
-                  <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{inv.invoiceNumber}</td>
-                  <td className="px-4 py-3 text-foreground">{inv.organization.name}</td>
-                  <td className="px-4 py-3 text-foreground">{formatPhp(inv.amount)} <span className="text-muted-foreground text-xs">{inv.currency}</span></td>
-                  <td className="px-4 py-3">
-                    <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_STYLE[inv.status]}`}>
-                      {enumLabel(inv.status)}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground text-xs">{inv.dueAt ? formatDate(inv.dueAt) : '—'}</td>
-                  <td className="px-4 py-3 text-muted-foreground text-xs">{inv.paidAt ? formatDate(inv.paidAt) : '—'}</td>
+          <div className="relative overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead>
+                <tr className="border-b border-border text-muted-foreground text-xs">
+                  <th className="text-left px-4 py-3">Invoice</th>
+                  <th className="text-left px-4 py-3">Organization</th>
+                  <th className="text-left px-4 py-3">Amount</th>
+                  <th className="text-left px-4 py-3">Status</th>
+                  <th className="text-left px-4 py-3">Due</th>
+                  <th className="text-left px-4 py-3">Paid</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {invoices.map((inv) => (
+                  <tr key={inv.id} className="border-b border-border last:border-0 hover:bg-foreground/5 transition">
+                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{inv.invoiceNumber}</td>
+                    <td className="px-4 py-3 text-foreground">{inv.organization.name}</td>
+                    <td className="px-4 py-3 text-foreground">{formatPhp(inv.amount)} <span className="text-muted-foreground text-xs">{inv.currency}</span></td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_STYLE[inv.status]}`}>
+                        {enumLabel(inv.status)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground text-xs">{inv.dueAt ? formatDate(inv.dueAt) : '—'}</td>
+                    <td className="px-4 py-3 text-muted-foreground text-xs">{inv.paidAt ? formatDate(inv.paidAt) : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

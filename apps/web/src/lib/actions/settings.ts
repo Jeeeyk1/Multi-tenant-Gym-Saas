@@ -71,15 +71,16 @@ export async function updateGymSchedules(
   }
 }
 
+/** A missing field is left as it is; null clears it. */
 interface GymProfileUpdate {
   primaryColor?: string;
   secondaryColor?: string;
-  logoUrl?: string;
-  description?: string;
-  contactEmail?: string;
-  contactPhone?: string;
-  facebookUrl?: string;
-  instagramUrl?: string;
+  logoUrl?: string | null;
+  description?: string | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  facebookUrl?: string | null;
+  instagramUrl?: string | null;
 }
 
 function profileError(data: GymProfileUpdate): string | null {

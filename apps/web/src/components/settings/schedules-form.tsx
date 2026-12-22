@@ -1,15 +1,22 @@
 'use client';
 
 import { useState } from 'react';
-import { Switch } from '@gym-saas/ui';
+import { Button, Switch, cn } from '@gym-saas/ui';
 import { updateGymSchedules } from '@/lib/actions/settings';
 import { useToast } from '@/components/ui/toast-provider';
 import type { GymSchedule } from '@/types/api';
+import { SectionError, SettingsSection } from './settings-section';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 /** Shown for an open day that has no times yet. */
 const DEFAULT_OPEN_TIME = '06:00';
 const DEFAULT_CLOSE_TIME = '22:00';
+
+const TIME_INPUT =
+  'h-control rounded-md border border-border bg-surface px-2 text-sm text-foreground ' +
+  'focus:border-transparent focus:outline-none focus:ring-2 focus:ring-focus-ring ' +
+  'disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-foreground ' +
+  'aria-[invalid=true]:border-destructive';
 
 function defaultSchedules(): GymSchedule[] {
   return DAY_NAMES.map((_, i) => ({
@@ -28,19 +35,25 @@ function mergeWithDefaults(incoming: GymSchedule[]): GymSchedule[] {
 }
 
 /**
- * The API's rule (one span within the day, so closing is after opening), checked per day before saving. "HH:MM"
- * times compare correctly as strings.
+ * The API's rule (one span within the day, so closing is after opening), checked for every open day before saving.
+ * "HH:MM" times compare correctly as strings. Keyed by day of week.
  */
-function scheduleError(rows: GymSchedule[]): string | null {
+function scheduleErrors(rows: GymSchedule[]): Map<number, string> {
+  const errors = new Map<number, string>();
   for (const row of rows) {
     if (row.isClosed) continue;
-    const day = DAY_NAMES[row.dayOfWeek];
     const openTime = row.openTime ?? DEFAULT_OPEN_TIME;
     const closeTime = row.closeTime ?? DEFAULT_CLOSE_TIME;
-    if (!openTime || !closeTime) return `${day}: enter an opening and a closing time.`;
-    if (closeTime <= openTime) return `${day}: closing time must be after opening time.`;
+    if (!openTime || !closeTime) errors.set(row.dayOfWeek, 'Enter an opening and a closing time.');
+    else if (closeTime <= openTime) errors.set(row.dayOfWeek, 'Closing time must be after opening time.');
   }
-  return null;
+  return errors;
+}
+
+/** "Check the hours for Monday and Wednesday." */
+function summary(errors: Map<number, string>): string {
+  const days = [...errors.keys()].map((d) => DAY_NAMES[d]);
+  return `Check the hours for ${new Intl.ListFormat('en', { type: 'conjunction' }).format(days)}.`;
 }
 
 interface Props {
@@ -50,14 +63,14 @@ interface Props {
 export function SchedulesForm({ schedules: initial }: Props) {
   const [rows, setRows] = useState<GymSchedule[]>(() => mergeWithDefaults(initial));
   const [saving, setSaving] = useState(false);
-  const [success, setSuccess] = useState(false);
   const toast = useToast();
   const [error, setError] = useState<string | null>(null);
+  /** Day errors show once a save was tried, then follow the times as they change. */
+  const [triedSave, setTriedSave] = useState(false);
+  const dayErrors = triedSave ? scheduleErrors(rows) : null;
 
   const update = (dayOfWeek: number, patch: Partial<GymSchedule>) => {
-    setRows((prev) =>
-      prev.map((r) => (r.dayOfWeek === dayOfWeek ? { ...r, ...patch } : r)),
-    );
+    setRows((prev) => prev.map((r) => (r.dayOfWeek === dayOfWeek ? { ...r, ...patch } : r)));
   };
 
   const fail = (message: string) => {
@@ -67,10 +80,10 @@ export function SchedulesForm({ schedules: initial }: Props) {
 
   const handleSave = async () => {
     setError(null);
-    setSuccess(false);
-    const invalid = scheduleError(rows);
-    if (invalid) {
-      fail(invalid);
+    setTriedSave(true);
+    const invalid = scheduleErrors(rows);
+    if (invalid.size > 0) {
+      fail(summary(invalid));
       return;
     }
     setSaving(true);
@@ -80,9 +93,7 @@ export function SchedulesForm({ schedules: initial }: Props) {
         fail(result.error);
         return;
       }
-      toast.success('Schedules saved.');
-      setSuccess(true);
-      setTimeout(() => setSuccess(false), 3000);
+      toast.success('Opening hours saved.');
     } catch {
       fail('Could not save opening hours. Check your connection and try again.');
     } finally {
@@ -91,67 +102,75 @@ export function SchedulesForm({ schedules: initial }: Props) {
   };
 
   return (
-    <section className="bg-card border border-border rounded-xl p-6 space-y-4">
-      <div>
-        <h2 className="text-sm font-semibold text-foreground">Opening hours</h2>
-        <p className="text-xs text-muted-foreground mt-1">Set your gym&apos;s operating hours for each day of the week.</p>
-      </div>
-
+    <SettingsSection
+      id="hours"
+      title="Opening hours"
+      description="When your gym is open each day. Check-ins outside these hours are flagged for staff."
+      footer={
+        <>
+          <SectionError message={error} />
+          <Button onClick={handleSave} disabled={saving}>
+            {saving ? 'Saving…' : 'Save hours'}
+          </Button>
+        </>
+      }
+    >
       <div className="divide-y divide-border">
-        {rows.map((row) => (
-          <div key={row.dayOfWeek} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-            {/* Day name */}
-            <span className="w-24 text-sm font-medium text-foreground flex-shrink-0">
-              {DAY_NAMES[row.dayOfWeek]}
-            </span>
+        {rows.map((row) => {
+          const day = DAY_NAMES[row.dayOfWeek];
+          const rowError = dayErrors?.get(row.dayOfWeek);
+          const errorId = `hours-${row.dayOfWeek}-error`;
+          return (
+            <div key={row.dayOfWeek} className="py-3">
+              {/* Times move to their own line below 640 px. */}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <span className="w-24 flex-shrink-0 text-sm font-medium text-foreground">{day}</span>
 
-            <Switch
-              checked={!row.isClosed}
-              onChange={(open) => update(row.dayOfWeek, { isClosed: !open })}
-              label={`Open on ${DAY_NAMES[row.dayOfWeek]}`}
-              disabled={saving}
-            />
-
-            <span className={`text-xs font-medium w-10 flex-shrink-0 ${row.isClosed ? 'text-muted-foreground' : 'text-foreground'}`}>
-              {row.isClosed ? 'Closed' : 'Open'}
-            </span>
-
-            {/* Time inputs: on their own line below 640 px */}
-            {!row.isClosed && (
-              <div className="flex basis-full items-center gap-2 sm:flex-1 sm:basis-auto">
-                <input
-                  type="time"
-                  value={row.openTime ?? DEFAULT_OPEN_TIME}
-                  onChange={(e) => update(row.dayOfWeek, { openTime: e.target.value })}
-                  className="bg-surface border border-border rounded-md px-2 py-1.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring"
+                <Switch
+                  checked={!row.isClosed}
+                  onChange={(open) => update(row.dayOfWeek, { isClosed: !open })}
+                  label={`Open on ${day}`}
+                  disabled={saving}
                 />
-                <span className="text-muted-foreground text-xs">to</span>
-                <input
-                  type="time"
-                  value={row.closeTime ?? DEFAULT_CLOSE_TIME}
-                  onChange={(e) => update(row.dayOfWeek, { closeTime: e.target.value })}
-                  className="bg-surface border border-border rounded-md px-2 py-1.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring"
-                />
+
+                <span className={cn('w-12 flex-shrink-0 text-xs font-medium', row.isClosed ? 'text-muted-foreground' : 'text-foreground')}>
+                  {row.isClosed ? 'Closed' : 'Open'}
+                </span>
+
+                {/* Kept in place but disabled when closed, so the rows stay lined up. */}
+                <div className="flex basis-full items-center gap-2 sm:flex-1 sm:basis-auto">
+                  <input
+                    type="time"
+                    aria-label={`${day} opening time`}
+                    aria-invalid={rowError ? true : undefined}
+                    aria-describedby={rowError ? errorId : undefined}
+                    value={row.openTime ?? DEFAULT_OPEN_TIME}
+                    onChange={(e) => update(row.dayOfWeek, { openTime: e.target.value })}
+                    disabled={saving || row.isClosed}
+                    className={TIME_INPUT}
+                  />
+                  <span className="text-xs text-muted-foreground">to</span>
+                  <input
+                    type="time"
+                    aria-label={`${day} closing time`}
+                    aria-invalid={rowError ? true : undefined}
+                    aria-describedby={rowError ? errorId : undefined}
+                    value={row.closeTime ?? DEFAULT_CLOSE_TIME}
+                    onChange={(e) => update(row.dayOfWeek, { closeTime: e.target.value })}
+                    disabled={saving || row.isClosed}
+                    className={TIME_INPUT}
+                  />
+                </div>
               </div>
-            )}
-
-            {row.isClosed && <div className="flex-1" />}
-          </div>
-        ))}
+              {rowError ? (
+                <p id={errorId} className="mt-1.5 text-xs text-destructive-text">
+                  {day}: {rowError}
+                </p>
+              ) : null}
+            </div>
+          );
+        })}
       </div>
-
-      <div className="flex items-center gap-4 pt-2">
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={saving}
-          className="px-5 py-2.5 text-sm bg-primary text-primary-foreground font-semibold rounded-md hover:bg-primary-hover transition disabled:bg-disabled disabled:text-disabled-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-        >
-          {saving ? 'Saving…' : 'Save hours'}
-        </button>
-        {success && <span className="text-sm text-success font-medium">✓ Saved</span>}
-        {error && <span className="text-sm text-destructive">{error}</span>}
-      </div>
-    </section>
+    </SettingsSection>
   );
 }

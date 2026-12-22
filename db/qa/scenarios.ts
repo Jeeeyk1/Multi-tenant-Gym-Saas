@@ -19,10 +19,10 @@ import * as dotenv from 'dotenv';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
 import { Client } from 'pg';
+import { LOCAL_HOSTS, localDatabaseUrl } from './local-db';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 const MEMBER_EMAIL = process.env.QA_EMAIL ?? 'member@devgym.com';
 const GYM_CODE = process.env.QA_GYM_CODE ?? 'DEVGYM';
 const API_URL = process.env.QA_API_URL ?? `http://localhost:${process.env.PORT ?? 9001}/api/v1`;
@@ -375,13 +375,13 @@ async function main() {
   }
   const scenario = SCENARIOS[name] ?? fail(`Unknown scenario "${name}". Run with --list.`);
 
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) fail('DATABASE_URL not set');
   if (process.env.NODE_ENV === 'production') fail('Refusing to run: NODE_ENV is production.');
-  const db = new URL(databaseUrl);
-  // pg lets a ?host= parameter override the URL's host, so check both.
-  const dbHosts = [db.hostname, ...db.searchParams.getAll('host')];
-  if (!dbHosts.every((h) => LOCAL_HOSTS.has(h))) fail('Refusing to run: DATABASE_URL is not a local database.');
+  let databaseUrl: string;
+  try {
+    databaseUrl = localDatabaseUrl();
+  } catch (e) {
+    fail((e as Error).message);
+  }
   // The fixture password is sent to the API, so it must be local too.
   if (!LOCAL_HOSTS.has(new URL(API_URL).hostname)) fail(`Refusing to run: QA_API_URL (${API_URL}) is not local.`);
 

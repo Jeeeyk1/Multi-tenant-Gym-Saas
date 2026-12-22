@@ -1,5 +1,5 @@
 import { ForbiddenError } from '../errors';
-import { OrgRole, type Permission } from '../enums';
+import { OrgRole, Permission } from '../enums';
 import type { AuthenticatedUser } from '../types/auth.types';
 
 // Authorization checks shared by every use case. Org tokens (gym owners signed in through
@@ -12,6 +12,10 @@ import type { AuthenticatedUser } from '../types/auth.types';
  */
 const ORG_ROLES_MANAGING_GYMS: ReadonlySet<string> = new Set<OrgRole>([OrgRole.OWNER, OrgRole.CO_OWNER, OrgRole.ORG_ADMIN]);
 
+/** Billing is the owner's alone: CO_OWNER and ORG_ADMIN manage gyms but have no billing access (same doc). */
+const ORG_ROLES_WITH_BILLING: ReadonlySet<string> = new Set<OrgRole>([OrgRole.OWNER]);
+const BILLING_PERMISSIONS: ReadonlySet<string> = new Set<Permission>([Permission.BILLING_MANAGE]);
+
 /** A gym token may only act on its own gym; an org token was scoped by GymAccessGuard. */
 export function assertGymAccess(caller: AuthenticatedUser, gymId: string): void {
   const allowed = caller.type === 'org' || (caller.type === 'gym' && caller.gymId === gymId);
@@ -21,7 +25,10 @@ export function assertGymAccess(caller: AuthenticatedUser, gymId: string): void 
 }
 
 export function hasPermission(caller: AuthenticatedUser, permission: Permission): boolean {
-  if (caller.type === 'org') return ORG_ROLES_MANAGING_GYMS.has(caller.orgRole);
+  if (caller.type === 'org') {
+    if (BILLING_PERMISSIONS.has(permission)) return ORG_ROLES_WITH_BILLING.has(caller.orgRole);
+    return ORG_ROLES_MANAGING_GYMS.has(caller.orgRole);
+  }
   return caller.type === 'gym' && caller.permissions.includes(permission);
 }
 

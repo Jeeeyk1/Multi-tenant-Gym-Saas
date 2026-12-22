@@ -33,6 +33,11 @@ describe('authorization', () => {
     expect(hasPermission({ ...orgUser, orgRole }, Permission.GYM_SETTINGS)).toBe(true);
   });
 
+  it.each(['CO_OWNER', 'ORG_ADMIN'] as const)('gives an org %s no billing access', (orgRole) => {
+    expect(hasPermission({ ...orgUser, orgRole }, Permission.BILLING_MANAGE)).toBe(false);
+    expect(hasPermission({ ...orgUser, orgRole }, Permission.GYM_SETTINGS)).toBe(true);
+  });
+
   it('fails closed for an org token whose role is not one that manages gyms', () => {
     const unknown = { ...orgUser, orgRole: 'VIEWER' } as unknown as AuthenticatedUser;
     const missing = { sub: 'o', type: 'org', organizationId: 'org-1' } as unknown as AuthenticatedUser;

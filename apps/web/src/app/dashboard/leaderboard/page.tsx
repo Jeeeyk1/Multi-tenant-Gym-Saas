@@ -1,9 +1,9 @@
-import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { trophyOutline } from 'ionicons/icons';
 import { EmptyState, PageContainer, PageHeader, buttonClasses } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
+import { redirectWithoutAccess } from '@/lib/access';
 import { getOr } from '@/lib/api';
 import { BadgeStack } from '@/components/badges/badge-stack';
 import { equippedByUser } from '@/components/badges/equipped';
@@ -30,7 +30,7 @@ function CategoryBadge({ category }: { category: string }) {
 export default async function LeaderboardPage() {
   const user = await getSessionUser();
   if (!user) return null;
-  if (!user.permissions.includes('leaderboard.view')) redirect('/dashboard');
+  if (!user.permissions.includes('leaderboard.view')) redirectWithoutAccess('/dashboard/leaderboard');
 
   const [leaderboard, equippedRows, pendingCount] = await Promise.all([
     getOr<LeaderboardExerciseResult[], null>(`/gyms/${user.gymId}/leaderboard`, null),

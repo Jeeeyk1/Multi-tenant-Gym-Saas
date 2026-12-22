@@ -1,9 +1,9 @@
-import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cloudOfflineOutline, timeOutline } from 'ionicons/icons';
 import { EmptyState, PageContainer, PageHeader, Pagination, StatusPill } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
+import { redirectWithoutAccess } from '@/lib/access';
 import { api } from '@/lib/api';
 import { cn, formatDateTime, formatDuration, formatTime } from '@/lib/utils';
 import { CheckInDialog } from '@/components/dashboard/check-in-dialog';
@@ -58,7 +58,7 @@ interface Props {
 export default async function CheckInsPage({ searchParams }: Props) {
   const [user, params] = await Promise.all([getSessionUser(), searchParams]);
   if (!user) return null;
-  if (!user.permissions.includes('checkins.manage')) redirect('/dashboard');
+  if (!user.permissions.includes('checkins.manage')) redirectWithoutAccess('/dashboard/check-ins');
 
   const page = Math.max(1, parseInt(params.page ?? '1', 10) || 1);
   const search = params.search?.trim() ?? '';

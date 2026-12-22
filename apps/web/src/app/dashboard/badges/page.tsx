@@ -1,6 +1,6 @@
-import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getSessionUser } from '@/lib/auth';
+import { redirectWithoutAccess } from '@/lib/access';
 import { getOr } from '@/lib/api';
 import { BadgesClient } from '@/components/badges/badges-client';
 import type { BadgeLadder, ExerciseMilestoneBadge, GymCustomBadge } from '@/types/api';
@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: 'Badges' };
 export default async function BadgesPage() {
   const user = await getSessionUser();
   if (!user) return null;
-  if (!user.permissions.includes('leaderboard.manage')) redirect('/dashboard');
+  if (!user.permissions.includes('leaderboard.manage')) redirectWithoutAccess('/dashboard/badges');
 
   const [customBadges, milestoneBadges, ladders] = await Promise.all([
     getOr<GymCustomBadge[], null>(`/gyms/${user.gymId}/badges/custom`, null),

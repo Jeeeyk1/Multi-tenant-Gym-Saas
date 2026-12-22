@@ -1,9 +1,9 @@
-import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { chevronBackOutline, cloudOfflineOutline } from 'ionicons/icons';
 import { EmptyState, Icon, PageHeader, buttonClasses } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
+import { redirectWithoutAccess } from '@/lib/access';
 import { getOr } from '@/lib/api';
 import { ChatFeed } from '@/components/chat/chat-feed';
 import { ChannelList } from '@/components/chat/channel-list';
@@ -20,7 +20,7 @@ interface Props {
 export default async function CommunityChatPage({ searchParams }: Props) {
   const user = await getSessionUser();
   if (!user) return null;
-  if (!user.permissions.includes('chat.manage')) redirect('/dashboard');
+  if (!user.permissions.includes('chat.manage')) redirectWithoutAccess('/dashboard/chat');
   const canManageChannels = user.permissions.includes('chat.channels.manage');
 
   const { channel: channelParam } = await searchParams;

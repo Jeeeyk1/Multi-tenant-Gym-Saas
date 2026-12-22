@@ -1,8 +1,8 @@
-import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PageContainer, PageHeader } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
+import { redirectWithoutAccess } from '@/lib/access';
 import { api } from '@/lib/api';
 import { ReportsQueue } from '@/components/chat/reports-queue';
 import type { ReportQueuePage } from '@/types/api';
@@ -18,7 +18,7 @@ interface Props {
 export default async function ChatReportsPage({ searchParams }: Props) {
   const user = await getSessionUser();
   if (!user) return null;
-  if (!user.permissions.includes('chat.manage')) redirect('/dashboard');
+  if (!user.permissions.includes('chat.manage')) redirectWithoutAccess('/dashboard/chat/reports');
 
   const { page: pageParam } = await searchParams;
   const page = Math.max(1, Number.parseInt(pageParam ?? '1', 10) || 1);

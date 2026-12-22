@@ -1,8 +1,8 @@
-import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PageContainer, PageHeader } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
+import { redirectWithoutAccess } from '@/lib/access';
 import { api } from '@/lib/api';
 import { RegisterMemberForm } from '@/components/members/register-member-form';
 import type { MembershipPlan } from '@/types/api';
@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: 'New member' };
 export default async function NewMemberPage() {
   const user = await getSessionUser();
   if (!user) return null;
-  if (!user.permissions.includes('members.create')) redirect('/dashboard');
+  if (!user.permissions.includes('members.create')) redirectWithoutAccess('/dashboard/members/new');
 
   const plans = await api
     .get<MembershipPlan[]>(`/gyms/${user.gymId}/plans`)

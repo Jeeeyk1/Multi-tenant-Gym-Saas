@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { cloudOfflineOutline, enterOutline } from 'ionicons/icons';
 import { EmptyState, PageContainer, PageHeader, StatCard, StatusPill } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
+import { deniedPageLabel } from '@/lib/access';
 import { api } from '@/lib/api';
+import { AccessDeniedToast } from '@/components/dashboard/access-denied-toast';
 import { CheckInRowActions } from '@/components/dashboard/check-in-row-actions';
 import { CheckinsTrendChart } from '@/components/dashboard/checkins-trend-chart';
 import { RetryButton } from '@/components/dashboard/retry-button';
@@ -68,9 +70,15 @@ function versusYesterday(today: number, yesterday: number) {
   );
 }
 
-export default async function DashboardPage() {
-  const user = await getSessionUser();
+interface Props {
+  /** Set when another page sent the user here because they can't open it. */
+  searchParams: Promise<{ denied?: string }>;
+}
+
+export default async function DashboardPage({ searchParams }: Props) {
+  const [user, { denied }] = await Promise.all([getSessionUser(), searchParams]);
   if (!user) return null;
+  const deniedPage = deniedPageLabel(denied);
 
   const firstName = user.fullName?.trim().split(/\s+/)[0] || user.email;
   const canViewReports = user.permissions.includes('reports.view');
@@ -104,6 +112,7 @@ export default async function DashboardPage() {
 
   return (
     <PageContainer className="space-y-8">
+      {deniedPage ? <AccessDeniedToast page={deniedPage} /> : null}
       <PageHeader
         title="Dashboard"
         eyebrow={

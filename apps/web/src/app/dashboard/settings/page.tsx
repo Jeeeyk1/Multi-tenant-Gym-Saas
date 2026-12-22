@@ -1,6 +1,6 @@
-import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getSessionUser } from '@/lib/auth';
+import { redirectWithoutAccess } from '@/lib/access';
 import { getGymDetail } from '@/lib/actions/settings';
 import { BrandingForm } from '@/components/settings/branding-form';
 import { ProfileForm } from '@/components/settings/profile-form';
@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: 'Settings' };
 export default async function SettingsPage() {
   const user = await getSessionUser();
   if (!user) return null;
-  if (!user.permissions.includes('gym.settings')) redirect('/dashboard');
+  if (!user.permissions.includes('gym.settings')) redirectWithoutAccess('/dashboard/settings');
 
   const [gymDetail, roleSettings] = await Promise.all([
     getGymDetail(),

@@ -1,8 +1,8 @@
-import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PageContainer, PageHeader } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
+import { redirectWithoutAccess } from '@/lib/access';
 import { api } from '@/lib/api';
 import { JoinRequestsQueue } from '@/components/chat/join-requests-queue';
 import type { JoinRequestPage } from '@/types/api';
@@ -18,7 +18,7 @@ interface Props {
 export default async function ChannelJoinRequestsPage({ searchParams }: Props) {
   const user = await getSessionUser();
   if (!user) return null;
-  if (!user.permissions.includes('chat.channels.manage')) redirect('/dashboard');
+  if (!user.permissions.includes('chat.channels.manage')) redirectWithoutAccess('/dashboard/chat/requests');
 
   const { page: pageParam } = await searchParams;
   const page = Math.max(1, Number.parseInt(pageParam ?? '1', 10) || 1);

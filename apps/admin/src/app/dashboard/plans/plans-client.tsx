@@ -45,19 +45,27 @@ const EMPTY_FORM: FormState = {
 
 type FormErrors = Partial<Record<keyof FormState, string>>;
 
+// Copied from the API's apps/api/src/modules/admin/domain/saas-plan-limits.ts (CreatePlanDto, UpdatePlanDto); keep
+// them in step.
 const NAME_MAX_LENGTH = 100;
 const DESCRIPTION_MAX_LENGTH = 500;
-/** saas_plans prices are numeric(10, 2); member_limit and sort_order are int columns. */
-const PRICE_MAX = 99_999_999.99;
-const INT_MAX = 2_147_483_647;
+const MAX_FEATURES = 30;
+const FEATURE_MAX_LENGTH = 200;
+const MAX_PRICE = 10_000_000;
+const MAX_MEMBER_LIMIT = 1_000_000;
+const MAX_SORT_ORDER = 1000;
 const MONEY_PATTERN = /^\d+(\.\d{1,2})?$/;
-const WHOLE_NUMBER_PATTERN = /^-?\d+$/;
+const WHOLE_NUMBER_PATTERN = /^\d+$/;
+
+function featureLines(text: string): string[] {
+  return text.split('\n').map((s) => s.trim()).filter(Boolean);
+}
 
 function priceError(value: string, required: boolean): string | undefined {
   const text = value.trim();
   if (!text) return required ? 'Enter the monthly price.' : undefined;
   if (!MONEY_PATTERN.test(text)) return 'Use an amount of 0 or more, with at most 2 decimals.';
-  if (Number(text) > PRICE_MAX) return 'That price is too large.';
+  if (Number(text) > MAX_PRICE) return `Use at most ₱${MAX_PRICE.toLocaleString('en-PH')}.`;
   return undefined;
 }
 
@@ -73,12 +81,19 @@ function validate(f: FormState): FormErrors {
   const yearly = priceError(f.priceYearly, false);
   if (yearly) errors.priceYearly = yearly;
   const memberLimit = f.memberLimit.trim();
-  if (memberLimit && (!WHOLE_NUMBER_PATTERN.test(memberLimit) || Number(memberLimit) < 1 || Number(memberLimit) > INT_MAX)) {
-    errors.memberLimit = 'Use a whole number of 1 or more, or leave it empty for no limit.';
+  if (memberLimit && (!WHOLE_NUMBER_PATTERN.test(memberLimit) || Number(memberLimit) < 1 || Number(memberLimit) > MAX_MEMBER_LIMIT)) {
+    errors.memberLimit = `Use a whole number from 1 to ${MAX_MEMBER_LIMIT.toLocaleString('en-US')}, or leave it empty for no limit.`;
   }
   const sortOrder = f.sortOrder.trim();
-  if (sortOrder && (!WHOLE_NUMBER_PATTERN.test(sortOrder) || Math.abs(Number(sortOrder)) > INT_MAX)) {
-    errors.sortOrder = 'Use a whole number.';
+  if (sortOrder && (!WHOLE_NUMBER_PATTERN.test(sortOrder) || Number(sortOrder) > MAX_SORT_ORDER)) {
+    errors.sortOrder = `Use a whole number from 0 to ${MAX_SORT_ORDER.toLocaleString('en-US')}.`;
+  }
+  const features = featureLines(f.features);
+  if (features.length > MAX_FEATURES) {
+    errors.features = `List at most ${MAX_FEATURES} features.`;
+  } else {
+    const longIndex = features.findIndex((feature) => feature.length > FEATURE_MAX_LENGTH);
+    if (longIndex >= 0) errors.features = `Feature ${longIndex + 1} is too long. Use at most ${FEATURE_MAX_LENGTH} characters per feature.`;
   }
   return errors;
 }
@@ -136,7 +151,7 @@ export function PlansClient({ initialPlans }: { initialPlans: SaasPlan[] }) {
       priceMonthly: Number(f.priceMonthly.trim()),
       priceYearly: f.priceYearly.trim() ? Number(f.priceYearly.trim()) : undefined,
       memberLimit: f.memberLimit.trim() ? Number(f.memberLimit.trim()) : undefined,
-      features: f.features.split('\n').map((s) => s.trim()).filter(Boolean),
+      features: featureLines(f.features),
       isPopular: f.isPopular,
       isActive: f.isActive,
       sortOrder: f.sortOrder.trim() ? Number(f.sortOrder.trim()) : 0,
@@ -373,11 +388,12 @@ export function PlansClient({ initialPlans }: { initialPlans: SaasPlan[] }) {
 
           <TextAreaField
             label="Features"
-            hint="One per line."
+            hint={`One per line, up to ${MAX_FEATURES}.`}
             value={form.features}
             onChange={(e) => setForm((f) => ({ ...f, features: e.target.value }))}
             placeholder={'Up to 100 members\nMobile app access\nBasic analytics'}
             rows={5}
+            error={fieldErrors.features}
           />
 
           <div className="flex flex-col gap-2">

@@ -1,7 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { TextField } from '@gym-saas/ui';
+import { clientApi } from '@/lib/client-api';
+import { formatApiError } from '@/lib/format-error';
 import { ResendInviteButton } from '../[id]/resend-invite-button';
 
 interface BillingPlan {
@@ -20,6 +23,82 @@ interface SignupRequest {
   planInterest: string | null;
 }
 
+interface CreateGymResult {
+  gymId: string;
+  emailSent?: boolean;
+}
+
+type Field = 'gymName' | 'gymCode' | 'ownerFullName' | 'ownerEmail' | 'planId';
+type FieldErrors = Partial<Record<Field, string>>;
+
+/** The ids of the controls, so the first field with an error can take focus. */
+const FIELD_IDS: Record<Field, string> = {
+  gymName: 'gym-name',
+  gymCode: 'gym-code',
+  ownerFullName: 'owner-full-name',
+  ownerEmail: 'owner-email',
+  planId: 'plan-options',
+};
+
+/** The same limits as the API's CreateGymClientDto, so most mistakes are caught before the request. */
+const NAME_MAX_LENGTH = 100;
+const OWNER_NAME_MIN_LENGTH = 2;
+const GYM_CODE_PATTERN = /^[A-Z0-9]{3,12}$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+interface GymFormValues {
+  gymName: string;
+  gymCode: string;
+  ownerFullName: string;
+  ownerEmail: string;
+  planId: string;
+}
+
+function readValues(form: HTMLFormElement): GymFormValues {
+  const fd = new FormData(form);
+  const text = (name: string) => String(fd.get(name) ?? '').trim();
+  return {
+    gymName: text('gymName'),
+    gymCode: text('gymCode').toUpperCase(),
+    ownerFullName: text('ownerFullName'),
+    ownerEmail: text('ownerEmail'),
+    planId: text('planId'),
+  };
+}
+
+function validate(v: GymFormValues): FieldErrors {
+  const errors: FieldErrors = {};
+  if (!v.gymName) errors.gymName = 'Enter the gym’s name.';
+  else if (v.gymName.length > NAME_MAX_LENGTH) errors.gymName = `Use at most ${NAME_MAX_LENGTH} characters.`;
+  if (!GYM_CODE_PATTERN.test(v.gymCode)) errors.gymCode = 'Use 3 to 12 letters or digits, with no spaces or symbols.';
+  if (v.ownerFullName.length < OWNER_NAME_MIN_LENGTH) errors.ownerFullName = 'Enter the owner’s full name.';
+  else if (v.ownerFullName.length > NAME_MAX_LENGTH) errors.ownerFullName = `Use at most ${NAME_MAX_LENGTH} characters.`;
+  if (!EMAIL_PATTERN.test(v.ownerEmail)) errors.ownerEmail = 'Enter a valid email address, like name@example.com.';
+  if (!v.planId) errors.planId = 'Pick a plan.';
+  return errors;
+}
+
+/** The API's reasons for refusing a new gym, in plain words, on the field to fix when there is one. */
+function errorsFromApi(err: unknown): { fields: FieldErrors; form: string | null } {
+  switch ((err as { code?: string }).code) {
+    case 'GYM_CODE_TAKEN':
+      return { fields: { gymCode: 'This gym code is already taken. Choose another.' }, form: null };
+    case 'EMAIL_TAKEN':
+      return { fields: { ownerEmail: 'An account with this email already exists. Use another email.' }, form: null };
+    case 'PLAN_NOT_FOUND':
+      return { fields: {}, form: 'That plan is no longer available. Reload the page and pick another.' };
+    default:
+      return { fields: {}, form: formatApiError(err, 'Couldn’t create the gym. Try again.') };
+  }
+}
+
+function focusFirstError(errors: FieldErrors) {
+  const first = (Object.keys(FIELD_IDS) as Field[]).find((f) => errors[f]);
+  if (!first) return;
+  const el = document.getElementById(FIELD_IDS[first]);
+  (first === 'planId' ? el?.querySelector<HTMLElement>('input') : el)?.focus();
+}
+
 function formatPhp(amount: number): string {
   return `₱${Number(amount).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 }
@@ -28,6 +107,10 @@ export function NewGymForm({ plans, leadId, lead }: { plans: BillingPlan[]; lead
   const router = useRouter();
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+
+  // After the render, so a field disabled while the request ran can take focus.
+  useEffect(() => focusFirstError(fieldErrors), [fieldErrors]);
   const [result, setResult] = useState<{ gymId: string; ownerEmail: string; emailSent: boolean; isTrial: boolean; trialDays: number } | null>(null);
   const [billingCycle, setBillingCycle] = useState<'MONTHLY' | 'YEARLY'>('MONTHLY');
   const [isTrial, setIsTrial] = useState(false);
@@ -35,46 +118,36 @@ export function NewGymForm({ plans, leadId, lead }: { plans: BillingPlan[]; lead
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const values = readValues(e.currentTarget);
+    const errors = validate(values);
+    setFieldErrors(errors);
     setError(null);
+    if (Object.keys(errors).length > 0) return;
+
     setIsPending(true);
-    const fd = new FormData(e.currentTarget);
-    const planId = fd.get('planId') as string;
-    if (!planId) { setError('Please select a plan'); setIsPending(false); return; }
     try {
-      const res = await fetch('/api/admin/gyms', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          gymName: fd.get('gymName'),
-          gymCode: (fd.get('gymCode') as string).toUpperCase(),
-          ownerEmail: fd.get('ownerEmail'),
-          ownerFullName: fd.get('ownerFullName'),
-          planId,
-          billingCycle,
-          ...(isTrial ? { trialDays } : {}),
-        }),
+      const created = await clientApi.post<CreateGymResult>('/api/admin/gyms', {
+        ...values,
+        billingCycle,
+        ...(isTrial ? { trialDays } : {}),
       });
-      const json = await res.json() as { error?: string; gymId?: string; emailSent?: boolean };
-      if (!res.ok || json.error) { setError(json.error ?? 'Failed to create gym'); return; }
 
       if (leadId) {
         // Best-effort — the gym is already created either way; don't block on this.
-        await fetch(`/api/admin/signup-requests/${leadId}/convert`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ gymId: json.gymId }),
-        }).catch(() => {});
+        await clientApi.post(`/api/admin/signup-requests/${leadId}/convert`, { gymId: created.gymId }).catch(() => undefined);
       }
 
       setResult({
-        gymId: json.gymId!,
-        ownerEmail: String(fd.get('ownerEmail') ?? ''),
-        emailSent: json.emailSent === true,
+        gymId: created.gymId,
+        ownerEmail: values.ownerEmail,
+        emailSent: created.emailSent === true,
         isTrial,
         trialDays,
       });
-    } catch {
-      setError('Could not reach server');
+    } catch (err) {
+      const refused = errorsFromApi(err);
+      setFieldErrors(refused.fields);
+      setError(refused.form);
     } finally {
       setIsPending(false);
     }
@@ -132,33 +205,57 @@ export function NewGymForm({ plans, leadId, lead }: { plans: BillingPlan[]; lead
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-5 bg-surface border border-border rounded-xl p-6">
-        {[
-          { name: 'gymName', label: 'Gym name', placeholder: 'Iron Paradise Gym', type: 'text', defaultValue: lead?.gymName },
-          { name: 'gymCode', label: 'Gym code', placeholder: 'IRONPRD (3–12 uppercase)', type: 'text', defaultValue: undefined },
-          { name: 'ownerFullName', label: 'Owner full name', placeholder: 'Juan dela Cruz', type: 'text', defaultValue: lead?.ownerName },
-          { name: 'ownerEmail', label: 'Owner email', placeholder: 'juan@ironparadise.com', type: 'email', defaultValue: lead?.email },
-        ].map((f) => (
-          <div key={f.name}>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">
-              {f.label}
-            </label>
-            <input
-              name={f.name}
-              type={f.type}
-              placeholder={f.placeholder}
-              defaultValue={f.defaultValue}
-              required
-              className="w-full bg-background border border-border rounded-lg px-3 py-2.5 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition"
-              disabled={isPending}
-            />
-          </div>
-        ))}
+      <form onSubmit={handleSubmit} noValidate className="space-y-5 bg-surface border border-border rounded-xl p-6">
+        <TextField
+          id={FIELD_IDS.gymName}
+          name="gymName"
+          label="Gym name"
+          placeholder="Iron Paradise Gym"
+          defaultValue={lead?.gymName}
+          maxLength={NAME_MAX_LENGTH}
+          required
+          disabled={isPending}
+          error={fieldErrors.gymName}
+        />
+        <TextField
+          id={FIELD_IDS.gymCode}
+          name="gymCode"
+          label="Gym code"
+          placeholder="IRONPRD"
+          hint="3 to 12 letters or digits. Members type it to sign in."
+          maxLength={12}
+          autoCapitalize="characters"
+          required
+          disabled={isPending}
+          error={fieldErrors.gymCode}
+        />
+        <TextField
+          id={FIELD_IDS.ownerFullName}
+          name="ownerFullName"
+          label="Owner full name"
+          placeholder="Juan dela Cruz"
+          defaultValue={lead?.ownerName}
+          maxLength={NAME_MAX_LENGTH}
+          autoComplete="off"
+          required
+          disabled={isPending}
+          error={fieldErrors.ownerFullName}
+        />
+        <TextField
+          id={FIELD_IDS.ownerEmail}
+          name="ownerEmail"
+          type="email"
+          label="Owner email"
+          placeholder="juan@ironparadise.com"
+          defaultValue={lead?.email}
+          autoComplete="off"
+          required
+          disabled={isPending}
+          error={fieldErrors.ownerEmail}
+        />
 
-        <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1.5">
-            Plan
-          </label>
+        <fieldset id={FIELD_IDS.planId} aria-describedby={fieldErrors.planId ? 'plan-error' : undefined}>
+          <legend className="text-label text-foreground mb-1.5">Plan</legend>
           {plans.length === 0 ? (
             <p className="text-sm text-destructive">No active billing plans found. Seed the `plans` table first.</p>
           ) : (
@@ -180,18 +277,22 @@ export function NewGymForm({ plans, leadId, lead }: { plans: BillingPlan[]; lead
               ))}
             </div>
           )}
-        </div>
+          {fieldErrors.planId ? (
+            <p id="plan-error" role="alert" className="mt-1.5 text-xs text-destructive-text">
+              {fieldErrors.planId}
+            </p>
+          ) : null}
+        </fieldset>
 
-        <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1.5">
-            Billing cycle
-          </label>
+        <fieldset>
+          <legend className="text-label text-foreground mb-1.5">Billing cycle</legend>
           <div className="flex gap-2">
             {(['MONTHLY', 'YEARLY'] as const).map((cycle) => (
               <button
                 key={cycle}
                 type="button"
                 onClick={() => setBillingCycle(cycle)}
+                aria-pressed={billingCycle === cycle}
                 disabled={isPending}
                 className={`flex-1 text-sm font-medium py-2 rounded-lg border transition ${
                   billingCycle === cycle
@@ -203,7 +304,7 @@ export function NewGymForm({ plans, leadId, lead }: { plans: BillingPlan[]; lead
               </button>
             ))}
           </div>
-        </div>
+        </fieldset>
 
         <div>
           <label className="flex items-center justify-between gap-3 border border-border rounded-lg px-3 py-2.5 cursor-pointer">
@@ -221,20 +322,28 @@ export function NewGymForm({ plans, leadId, lead }: { plans: BillingPlan[]; lead
           {isTrial && (
             <div className="mt-2 flex items-center gap-2">
               <input
+                id="trial-days"
                 type="number"
                 min={1}
                 max={365}
+                step={1}
                 value={trialDays}
-                onChange={(e) => setTrialDays(Math.max(1, Math.min(365, Number(e.target.value) || 1)))}
+                onChange={(e) => setTrialDays(Math.max(1, Math.min(365, Math.trunc(Number(e.target.value)) || 1)))}
                 disabled={isPending}
                 className="w-24 bg-background border border-border rounded-lg px-3 py-2 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition"
               />
-              <span className="text-sm text-muted-foreground">trial days (converts to the plan above when it ends)</span>
+              <label htmlFor="trial-days" className="text-sm text-muted-foreground">
+                trial days (converts to the plan above when it ends)
+              </label>
             </div>
           )}
         </div>
 
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
 
         <div className="flex gap-3 pt-2">
           <button

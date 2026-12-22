@@ -132,7 +132,11 @@ export default async function GymsPage({ searchParams }: { searchParams: Promise
                     </td>
                     <td className="px-4 py-3 text-xs text-muted">{formatDate(gym.createdAt)}</td>
                     <td className="px-4 py-3 text-right">
-                      <Link href={`/dashboard/gyms/${gym.id}`} className="text-sm font-semibold text-primary hover:underline">
+                      <Link
+                        href={`/dashboard/gyms/${gym.id}`}
+                        aria-label={`Open ${gym.name}`}
+                        className="text-sm font-semibold text-primary hover:underline"
+                      >
                         Open
                       </Link>
                     </td>

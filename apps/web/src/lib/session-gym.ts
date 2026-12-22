@@ -10,7 +10,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * action with any arguments.
  */
 export async function sessionGymId(): Promise<string | null> {
-  return (await getSessionUser())?.gymId || null;
+  // The session's token is decoded here, not verified (the API verifies it), so its gym id is checked too
+  // before it goes into a path or a log line.
+  const gymId = (await getSessionUser())?.gymId;
+  return isUuid(gymId) ? gymId : null;
 }
 
 /** Ids from the browser or the URL go into API paths only when they are plain UUIDs. */

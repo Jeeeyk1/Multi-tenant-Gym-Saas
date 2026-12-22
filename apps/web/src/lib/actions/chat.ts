@@ -26,8 +26,7 @@ export async function sendMessage(
     revalidatePath('/dashboard/chat');
     return {};
   } catch (err: unknown) {
-    const e = err as { message?: string };
-    return { error: e.message ?? 'Failed to send message.' };
+    return { error: formatApiError(err, 'Failed to send message.') };
   }
 }
 

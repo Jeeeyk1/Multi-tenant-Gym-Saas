@@ -47,7 +47,7 @@ export async function awardBadge(
   const t = await actionGym([memberId, data.customBadgeId], 'Member or badge not found.');
   if ('error' in t) return t;
   try {
-    await api.post(`/gyms/${t.gymId}/badges/award`, { memberId, ...data });
+    await api.post(`/gyms/${t.gymId}/badges/award`, { ...data, memberId });
     revalidatePath(`/dashboard/members/${encodeURIComponent(memberId)}`);
     return {};
   } catch (err: unknown) {

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { api } from '@/lib/api';
+import { formatApiError } from '@/lib/format-error';
 import { actionGym } from '@/lib/session-gym';
 
 const SUBMISSION_NOT_FOUND = 'This submission is no longer pending.';
@@ -15,8 +16,7 @@ export async function approveSubmission(submissionId: string): Promise<{ error?:
     revalidatePath('/dashboard/leaderboard');
     return {};
   } catch (err: unknown) {
-    const e = err as { message?: string };
-    return { error: e.message ?? 'Failed to approve submission.' };
+    return { error: formatApiError(err, 'Failed to approve submission.') };
   }
 }
 
@@ -28,8 +28,7 @@ export async function rejectSubmission(submissionId: string, reason: string): Pr
     revalidatePath('/dashboard/leaderboard/pending');
     return {};
   } catch (err: unknown) {
-    const e = err as { message?: string };
-    return { error: e.message ?? 'Failed to reject submission.' };
+    return { error: formatApiError(err, 'Failed to reject submission.') };
   }
 }
 
@@ -45,7 +44,6 @@ export async function updateLeaderboardConfig(
     revalidatePath('/dashboard/leaderboard');
     return {};
   } catch (err: unknown) {
-    const e = err as { message?: string };
-    return { error: e.message ?? 'Failed to update config.' };
+    return { error: formatApiError(err, 'Failed to update config.') };
   }
 }

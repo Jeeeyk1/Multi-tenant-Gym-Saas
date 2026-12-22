@@ -76,4 +76,33 @@ describe('Gym settings with org tokens', () => {
       expect([name, res.status]).toEqual([name, 403]);
     }
   });
+
+  it.each(['CO_OWNER', 'ORG_ADMIN'] as const)(
+    'gives an org %s no billing, not even by inviting a gym owner',
+    async (role) => {
+      await t.prisma.organizationMember.updateMany({
+        where: { organizationId: world.a.orgId, userId: world.a.owner.userId },
+        data: { role },
+      });
+      try {
+        const { accessToken } = await orgLogin(t.app, world.a.orgSlug, world.a.owner.email);
+        const billing = await api(t.app).get(`/gyms/${world.a.gymId}/subscription`, accessToken);
+        expect([billing.status, billing.body.code]).toEqual([403, 'PERMISSION_DENIED']);
+
+        const email = `qa+org-${role.toLowerCase()}-${Date.now()}@example.test`;
+        const invite = await api(t.app).post(
+          `/gyms/${world.a.gymId}/staff`,
+          { email, fullName: 'QA Org Invite', role: 'OWNER' },
+          accessToken,
+        );
+        expect([invite.status, invite.body.code]).toEqual([403, 'OWNER_ROLE_PROTECTED']);
+        expect(await t.prisma.user.count({ where: { email } })).toBe(0);
+      } finally {
+        await t.prisma.organizationMember.updateMany({
+          where: { organizationId: world.a.orgId, userId: world.a.owner.userId },
+          data: { role: 'OWNER' },
+        });
+      }
+    },
+  );
 });

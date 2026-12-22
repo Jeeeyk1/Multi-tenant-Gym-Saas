@@ -45,6 +45,17 @@ describe('ListCheckinHistoryUseCase', () => {
     const trainer = { ...staff, permissions: ['checkins.view'] };
     await useCase.execute('gym-1', { search: 'MBR-1' }, trainer, NOW);
     expect(mockRepo.getGymTimezone).not.toHaveBeenCalled();
-    expect(mockRepo.listCheckinHistory).toHaveBeenCalledWith('gym-1', 0, 20, { search: 'MBR-1', since: undefined, matchDetails: false });
+    expect(mockRepo.listCheckinHistory).toHaveBeenCalledWith('gym-1', 0, 20, {
+      search: 'MBR-1',
+      since: undefined,
+      memberId: undefined,
+      matchDetails: false,
+    });
+  });
+
+  it("passes one member's id through, for the member detail page", async () => {
+    await useCase.execute('gym-1', { memberId: 'm-1', limit: 10 }, staff, NOW);
+    expect(mockRepo.listCheckinHistory).toHaveBeenCalledWith('gym-1', 0, 10, expect.objectContaining({ memberId: 'm-1' }));
+    expect(mockRepo.countCheckinHistory).toHaveBeenCalledWith('gym-1', expect.objectContaining({ memberId: 'm-1' }));
   });
 });

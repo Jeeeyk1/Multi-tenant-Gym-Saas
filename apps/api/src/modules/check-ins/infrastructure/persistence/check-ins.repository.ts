@@ -7,6 +7,8 @@ export interface CheckinHistoryFilters {
   search?: string;
   /** Only check-ins at or after this instant. */
   since?: Date;
+  /** Only this member's check-ins. Looked up with the gym, so another gym's member matches nothing. */
+  memberId?: string;
   /** Also match membership number (callers with members.details). */
   matchDetails?: boolean;
 }
@@ -152,10 +154,11 @@ export class CheckInsRepository {
 
   /** Shared where-clause for the staff check-in history and its count. */
   private historyWhere(gymId: string, filters: CheckinHistoryFilters = {}): Prisma.CheckInWhereInput {
-    const { since, matchDetails } = filters;
+    const { since, memberId, matchDetails } = filters;
     const search = filters.search ? literalLikeText(filters.search) : undefined;
     return {
       gymId,
+      ...(memberId && { memberId }),
       ...(since && { checkedInAt: { gte: since } }),
       ...(search && {
         member: {

@@ -26,7 +26,8 @@ export class RenewalsRepository {
     });
   }
 
-  listRenewals(memberId: string) {
+  /** Newest first. Without `limit`, every renewal (the member's own history). */
+  listRenewals(memberId: string, limit?: number) {
     return this.prisma.membershipRenewal.findMany({
       where: { memberId },
       select: {
@@ -40,6 +41,7 @@ export class RenewalsRepository {
         renewedByUser: { select: { id: true, fullName: true } },
       },
       orderBy: { renewedAt: 'desc' },
+      take: limit,
     });
   }
 

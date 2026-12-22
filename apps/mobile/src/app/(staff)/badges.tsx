@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity, TextInput, Modal, Platform, KeyboardAvoidingView } from 'react-native';
+import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity, TextInput, Modal, Platform, ScrollView } from 'react-native';
+import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
 import { AppLoader } from '../../components/AppLoader';
@@ -17,6 +19,8 @@ import { Icon } from '../../components/ui';
 /** Matches listed in the award sheet; typing narrows them down. */
 const AWARD_RESULTS_LIMIT = 8;
 const SEARCH_DEBOUNCE_MS = 300;
+// Android's modal window resizes for the keyboard on its own.
+const LIFT_FOR_KEYBOARD = Platform.OS === 'ios';
 
 function AwardModal({
   badge,
@@ -26,6 +30,12 @@ function AwardModal({
   onClose: () => void;
 }) {
   const awardMutation = useAwardBadge();
+  const insets = useSafeAreaInsets();
+  // KeyboardAvoidingView doesn't reliably lift a sheet inside a Modal (BUG-0001, BUG-0098), so reserve the keyboard height directly.
+  const keyboard = useAnimatedKeyboard();
+  const keyboardSpace = useAnimatedStyle(() => ({
+    paddingBottom: LIFT_FOR_KEYBOARD ? keyboard.height.value : 0,
+  }));
 
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<MemberListItem | null>(null);
@@ -68,9 +78,8 @@ function AwardModal({
 
   return (
     <Modal visible={badge !== null} transparent animationType="slide" onRequestClose={handleClose}>
-      {/* Lifts the sheet above the keyboard: a short result list otherwise left it behind the keyboard. */}
-      <KeyboardAvoidingView style={styles.modalWrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <TouchableOpacity style={styles.modalBackdrop} activeOpacity={1} onPress={handleClose} />
+      <TouchableOpacity style={styles.modalBackdrop} activeOpacity={1} onPress={handleClose} />
+      <Animated.View style={[styles.modalWrap, { paddingTop: insets.top }, keyboardSpace]} pointerEvents="box-none">
         <View style={styles.modalSheet}>
           <View style={styles.handle} />
           {done ? (
@@ -108,7 +117,12 @@ function AwardModal({
                     onChangeText={setSearch}
                     autoFocus
                   />
-                  <View style={styles.memberList}>
+                  {/* Shrinks and scrolls when the results and the keyboard don't both fit. */}
+                  <ScrollView
+                    style={styles.memberListScroll}
+                    contentContainerStyle={styles.memberList}
+                    keyboardShouldPersistTaps="handled"
+                  >
                     {filtered.map((m) => (
                       <TouchableOpacity key={m.id} style={styles.memberRow} onPress={() => setSelected(m)}>
                         <Text style={styles.memberName}>{m.user.fullName}</Text>
@@ -124,7 +138,7 @@ function AwardModal({
                     ) : filtered.length === 0 ? (
                       <Text style={styles.noResults}>No members found</Text>
                     ) : null}
-                  </View>
+                  </ScrollView>
                 </>
               )}
 
@@ -161,7 +175,7 @@ function AwardModal({
             </>
           )}
         </View>
-      </KeyboardAvoidingView>
+      </Animated.View>
     </Modal>
   );
 }
@@ -285,6 +299,7 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     paddingBottom: Platform.OS === 'ios' ? 36 : SPACING.lg,
     gap: SPACING.sm,
+    flexShrink: 1,
   },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: COLORS.border, marginBottom: SPACING.sm },
   modalTitle: { fontSize: 18, color: COLORS.text, ...FONT.bold, marginBottom: SPACING.xs },
@@ -300,6 +315,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     ...FONT.regular,
   },
+  memberListScroll: { flexShrink: 1 },
   memberList: { gap: 2 },
   membersLoader: { paddingVertical: SPACING.md },
   memberRow: {

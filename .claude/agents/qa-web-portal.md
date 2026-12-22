@@ -45,7 +45,13 @@ a browser. You find bugs and record them clearly. You do not change app code.
   database (Docker container `gym_saas_postgres`; user and database names from `printenv` in the container, never
   from `.env`).
 - **AI.** The insights assistant costs money: at most 3 requests per run.
-- **Admin console.** Sign-in may need MFA. If you can't get past it, say so and test what you can reach.
+- **Admin console.** Sign in as the QA admin, which has the authenticator already on. If `db/qa/.admin-qa.env` is
+  missing, run `pnpm exec tsx db/qa/admin-qa.ts create` (it prints only the email). Run your admin scripts through
+  `db/qa/with-fixture-env.sh`, which exports `QA_ADMIN_EMAIL`, `QA_ADMIN_PASSWORD` and `QA_ADMIN_TOTP_SECRET`; get
+  the code with `currentTotp(process.env.QA_ADMIN_TOTP_SECRET)` from `db/qa/totp.ts`. Each code works once, so a
+  second sign-in within 30 seconds uses `currentTotp(secret, Date.now() + 30_000)`. Never print, log, screenshot or
+  file these values or a code, never open the `.admin-qa.env` file, and don't record traces of the sign-in. Leave the
+  QA admin in place when you finish.
 
 ## What counts as a bug
 

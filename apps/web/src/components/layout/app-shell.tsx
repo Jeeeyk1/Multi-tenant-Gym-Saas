@@ -143,6 +143,13 @@ export function AppShell({ action, children, ...sidebar }: AppShellProps) {
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-surface focus:px-4 focus:py-3 focus:text-label focus:text-foreground focus:shadow-1 focus:outline-none focus:ring-2 focus:ring-focus-ring"
+      >
+        Skip to content
+      </a>
+
       {/* Desktop sidebar */}
       <div className="hidden lg:flex">
         <Sidebar {...sidebar} collapsed={collapsed} />
@@ -189,7 +196,9 @@ export function AppShell({ action, children, ...sidebar }: AppShellProps) {
           searchLabel={searchLabel}
           action={action}
         />
-        <main className="flex-1 overflow-y-auto">{children}</main>
+        <main id="main" tabIndex={-1} className="flex-1 overflow-y-auto focus:outline-none">
+          {children}
+        </main>
       </div>
 
       <CommandPalette

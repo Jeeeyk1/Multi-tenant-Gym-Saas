@@ -1,86 +1,34 @@
-import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PageContainer, PageHeader } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
+import { redirectWithoutAccess } from '@/lib/access';
 import { api } from '@/lib/api';
-import { formatPeso } from '@/lib/utils';
 import { RegisterMemberForm } from '@/components/members/register-member-form';
 import type { MembershipPlan } from '@/types/api';
 
 export const metadata: Metadata = { title: 'New member' };
 
-const TIPS = [
-  'A welcome email is sent automatically with login instructions.',
-  'Member gets a unique QR code for fast check-ins.',
-  'If a plan is selected, the expiry is computed from today.',
-  'The email address is used to log in on the mobile app.',
-];
-
 export default async function NewMemberPage() {
   const user = await getSessionUser();
   if (!user) return null;
-  if (!user.permissions.includes('members.create')) redirect('/dashboard');
+  if (!user.permissions.includes('members.create')) redirectWithoutAccess('/dashboard/members/new');
 
   const plans = await api
     .get<MembershipPlan[]>(`/gyms/${user.gymId}/plans`)
     .catch(() => [] as MembershipPlan[]);
 
-  const activePlans = plans.filter((p) => p.isActive);
-
   return (
     <PageContainer width="form">
       <PageHeader
         title="Register member"
-        description="Fill in the details below — an invite email is sent automatically."
+        description="Add a member and choose their plan."
         back={{ href: '/dashboard/members', label: 'Members' }}
         linkAs={Link}
       />
 
-      <div className="space-y-6">
-        <div className="bg-surface border border-border rounded-xl p-6">
-          <RegisterMemberForm gymId={user.gymId} plans={plans} />
-        </div>
-
-        <div className="space-y-4">
-          {activePlans.length > 0 && (
-            <div>
-              <p className="text-xs font-semibold text-muted-foreground mb-3">
-                Available plans
-              </p>
-              <div className="space-y-2">
-                {activePlans.map((plan) => (
-                  <div
-                    key={plan.id}
-                    className="bg-surface border border-border rounded-xl px-4 py-3 flex items-center justify-between gap-4"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-foreground truncate">{plan.name}</p>
-                      <p className="text-xs text-muted-foreground">{plan.durationDays} days</p>
-                    </div>
-                    <p className="text-base font-bold text-primary shrink-0">
-                      {formatPeso(plan.price)}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="bg-surface border border-border rounded-xl p-5">
-            <p className="text-xs font-semibold text-muted-foreground mb-3">
-              Notes
-            </p>
-            <ul className="space-y-2.5">
-              {TIPS.map((tip, i) => (
-                <li key={i} className="flex items-start gap-2.5 text-sm text-muted-foreground">
-                  <span className="text-primary shrink-0 mt-px font-bold">·</span>
-                  {tip}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
+      <div className="bg-surface border border-border rounded-xl p-6">
+        <RegisterMemberForm gymId={user.gymId} plans={plans} />
       </div>
     </PageContainer>
   );

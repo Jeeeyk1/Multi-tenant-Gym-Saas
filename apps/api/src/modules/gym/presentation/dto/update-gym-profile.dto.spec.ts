@@ -32,4 +32,28 @@ describe('UpdateGymProfileDto limits', () => {
     expect(errors({ instagramUrl: 'ftp://instagram.com/devgym' })).toEqual(['instagramUrl']);
     expect(errors({ logoUrl: 'javascript:x@example.com' })).toEqual(['logoUrl']);
   });
+
+  it('takes null to clear a text field', () => {
+    const cleared = {
+      description: null,
+      logoUrl: null,
+      coverPhotoUrl: null,
+      contactEmail: null,
+      contactPhone: null,
+      facebookUrl: null,
+      instagramUrl: null,
+    };
+    expect(errors(cleared)).toEqual([]);
+    expect(plainToInstance(UpdateGymProfileDto, cleared)).toMatchObject(cleared);
+  });
+
+  it('refuses null colours, which cannot be cleared, but leaves missing ones alone', () => {
+    expect(errors({ primaryColor: null })).toEqual(['primaryColor']);
+    expect(errors({ secondaryColor: null, accentColor: null })).toEqual(['secondaryColor', 'accentColor']);
+    expect(errors({ description: 'Open 24/7' })).toEqual([]);
+  });
+
+  it('still refuses an empty link: clearing is null, not an empty string', () => {
+    expect(errors({ facebookUrl: '' })).toEqual(['facebookUrl']);
+  });
 });

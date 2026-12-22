@@ -178,13 +178,13 @@ export class GymRepository {
   async updateProfile(
     gymId: string,
     data: {
-      description?: string;
-      logoUrl?: string;
-      coverPhotoUrl?: string;
-      contactEmail?: string;
-      contactPhone?: string;
-      facebookUrl?: string;
-      instagramUrl?: string;
+      description?: string | null;
+      logoUrl?: string | null;
+      coverPhotoUrl?: string | null;
+      contactEmail?: string | null;
+      contactPhone?: string | null;
+      facebookUrl?: string | null;
+      instagramUrl?: string | null;
       primaryColor?: string;
       secondaryColor?: string;
       accentColor?: string;

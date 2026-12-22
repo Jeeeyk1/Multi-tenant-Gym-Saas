@@ -1,6 +1,6 @@
-import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getSessionUser } from '@/lib/auth';
+import { redirectWithoutAccess } from '@/lib/access';
 import { api } from '@/lib/api';
 import { AnnouncementsClient } from '@/components/announcements/announcements-client';
 import type { StaffAnnouncement } from '@/types/api';
@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: 'Announcements' };
 export default async function AnnouncementsPage() {
   const user = await getSessionUser();
   if (!user) return null;
-  if (!user.permissions.includes('announcements.manage')) redirect('/dashboard');
+  if (!user.permissions.includes('announcements.manage')) redirectWithoutAccess('/dashboard/announcements');
 
   const announcements = await api
     .get<StaffAnnouncement[]>(`/gyms/${user.gymId}/announcements`)

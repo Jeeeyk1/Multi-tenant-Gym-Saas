@@ -1,11 +1,12 @@
-import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { cloudOfflineOutline, enterOutline, timeOutline } from 'ionicons/icons';
+import { cloudOfflineOutline, timeOutline } from 'ionicons/icons';
 import { EmptyState, PageContainer, PageHeader, Pagination, StatusPill } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
+import { redirectWithoutAccess } from '@/lib/access';
 import { api } from '@/lib/api';
-import { cn } from '@/lib/utils';
+import { cn, formatDateTime, formatDuration, formatTime } from '@/lib/utils';
+import { CheckInDialog } from '@/components/dashboard/check-in-dialog';
 import { CheckInRowActions } from '@/components/dashboard/check-in-row-actions';
 import { RetryButton } from '@/components/dashboard/retry-button';
 import { ListToolbar } from '@/components/tables/list-toolbar';
@@ -48,24 +49,9 @@ function getInitials(name: string): string {
   return parts[0].slice(0, 2).toUpperCase();
 }
 
-function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-}
-
-function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-}
-
 function minutesBetween(inIso: string, outIso?: string | null): number {
   const end = outIso ? new Date(outIso).getTime() : Date.now();
   return Math.floor((end - new Date(inIso).getTime()) / 60_000);
-}
-
-function formatMinutes(mins: number): string {
-  if (mins < 60) return `${mins}m`;
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return m === 0 ? `${h}h` : `${h}h ${m}m`;
 }
 
 interface Props {
@@ -75,7 +61,7 @@ interface Props {
 export default async function CheckInsPage({ searchParams }: Props) {
   const [user, params] = await Promise.all([getSessionUser(), searchParams]);
   if (!user) return null;
-  if (!user.permissions.includes('checkins.manage')) redirect('/dashboard');
+  if (!user.permissions.includes('checkins.manage')) redirectWithoutAccess('/dashboard/check-ins');
 
   const page = Math.max(1, parseInt(params.page ?? '1', 10) || 1);
   const search = params.search?.trim() ?? '';
@@ -105,11 +91,15 @@ export default async function CheckInsPage({ searchParams }: Props) {
 
   return (
     <PageContainer className="space-y-8">
-      <PageHeader title="Check-ins" description={active ? `${active.length} in the gym now` : undefined} />
+      <PageHeader
+        title="Check-ins"
+        description={active ? `${active.length} in the gym now` : undefined}
+        actions={<CheckInDialog gymId={user.gymId} />}
+      />
 
       {/* In the gym now */}
       <section aria-labelledby="active-heading">
-        <h2 id="active-heading" className="mb-3 text-xs font-semibold text-muted-foreground">
+        <h2 id="active-heading" className="mb-3 text-body font-semibold text-foreground">
           In the gym now{active ? ` (${active.length})` : ''}
         </h2>
         <div className="overflow-hidden rounded-xl border border-border bg-surface">
@@ -122,7 +112,8 @@ export default async function CheckInsPage({ searchParams }: Props) {
               action={<RetryButton />}
             />
           ) : active.length === 0 ? (
-            <EmptyState icon={enterOutline} title="No one is checked in right now" message="Use Check in member at the top to add someone." />
+            // One line, so history isn't pushed down by an empty card.
+            <p className="px-5 py-3 text-sm text-muted">No one is in right now.</p>
           ) : (
             <>
               <div className={cn('hidden gap-4 border-b border-border px-5 py-3 sm:grid', ACTIVE_COLUMNS)}>
@@ -162,7 +153,7 @@ export default async function CheckInsPage({ searchParams }: Props) {
                       </div>
                       <p className="hidden whitespace-nowrap text-sm text-muted-foreground sm:block">{formatTime(c.checkedInAt)}</p>
                       <p className={cn('tabular hidden whitespace-nowrap text-sm font-medium sm:block', longStay ? 'text-warning' : 'text-foreground')}>
-                        {formatMinutes(mins)}
+                        {formatDuration(mins)}
                       </p>
                       <div className="flex justify-end">
                         <CheckInRowActions gymId={user.gymId} checkinId={c.id} memberId={c.member.id} memberName={c.member.user.fullName} />
@@ -178,7 +169,7 @@ export default async function CheckInsPage({ searchParams }: Props) {
 
       {/* History */}
       <section aria-labelledby="history-heading" className="space-y-4">
-        <h2 id="history-heading" className="text-xs font-semibold text-muted-foreground">
+        <h2 id="history-heading" className="text-body font-semibold text-foreground">
           History
         </h2>
         <ListToolbar searchLabel="Search by member name or number" statuses={RANGE_FILTERS} filterParam="days" filterLabel="Date range" />
@@ -238,7 +229,7 @@ export default async function CheckInsPage({ searchParams }: Props) {
                           <span className="sr-only">Unknown</span>
                         </>
                       ) : (
-                        formatMinutes(minutesBetween(c.checkedInAt, c.checkedOutAt))
+                        formatDuration(minutesBetween(c.checkedInAt, c.checkedOutAt))
                       )}
                     </p>
                     <div>

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { addOutline } from 'ionicons/icons';
 import { Button, Icon, PageHeader } from '@gym-saas/ui';
-import { cn } from '@/lib/utils';
+import { cn, formatPeso } from '@/lib/utils';
 import { togglePlanActive } from '@/lib/actions/plans';
 import { useToast } from '@/components/ui/toast-provider';
 import { useConfirm } from '@/components/ui/confirm-dialog';
@@ -148,7 +148,7 @@ function PlanCard({
             {TYPE_LABELS[plan.type] ?? plan.type}
           </span>
         </div>
-        <p className="text-lg font-heading font-extrabold text-primary shrink-0">₱{plan.price.toLocaleString()}</p>
+        <p className="text-lg font-heading font-extrabold text-primary shrink-0">{formatPeso(plan.price)}</p>
       </div>
 
       <p className="text-sm text-muted-foreground">{plan.durationDays} day{plan.durationDays !== 1 ? 's' : ''}</p>

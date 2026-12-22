@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { registerMember } from '@/lib/actions/members';
 import { PHONE_HINT, PHONE_MAX_LENGTH, PHONE_PATTERN } from '@/lib/form-validation';
+import { formatPeso } from '@/lib/utils';
 import { useToast } from '@/components/ui/toast-provider';
 import type { MembershipPlan } from '@/types/api';
 
@@ -121,7 +122,7 @@ export function RegisterMemberForm({ gymId, plans }: Props) {
             <option value="">— No plan (set expiry manually) —</option>
             {activePlans.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} · {p.durationDays}d · ₱{p.price.toLocaleString()}
+                {p.name} · {p.durationDays}d · {formatPeso(p.price)}
               </option>
             ))}
           </select>

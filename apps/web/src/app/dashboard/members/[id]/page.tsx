@@ -4,7 +4,7 @@ import { notFound, redirect } from 'next/navigation';
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { PageContainer, PageHeader, StatusPill } from '@gym-saas/ui';
-import { cn, enumLabel } from '@/lib/utils';
+import { cn, enumLabel, formatPeso } from '@/lib/utils';
 import { MEMBER_STATUS_TONE } from '@/lib/member-status';
 import { MemberActions } from '@/components/members/member-actions';
 import { AwardBadgeDialog } from '@/components/members/award-badge-dialog';
@@ -201,7 +201,7 @@ export default async function MemberDetailPage({ params }: Props) {
                 <li key={r.id} className="px-5 py-3 flex items-start justify-between gap-4">
                   <div>
                     <p className="text-sm font-medium text-foreground">
-                      ₱{r.amountPaid.toLocaleString()}
+                      {formatPeso(r.amountPaid)}
                       {r.paymentMethod && (
                         <span className="text-muted-foreground font-normal"> · {r.paymentMethod}</span>
                       )}

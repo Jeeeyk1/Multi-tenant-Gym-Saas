@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Button, Dialog } from '@gym-saas/ui';
 import { suspendMember, reactivateMember, renewMember, removeMember } from '@/lib/actions/members';
 import { MAX_RENEWAL_AMOUNT } from '@/lib/form-validation';
+import { formatPeso } from '@/lib/utils';
 import { useToast } from '@/components/ui/toast-provider';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import type { MemberDetail, MembershipPlan } from '@/types/api';
@@ -235,7 +236,7 @@ export function MemberActions({ member, plans }: Props) {
                       )}
                       {activePlans.map((p) => (
                         <option key={p.id} value={p.id}>
-                          {p.name} · {p.durationDays}d · ₱{p.price.toLocaleString()}
+                          {p.name} · {p.durationDays}d · {formatPeso(p.price)}
                         </option>
                       ))}
                     </select>

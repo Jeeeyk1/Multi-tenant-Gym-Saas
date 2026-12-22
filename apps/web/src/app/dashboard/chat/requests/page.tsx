@@ -35,7 +35,7 @@ export default async function ChannelJoinRequestsPage({ searchParams }: Props) {
       <PageHeader
         title="Join requests"
         description="Members asking to join channels that need approval. A declined member can ask again."
-        back={{ href: '/dashboard/chat', label: 'Community chat' }}
+        back={{ href: '/dashboard/chat', label: 'Chat' }}
         linkAs={Link}
       />
       <JoinRequestsQueue gymId={user.gymId} result={result} />

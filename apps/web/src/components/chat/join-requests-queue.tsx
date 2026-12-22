@@ -52,7 +52,8 @@ export function JoinRequestsQueue({ gymId, result }: { gymId: string; result: Jo
           ))}
         </ul>
       </div>
-      {meta.totalPages > 1 && (
+      {/* Also on a single page, for the count. */}
+      {meta.total > 0 && (
         <Pagination
           page={meta.page}
           pages={meta.totalPages}

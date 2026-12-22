@@ -233,7 +233,7 @@ export function ChatFeed({ gymId, conversationId, initialMessages, currentUserId
                     {/* Sender name */}
                     <div className="flex items-center gap-1.5 px-1">
                       {!isOwn && <p className="text-xs text-muted-foreground font-medium">{msg.sender.fullName}</p>}
-                      <BadgeStack badges={equippedBadges[msg.senderId] ?? []} size={16} />
+                      <BadgeStack badges={equippedBadges[msg.senderId] ?? []} size={20} />
                     </div>
 
                     {/* Reply preview */}
@@ -304,9 +304,10 @@ export function ChatFeed({ gymId, conversationId, initialMessages, currentUserId
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              aria-label="Message"
               placeholder={connected ? 'Write a message…' : 'Connecting…'}
               disabled={sending || !connected}
-              className="flex-1 bg-surface py-2.5 text-sm border border-border rounded-md px-4 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition disabled:opacity-60"
+              className="flex-1 bg-surface py-2.5 text-sm border border-border rounded-md px-4 text-foreground placeholder:text-placeholder focus:outline-none focus:border-transparent focus:ring-2 focus:ring-focus-ring transition disabled:opacity-60"
             />
             <button
               type="submit"

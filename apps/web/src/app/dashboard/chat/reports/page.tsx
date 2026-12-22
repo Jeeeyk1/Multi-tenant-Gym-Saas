@@ -35,7 +35,7 @@ export default async function ChatReportsPage({ searchParams }: Props) {
       <PageHeader
         title="Reported messages"
         description="Messages members reported in chat. Dismiss keeps the message; remove deletes it for everyone."
-        back={{ href: '/dashboard/chat', label: 'Community chat' }}
+        back={{ href: '/dashboard/chat', label: 'Chat' }}
         linkAs={Link}
       />
       <ReportsQueue gymId={user.gymId} result={result} />

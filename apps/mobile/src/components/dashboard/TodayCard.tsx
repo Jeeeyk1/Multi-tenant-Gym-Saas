@@ -51,7 +51,7 @@ export function TodayCard({
   const left = targets.kcal - data.eaten.kcal;
   const over = left < 0;
 
-  const label = `${title}: ${data.eaten.kcal} of ${targets.kcal} calories eaten`;
+  const label = `${title}: ${data.eaten.kcal.toLocaleString()} of ${targets.kcal.toLocaleString()} calories eaten`;
   // At the accessibility sizes the number can't fit inside the ring, so it sits under it.
   const kcalLeft = (
     <View style={styles.kcalLeft}>

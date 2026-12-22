@@ -264,7 +264,9 @@ export default function NutritionScreen() {
                 const time = new Date(log.loggedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
                 const protein = log.proteinG !== null ? Math.round(Number(log.proteinG)) : null;
                 const calories =
-                  log.calories === null ? 'calories not logged' : `${log.calories} ${log.calories === 1 ? 'calorie' : 'calories'}`;
+                  log.calories === null
+                    ? 'calories not logged'
+                    : `${log.calories.toLocaleString()} ${log.calories === 1 ? 'calorie' : 'calories'}`;
                 return (
                   <Pressable
                     key={log.id}
@@ -293,7 +295,7 @@ export default function NutritionScreen() {
                       </Text>
                     </View>
                     <Text variant="bodyMed" style={{ color: C.text }}>
-                      {log.calories ?? '—'} kcal
+                      {log.calories?.toLocaleString() ?? '—'} kcal
                     </Text>
                     {canEdit && <Icon name="chevron-forward" size={16} color={C.textMuted} />}
                   </Pressable>

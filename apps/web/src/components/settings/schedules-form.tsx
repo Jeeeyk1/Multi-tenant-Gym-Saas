@@ -44,11 +44,10 @@ function scheduleError(rows: GymSchedule[]): string | null {
 }
 
 interface Props {
-  gymId: string;
   schedules: GymSchedule[];
 }
 
-export function SchedulesForm({ gymId, schedules: initial }: Props) {
+export function SchedulesForm({ schedules: initial }: Props) {
   const [rows, setRows] = useState<GymSchedule[]>(() => mergeWithDefaults(initial));
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -76,7 +75,7 @@ export function SchedulesForm({ gymId, schedules: initial }: Props) {
     }
     setSaving(true);
     try {
-      const result = await updateGymSchedules(gymId, rows);
+      const result = await updateGymSchedules(rows);
       if (result.error) {
         fail(result.error);
         return;

@@ -20,12 +20,20 @@ import type { GymDetail } from '@/types/api';
 /*
  * These actions return their error instead of throwing it: a thrown action error answers the POST with 500, and
  * Next replaces its message (and drops the API's code) before it reaches the browser.
+ * The gym is always the signed-in session's, never one passed in by the browser.
  */
 
-export async function uploadGymLogo(gymId: string, formData: FormData): Promise<{ url?: string; error?: string }> {
+const SESSION_ENDED = 'Your session has ended. Sign in again.';
+
+async function sessionGymId(): Promise<string | null> {
+  return (await getSessionUser())?.gymId || null;
+}
+
+export async function uploadGymLogo(formData: FormData): Promise<{ url?: string; error?: string }> {
   const cookieStore = await cookies();
   const token = cookieStore.get('access_token')?.value;
-  if (!token) return { error: 'Your session has ended. Sign in again.' };
+  const gymId = await sessionGymId();
+  if (!token || !gymId) return { error: SESSION_ENDED };
 
   const res = await fetch(`${SERVER_API_URL}/gyms/${gymId}/profile/logo`, {
     method: 'POST',
@@ -49,9 +57,10 @@ export async function getGymDetail(): Promise<GymDetail> {
 }
 
 export async function updateGymSchedules(
-  gymId: string,
   schedules: { dayOfWeek: number; openTime: string | null; closeTime: string | null; isClosed: boolean }[],
 ): Promise<{ error?: string }> {
+  const gymId = await sessionGymId();
+  if (!gymId) return { error: SESSION_ENDED };
   try {
     await api.patch(`/gyms/${gymId}/schedules`, { schedules });
     return {};
@@ -92,9 +101,11 @@ function profileError(data: GymProfileUpdate): string | null {
   return null;
 }
 
-export async function updateGymProfile(gymId: string, data: GymProfileUpdate): Promise<{ error?: string }> {
+export async function updateGymProfile(data: GymProfileUpdate): Promise<{ error?: string }> {
   const invalid = profileError(data);
   if (invalid) return { error: invalid };
+  const gymId = await sessionGymId();
+  if (!gymId) return { error: SESSION_ENDED };
   try {
     await api.patch(`/gyms/${gymId}/profile`, data);
     return {};

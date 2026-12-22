@@ -25,8 +25,8 @@ export default async function SettingsPage() {
     <PageContainer width="form">
       <PageHeader title="Settings" description="Manage your gym's branding, contact info, opening hours and what your team can do." />
       <div className="space-y-6">
-        <SettingsForm gymId={user.gymId} gymDetail={gymDetail} />
-        <SchedulesForm gymId={user.gymId} schedules={gymDetail.schedules ?? []} />
+        <SettingsForm gymDetail={gymDetail} />
+        <SchedulesForm schedules={gymDetail.schedules ?? []} />
         <TeamPermissions settings={roleSettings} />
       </div>
     </PageContainer>

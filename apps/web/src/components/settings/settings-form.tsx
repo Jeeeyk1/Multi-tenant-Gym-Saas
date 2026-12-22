@@ -38,11 +38,10 @@ function activePreset(primary: string, secondary: string): PresetId {
 
 
 interface Props {
-  gymId: string;
   gymDetail: GymDetail;
 }
 
-export function SettingsForm({ gymId, gymDetail }: Props) {
+export function SettingsForm({ gymDetail }: Props) {
   const toast = useToast();
   const profile = gymDetail.profile;
 
@@ -138,7 +137,7 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
         setUploadingLogo(true);
         const form = new FormData();
         form.append('file', pendingFile);
-        const upload = await uploadGymLogo(gymId, form);
+        const upload = await uploadGymLogo(form);
         setUploadingLogo(false);
         if (!upload.url) {
           fail(upload.error ?? 'Logo upload failed.');
@@ -149,7 +148,7 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
         setLogoPreview(null);
         setPendingFile(null);
       }
-      const result = await updateGymProfile(gymId, {
+      const result = await updateGymProfile({
         primaryColor,
         secondaryColor,
         ...(finalLogoUrl ? { logoUrl: finalLogoUrl } : {}),

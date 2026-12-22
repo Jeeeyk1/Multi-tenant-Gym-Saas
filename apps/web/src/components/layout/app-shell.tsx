@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { CommandPalette, cn, type CommandItem } from '@gym-saas/ui';
 import { Sidebar, type SidebarProps } from './sidebar';
@@ -9,6 +9,8 @@ import { isActiveHref, visibleNavGroups } from './nav-items';
 import { useTheme } from './use-theme';
 
 const COLLAPSED_KEY = 'fitops.sidebar.collapsed';
+const DRAWER_ID = 'app-menu-drawer';
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
 interface AppShellProps extends Omit<SidebarProps, 'collapsed' | 'onNavigate'> {
   /** The page-wide primary action shown in the top bar. */
@@ -61,6 +63,44 @@ export function AppShell({ action, children, ...sidebar }: AppShellProps) {
   // Close the drawer whenever the route changes.
   useEffect(() => setDrawerOpen(false), [pathname]);
 
+  // The drawer acts like the portal's dialogs: focus moves in, Tab stays inside, Esc closes it, and focus
+  // goes back to the menu button.
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const wasDrawerOpen = useRef(false);
+  useEffect(() => {
+    if (!drawerOpen) {
+      if (wasDrawerOpen.current) menuButtonRef.current?.focus();
+      wasDrawerOpen.current = false;
+      return;
+    }
+    wasDrawerOpen.current = true;
+    const panel = drawerRef.current;
+    panel?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setDrawerOpen(false);
+        return;
+      }
+      if (e.key !== 'Tab' || !panel) return;
+      const focusable = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE));
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) return;
+      const inside = panel.contains(document.activeElement);
+      if (e.shiftKey && (document.activeElement === first || !inside)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !inside)) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawerOpen]);
+
   const groups = visibleNavGroups(sidebar.permissions);
   const title = groups.flatMap((g) => g.items).find((i) => isActiveHref(pathname, i.href))?.label ?? 'FitOps';
 
@@ -90,13 +130,21 @@ export function AppShell({ action, children, ...sidebar }: AppShellProps) {
       </div>
 
       {/* Mobile drawer */}
-      {/* `invisible` keeps the closed drawer out of the tab order; it switches only after the slide-out. */}
-      <div className={cn('fixed inset-0 z-50 transition-[visibility] duration-gentle lg:hidden', drawerOpen ? 'visible' : 'invisible')}>
+      {/* `invisible` keeps the closed drawer out of the tab order; it switches only after the slide-out. Opening has no
+          delay, so focus can move in straight away. */}
+      <div
+        className={cn(
+          'fixed inset-0 z-50 lg:hidden',
+          drawerOpen ? 'visible' : 'invisible transition-[visibility] duration-gentle',
+        )}
+      >
         <div
           className={cn('absolute inset-0 bg-scrim/50 transition-opacity duration-200', drawerOpen ? 'opacity-100' : 'opacity-0')}
           onClick={() => setDrawerOpen(false)}
         />
         <div
+          ref={drawerRef}
+          id={DRAWER_ID}
           className={cn(
             'absolute inset-y-0 left-0 shadow-1 transition-transform duration-gentle ease-gentle',
             drawerOpen ? 'translate-x-0' : '-translate-x-full',
@@ -114,6 +162,9 @@ export function AppShell({ action, children, ...sidebar }: AppShellProps) {
           title={title}
           collapsed={collapsed}
           onToggleCollapsed={toggleCollapsed}
+          menuOpen={drawerOpen}
+          menuButtonRef={menuButtonRef}
+          menuControls={DRAWER_ID}
           onOpenMenu={() => setDrawerOpen(true)}
           onOpenSearch={() => setSearchOpen(true)}
           action={action}

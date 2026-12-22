@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { chevronBackOutline, menuOutline, searchOutline } from 'ionicons/icons';
 import { Icon, cn } from '@gym-saas/ui';
 
@@ -9,6 +9,10 @@ interface TopbarProps {
   title: string;
   collapsed: boolean;
   onToggleCollapsed: () => void;
+  menuOpen: boolean;
+  menuButtonRef: RefObject<HTMLButtonElement>;
+  /** Id of the drawer the menu button opens. */
+  menuControls: string;
   onOpenMenu: () => void;
   onOpenSearch: () => void;
   /** The page-wide primary action, e.g. "Check in member". */
@@ -18,10 +22,28 @@ interface TopbarProps {
 const ICON_BUTTON =
   'flex h-control w-11 shrink-0 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring';
 
-export function Topbar({ title, collapsed, onToggleCollapsed, onOpenMenu, onOpenSearch, action }: TopbarProps) {
+export function Topbar({
+  title,
+  collapsed,
+  onToggleCollapsed,
+  menuOpen,
+  menuButtonRef,
+  menuControls,
+  onOpenMenu,
+  onOpenSearch,
+  action,
+}: TopbarProps) {
   return (
     <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-surface/90 px-4 backdrop-blur supports-[backdrop-filter]:bg-surface/75">
-      <button type="button" onClick={onOpenMenu} className={cn(ICON_BUTTON, 'lg:hidden')} aria-label="Open menu">
+      <button
+        ref={menuButtonRef}
+        type="button"
+        onClick={onOpenMenu}
+        className={cn(ICON_BUTTON, 'lg:hidden')}
+        aria-label="Open menu"
+        aria-expanded={menuOpen}
+        aria-controls={menuControls}
+      >
         <Icon icon={menuOutline} size={18} />
       </button>
       <button

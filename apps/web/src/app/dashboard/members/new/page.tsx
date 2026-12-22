@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { PageContainer, PageHeader } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { RegisterMemberForm } from '@/components/members/register-member-form';
@@ -27,27 +28,19 @@ export default async function NewMemberPage() {
   const activePlans = plans.filter((p) => p.isActive);
 
   return (
-    <div className="p-8">
-      <div className="mb-8">
-        <Link
-          href="/dashboard/members"
-          className="text-sm text-muted-foreground hover:text-foreground transition inline-flex items-center gap-1 mb-3"
-        >
-          ← Members
-        </Link>
-        <h1 className="text-3xl font-bold text-foreground tracking-tight">Register member</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Fill in the details below — an invite email is sent automatically.
-        </p>
-      </div>
+    <PageContainer width="form">
+      <PageHeader
+        title="Register member"
+        description="Fill in the details below — an invite email is sent automatically."
+        back={{ href: '/dashboard/members', label: 'Members' }}
+        linkAs={Link}
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-6">
-        {/* Left: Registration form */}
+      <div className="space-y-6">
         <div className="bg-surface border border-border rounded-xl p-6">
           <RegisterMemberForm gymId={user.gymId} plans={plans} />
         </div>
 
-        {/* Right: Plans + tips */}
         <div className="space-y-4">
           {activePlans.length > 0 && (
             <div>
@@ -88,6 +81,6 @@ export default async function NewMemberPage() {
           </div>
         </div>
       </div>
-    </div>
+    </PageContainer>
   );
 }

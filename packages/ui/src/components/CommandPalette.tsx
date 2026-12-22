@@ -111,7 +111,7 @@ export function CommandPalette({ open, onClose, items, placeholder = 'Search pag
           aria-expanded
           aria-controls={listId}
           aria-activedescendant={results[active] ? `${listId}-${results[active].id}` : undefined}
-          className="h-12 flex-1 bg-transparent text-body outline-none placeholder:text-muted"
+          className="h-12 flex-1 bg-transparent text-body outline-none placeholder:text-placeholder"
         />
         <kbd className="rounded-sm border border-border px-1.5 py-0.5 font-mono text-[11px] text-muted">Esc</kbd>
       </div>

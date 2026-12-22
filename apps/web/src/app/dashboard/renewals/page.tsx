@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
 import type { GymRenewal } from '@/types/api';
+import { PageContainer, PageHeader } from '@gym-saas/ui';
 
 export const metadata: Metadata = { title: 'Renewals' };
 
@@ -32,21 +33,16 @@ export default async function RenewalsPage() {
     .catch(() => [] as GymRenewal[]);
 
   return (
-    <div className="p-8 space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-foreground">Renewals</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Recent membership renewals · {renewals.length} shown
-        </p>
-      </div>
+    <PageContainer>
+      <PageHeader title="Renewals" description={`Recent membership renewals · ${renewals.length} shown`} />
 
       {renewals.length === 0 ? (
         <div className="bg-surface border border-border rounded-xl p-12 text-center">
           <p className="text-sm text-muted-foreground">No renewals recorded yet.</p>
         </div>
       ) : (
-        <div className="bg-surface border border-border rounded-xl overflow-hidden">
-          <table className="w-full text-sm">
+        <div className="bg-surface border border-border rounded-xl overflow-x-auto">
+          <table className="w-full whitespace-nowrap text-sm">
             <thead>
               <tr className="border-b border-border bg-background">
                 <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground">Member</th>
@@ -85,6 +81,6 @@ export default async function RenewalsPage() {
           </table>
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }

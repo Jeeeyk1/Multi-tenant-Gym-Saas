@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { addOutline } from 'ionicons/icons';
+import { Button, Icon, PageHeader } from '@gym-saas/ui';
 import { cn } from '@/lib/utils';
 import { togglePlanActive } from '@/lib/actions/plans';
 import { useToast } from '@/components/ui/toast-provider';
@@ -56,19 +58,23 @@ export function PlansClient({ gymId, plans }: Props) {
 
   return (
     <>
-      {/* Toolbar */}
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
-          {active.length} active · {inactive.length} inactive
-        </p>
-        <button
-          onClick={() => setCreateOpen(true)}
-          className="inline-flex items-center gap-2 bg-primary text-primary-foreground text-sm py-2 font-semibold px-4 rounded-md hover:bg-primary-hover transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-        >
-          <span className="text-base leading-none">+</span>
-          New plan
-        </button>
-      </div>
+      <PageHeader
+        title="Membership plans"
+        description={
+          <>
+            <p>Define the plans members can enroll in.</p>
+            <p>
+              {active.length} active · {inactive.length} inactive
+            </p>
+          </>
+        }
+        actions={
+          <Button onClick={() => setCreateOpen(true)}>
+            <Icon icon={addOutline} size={18} />
+            New plan
+          </Button>
+        }
+      />
 
       {/* Plan cards */}
       {plans.length === 0 ? (

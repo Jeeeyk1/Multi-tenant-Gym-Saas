@@ -309,7 +309,7 @@ export function ChatFeed({ gymId, conversationId, initialMessages, currentUserId
               onChange={(e) => setInput(e.target.value)}
               placeholder={connected ? 'Write a message…' : 'Connecting…'}
               disabled={sending || !connected}
-              className="flex-1 bg-surface py-2.5 text-sm border border-border rounded-md px-4 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition disabled:opacity-60"
+              className="flex-1 bg-surface py-2.5 text-sm border border-border rounded-md px-4 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition disabled:opacity-60"
             />
             <button
               type="submit"

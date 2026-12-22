@@ -61,7 +61,7 @@ export function Sidebar({
       {/* Gym identity: the gym's colour appears only here (brand rule) */}
       <div className={cn('flex items-center gap-3 border-b border-border py-4', collapsed ? 'justify-center px-2' : 'px-4')}>
         <div
-          className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-background"
+          className={cn('flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border', logoUrl ? 'bg-logo-surface' : 'bg-background')}
           style={badgeColor ? { backgroundColor: badgeColor, borderColor: badgeColor, color: onAccent(badgeColor) } : undefined}
           title={collapsed ? gymName : undefined}
         >

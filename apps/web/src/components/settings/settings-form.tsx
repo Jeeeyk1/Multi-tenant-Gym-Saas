@@ -152,7 +152,7 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground font-medium">Gym logo</p>
           <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-xl border border-border bg-background flex items-center justify-center overflow-hidden flex-shrink-0">
+            <div className={cn('w-16 h-16 rounded-xl border border-border flex items-center justify-center overflow-hidden flex-shrink-0', currentLogo ? 'bg-logo-surface' : 'bg-background')}>
               {currentLogo ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={currentLogo} alt="Gym logo" className="w-full h-full object-cover" />
@@ -317,7 +317,7 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
               value={contactEmail}
               onChange={(e) => setContactEmail(e.target.value)}
               placeholder="hello@yourgym.com"
-              className="w-full bg-surface py-2 text-sm border border-border rounded-md px-3 text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring placeholder:text-muted-foreground focus:border-focus-ring"
+              className="w-full bg-surface py-2 text-sm border border-border rounded-md px-3 text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring placeholder:text-placeholder focus:border-focus-ring"
             />
           </div>
           <div className="space-y-1.5">
@@ -327,7 +327,7 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
               value={contactPhone}
               onChange={(e) => setContactPhone(e.target.value)}
               placeholder="+63 912 345 6789"
-              className="w-full bg-surface py-2 text-sm border border-border rounded-md px-3 text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring placeholder:text-muted-foreground focus:border-focus-ring"
+              className="w-full bg-surface py-2 text-sm border border-border rounded-md px-3 text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring placeholder:text-placeholder focus:border-focus-ring"
             />
           </div>
         </div>
@@ -338,7 +338,7 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
             onChange={(e) => setDescription(e.target.value)}
             placeholder="A short description of your gym…"
             rows={3}
-            className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring placeholder:text-muted-foreground resize-none focus:border-focus-ring"
+            className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring placeholder:text-placeholder resize-none focus:border-focus-ring"
           />
         </div>
       </section>
@@ -354,7 +354,7 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
               value={facebookUrl}
               onChange={(e) => setFbUrl(e.target.value)}
               placeholder="https://facebook.com/yourgym"
-              className="w-full bg-surface py-2 text-sm border border-border rounded-md px-3 text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring placeholder:text-muted-foreground focus:border-focus-ring"
+              className="w-full bg-surface py-2 text-sm border border-border rounded-md px-3 text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring placeholder:text-placeholder focus:border-focus-ring"
             />
           </div>
           <div className="space-y-1.5">
@@ -364,7 +364,7 @@ export function SettingsForm({ gymId, gymDetail }: Props) {
               value={instagramUrl}
               onChange={(e) => setIgUrl(e.target.value)}
               placeholder="https://instagram.com/yourgym"
-              className="w-full bg-surface py-2 text-sm border border-border rounded-md px-3 text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring placeholder:text-muted-foreground focus:border-focus-ring"
+              className="w-full bg-surface py-2 text-sm border border-border rounded-md px-3 text-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring placeholder:text-placeholder focus:border-focus-ring"
             />
           </div>
         </div>

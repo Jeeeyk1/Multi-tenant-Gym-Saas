@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cloudOfflineOutline } from 'ionicons/icons';
-import { EmptyState, buttonClasses } from '@gym-saas/ui';
+import { EmptyState, PageHeader, buttonClasses } from '@gym-saas/ui';
 import { getSessionUser } from '@/lib/auth';
 import { getOr } from '@/lib/api';
 import { ChatFeed } from '@/components/chat/chat-feed';
@@ -49,24 +49,23 @@ export default async function CommunityChatPage({ searchParams }: Props) {
 
   return (
     <div className="flex flex-col h-full">
-      <div className="px-8 py-5 border-b border-border shrink-0 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Community chat</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Gym community channels · staff moderation enabled
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {canManageChannels && (
-            <Link href="/dashboard/chat/requests" className={buttonClasses('secondary', 'sm')}>
-              {pendingRequests > 0 ? `Join requests · ${pendingRequests}` : 'Join requests'}
+      <PageHeader
+        title="Community chat"
+        description="Gym community channels · staff moderation enabled"
+        className="shrink-0 border-b border-border p-4 sm:px-8 sm:pt-8 sm:pb-6"
+        actions={
+          <>
+            {canManageChannels && (
+              <Link href="/dashboard/chat/requests" className={buttonClasses('secondary', 'md')}>
+                {pendingRequests > 0 ? `Join requests · ${pendingRequests}` : 'Join requests'}
+              </Link>
+            )}
+            <Link href="/dashboard/chat/reports" className={buttonClasses('secondary', 'md')}>
+              {openReports > 0 ? `Reports · ${openReports}` : 'Reports'}
             </Link>
-          )}
-          <Link href="/dashboard/chat/reports" className={buttonClasses('secondary', 'sm')}>
-            {openReports > 0 ? `Reports · ${openReports}` : 'Reports'}
-          </Link>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {!channels || !selected ? (
         <div className="flex-1 flex items-center justify-center">

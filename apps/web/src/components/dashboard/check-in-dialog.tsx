@@ -98,10 +98,11 @@ export function CheckInDialog({ gymId }: Props) {
     <>
       <button
         onClick={handleOpen}
-        className={buttonClasses('primary', 'sm')}
+        className={buttonClasses('primary', 'md', 'shrink-0 px-3 sm:px-4')}
         aria-label="Check in member"
       >
         <Icon icon={addOutline} size={18} />
+        <span className="sm:hidden">Check in</span>
         <span className="hidden sm:inline">Check in member</span>
       </button>
 
@@ -126,7 +127,7 @@ export function CheckInDialog({ gymId }: Props) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             autoFocus
-            className="w-full bg-surface py-2 text-sm border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
+            className="w-full bg-surface py-2 text-sm border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
           />
         </div>
         {error && (

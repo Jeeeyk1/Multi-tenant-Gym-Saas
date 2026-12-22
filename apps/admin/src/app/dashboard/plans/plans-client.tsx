@@ -274,7 +274,7 @@ export function PlansClient({ initialPlans }: { initialPlans: SaasPlan[] }) {
                     value={form.name}
                     onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                     placeholder="Starter"
-                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                 </div>
 
@@ -285,7 +285,7 @@ export function PlansClient({ initialPlans }: { initialPlans: SaasPlan[] }) {
                     onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
                     placeholder="Perfect for small gyms just getting started"
                     rows={2}
-                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary resize-none"
+                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-primary resize-none"
                   />
                 </div>
 
@@ -298,7 +298,7 @@ export function PlansClient({ initialPlans }: { initialPlans: SaasPlan[] }) {
                     value={form.priceMonthly}
                     onChange={(e) => setForm((f) => ({ ...f, priceMonthly: e.target.value }))}
                     placeholder="2499"
-                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                 </div>
 
@@ -311,7 +311,7 @@ export function PlansClient({ initialPlans }: { initialPlans: SaasPlan[] }) {
                     value={form.priceYearly}
                     onChange={(e) => setForm((f) => ({ ...f, priceYearly: e.target.value }))}
                     placeholder="24990"
-                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                 </div>
 
@@ -327,7 +327,7 @@ export function PlansClient({ initialPlans }: { initialPlans: SaasPlan[] }) {
                     value={form.memberLimit}
                     onChange={(e) => setForm((f) => ({ ...f, memberLimit: e.target.value }))}
                     placeholder="200"
-                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                 </div>
 
@@ -340,7 +340,7 @@ export function PlansClient({ initialPlans }: { initialPlans: SaasPlan[] }) {
                     onChange={(e) => setForm((f) => ({ ...f, features: e.target.value }))}
                     placeholder={"Up to 100 members\nMobile app access\nBasic analytics"}
                     rows={5}
-                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary resize-none font-mono"
+                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-primary resize-none font-mono"
                   />
                 </div>
 

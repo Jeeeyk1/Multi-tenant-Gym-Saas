@@ -77,7 +77,7 @@ export function PlanModal({ gymId, plan, onClose }: Props) {
                 placeholder="e.g. Monthly Unlimited"
                 required
                 disabled={isPending}
-                className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
+                className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
               />
             </div>
             <div>
@@ -111,7 +111,7 @@ export function PlanModal({ gymId, plan, onClose }: Props) {
                   placeholder="0.00"
                   required
                   disabled={isPending}
-                  className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
+                  className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
                 />
               </div>
               <div>
@@ -127,7 +127,7 @@ export function PlanModal({ gymId, plan, onClose }: Props) {
                   placeholder="30"
                   required
                   disabled={isPending}
-                  className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
+                  className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
                 />
               </div>
             </div>
@@ -141,7 +141,7 @@ export function PlanModal({ gymId, plan, onClose }: Props) {
                 defaultValue={plan?.description ?? ''}
                 placeholder="Short description of what's included…"
                 disabled={isPending}
-                className="w-full bg-surface border border-border rounded-md px-3 py-2.5 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition resize-none"
+                className="w-full bg-surface border border-border rounded-md px-3 py-2.5 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition resize-none"
               />
             </div>
 

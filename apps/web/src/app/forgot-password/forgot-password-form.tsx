@@ -40,7 +40,7 @@ export function ForgotPasswordForm({ backCode }: { backCode?: string }) {
           placeholder="you@example.com"
           required
           disabled={pending}
-          className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
+          className="w-full bg-surface py-2.5 border border-border rounded-md px-3 text-foreground placeholder:text-placeholder focus:outline-none focus:ring-1 focus:ring-focus-ring focus:border-focus-ring transition"
         />
       </div>
 

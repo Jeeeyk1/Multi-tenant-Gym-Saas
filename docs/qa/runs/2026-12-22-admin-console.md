@@ -230,3 +230,49 @@ Filed:
 - Verify responses differ in shape: the request that pays returns `organizationId`, the no-op repeats don't. Not filed.
 - A `?search=` longer than 100 characters in the URL is ignored and the full list is shown. Not filed.
 - Scripts: `.qa-output/admin/r2/` (gitignored). Screenshots: `.qa-output/admin/shots/r2-*.png`.
+
+## Run 3: re-test of BUG-0172 and BUG-0175 to BUG-0178, and a quick regression
+
+- **Build:** `integ/beta-round@1897ca0`. API 9001 and admin console 9003 already running from this checkout; nothing
+  restarted or built.
+- **Browser and widths:** Chromium (Playwright 1.65), 1440 x 900 and 390 x 844.
+- **Who:** `qa-web-portal` agent.
+- **Sign-in:** the QA admin from `admin-qa.ts create`, through `with-fixture-env.sh` and `currentTotp`. No password,
+  code, secret or token was printed, logged or screenshotted; the browser session was kept in a mode-600 scratchpad
+  file and deleted at the end. `admin-qa.ts delete` ran at the end; `db/qa/.admin-qa.env` is gone.
+- **Test data:** QA gyms created through the API (trial gyms QAR3TR1–3 with 14 days, pay-first gyms QAR3P1–3 and
+  QAR3T1) with their owners (`qa+r3…@example.com`), organizations, subscriptions and invoices; each pay-first invoice set
+  to Awaiting verification in the database, and each subscription's `updated_at` moved an hour back before the action
+  so a change shows. QA plans "QA R3 …" created through the console and deleted through the API. Throwaway sign-in
+  emails `qa-lock-r3-1/2@example.test` (no account). All QA gyms, organizations, owners, subscriptions and invoices
+  removed from the local database in one transaction: back to 4 gyms, 4 organizations, 5 invoices, no QA plans.
+  DEVGYM and the fixtures weren't changed. The QA admin was never locked.
+- **AI:** not used.
+
+### Bug re-tests
+
+| Bug | Check | Result |
+|-----|-------|--------|
+| BUG-0175 | 10 failures with a throwaway email, then more: the route throttle's 429 says "Too many attempts. Wait a minute, then try again. After repeated failures, sign-in is locked for 15 minutes." After 65 s the email gets `LOGIN_LOCKED`: "Wait 15 minutes". QA admin signs in afterwards. Twice | pass |
+| BUG-0176 | Plan form, twice each: saved at price 10,000,000, member limit 1,000,000, sort order 1000, 30 features, a 200-character feature; refused in the form (no API call) with a plain message on the field (`aria-invalid`, `aria-describedby`) at price and yearly price 10,000,000.01, price 1.234, member limit 0 and 1,000,001, sort order -1 and 1001, 31 features, a 201-character feature, a name of only spaces | pass (focus stays on Create plan; not part of the bug) |
+| BUG-0176 | Invite email `qa@example.c` (and `qa+…@example.c`): "Enter a valid email address, like name@example.com." on Owner email, focus there, no gym. Twice | pass |
+| BUG-0177 | Extend trial by 3 days from the gym page: period end +3 days and `updated_at` set to the time of the extension (twice). Verify payment from Payments: PENDING_PAYMENT to ACTIVE and `updated_at` set (four times) | pass |
+| BUG-0178 | Extend-trial input: `id="extend-trial-days"`, label "Days to add to the trial"; found by role spinbutton with that name (three gym pages) | pass |
+| BUG-0172 | Palette opened with Enter, "Zed Pl" typed, one Escape closes it and focus is back on "Search pages and actions". 1440 and 390 px, twice each | pass |
+
+### Quick regression
+
+| Check | Result |
+|-------|--------|
+| Sign-in with password and TOTP (several times; a next-step code for a second sign-in) | pass |
+| Gyms list (11 gyms with the QA ones), `?search=QAR3` (7), a row opens the gym | pass |
+| Payments: Verify after confirming on QA invoices (four); the invoice is Paid, the subscription Active, the queue empties | pass |
+
+### Bugs (Run 3)
+
+Fixed and closed on the board (`fixedIn: integ/beta-round@1897ca0`): BUG-0175 to BUG-0178 (BUG-0172 with the web
+portal's Run 4). No new admin console bugs; the console's sign-in form posts, so BUG-0179 (web) doesn't apply.
+
+### Notes (Run 3)
+
+- Scripts: `.qa-output/admin/r3/` (gitignored). Screenshots: `.qa-output/admin/shots/r3-*.png`.

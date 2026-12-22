@@ -314,3 +314,79 @@ verification note. BUG-0152 stays open with a note until the suite result is in.
   plan limits, stable invite codes). They are code changes, outside this QA agent's scope, so none were made.
 - No secrets were printed. Scripts and screenshots are in `.qa-output/web/r4/`, `.qa-output/web/shots/r4-*` and
   `.qa-output/admin/30-r4.ts`, `31-next.ts` (gitignored).
+
+## Run 4: re-test of BUG-0171 to BUG-0174 and a quick regression
+
+- **Build:** `integ/beta-round@1897ca0`. API 9001, portal 9002 and admin console 9003 already running from this
+  checkout; nothing restarted or built. The smoke suite was not run (13/13 on this code before the run).
+- **Browser and widths:** Chromium (Playwright 1.65), 1440 x 900 and 390 x 844.
+- **Who:** `qa-web-portal` agent. Owner and staff signed in through the real form; trainer, member and older-session
+  tokens came from API sign-ins inside `db/qa/with-fixture-env.sh`.
+- **Test data:** 30 QA members due for renewal ("QA R5 Due 01" to "30", `qa+r5due…@example.com`; 27 ending in 3 to 5
+  days, 3 expired 3 days ago, set in the database), 28 check-ins of them (checked in and out through the API), two
+  join requests and two reported messages ("QA R5 Approval 1/2", "QA R5 report me 1/2"), 15 members removed through
+  the hub plus 8 for the failure cases (`qa+r5rm…@example.com`), two registered members, one renewal each by owner
+  and staff, plan "QA R5 Plan" and two "QA R5 Ann" announcements. All removed at the end (members through the API,
+  join requests declined, reports removed, then the channels, announcements and the plan deleted from the local
+  database). DEVGYM is back to 26 active members; the fixtures weren't changed.
+- **AI:** not used.
+
+### Bug re-tests (each case at least twice)
+
+| Bug | Check | Result |
+|-----|-------|--------|
+| BUG-0171 | Renewals `?page=99` and `?page=10001` open `?page=2` "26–30 of 30 memberships"; `?range=EXPIRED&page=2` opens `?range=EXPIRED` "3 memberships"; Members `?page=99` opens `?page=3` "51–56 of 56 members"; Check-ins `?page=999&days=7` opens page 2 "26–28 of 28 check-ins" (with 3 check-ins, the one page "3 check-ins"); chat Join requests and Reports `?page=50` open `?page=1` "2 requests" / "2 messages". Owner 1440, staff 390 | pass |
+| BUG-0171 | `page=0`, `-1`, `abc` and `2.5` show page 1 on all five lists | pass |
+| BUG-0172 | ⌘K opened with Enter on the search button, "Zed Pl" typed, one Escape: the palette closes and focus is back on the button. 1440 and 390 px, twice each | pass |
+| BUG-0173 | Trainer web sign-in: "Trainers use the mobile app" with Back to login, no `access_token`, `refresh_token` or `session_user` cookie, the refresh token from that sign-in revoked in the DB; `/dashboard` then goes to `/`. Twice | pass |
+| BUG-0173 | Member web sign-in: "Members use the mobile app", the same. Twice | pass |
+| BUG-0173 | Older session (trainer and member cookies set by hand): `/dashboard` opens the not-staff page with Sign out; after it the three cookies are gone, `/auth/refresh` with the old token answers 401, and the page is `/DEVGYM/login`. Twice each | pass |
+| BUG-0174 | 15 of 15 removals (8 at 1440, 7 at 390; each set starts in a fresh browser, the second after Suspend and Reactivate): "Member removed.", Members opens, the row is gone, Back doesn't return to the removed member, its URL shows "Member not found". One cold first action took 13 s and still landed | pass |
+| BUG-0174 | A member removed behind the page: Remove stays on the member with "Member not found (Ref: …)"; staff replaying the remove server action get "Missing permission: members.delete (Ref: …)" and the member is kept (staff menu has only Suspend; the API answers staff 403). Twice each | pass |
+
+### Regression
+
+| Check | Result |
+|-------|--------|
+| Sign in and sign out, owner and staff: Sign out leaves no token cookie and `/dashboard` goes to `/` (twice) | pass (one owner Sign out took over 2.5 s on the dev server) |
+| WA-W24 Register: owner 1440 and staff 390, double click, one member each, member page opens, "Member registered, but the invite email could not be sent." | pass |
+| WA-W30, WA-W31 Check in from the hub ("In the gym since …"), check out from the Check-ins ⋮ menu, owner and staff | pass |
+| WA-W74 Renew from a Due row: "Monthly Plan · 30d · ₱1,500.00" and 1500.00 pre-filled, Confirm renewal on a double click saves one renewal (owner and staff) | pass |
+| WA-W86 ⌘K "QA R5 Due 0": 8 results, Enter opens the member (owner and staff) | pass |
+| WA-W39 Plans: owner creates "QA R5 Plan" on a double click (one row), deactivates after confirming; staff have no actions | pass |
+| WA-W44 Announcement published (owner and staff) | pass |
+| WA-W82 Member hub Suspend and Reactivate (in the BUG-0174 runs) | pass |
+
+### New check
+
+| Check | Result |
+|-------|--------|
+| WA-W112 Sign-in submitted before the page's JavaScript runs (JavaScript off, or Enter as soon as the fields show): the form submits as a GET and the email and password land in the URL (`/DEVGYM/login?email=…&password=…`). 4 of 4 with dummy values. The admin console's sign-in posts (not affected) | fail (BUG-0179) |
+
+## Bugs (Run 4)
+
+Fixed and closed on the board (`fixedIn: integ/beta-round@1897ca0`): BUG-0171, BUG-0172, BUG-0173, BUG-0174.
+
+Filed:
+
+| Id | Severity | Title |
+|----|----------|-------|
+| BUG-0179 | high | Web sign-in submitted before the page's JS loads puts the email and password in the URL |
+
+## Not tested, and why (Run 4)
+
+- **Smoke suite:** not run (13/13 on this code).
+- **Chat queues with more than one page:** 26 join requests or reports would need 26 channels; the redirect was
+  checked with one page (`?page=50` to `?page=1`).
+
+## Notes (Run 4)
+
+- **A fixture password was printed once.** The first trainer sign-in of this run filled the form before the page had
+  hydrated (BUG-0179), the browser put the email and password in the URL, and the script printed the URL. Only the
+  local dev fixture trainer's password, in the agent's own tool output; it wasn't written to the repo, the board or a
+  screenshot. Scripts now wait for the page to load and mask `email=` and `password=` in any URL they print.
+- After one Escape the palette sometimes keeps the typed text for the next open and sometimes doesn't (5 of 8 kept
+  it). Not filed.
+- The dev server was slow (9 s for the sign-in page at times), so scripts used long timeouts. Two contexts started
+  from the same stored session signed each other out (refresh rotation); scripts now save the session after each one.
+- Scripts and screenshots: `.qa-output/web/r5/`, `.qa-output/web/shots/r5-*` (gitignored).

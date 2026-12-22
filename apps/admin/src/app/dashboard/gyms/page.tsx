@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { addOutline, businessOutline, cloudOfflineOutline } from 'ionicons/icons';
+import { addOutline, businessOutline } from 'ionicons/icons';
 import { GymStatus } from '@gym-saas/contracts';
 import { EmptyState, Icon, PageHeader, Pagination, StatusPill, buttonClasses, type StatusTone } from '@gym-saas/ui';
-import { api } from '@/lib/api';
+import { load } from '@/lib/api';
 import { formatDate } from '@/lib/utils';
 import { GymAvatar } from '@/components/gyms/gym-avatar';
 import { ListToolbar } from '@/components/tables/list-toolbar';
+import { LoadError } from '@/components/states/load-error';
 
 export const metadata: Metadata = { title: 'Gyms' };
 
@@ -54,7 +55,7 @@ export default async function GymsPage({ searchParams }: { searchParams: Promise
   const query = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
   if (search) query.set('search', search);
   if (status) query.set('status', status);
-  const data = await api.get<GymsResponse>(`/v1/admin/gyms?${query}`).catch(() => null);
+  const { data, failure } = await load<GymsResponse>(`/v1/admin/gyms?${query}`);
 
   const hrefFor = (p: number) => {
     const q = new URLSearchParams();
@@ -83,8 +84,8 @@ export default async function GymsPage({ searchParams }: { searchParams: Promise
       <ListToolbar searchLabel="Search by name, code or city" statuses={STATUS_FILTERS} />
 
       <div className="overflow-hidden rounded-xl border border-border bg-surface">
-        {!data ? (
-          <EmptyState icon={cloudOfflineOutline} tone="error" title="Couldn't load gyms" message="Check that the API is running, then reload the page." />
+        {failure ? (
+          <LoadError what="gyms" failure={failure} />
         ) : data.gyms.length === 0 ? (
           <EmptyState
             icon={businessOutline}

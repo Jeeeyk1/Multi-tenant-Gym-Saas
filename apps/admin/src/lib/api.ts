@@ -1,6 +1,8 @@
 import axios, { AxiosError, type AxiosInstance } from 'axios';
 import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { SERVER_API_URL, proxyHeaders } from './internal-api';
+import { SESSION_ENDED_PATH } from './session';
 
 export interface ApiError {
   message: string;
@@ -89,3 +91,24 @@ export const api = {
     }
   },
 };
+
+/** Why a page's data didn't load: the API wasn't reached, it has no such record, or it failed. */
+export type LoadFailure = 'unreachable' | 'not-found' | 'failed';
+
+export type LoadResult<T> = { data: T; failure: null } | { data: null; failure: LoadFailure };
+
+/**
+ * GET for a page's data. A session the API refuses goes to sign-in, so it never looks like an
+ * empty list or an API outage.
+ */
+export async function load<T>(endpoint: string): Promise<LoadResult<T>> {
+  try {
+    return { data: await api.get<T>(endpoint), failure: null };
+  } catch (err) {
+    const status = (err as Partial<ApiError>).statusCode;
+    if (status === 401) redirect(SESSION_ENDED_PATH);
+    if (status === undefined) return { data: null, failure: 'unreachable' };
+    if (status === 404) return { data: null, failure: 'not-found' };
+    return { data: null, failure: 'failed' };
+  }
+}

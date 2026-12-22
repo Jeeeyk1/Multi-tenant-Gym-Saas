@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { api } from '@/lib/api';
+import { load } from '@/lib/api';
+import { isUuid } from '@/lib/admin-route';
+import { LoadError } from '@/components/states/load-error';
 import { formatDate, enumLabel } from '@/lib/utils';
 import { GymStatusToggle } from './status-toggle';
 import { ResendInviteButton } from './resend-invite-button';
@@ -53,8 +55,21 @@ const SUBSCRIPTION_TONE: Record<SubscriptionStatus, Tone> = {
 
 export default async function GymDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const gym = await api.get<GymDetail>(`/v1/admin/gyms/${id}`).catch(() => null);
-  if (!gym) notFound();
+  if (!isUuid(id)) notFound();
+  const { data: gym, failure } = await load<GymDetail>(`/v1/admin/gyms/${id}`);
+  if (failure === 'not-found') notFound();
+  if (failure) {
+    return (
+      <div className="p-4 sm:p-8 max-w-2xl">
+        <Link href="/dashboard/gyms" className="text-xs text-muted-foreground hover:text-primary mb-6 inline-block">
+          ← All gyms
+        </Link>
+        <div className="rounded-xl border border-border bg-surface">
+          <LoadError what="this gym" failure={failure} />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="p-8 max-w-2xl">

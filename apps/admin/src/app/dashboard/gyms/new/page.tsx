@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
-import { api } from '@/lib/api';
+import { load } from '@/lib/api';
+import { isUuid } from '@/lib/admin-route';
+import { LoadError } from '@/components/states/load-error';
 import { NewGymForm } from './new-gym-form';
 
 export const metadata: Metadata = { title: 'Invite gym' };
@@ -27,12 +29,23 @@ export default async function NewGymPage({
 }) {
   const { leadId } = await searchParams;
 
+  const validLeadId = leadId && isUuid(leadId) ? leadId : undefined;
+
   const [plans, lead] = await Promise.all([
-    api.get<BillingPlan[]>('/v1/admin/billing-plans').catch(() => [] as BillingPlan[]),
-    leadId
-      ? api.get<SignupRequest>(`/v1/admin/signup-requests/${leadId}`).catch(() => null)
-      : Promise.resolve(null),
+    load<BillingPlan[]>('/v1/admin/billing-plans'),
+    validLeadId ? load<SignupRequest>(`/v1/admin/signup-requests/${validLeadId}`) : null,
   ]);
 
-  return <NewGymForm plans={plans} leadId={leadId} lead={lead} />;
+  if (plans.failure) {
+    return (
+      <div className="p-4 sm:p-8 max-w-lg">
+        <div className="rounded-xl border border-border bg-surface">
+          <LoadError what="billing plans" failure={plans.failure} />
+        </div>
+      </div>
+    );
+  }
+
+  // The lead only pre-fills the form: without it the gym can still be created.
+  return <NewGymForm plans={plans.data} leadId={lead?.data ? validLeadId : undefined} lead={lead?.data ?? null} />;
 }

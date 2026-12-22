@@ -1,4 +1,5 @@
 import axios, { AxiosError } from 'axios';
+import { SESSION_ENDED_PATH } from './session';
 
 export interface ApiError {
   message: string;
@@ -12,6 +13,8 @@ function normalizeError(err: unknown): never {
     const message = e.response?.data?.message ?? e.message ?? 'Request failed';
     const code = e.response?.data?.code;
     const statusCode = e.response?.status;
+    // The session was refused (signed out elsewhere, or the token is no longer valid): sign in again.
+    if (statusCode === 401) window.location.assign(SESSION_ENDED_PATH);
     const apiErr = new Error(message) as Error & ApiError;
     apiErr.code = code;
     apiErr.statusCode = statusCode;

@@ -1,9 +1,10 @@
 import Link from 'next/link';
-import { cloudOfflineOutline, receiptOutline } from 'ionicons/icons';
+import { receiptOutline } from 'ionicons/icons';
 import { EmptyState, PageHeader, Pagination } from '@gym-saas/ui';
 import type { Metadata } from 'next';
-import { api } from '@/lib/api';
+import { load } from '@/lib/api';
 import { formatDate, enumLabel } from '@/lib/utils';
+import { LoadError } from '@/components/states/load-error';
 
 export const metadata: Metadata = { title: 'Invoices' };
 
@@ -40,8 +41,7 @@ export default async function InvoicesPage({
   const page = Number(pageParam ?? '1');
   const limit = 50;
 
-  // null means the request failed; before, a failure looked like "No invoices yet".
-  const result = await api.get<[Invoice[], number]>(`/v1/admin/invoices?page=${page}&limit=${limit}`).catch(() => null);
+  const { data: result, failure } = await load<[Invoice[], number]>(`/v1/admin/invoices?page=${page}&limit=${limit}`);
   const [invoices, total] = result ?? [[], 0];
   const pages = Math.max(1, Math.ceil(total / limit));
 
@@ -49,9 +49,9 @@ export default async function InvoicesPage({
     <div className="p-4 sm:p-8">
       <PageHeader eyebrow="FitOps" title="Invoices" description={result ? `${total.toLocaleString('en-US')} total` : undefined} className="mb-6" />
 
-      {!result ? (
+      {failure ? (
         <div className="rounded-xl border border-border bg-surface">
-          <EmptyState icon={cloudOfflineOutline} tone="error" title="Couldn't load invoices" message="Check that the API is running, then reload the page." />
+          <LoadError what="invoices" failure={failure} />
         </div>
       ) : invoices.length === 0 ? (
         <div className="rounded-xl border border-border bg-surface">

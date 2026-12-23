@@ -27,9 +27,14 @@ export function ListToolbar({ searchLabel, statuses }: ListToolbarProps) {
   // Cut like the server page does, so a longer ?search= shows the text the results use.
   const [search, setSearch] = useState((params.get('search') ?? '').trim().slice(0, SEARCH_MAX_LENGTH));
   const first = useRef(true);
+  // An unknown value (e.g. a hand-edited ?status=) counts as the default "" option, as the server page does.
+  const rawFilter = params.get('status') ?? '';
+  const filterValue = statuses?.some((s) => s.value === rawFilter) ? rawFilter : '';
 
   function apply(changes: Record<string, string>) {
     const next = new URLSearchParams(params.toString());
+    // Drop an unknown filter value instead of carrying it into the next URL.
+    if (statuses && !filterValue) next.delete('status');
     for (const [key, value] of Object.entries(changes)) {
       if (value) next.set(key, value);
       else next.delete(key);
@@ -68,7 +73,7 @@ export function ListToolbar({ searchLabel, statuses }: ListToolbarProps) {
         <SegmentedControl
           label="Status filter"
           options={statuses}
-          value={params.get('status') ?? ''}
+          value={filterValue}
           onChange={(status) => apply({ status })}
         />
       ) : null}

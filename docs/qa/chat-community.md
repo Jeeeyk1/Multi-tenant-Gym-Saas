@@ -8,6 +8,8 @@ messages, unread counts, the community rules, reporting and blocking, gym isolat
 How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro/chat-community/`, **explore**
 means exploratory testing by `qa-chat-community`, and **phone** means a manual check on a real device.
 
+Rows marked "2026-12-24" are from `fix/mobile-rc-round@ae5524aa` (2026-12-24, final AX5 sweep pass on simulator B in `runs/2026-12-24-mobile-ax5-sweep-b.md`, not merged).
+
 Latest results are from `qa/port-94@b0102bc` (2026-12-12, `runs/2026-12-12-port-94-retest.md`) for the flow rows
 and the live-chat rows re-tested there, including flows 05 and 06 ported from PR #94; the UX round section is from `ux/round-1@4185c1b` (Run 2 in
 `runs/2026-12-11-chat-community.md`); other rows keep their result from `fix/qa-round-3@0f6a17d` (Run 1) or
@@ -20,7 +22,7 @@ NEW-1 from the first port-94 run was filed as BUG-0134 (the socket's `join` righ
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| CC-M01 | Send a message in General; it shows at once and after a relaunch | flow 01 | pass |
+| CC-M01 | Send a message in General; it shows at once and after a relaunch | flow 01 | pass (ae5524aa, 2026-12-24) |
 | CC-M02 | Empty or whitespace-only text can't be sent from the app | explore | pass (Send stays disabled) |
 | CC-M03 | The API refuses a whitespace-only message | explore | pass |
 | CC-M04 | A long message (several lines) sends and wraps | explore | pass |
@@ -39,8 +41,8 @@ NEW-1 from the first port-94 run was filed as BUG-0134 (the socket's `join` righ
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| CC-C01 | Browse channels lists channels the member isn't in; Join opens the channel; post; Leave from Channel options | flow 02 | pass |
-| CC-C02 | A channel that needs approval: Request to join, Cancel request, request again; "Waiting for approval" on the Chat tab | flow 05 (request and cancel), explore | pass |
+| CC-C01 | Browse channels lists channels the member isn't in; Join opens the channel; post; Leave from Channel options | flow 02 | pass (ae5524aa, 2026-12-24) |
+| CC-C02 | A channel that needs approval: Request to join, Cancel request, request again; "Waiting for approval" on the Chat tab | flow 05 (request and cancel), explore | pass (ae5524aa, 2026-12-24) |
 | CC-C03 | Staff approve the request; the channel moves to the member's list after a refresh | explore | pass |
 | CC-C04 | An archived channel disappears for members (list 200 without it, history 404); opening it from a stale list says "This channel is no longer available." | explore | pass |
 | CC-C05 | Channel order: General first, then the others by name | explore | pass |
@@ -53,9 +55,9 @@ NEW-1 from the first port-94 run was filed as BUG-0134 (the socket's `join` righ
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| CC-T01 | Staff open Community chat from More → Chat, with the long-press hint | flow 06 | pass |
-| CC-T02 | Staff post in General; the message shows in the open chat | flow 06 | pass |
-| CC-T03 | Staff delete a message with a long press: "Message deleted", and it's gone after reopening | flow 06 | pass |
+| CC-T01 | Staff open Community chat from More → Chat, with the long-press hint | flow 06 | pass (ae5524aa, 2026-12-24) |
+| CC-T02 | Staff post in General; the message shows in the open chat | flow 06 | pass (ae5524aa, 2026-12-24) |
+| CC-T03 | Staff delete a message with a long press: "Message deleted", and it's gone after reopening | flow 06 | pass (ae5524aa, 2026-12-24) |
 | CC-T04 | The deleted message changes in the open chat without reopening | flow 06 (optional step), explore | pass (a staff REST delete changed the member's open chat live, 2 of 2; BUG-0132 fixed on the branch) |
 | CC-T05 | Another person's message arrives live, and a socket delete changes it live, in the member's open chat | explore | pass (BUG-0134 fixed on the branch) |
 
@@ -66,10 +68,10 @@ NEW-1 from the first port-94 run was filed as BUG-0134 (the socket's `join` righ
 | CC-S01 | Community rules show before a member's first post; accepting sends the message | flow 01, explore | fail in General (BUG-0094: the sheet shows but the message isn't sent) |
 | CC-S02 | The rules and Channel options sheets aren't covered by the keyboard | explore | pass |
 | CC-S08 | The message actions sheet (long press) isn't covered by the keyboard | explore | fail (BUG-0095) |
-| CC-S03 | Report a message: reasons, confirmation, staff see it in the reports queue with the reporter | flow 03 | pass |
+| CC-S03 | Report a message: reasons, confirmation, staff see it in the reports queue with the reporter | flow 03 | pass (ae5524aa, 2026-12-24) |
 | CC-S04 | Reporting your own message or blocking yourself is refused (API) | explore | pass (422 CANNOT_REPORT_OWN / CANNOT_BLOCK_SELF) |
-| CC-S05 | Block a user: their messages disappear at once, stay hidden live and after a relaunch | flow 03, explore | pass |
-| CC-S06 | Blocked people lists them; Unblock brings their messages back | flow 03 | pass |
+| CC-S05 | Block a user: their messages disappear at once, stay hidden live and after a relaunch | flow 03, explore | pass (ae5524aa, 2026-12-24) |
+| CC-S06 | Blocked people lists them; Unblock brings their messages back | flow 03 | pass (ae5524aa, 2026-12-24) |
 | CC-S07 | A member can't moderate: delete others' messages, read or resolve reports, archive, approve (API) | explore | pass (403 for each) |
 
 ## Isolation
@@ -83,7 +85,7 @@ NEW-1 from the first port-94 run was filed as BUG-0134 (the socket's `join` righ
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| CC-A01 | Announcements opens from the Chat tab; a new announcement is listed and opens with its text and author | flow 04 | pass |
+| CC-A01 | Announcements opens from the Chat tab; a new announcement is listed and opens with its text and author | flow 04 | pass (ae5524aa, 2026-12-24 (flow 04 failed in its setup script once, in the full folder run; passed on its own)) |
 | CC-A02 | Pinned announcements come first under Pinned, the rest under Latest | explore | pass |
 | CC-A03 | Each announcement shows how long ago it was posted | explore | pass |
 | CC-A04 | A read announcement stays read after a refresh or relaunch | explore | pass |
@@ -104,6 +106,9 @@ NEW-1 from the first port-94 run was filed as BUG-0134 (the socket's `join` righ
 | CC-U01 | Announcements row at the top of Chat with "N new" and a badge; cleared after reading; no megaphone in the header | explore | pass |
 | CC-U02 | Chat, Announcements, General, Browse channels, Blocked people in light mode and at XXL text | explore | pass |
 | CC-U03 | Chat list keeps its position after coming back to the tab | explore | fail (BUG-0112) |
+| CC-U04 | Chat tab at AX5 (after a relaunch): row titles whole | explore | fail (BUG-0212, ae5524aa, 2026-12-24: "Announcement / s") |
+| CC-U05 | General, Browse channels and Announcements at AX5: words whole, composer reachable | explore | pass (ae5524aa, 2026-12-24) |
+| CC-U06 | Chat tab at the default size after the AX5 sweep looks as before | explore | pass (ae5524aa, 2026-12-24) |
 
 ## Can't test on the simulator
 

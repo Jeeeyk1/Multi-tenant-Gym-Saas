@@ -4,6 +4,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Text } from '../../../components/Text';
 import { EmptyState, Icon, PressableScale, ScreenHeader, Skeleton } from '../../../components/ui';
 import { memberCountLabel, unreadBadgeLabel } from '../../../components/chat/channel-labels';
+import { useIsLargeText } from '../../../hooks/large-text';
 import { useTheme } from '../../../context/ThemeContext';
 import { useAnnouncements } from '../../../hooks/announcements';
 import { useChannels } from '../../../hooks/channels';
@@ -138,6 +139,9 @@ function AnnouncementsRow({ newCount, onPress }: { newCount: number; onPress: ()
   const { theme } = useTheme();
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(C), [C]);
+  // At the accessibility sizes the icon and chevron go (the whole row is tappable), so a long word like
+  // "Announcements" has the width it needs.
+  const largeText = useIsLargeText();
   const newLabel = `${newCount} new`;
 
   return (
@@ -149,19 +153,13 @@ function AnnouncementsRow({ newCount, onPress }: { newCount: number; onPress: ()
       accessibilityValue={newCount > 0 ? { text: newLabel } : undefined}
       testID="chat-announcements-row"
     >
-      <View style={[styles.rowIcon, { backgroundColor: theme.primaryMuted }]}>
-        <Icon name="megaphone-outline" size={20} color={theme.accentText} />
-      </View>
+      {largeText ? null : (
+        <View style={[styles.rowIcon, { backgroundColor: theme.primaryMuted }]}>
+          <Icon name="megaphone-outline" size={20} color={theme.accentText} />
+        </View>
+      )}
       <View style={styles.rowText}>
-        {/* One long word: at the largest sizes it shrinks a little to fit beside the icon rather than breaking. */}
-        <Text
-          style={[styles.rowTitle, newCount > 0 && styles.rowTitleUnread]}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.6}
-        >
-          Announcements
-        </Text>
+        <Text style={[styles.rowTitle, newCount > 0 && styles.rowTitleUnread]}>Announcements</Text>
         <Text style={styles.rowMeta} numberOfLines={1} expandAtLargeText>
           {newCount > 0 ? newLabel : 'News from your gym'}
         </Text>
@@ -171,7 +169,7 @@ function AnnouncementsRow({ newCount, onPress }: { newCount: number; onPress: ()
           <Text style={[styles.unreadText, { color: theme.onPrimary }]}>{unreadBadgeLabel(newCount)}</Text>
         </View>
       ) : null}
-      <Icon name="chevron-forward" size={20} color={C.textMuted} />
+      {largeText ? null : <Icon name="chevron-forward" size={20} color={C.textMuted} />}
     </PressableScale>
   );
 }
@@ -180,6 +178,7 @@ function ChannelRow({ channel, onPress }: { channel: ChannelView; onPress: () =>
   const { theme } = useTheme();
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(C), [C]);
+  const largeText = useIsLargeText();
   const pending = !channel.joined;
   const unread = channel.unreadCount;
 
@@ -195,13 +194,15 @@ function ChannelRow({ channel, onPress }: { channel: ChannelView; onPress: () =>
       accessibilityLabel={a11yParts.join(', ')}
       testID={`chat-channel-row-${channel.id}`}
     >
-      <View style={[styles.rowIcon, { backgroundColor: C.background }]}>
-        <Icon
-          name={channel.isDefault ? 'chatbubbles-outline' : 'chatbubble-outline'}
-          size={20}
-          color={pending ? C.textMuted : C.text}
-        />
-      </View>
+      {largeText ? null : (
+        <View style={[styles.rowIcon, { backgroundColor: C.background }]}>
+          <Icon
+            name={channel.isDefault ? 'chatbubbles-outline' : 'chatbubble-outline'}
+            size={20}
+            color={pending ? C.textMuted : C.text}
+          />
+        </View>
+      )}
       <View style={styles.rowText}>
         <Text style={[styles.rowTitle, unread > 0 && styles.rowTitleUnread]} numberOfLines={1} expandAtLargeText>
           {channel.name}
@@ -219,7 +220,7 @@ function ChannelRow({ channel, onPress }: { channel: ChannelView; onPress: () =>
           <Text style={[styles.unreadText, { color: theme.onPrimary }]}>{unreadBadgeLabel(unread)}</Text>
         </View>
       ) : null}
-      <Icon name="chevron-forward" size={20} color={C.textMuted} />
+      {largeText ? null : <Icon name="chevron-forward" size={20} color={C.textMuted} />}
     </PressableScale>
   );
 }

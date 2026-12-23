@@ -578,12 +578,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: SPACING.sm,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.md,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
-  modalTitle: { fontSize: 17, color: COLORS.text, ...FONT.semibold },
+  // Takes the width Close leaves, so it wraps instead of pushing Close off the sheet.
+  modalTitle: { flex: 1, fontSize: 17, color: COLORS.text, ...FONT.semibold },
 
   searchRow: {
     flexDirection: 'row',

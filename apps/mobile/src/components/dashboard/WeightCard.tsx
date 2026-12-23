@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Text } from '../Text';
 import { useTheme } from '../../context/ThemeContext';
@@ -131,20 +131,23 @@ export function WeightCard({
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} accessibilityLabel="Close" />
+          {/* Scrolls when the large text sizes and the keyboard leave less room than it needs, so Save stays reachable. */}
           <View style={[styles.sheet, { backgroundColor: C.background }]}>
-            <Text variant="h2" style={{ color: C.text }}>
-              Weigh-in
-            </Text>
-            <Text variant="caption" style={{ color: C.textSecondary }}>
-              Same time of day each week gives the clearest trend — mornings are best.
-            </Text>
-            {/* A row, because NumberField is flex: 1 for side-by-side fields and collapses in this sheet's column. */}
-            <View style={styles.fieldRow}>
-              <NumberField label="Today's weight" value={value} onChange={setValue} suffix={unit} decimal error={rangeError} />
-            </View>
-            {error && <Notice tone="error">{error}</Notice>}
-            <PrimaryButton label="Save" onPress={save} disabled={typedKg === null || rangeError !== null} loading={weighIn.isPending} />
-            <TextButton label="Cancel" onPress={() => setOpen(false)} />
+            <ScrollView contentContainerStyle={styles.sheetContent} keyboardShouldPersistTaps="handled" bounces={false}>
+              <Text variant="h2" style={{ color: C.text }}>
+                Weigh-in
+              </Text>
+              <Text variant="caption" style={{ color: C.textSecondary }}>
+                Same time of day each week gives the clearest trend — mornings are best.
+              </Text>
+              {/* A row, because NumberField is flex: 1 for side-by-side fields and collapses in this sheet's column. */}
+              <View style={styles.fieldRow}>
+                <NumberField label="Today's weight" value={value} onChange={setValue} suffix={unit} decimal error={rangeError} />
+              </View>
+              {error && <Notice tone="error">{error}</Notice>}
+              <PrimaryButton label="Save" onPress={save} disabled={typedKg === null || rangeError !== null} loading={weighIn.isPending} />
+              <TextButton label="Cancel" onPress={() => setOpen(false)} />
+            </ScrollView>
           </View>
         </KeyboardAvoidingView>
       </Modal>
@@ -169,5 +172,6 @@ const styles = StyleSheet.create({
   dueDot: { width: 8, height: 8, borderRadius: 4 },
   fieldRow: { flexDirection: 'row' },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
-  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 36, gap: 12 },
+  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '100%' },
+  sheetContent: { padding: 20, paddingBottom: 36, gap: 12 },
 });

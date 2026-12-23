@@ -319,16 +319,19 @@ const styles = StyleSheet.create({
   memberListScroll: { flexShrink: 1 },
   memberList: { gap: 2 },
   membersLoader: { paddingVertical: SPACING.md },
+  // Wraps, so at the large text sizes the membership number goes under a long name.
   memberRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    columnGap: SPACING.sm,
     paddingVertical: 12,
     paddingHorizontal: SPACING.sm,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
-  memberName: { fontSize: 14, color: COLORS.text, ...FONT.medium },
+  memberName: { flexShrink: 1, fontSize: 14, color: COLORS.text, ...FONT.medium },
   memberNo: { fontSize: 12, color: COLORS.textMuted, ...FONT.regular },
   noResults: { fontSize: 13, color: COLORS.textMuted, paddingVertical: SPACING.md, textAlign: 'center' },
   selectedMember: {

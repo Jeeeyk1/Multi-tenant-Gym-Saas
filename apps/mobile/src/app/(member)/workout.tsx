@@ -15,6 +15,13 @@ import { onAccent } from '../../theme/accent';
 import { WORKOUT_TYPES, DEFAULT_WORKOUT_ICON } from '../../constants/workout-types';
 import type { WorkoutType } from '../../types';
 
+/**
+ * The elapsed time sits in a fixed 196 pt circle. At 44 pt it's already larger than body text at the biggest sizes,
+ * so it doesn't grow further (an hour-long "1:08:13" just fits); its label grows to 1.6x.
+ */
+const TIMER_MAX_FONT_SCALE = 1;
+const TIMER_LABEL_MAX_FONT_SCALE = 1.6;
+
 function formatDuration(seconds: number): string {
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
@@ -196,8 +203,12 @@ export default function WorkoutScreen() {
           {/* Timer ring */}
           <View style={[styles.timerRing, { backgroundColor: theme.primary }]}>
             <View style={styles.timerInner}>
-              <Text style={styles.timerText}>{formatDuration(elapsed)}</Text>
-              <Text style={styles.timerLabel}>elapsed</Text>
+              <Text style={styles.timerText} numberOfLines={1} maxFontSizeMultiplier={TIMER_MAX_FONT_SCALE}>
+                {formatDuration(elapsed)}
+              </Text>
+              <Text style={styles.timerLabel} maxFontSizeMultiplier={TIMER_LABEL_MAX_FONT_SCALE}>
+                elapsed
+              </Text>
             </View>
           </View>
 

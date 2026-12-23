@@ -24,7 +24,6 @@ export default async function BadgesPage() {
       <PageHeader title="Badges" description="Set the lift ladders members earn on the leaderboard, and create badges to award by hand." />
 
       <BadgesClient
-        gymId={user.gymId}
         customBadges={customBadges}
         ladders={ladders}
         olderMilestones={milestoneBadges.filter((m) => m.tier === null && m.isActive)}

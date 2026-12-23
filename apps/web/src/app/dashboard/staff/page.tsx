@@ -24,7 +24,6 @@ export default async function StaffPage() {
   return (
     <PageContainer>
       <StaffClient
-        gymId={user.gymId}
         staff={staff}
         invitations={invitations}
         roles={roles}

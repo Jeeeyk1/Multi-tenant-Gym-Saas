@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { api } from '@/lib/api';
 import { formatApiError } from '@/lib/format-error';
+import { actionGym } from '@/lib/session-gym';
 import {
   MAX_PLAN_DURATION_DAYS,
   MAX_PLAN_PRICE,
@@ -11,6 +12,8 @@ import {
   tooLongMessage,
 } from '@/lib/form-validation';
 import type { MembershipPlan } from '@/types/api';
+
+const PLAN_NOT_FOUND = 'Plan not found.';
 
 /** The plan DTOs' limits, checked here so the form gets a plain message instead of the API's field text. */
 function planLimitError(plan: { name?: string; description?: string; price?: number; durationDays?: number }): string | null {
@@ -25,7 +28,6 @@ function planLimitError(plan: { name?: string; description?: string; price?: num
 }
 
 export async function createPlan(
-  gymId: string,
   _prev: { error?: string },
   formData: FormData,
 ): Promise<{ error?: string }> {
@@ -40,9 +42,11 @@ export async function createPlan(
   if (!durationDays || durationDays < 1) return { error: 'Duration must be at least 1 day.' };
   const limitError = planLimitError({ name, description, price, durationDays });
   if (limitError) return { error: limitError };
+  const t = await actionGym([]);
+  if ('error' in t) return t;
 
   try {
-    await api.post<MembershipPlan>(`/gyms/${gymId}/plans`, {
+    await api.post<MembershipPlan>(`/gyms/${t.gymId}/plans`, {
       name,
       type,
       description,
@@ -57,7 +61,6 @@ export async function createPlan(
 }
 
 export async function updatePlan(
-  gymId: string,
   planId: string,
   _prev: { error?: string },
   formData: FormData,
@@ -74,9 +77,11 @@ export async function updatePlan(
   if (durationDays !== undefined && !(durationDays >= 1)) return { error: 'Duration must be at least 1 day.' };
   const limitError = planLimitError({ name, description, price, durationDays });
   if (limitError) return { error: limitError };
+  const t = await actionGym([planId], PLAN_NOT_FOUND);
+  if ('error' in t) return t;
 
   try {
-    await api.patch<MembershipPlan>(`/gyms/${gymId}/plans/${planId}`, {
+    await api.patch<MembershipPlan>(`/gyms/${t.gymId}/plans/${encodeURIComponent(planId)}`, {
       name,
       type,
       description,
@@ -90,13 +95,12 @@ export async function updatePlan(
   }
 }
 
-export async function togglePlanActive(
-  gymId: string,
-  planId: string,
-  isActive: boolean,
-): Promise<{ error?: string }> {
+export async function togglePlanActive(planId: string, isActive: boolean): Promise<{ error?: string }> {
+  if (typeof isActive !== 'boolean') return { error: 'Invalid value.' };
+  const t = await actionGym([planId], PLAN_NOT_FOUND);
+  if ('error' in t) return t;
   try {
-    await api.patch(`/gyms/${gymId}/plans/${planId}`, { isActive });
+    await api.patch(`/gyms/${t.gymId}/plans/${encodeURIComponent(planId)}`, { isActive });
     revalidatePath('/dashboard/plans');
     return {};
   } catch (err: unknown) {

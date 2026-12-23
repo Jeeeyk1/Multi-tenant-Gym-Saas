@@ -19,5 +19,3 @@ export interface BulkInvitePreview {
     invalid: number;
   };
 }
-
-export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

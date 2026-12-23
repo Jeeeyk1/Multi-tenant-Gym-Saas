@@ -12,7 +12,6 @@ import { cn } from '@/lib/utils';
 import type { ChannelView } from '@/types/api';
 
 interface Props {
-  gymId: string;
   channels: ChannelView[];
   /** null when the person can't manage channels (or the list failed to load). */
   archived: ChannelView[] | null;
@@ -25,7 +24,7 @@ const MAX_UNREAD_SHOWN = 99;
 type DialogState = { mode: 'create' } | { mode: 'edit'; channel: ChannelView } | null;
 
 /** The channel switcher beside the chat feed. Managers also create, edit, archive and restore channels here. */
-export function ChannelList({ gymId, channels, archived, selectedId, canManage }: Props) {
+export function ChannelList({ channels, archived, selectedId, canManage }: Props) {
   const toast = useToast();
   const router = useRouter();
   const [dialog, setDialog] = useState<DialogState>(null);
@@ -51,7 +50,7 @@ export function ChannelList({ gymId, channels, archived, selectedId, canManage }
           id: 'restore',
           label: 'Restore',
           icon: arrowUndoOutline,
-          onSelect: () => run(() => restoreChannel(gymId, channel.id), `${channel.name} restored.`, () => router.refresh()),
+          onSelect: () => run(() => restoreChannel(channel.id), `${channel.name} restored.`, () => router.refresh()),
         },
       ];
     }
@@ -72,7 +71,7 @@ export function ChannelList({ gymId, channels, archived, selectedId, canManage }
           variant: 'destructive',
         },
         onSelect: () =>
-          run(() => archiveChannel(gymId, channel.id), `${channel.name} archived.`, () => {
+          run(() => archiveChannel(channel.id), `${channel.name} archived.`, () => {
             if (channel.id === selectedId) router.push('/dashboard/chat');
             else router.refresh();
           }),
@@ -125,7 +124,6 @@ export function ChannelList({ gymId, channels, archived, selectedId, canManage }
 
       {dialog && (
         <ChannelDialog
-          gymId={gymId}
           channel={dialog.mode === 'edit' ? dialog.channel : undefined}
           onClose={() => setDialog(null)}
         />

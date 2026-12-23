@@ -31,9 +31,10 @@ export class AdminLoginUseCase {
   private async attempt(email: string, password: string): Promise<AdminLoginResult> {
     const admin = await this.repo.findSystemAdminByEmail(email);
     const valid = await passwordMatches(password, admin?.passwordHash);
-    if (!admin || !valid) throw new InvalidCredentialsError();
+    // A deactivated admin gets the same answer as a wrong password.
+    if (!admin || !valid || !admin.isActive) throw new InvalidCredentialsError();
 
-    const mfaToken = this.tokens.signAdminMfa(admin.id);
+    const mfaToken = this.tokens.signAdminMfa(admin.id, admin.sessionVersion);
     return admin.mfaEnabledAt ? { mfaRequired: true, mfaToken } : { mfaSetupRequired: true, mfaToken };
   }
 }

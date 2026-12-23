@@ -152,7 +152,6 @@ export default async function MemberDetailPage({ params }: Props) {
           {canSeeVisits && <RecentVisits visits={visits} />}
           {canSeeRenewals && <RenewalHistory renewals={renewals} />}
           <MemberBadges
-            gymId={user.gymId}
             memberId={memberId}
             collection={collection}
             award={canAward ? { customBadges } : null}

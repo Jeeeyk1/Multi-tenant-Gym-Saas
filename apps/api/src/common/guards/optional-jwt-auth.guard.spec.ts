@@ -39,7 +39,7 @@ describe('OptionalJwtAuthGuard', () => {
   it.each([
     ['a malformed token', 'Bearer bad-token'],
     ['another scheme', 'Basic abc'],
-    ['an admin token', `Bearer ${tokens.signAdmin({ sub: 'a1', type: 'system_admin', email: 'a@x.com' })}`],
+    ['an admin token', `Bearer ${tokens.signAdmin({ sub: 'a1', type: 'system_admin', email: 'a@x.com', sessionVersion: 0 })}`],
   ])('refuses %s instead of treating it as signed out', (_label, header) => {
     expect(() => guard.canActivate(buildContext(header).ctx)).toThrow(
       expect.objectContaining({ code: 'SESSION_INVALID', statusCode: 401 }),

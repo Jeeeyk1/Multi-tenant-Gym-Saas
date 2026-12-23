@@ -31,7 +31,6 @@ export default async function LeaderboardConfigPage() {
       <LeaderboardConfigClient
         allExercises={allExercises}
         config={config}
-        gymId={user.gymId}
       />
     </PageContainer>
   );

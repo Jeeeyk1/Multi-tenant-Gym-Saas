@@ -10,11 +10,9 @@ import { enumLabel, formatDate } from '@/lib/utils';
 
 function SubmissionCard({
   submission,
-  gymId,
   onResolved,
 }: {
   submission: PrSubmission;
-  gymId: string;
   onResolved: (id: string) => void;
 }) {
   const [rejecting, setRejecting] = useState(false);
@@ -26,7 +24,7 @@ function SubmissionCard({
   async function handleApprove() {
     setBusy(true);
     setError(null);
-    const res = await approveSubmission(gymId, submission.id).catch(() => ({ error: 'Could not approve. Check your connection and try again.' }));
+    const res = await approveSubmission(submission.id).catch(() => ({ error: 'Could not approve. Check your connection and try again.' }));
     if (res.error) { setError(res.error); toast.error(res.error); setBusy(false); }
     else { toast.success('Submission approved.'); onResolved(submission.id); }
   }
@@ -35,7 +33,7 @@ function SubmissionCard({
     if (!reason.trim()) { setError('Please provide a rejection reason.'); return; }
     setBusy(true);
     setError(null);
-    const res = await rejectSubmission(gymId, submission.id, reason.trim()).catch(() => ({ error: 'Could not reject. Check your connection and try again.' }));
+    const res = await rejectSubmission(submission.id, reason.trim()).catch(() => ({ error: 'Could not reject. Check your connection and try again.' }));
     if (res.error) { setError(res.error); toast.error(res.error); setBusy(false); }
     else { toast.success('Submission rejected.'); onResolved(submission.id); }
   }
@@ -156,10 +154,8 @@ function SubmissionCard({
 
 export function PendingClient({
   submissions,
-  gymId,
 }: {
   submissions: PrSubmission[];
-  gymId: string;
 }) {
   const [list, setList] = useState(submissions);
 
@@ -181,7 +177,6 @@ export function PendingClient({
         <SubmissionCard
           key={s.id}
           submission={s}
-          gymId={gymId}
           onResolved={handleResolved}
         />
       ))}

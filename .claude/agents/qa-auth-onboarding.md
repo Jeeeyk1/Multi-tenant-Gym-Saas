@@ -54,10 +54,11 @@ it needs, and every flow cleans up after itself).
 - **This area:** the flows are `01-sign-in`, `02-stay-signed-in-and-sign-out`, `03-onboarding`,
   `04-wrong-password`, `05-forgot-password`, `06-activation-link` and `07-delete-account`. `03` and `07` need a
   throwaway member (`ONB_EMAIL` / `ONB_PASSWORD`): `03` onboards it and `07` deletes it, so `07` runs last.
-  Run the folder through `db/qa/throwaway-member.ts`, which creates a fresh member with a random password, runs the
-  command with it in `QA_NEW_EMAIL` / `QA_NEW_PASSWORD`, and removes it afterwards. From the repo root:
-  `db/qa/with-fixture-env.sh 'pnpm exec tsx db/qa/throwaway-member.ts '\''cd apps/mobile && maestro --udid <UDID> test .maestro/auth-onboarding -e EMAIL="$QA_EMAIL" -e PASSWORD="$QA_PASSWORD" -e ONB_EMAIL="$QA_NEW_EMAIL" -e ONB_PASSWORD="$QA_NEW_PASSWORD" -e GYM_CODE=DEVGYM --test-output-dir ../../.qa-output/auth-onboarding'\'''`
-  (add the time limit as above). Without a throwaway, run `01`, `02`, `04`, `05` and `06` on their own. Never pass
+  Run the folder through `db/qa/throwaway-member.ts`, which creates a fresh member with a random password, runs
+  Maestro from `apps/mobile` with it added as `-e ONB_EMAIL=... -e ONB_PASSWORD=...`, and removes it afterwards. Its
+  arguments go straight to `maestro` (no shell), and `--timeout <seconds>` is its time limit. From the repo root:
+  `db/qa/with-fixture-env.sh 'pnpm exec tsx db/qa/throwaway-member.ts --timeout 600 --udid <UDID> test .maestro/auth-onboarding -e EMAIL="$QA_EMAIL" -e PASSWORD="$QA_PASSWORD" -e GYM_CODE=DEVGYM --test-output-dir ../../.qa-output/auth-onboarding'`.
+  Without a throwaway, run `01`, `02`, `04`, `05` and `06` on their own. Never pass
   the fixture member as `ONB_*`: `07` deletes the account.
   Known bug: BUG-0131 (delete can time out after deleting); a failure at `07`'s marked step with "Could not delete
   your account" is that bug.

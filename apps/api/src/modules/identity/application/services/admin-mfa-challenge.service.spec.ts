@@ -12,7 +12,15 @@ const mockTokens = { verifyAdminMfa: jest.fn(), signAdmin: jest.fn().mockReturnV
 const mockCipher = { decrypt: jest.fn().mockReturnValue('SECRET') };
 const mockTotp = { matchStep: jest.fn() };
 
-const admin: MfaAdmin = { id: 'a1', email: 'a@x.com', mfaSecretEncrypted: 'enc', mfaEnabledAt: new Date(), mfaLastUsedStep: 41 };
+const admin: MfaAdmin = {
+  id: 'a1',
+  email: 'a@x.com',
+  mfaSecretEncrypted: 'enc',
+  mfaEnabledAt: new Date(),
+  mfaLastUsedStep: 41,
+  isActive: true,
+  sessionVersion: 2,
+};
 
 describe('AdminMfaChallengeService', () => {
   const service = new AdminMfaChallengeService(
@@ -25,7 +33,7 @@ describe('AdminMfaChallengeService', () => {
   beforeEach(() => jest.clearAllMocks());
 
   it('resolves the admin named by a valid step token', async () => {
-    mockTokens.verifyAdminMfa.mockReturnValue({ sub: 'a1', type: 'admin_mfa' });
+    mockTokens.verifyAdminMfa.mockReturnValue({ sub: 'a1', type: 'admin_mfa', sessionVersion: 2 });
     mockRepo.findSystemAdminForMfa.mockResolvedValue(admin);
     await expect(service.resolve('t')).resolves.toBe(admin);
     expect(mockRepo.findSystemAdminForMfa).toHaveBeenCalledWith('a1');
@@ -40,8 +48,23 @@ describe('AdminMfaChallengeService', () => {
   });
 
   it('rejects a step token for an admin that no longer exists', async () => {
-    mockTokens.verifyAdminMfa.mockReturnValue({ sub: 'gone', type: 'admin_mfa' });
+    mockTokens.verifyAdminMfa.mockReturnValue({ sub: 'gone', type: 'admin_mfa', sessionVersion: 0 });
     mockRepo.findSystemAdminForMfa.mockResolvedValue(null);
+    await expect(service.resolve('t')).rejects.toThrow(MfaTokenInvalidError);
+  });
+
+  it('rejects a step token for an admin deactivated since the password step', async () => {
+    mockTokens.verifyAdminMfa.mockReturnValue({ sub: 'a1', type: 'admin_mfa', sessionVersion: 2 });
+    mockRepo.findSystemAdminForMfa.mockResolvedValue({ ...admin, isActive: false });
+    await expect(service.resolve('t')).rejects.toThrow(MfaTokenInvalidError);
+  });
+
+  it.each([
+    ['an older session version', 1],
+    ['no session version (issued before versions existed)', undefined],
+  ])('rejects a step token with %s', async (_label, sessionVersion) => {
+    mockTokens.verifyAdminMfa.mockReturnValue({ sub: 'a1', type: 'admin_mfa', sessionVersion });
+    mockRepo.findSystemAdminForMfa.mockResolvedValue(admin);
     await expect(service.resolve('t')).rejects.toThrow(MfaTokenInvalidError);
   });
 
@@ -62,6 +85,6 @@ describe('AdminMfaChallengeService', () => {
 
   it('issues the admin access token', () => {
     expect(service.issueAccessToken(admin)).toBe('admin-token');
-    expect(mockTokens.signAdmin).toHaveBeenCalledWith({ sub: 'a1', type: 'system_admin', email: 'a@x.com' });
+    expect(mockTokens.signAdmin).toHaveBeenCalledWith({ sub: 'a1', type: 'system_admin', email: 'a@x.com', sessionVersion: 2 });
   });
 });

@@ -1,3 +1,5 @@
+import type { OrgRole } from '../enums';
+
 /**
  * JWT payload shapes for the two login tiers.
  *
@@ -17,7 +19,7 @@ export interface OrgAuthUser {
   sub: string;
   type: 'org';
   organizationId: string;
-  orgRole: 'OWNER' | 'CO_OWNER' | 'ORG_ADMIN';
+  orgRole: `${OrgRole}`;
 }
 
 export interface GymAuthUser {
@@ -41,12 +43,16 @@ export interface SystemAdminAuthUser {
   sub: string;
   type: 'system_admin';
   email: string;
+  /** The admin's session_version at sign-in. SystemAdminGuard refuses the token once the row's differs. */
+  sessionVersion: number;
 }
 
 /** Issued after a correct admin password; only the /auth/admin/mfa/* routes accept it (5 minutes). */
 export interface AdminMfaTokenPayload {
   sub: string;
   type: 'admin_mfa';
+  /** The admin's session_version at the password step; the MFA routes refuse the token once it changes. */
+  sessionVersion: number;
 }
 
 /** What JwtAuthGuard puts on request.user. Admin tokens never pass JwtAuthGuard. */

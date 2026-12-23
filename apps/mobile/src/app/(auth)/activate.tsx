@@ -6,7 +6,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { authService } from '../../services/auth.service';
 import { activationErrorMessage } from '../../lib/auth-errors';
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../constants/password-rules';
+import { PASSWORD_MAX_BYTES, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, utf8ByteLength } from '../../constants/password-rules';
 import { useTheme } from '../../context/ThemeContext';
 import { readableAccent } from '../../theme/accent';
 import { Icon } from '../../components/ui';
@@ -35,6 +35,10 @@ export default function ActivateScreen() {
     }
     if (password.length > PASSWORD_MAX_LENGTH) {
       setError(`Password must be at most ${PASSWORD_MAX_LENGTH} characters.`);
+      return;
+    }
+    if (utf8ByteLength(password) > PASSWORD_MAX_BYTES) {
+      setError('Password is too long. Use fewer characters, or fewer accented letters and emoji.');
       return;
     }
     if (password !== confirm) {

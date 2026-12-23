@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { authClient } from '@/lib/api';
-import axios from 'axios';
+import { passwordLinkError } from '@/lib/password-errors';
 
 export async function activateAccount(
   token: string,
@@ -23,14 +23,7 @@ export async function activateAccount(
     );
     signIn = data?.signIn ?? null;
   } catch (err) {
-    if (axios.isAxiosError(err)) {
-      const message = (err.response?.data as { message?: string })?.message;
-      if (err.response?.status === 400 || err.response?.status === 404) {
-        return { error: 'This activation link is invalid or has already been used.' };
-      }
-      return { error: message ?? 'Activation failed. Please try again.' };
-    }
-    return { error: 'Could not reach the server. Try again shortly.' };
+    return { error: passwordLinkError(err, 'This activation link is invalid or has already been used.', 'Activation failed. Please try again.') };
   }
 
   // Straight to the right sign-in page; the code step only when we don't know it.

@@ -12,6 +12,7 @@ import {
 } from '../../../renewals/application/use-cases/renew-membership.use-case';
 import { assertPermission } from '../../../../common/auth/authorization';
 import { AssistantAction, MemberStatus, Permission } from '../../../../common/enums';
+import { isAcceptableEmail } from '../../../../common/dto/email-shape';
 import { ISO_DATE_PATTERN } from '../../../../common/time/local-date';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import type { LlmToolSchema } from '../../domain/llm.types';
@@ -26,7 +27,6 @@ import {
   type ToolContext,
 } from './tool-input';
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Same rules as the renew endpoint (positive, 2 decimals), plus a ceiling against a misread amount.
 const MAX_AMOUNT_PAID = 1_000_000;
 const MEMBER_ID_HINT = 'Use find_member to get the member_id.';
@@ -108,7 +108,7 @@ export class ActionTools {
     switch (action) {
       case AssistantAction.REGISTER_MEMBER: {
         const email = requireString(raw.email, 'email').trim().toLowerCase();
-        if (!EMAIL_RE.test(email)) throw new ToolInputError('A valid email address is required');
+        if (!isAcceptableEmail(email)) throw new ToolInputError('A valid email address is required');
         const fullName = requireString(raw.full_name, 'full_name').trim();
         const planId = optionalString(raw.plan_id);
         const expiryDate = optionalString(raw.expiry_date);

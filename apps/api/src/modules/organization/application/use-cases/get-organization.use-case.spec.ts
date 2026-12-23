@@ -14,7 +14,7 @@ const mockRepo = {
 
 const orgCaller = (organizationId: string): OrgAuthUser => ({ sub: 'u-1', type: 'org', organizationId, orgRole: 'OWNER' });
 const gymCaller: GymAuthUser = { sub: 'u-2', type: 'gym', gymId: 'gym-1', roles: ['OWNER'], permissions: [] };
-const adminCaller: SystemAdminAuthUser = { sub: 'admin-1', type: 'system_admin', email: 'admin@example.com' };
+const adminCaller: SystemAdminAuthUser = { sub: 'admin-1', type: 'system_admin', email: 'admin@example.com', sessionVersion: 0 };
 
 describe('GetOrganizationUseCase', () => {
   let useCase: GetOrganizationUseCase;

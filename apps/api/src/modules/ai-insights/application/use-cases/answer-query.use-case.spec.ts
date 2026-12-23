@@ -182,9 +182,72 @@ describe('AnswerQueryUseCase', () => {
     await useCase.execute('gym-1', { message: 'latest', history }, manager);
     // The use case keeps appending to the same array, so check what came before the new message.
     const sent = llm.complete.mock.calls[0][0].messages;
-    const latest = sent.findIndex((m) => m.content[0]?.type === 'text' && m.content[0].text === 'latest');
+    const latest = sent.findIndex((m) => m.content.some((c) => c.type === 'text' && c.text === 'latest'));
     expect(latest).toBe(6);
     expect(sent[0].content[0]).toEqual({ type: 'text', text: 'turn 4' });
+  });
+
+  describe("the gym's date in the question (fixed clocks around Manila midnight)", () => {
+    afterEach(() => jest.useRealTimers());
+
+    const sentRequest = () => llm.complete.mock.calls[0][0];
+
+    it("puts the gym's date, weekday and zone before the question, outside the system prompt", async () => {
+      // 16:10 UTC on Wed 23 Dec is 00:10 on Thu 24 Dec in Manila.
+      jest.useFakeTimers({ now: new Date('2026-12-23T16:10:00Z'), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+      llm.complete.mockResolvedValueOnce(step([{ type: 'text', text: 'ok' }], 1, 1));
+      const history = [
+        { role: 'user' as const, content: 'earlier' },
+        { role: 'assistant' as const, content: 'reply' },
+      ];
+      await useCase.execute('gym-1', { message: 'check-ins yesterday?', history }, manager);
+
+      const { system, messages } = sentRequest();
+      expect(system).toBe('system');
+      // The use case keeps appending to the same array: the question is the turn after the two history turns.
+      const last = messages[2];
+      expect(last.role).toBe('user');
+      expect(last.content).toEqual([
+        {
+          type: 'text',
+          text: "[Gym clock, from the server] It is 00:10 on Thursday 2026-12-24 in the gym's time zone (Asia/Manila). Yesterday was Wednesday 2026-12-23.",
+        },
+        { type: 'text', text: 'check-ins yesterday?' },
+      ]);
+      // History turns are sent as they were, without a date.
+      expect(messages[0].content).toEqual([{ type: 'text', text: 'earlier' }]);
+    });
+
+    it('uses the date before Manila midnight on the gym side, not the UTC date', async () => {
+      // 15:50 UTC on 23 Dec is 23:50 on 23 Dec in Manila: still Wednesday.
+      jest.useFakeTimers({ now: new Date('2026-12-23T15:50:00Z'), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+      llm.complete.mockResolvedValueOnce(step([{ type: 'text', text: 'ok' }], 1, 1));
+      await useCase.execute('gym-1', { message: 'hi' }, manager);
+      const note = (sentRequest().messages[0].content[0] as { text: string }).text;
+      expect(note).toContain('23:50 on Wednesday 2026-12-23');
+      expect(note).toContain('Yesterday was Tuesday 2026-12-22');
+    });
+
+    it('keeps the system prompt and tools identical across questions and clocks (cache-safe prefix)', async () => {
+      llm.complete.mockResolvedValue(step([{ type: 'text', text: 'ok' }], 1, 1));
+      jest.useFakeTimers({ now: new Date('2026-12-23T15:50:00Z'), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+      await useCase.execute('gym-1', { message: 'a' }, manager);
+      jest.setSystemTime(new Date('2026-12-23T16:10:00Z'));
+      await useCase.execute('gym-1', { message: 'b' }, manager);
+      const [first, second] = llm.complete.mock.calls.map((call) => call[0]);
+      expect(second.system).toBe(first.system);
+      expect(second.tools).toEqual(first.tools);
+      expect(first.messages[0].content[0]).not.toEqual(second.messages[0].content[0]);
+    });
+
+    it("uses the fallback zone's date when the gym's stored zone can't be read", async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-23T16:10:00Z'), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+      jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      allowance.reserveAssistant.mockResolvedValueOnce({ ...reservation, plan: { ...plan, timezone: 'Not/AZone' } });
+      llm.complete.mockResolvedValueOnce(step([{ type: 'text', text: 'ok' }], 1, 1));
+      await useCase.execute('gym-1', { message: 'hi' }, manager);
+      expect((sentRequest().messages[0].content[0] as { text: string }).text).toContain('Thursday 2026-12-24 in the gym\'s time zone (Asia/Manila)');
+    });
   });
 
   it('rejects a gym-level caller targeting another gym', async () => {

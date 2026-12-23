@@ -73,6 +73,38 @@ describe('resolveDateRange in the gym timezone', () => {
     expect(resolveDateRange({ preset }, TZ, now)?.gte?.toISOString()).toBe(start);
   });
 
+  it.each([
+    // [preset, the gym's whole previous period as UTC instants]
+    ['yesterday', '2026-12-22T16:00:00.000Z', '2026-12-23T15:59:59.999Z'], // Wed 23 Dec, Manila
+    ['last_week', '2026-12-13T16:00:00.000Z', '2026-12-20T15:59:59.999Z'], // Mon 14 to Sun 20 Dec, Manila
+    ['last_month', '2026-10-31T16:00:00.000Z', '2026-11-30T15:59:59.999Z'], // November, Manila
+  ])("covers %s as the gym's whole previous period", (preset, gte, lte) => {
+    const range = resolveDateRange({ preset }, TZ, now);
+    expect(range?.gte?.toISOString()).toBe(gte);
+    expect(range?.lte?.toISOString()).toBe(lte);
+  });
+
+  it("takes yesterday from the gym's date just before and just after Manila midnight", () => {
+    // 23:50 Wed 23 Dec in Manila: yesterday is Tue 22 Dec. Ten minutes later it is Wed 23 Dec.
+    expect(resolveDateRange({ preset: 'yesterday' }, TZ, new Date('2026-12-23T15:50:00Z'))?.gte?.toISOString()).toBe('2026-12-21T16:00:00.000Z');
+    expect(resolveDateRange({ preset: 'yesterday' }, TZ, new Date('2026-12-23T16:00:00Z'))?.gte?.toISOString()).toBe('2026-12-22T16:00:00.000Z');
+  });
+
+  it('takes last_month across a year end and last_week from a Monday', () => {
+    // 01:30 on 1 Jan 2027 in Manila: last month is December 2026.
+    const newYear = resolveDateRange({ preset: 'last_month' }, TZ, new Date('2026-12-31T17:30:00Z'));
+    expect(newYear?.gte?.toISOString()).toBe('2026-11-30T16:00:00.000Z');
+    expect(newYear?.lte?.toISOString()).toBe('2026-12-31T15:59:59.999Z');
+    // 00:30 Monday 21 Dec in Manila: last week is 14 to 20 Dec.
+    const monday = resolveDateRange({ preset: 'last_week' }, TZ, new Date('2026-12-20T16:30:00Z'));
+    expect(monday?.gte?.toISOString()).toBe('2026-12-13T16:00:00.000Z');
+    expect(monday?.lte?.toISOString()).toBe('2026-12-20T15:59:59.999Z');
+  });
+
+  it('refuses an unknown preset instead of reading it as all time', () => {
+    expect(() => resolveDateRange({ preset: 'last_year' }, TZ, now)).toThrow(/Unknown preset "last_year"/);
+  });
+
   it('uses the zone it is given (a UTC gym is still on 23 Dec)', () => {
     expect(resolveDateRange({ preset: 'today' }, 'UTC', now)?.gte?.toISOString()).toBe('2026-12-23T00:00:00.000Z');
   });

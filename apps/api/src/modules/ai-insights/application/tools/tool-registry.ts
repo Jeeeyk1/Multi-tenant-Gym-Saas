@@ -3,7 +3,7 @@ import { InsightsRepository } from '../../infrastructure/persistence/insights.re
 import { MembershipPlansRepository } from '../../../membership-plans/infrastructure/persistence/membership-plans.repository';
 import type { LlmContent, LlmToolSchema } from '../../domain/llm.types';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
-import { METRIC_ENTITIES, validateMetricQuery, describeFilterValues, type MetricEntity } from './metric.whitelist';
+import { DATE_PRESETS, METRIC_ENTITIES, validateMetricQuery, describeFilterValues, type MetricEntity } from './metric.whitelist';
 import { validateTrendQuery } from './trend.whitelist';
 import { hasPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
@@ -68,8 +68,18 @@ export class ToolRegistry {
       'query_metric covers these entities:',
       ...lines,
       '',
-      'Date ranges accept: { "preset": "today" | "this_week" | "this_month" }, { "last_n_days": N }, or { "from": "YYYY-MM-DD", "to": "YYYY-MM-DD" }.',
+      `Date ranges accept: { "preset": ${DATE_PRESETS.map((p) => `"${p}"`).join(' | ')} }, { "last_n_days": N }, or { "from": "YYYY-MM-DD", "to": "YYYY-MM-DD" }.`,
       "Dates are the gym's calendar days. Weeks start on Monday. last_n_days is 1 to 366; a day trend covers at most a year.",
+      'The user\'s latest message starts with the gym\'s current date, weekday and time zone from the server. Work out',
+      'relative days from it, never from your own sense of the date. "Yesterday", "last week" and "last month" mean the',
+      'previous calendar day, Monday-to-Sunday week and month: use those presets, not last_n_days (a rolling window',
+      'back from now). For another day or span ("last Monday", "Dec 3 to 10"), pass from/to dates; to look at one',
+      'member on another day, pass that date to get_member_checkin_status.',
+      'Times in tool results are already in the gym\'s local time, as { "date": "YYYY-MM-DD", "time": "HH:MM" (24-hour),',
+      '"timeZone" }. Report them as they are, in 12-hour form (00:10 is 12:10 AM). Never convert them to or from UTC,',
+      'and never mention UTC.',
+      'get_member_checkin_status gives the day asked about (lastCheckInOnDate) and, separately, the latest check-in',
+      'before that day (previousCheckIn). If they did not check in that day, say so and give previousCheckIn if there is one.',
       'get_trend returns one row per period (zero-filled). Check-in methods: MANUAL_STAFF, QR_STAFF_SCAN, QR_SELF_SCAN, APP_SELF_CHECKIN.',
       '',
       'Actions you can take: register_member (invite by email), renew_membership, suspend_member, reactivate_member.',
@@ -154,12 +164,12 @@ export class ToolRegistry {
       },
       {
         name: 'get_member_checkin_status',
-        description: 'Check whether a specific member checked in on a given day. Resolve the member id with find_member first.',
+        description: 'Check whether a specific member checked in on a given day, at what time (gym local time), and their latest check-in before that day. Resolve the member id with find_member first.',
         inputSchema: {
           type: 'object',
           properties: {
             member_id: { type: 'string', description: 'Member id from find_member' },
-            date: { type: 'string', description: 'Day to check in YYYY-MM-DD. Defaults to today.' },
+            date: { type: 'string', description: "The gym's day to check, YYYY-MM-DD. Defaults to the gym's today." },
           },
           required: ['member_id'],
         },

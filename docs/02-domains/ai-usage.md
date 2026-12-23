@@ -43,6 +43,23 @@ the plan, the new values and the admin. Defaults:
   gym's whole day; `last_n_days` is a rolling window back from now. `get_trend` buckets by the gym's day, week and
   month (`AT TIME ZONE` with the zone as a bound parameter), and `get_member_checkin_status` checks the gym's day
   (today by default). A stored zone Intl can't read falls back to Asia/Manila with a warning.
+- **The model is told the gym's date.** Each question's user turn starts with a server-built line: the gym's local
+  time, weekday, date and zone, and yesterday's date (`gymClockNote`, e.g. "It is 00:10 on Thursday 2026-12-24 in
+  the gym's time zone (Asia/Manila). Yesterday was Wednesday 2026-12-23."). It is not in the system prompt: the tools
+  and system prompt stay byte-identical across questions, so they remain a cacheable prefix (prompt caching isn't
+  turned on today; the default `claude-haiku-4-5` only caches prefixes of 4096+ tokens, and it doesn't support
+  mid-conversation system messages, so the line goes in the user turn). History turns are sent without it.
+- **Relative ranges:** presets `yesterday`, `last_week` (the previous Monday-to-Sunday week) and `last_month` (the
+  previous calendar month) cover whole gym periods, next to `today`, `this_week` and `this_month`. Any other day or
+  span ("last Monday", "3 to 10 Dec") is `from`/`to` dates, which the model works out from the gym's date. An unknown
+  preset is refused (before, it quietly meant all time).
+- **Times in tool results are the gym's wall clock**, never UTC: `{ "date": "YYYY-MM-DD", "time": "HH:MM" (24-hour),
+  "timeZone": "Asia/Manila" }` (`GymLocalTime` in `modules/ai-insights/domain/gym-local-time.ts`). Calendar-only
+  values (trend periods, the day asked about) stay `YYYY-MM-DD`. Today only `get_member_checkin_status` returns
+  times: `lastCheckInOnDate` (the latest check-in on the day asked about, or null) and, separately,
+  `previousCheckIn` (the latest before that day, or null), so a member who came yesterday isn't reported as having no
+  earlier check-in. Any new tool that returns a moment must use the same shape. The system prompt says times are
+  already local and must not be converted or called UTC.
 - **Range limits:** `last_n_days` is a whole number from 1 to 366. A trend covers at most 366 days by day, and
   1096 days (three years) by week or month; `from` must not be after `to`. Refusals go back to the model.
 - **Actions** (register, renew, suspend, reactivate a member) are only proposed by the model. The API checks the

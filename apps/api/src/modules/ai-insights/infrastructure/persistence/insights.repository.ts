@@ -5,6 +5,7 @@ import { literalLikeText } from '../../../../common/prisma/like-pattern';
 import { addDays, startOfLocalDayUtc } from '../../../../common/time/local-date';
 import { METRIC_ENTITIES, type MetricQuery } from '../../application/tools/metric.whitelist';
 import type { TrendQuery, TrendGranularity } from '../../application/tools/trend.whitelist';
+import { toGymLocalTime } from '../../domain/gym-local-time';
 
 interface MetricDelegate {
   count(args: { where: object }): Promise<number>;
@@ -228,7 +229,10 @@ export class InsightsRepository {
       : null;
   }
 
-  /** Check-ins of one member on `date` (YYYY-MM-DD), a calendar day in the gym's `timeZone`. */
+  /**
+   * Check-ins of one member on `date` (YYYY-MM-DD), a calendar day in the gym's `timeZone`, plus their latest
+   * check-in before that day. Times are the gym's wall clock (`GymLocalTime`), never UTC.
+   */
   async getMemberCheckinStatus(gymId: string, memberId: string, date: string, timeZone: string) {
     const member = await this.prisma.gymMember.findFirst({
       where: { id: memberId, gymId },
@@ -236,23 +240,31 @@ export class InsightsRepository {
     });
     if (!member) return { found: false };
 
-    const checkins = await this.prisma.checkIn.findMany({
-      where: {
-        memberId,
-        gymId,
-        checkedInAt: { gte: startOfLocalDayUtc(date, timeZone), lt: startOfLocalDayUtc(addDays(date, 1), timeZone) },
-      },
-      orderBy: { checkedInAt: 'desc' },
-      select: { checkedInAt: true },
-    });
+    const dayStart = startOfLocalDayUtc(date, timeZone);
+    const [checkins, previous] = await Promise.all([
+      this.prisma.checkIn.findMany({
+        where: { memberId, gymId, checkedInAt: { gte: dayStart, lt: startOfLocalDayUtc(addDays(date, 1), timeZone) } },
+        orderBy: { checkedInAt: 'desc' },
+        select: { checkedInAt: true },
+      }),
+      this.prisma.checkIn.findFirst({
+        where: { memberId, gymId, checkedInAt: { lt: dayStart } },
+        orderBy: { checkedInAt: 'desc' },
+        select: { checkedInAt: true },
+      }),
+    ]);
 
     return {
       found: true,
       member: member.user.fullName,
       date,
+      timeZone,
       checkedIn: checkins.length > 0,
       count: checkins.length,
-      lastCheckInAt: checkins[0]?.checkedInAt ?? null,
+      /** The latest check-in on `date`, or null if none that day. */
+      lastCheckInOnDate: checkins[0] ? toGymLocalTime(checkins[0].checkedInAt, timeZone) : null,
+      /** The latest check-in before `date` (e.g. yesterday's), or null if they never checked in before it. */
+      previousCheckIn: previous ? toGymLocalTime(previous.checkedInAt, timeZone) : null,
     };
   }
 }

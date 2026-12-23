@@ -4,6 +4,7 @@ import { LLM_PORT, type LlmPort } from '../ports/llm.port';
 import { ToolRegistry, type ToolCall, type ToolContext } from '../tools/tool-registry';
 import { ActionTools, isAssistantAction } from '../tools/action-tools';
 import { ToolInputError } from '../tools/tool-input';
+import { gymClockNote } from '../tools/gym-clock-note';
 import { PendingActionStore } from '../../infrastructure/persistence/pending-action.store';
 import { toPendingActionView, type PendingAction, type PendingActionView } from '../../domain/pending-action';
 import { AiAllowanceService } from '../../../ai-usage/application/ai-allowance.service';
@@ -71,18 +72,28 @@ export class AnswerQueryUseCase {
     // Reserved up front under a lock, so parallel questions can't go past the daily limit.
     const reservation = await this.allowance.reserveAssistant(gymId, caller);
 
+    const timeZone = this.gymTimeZone(gymId, reservation.plan.timezone);
+
     // Only the last few turns go to the model: older ones add cost without helping the answer.
+    // The gym's date goes in its own block at the start of this question, after the tools, the system prompt and the
+    // history, so those stay byte-identical across questions and steps (prompt-cache safe).
     const messages: LlmMessage[] = [
       ...recentTurns(input.history ?? []).map((turn) => ({
         role: turn.role,
         content: [{ type: 'text', text: turn.content }] as LlmContent[],
       })),
-      { role: 'user', content: [{ type: 'text', text: input.message }] },
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: gymClockNote(new Date(), timeZone) },
+          { type: 'text', text: input.message },
+        ],
+      },
     ];
 
     const system = this.tools.systemPrompt();
     const schemas = [...this.tools.schemas(), ...this.actions.schemas()];
-    const ctx: ToolContext = { gymId, caller, timeZone: this.gymTimeZone(gymId, reservation.plan.timezone) };
+    const ctx: ToolContext = { gymId, caller, timeZone };
     const toolsUsed: string[] = [];
     const steps: InsightsStep[] = [];
     const usage = { model: '', inputTokens: 0, outputTokens: 0 };

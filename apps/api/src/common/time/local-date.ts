@@ -18,6 +18,20 @@ export function localDate(instant: Date, timeZone: string): string {
   }).format(instant);
 }
 
+/**
+ * The wall-clock time (HH:MM, 24-hour) that `instant` shows in `timeZone`, e.g. 00:10 for 16:10 UTC in Manila.
+ */
+export function localTime(instant: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(instant);
+}
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
+
+/** The English weekday name of a calendar date (YYYY-MM-DD), e.g. "Thursday" for 2026-12-24. */
+export function weekdayOf(date: string): string {
+  return WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()];
+}
+
 const DAY_MS = 86_400_000;
 
 /** `date` (YYYY-MM-DD) plus `days` calendar days. */

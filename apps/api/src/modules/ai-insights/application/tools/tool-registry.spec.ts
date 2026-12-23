@@ -103,6 +103,31 @@ describe("ToolRegistry dates use the gym's timezone", () => {
     expect(repo.getMemberCheckinStatus).toHaveBeenCalledWith('gym-1', memberId, '2026-12-24', 'Asia/Manila');
   });
 
+  it('keeps the system prompt free of the date, and tells the model times are gym-local', () => {
+    const prompt = makeRegistry().systemPrompt();
+    expect(prompt).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    expect(prompt).toContain('"yesterday" | "this_week" | "last_week" | "this_month" | "last_month"');
+    expect(prompt).toContain("Times in tool results are already in the gym's local time");
+    expect(prompt).toContain('previousCheckIn');
+    expect(makeRegistry().systemPrompt()).toBe(prompt);
+  });
+
+  it('passes a yesterday preset through to the metric with the gym day', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-23T17:30:00Z'), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    try {
+      await makeRegistry().execute(
+        { id: 'c1', name: 'query_metric', input: { entity: 'checkins', metric: 'count', date_range: { preset: 'yesterday' } } },
+        ctx,
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(repo.runMetric).toHaveBeenCalledWith(
+      'gym-1',
+      expect.objectContaining({ range: { gte: new Date('2026-12-22T16:00:00.000Z'), lte: new Date('2026-12-23T15:59:59.999Z') } }),
+    );
+  });
+
   it('passes a given day through, and refuses one that is not a real YYYY-MM-DD date', async () => {
     await makeRegistry().execute(
       { id: 'c1', name: 'get_member_checkin_status', input: { member_id: memberId, date: '2026-12-20' } },

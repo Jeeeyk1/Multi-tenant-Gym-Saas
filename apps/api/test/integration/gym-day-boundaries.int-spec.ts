@@ -6,7 +6,8 @@ import { NotificationsRepository } from '../../src/modules/notifications/infrast
 import type { LlmContent, LlmResult } from '../../src/modules/ai-insights/domain/llm.types';
 
 /**
- * The staff assistant's dates and the push de-duplication day are the gym's calendar days (BUG-0199). The clock is
+ * The staff assistant's dates and the push de-duplication day are the gym's calendar days (BUG-0199), the model is
+ * told the gym's date and gets times in gym time (BUG-0213). The clock is
  * set to 01:30 Manila: the gym's date is a day after the UTC date (the server's date in production). Only Date is
  * faked; timers, sockets and the database run for real. Run the file with TZ=UTC as well as without.
  */
@@ -120,6 +121,76 @@ describe('Gym day boundaries: assistant dates and push de-duplication', () => {
     // Weeks start on Monday and hold both check-ins between them.
     for (const row of weekTrend.rows) expect(new Date(`${row.period}T00:00:00Z`).getUTCDay()).toBe(1);
     expect(weekTrend.rows.reduce((sum: number, r: { value: number }) => sum + r.value, 0)).toBe(2);
+  });
+
+  it("tells the model the gym's date, answers yesterday as the gym's previous day, and gives check-in times in gym time", async () => {
+    // 23:50 Manila yesterday for member 1, whose only other check-in was 20 days ago.
+    await t.prisma.checkIn.create({
+      data: {
+        gymId: world.a.gymId,
+        memberId: world.a.member1.memberId,
+        method: 'MANUAL_STAFF',
+        checkedInAt: new Date(fakeNow.getTime() - 100 * 60_000),
+        checkedOutAt: new Date(fakeNow.getTime() - 70 * 60_000),
+      },
+    });
+    const complete = jest.spyOn(fakeLlm, 'complete');
+    // The spy is shared with the test above; only this question's calls count.
+    complete.mockClear();
+    complete
+      .mockResolvedValueOnce(
+        step([
+          toolUse('y1', 'query_metric', { entity: 'checkins', metric: 'count', date_range: { preset: 'yesterday' } }),
+          toolUse('y2', 'get_trend', { entity: 'checkins', granularity: 'day', date_range: { preset: 'yesterday' } }),
+          toolUse('y3', 'get_member_checkin_status', { member_id: world.a.member2.memberId }),
+          toolUse('y4', 'get_member_checkin_status', { member_id: world.a.member1.memberId }),
+        ]),
+      )
+      .mockResolvedValueOnce(step([{ type: 'text', text: 'Two check-ins yesterday.' }]));
+
+    const res = await api(t.app).post(`/gyms/${world.a.gymId}/insights/query`, { message: 'How many check-ins yesterday?' }, owner);
+    expect(res.status).toBe(201);
+
+    const firstRequest = complete.mock.calls[0][0];
+    // The date is in the question, not the system prompt.
+    expect(firstRequest.system).not.toContain(manilaToday);
+    const question = firstRequest.messages.find((m) => m.content.some((c) => c.type === 'text' && c.text === 'How many check-ins yesterday?'));
+    const weekday = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', weekday: 'long' }).format(fakeNow);
+    expect(question?.content[0]).toEqual({
+      type: 'text',
+      text: expect.stringContaining(`It is 01:30 on ${weekday} ${manilaToday} in the gym's time zone (Asia/Manila). Yesterday was`),
+    });
+
+    const sentBack = complete.mock.calls[1][0].messages;
+    const results = sentBack.flatMap((m) => m.content).filter((c) => c.type === 'tool_result');
+    const resultOf = (id: string) => {
+      const block = results.find((c) => c.type === 'tool_result' && c.toolUseId === id);
+      return JSON.parse(block && block.type === 'tool_result' ? String(block.content) : 'null');
+    };
+    const [count, trend, member2, member1] = ['y1', 'y2', 'y3', 'y4'].map(resultOf);
+
+    // Yesterday in Manila: member 2 at 23:30 and member 1 at 23:50. The rolling last 24 hours would add 00:30 today.
+    expect(count).toEqual({ value: 2 });
+    expect(trend.rows).toEqual([{ period: manilaYesterday, value: 2 }]);
+
+    // 00:30 Manila today, reported as gym time (the UTC time would be 16:30 the day before).
+    expect(member2).toMatchObject({
+      found: true,
+      date: manilaToday,
+      timeZone: 'Asia/Manila',
+      checkedIn: true,
+      count: 1,
+      lastCheckInOnDate: { date: manilaToday, time: '00:30', timeZone: 'Asia/Manila' },
+      previousCheckIn: { date: manilaYesterday, time: '23:30', timeZone: 'Asia/Manila' },
+    });
+    // Not in today, but in yesterday: the earlier check-in is given separately, so it isn't "no record".
+    expect(member1).toMatchObject({
+      checkedIn: false,
+      count: 0,
+      lastCheckInOnDate: null,
+      previousCheckIn: { date: manilaYesterday, time: '23:50', timeZone: 'Asia/Manila' },
+    });
+    expect(JSON.stringify([member1, member2])).not.toMatch(/T\d{2}:\d{2}:\d{2}/);
   });
 
   it("logs a push on the member's gym date and skips them for the rest of that day", async () => {

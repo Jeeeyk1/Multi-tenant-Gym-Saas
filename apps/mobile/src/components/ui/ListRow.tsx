@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
+import { useIsLargeText } from '../../hooks/large-text';
 import { Text } from '../Text';
 import { Icon, type IconName } from './Icon';
 import { PressableScale } from './PressableScale';
@@ -35,6 +36,8 @@ type ListRowProps = Omit<PressableProps, 'style' | 'children'> & {
 export function ListRow({ icon, title, subtitle, trailing, chevron = true, card = false, style, ...pressable }: ListRowProps) {
   const { theme } = useTheme();
   const C = theme.colors;
+  // At the accessibility sizes one line holds a word or two, so titles and subtitles wrap in full.
+  const largeText = useIsLargeText();
   return (
     <PressableScale
       accessibilityRole="button"
@@ -43,11 +46,11 @@ export function ListRow({ icon, title, subtitle, trailing, chevron = true, card 
     >
       <IconTile icon={icon} />
       <View style={styles.body}>
-        <Text style={[styles.title, { color: C.text }]} numberOfLines={1}>
+        <Text style={[styles.title, { color: C.text }]} numberOfLines={largeText ? undefined : 1}>
           {title}
         </Text>
         {subtitle ? (
-          <Text variant="caption" style={{ color: C.textSecondary }} numberOfLines={2}>
+          <Text variant="caption" style={{ color: C.textSecondary }} numberOfLines={largeText ? undefined : 2}>
             {subtitle}
           </Text>
         ) : null}

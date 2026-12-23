@@ -3,7 +3,7 @@
 import { useTransition } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { RenewalDueRange } from '@gym-saas/contracts';
-import { SegmentedControl, Spinner } from '@gym-saas/ui';
+import { SegmentedControl, Spinner, useStalledTransitionRetry } from '@gym-saas/ui';
 
 export const DUE_RANGES: { value: RenewalDueRange; label: string }[] = [
   { value: RenewalDueRange.ALL, label: 'All' },
@@ -17,6 +17,7 @@ export function DueRangeFilter({ value }: { value: RenewalDueRange }) {
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
+  useStalledTransitionRetry(pending);
 
   function choose(range: RenewalDueRange) {
     const href = range === RenewalDueRange.ALL ? pathname : `${pathname}?range=${range}`;

@@ -10,7 +10,7 @@ exploratory testing by `qa-ai-coach`, and **phone** means a manual check on a re
 a run uses at most 8, flow 02 uses 1, and flow 01 none. Limits are tested by setting the member's usage in the local
 database, not by spending requests.
 
-Rows marked "2026-12-24" are from `fix/mobile-rc-round@ae5524aa` (2026-12-24, final AX5 sweep pass on simulator B in `runs/2026-12-24-mobile-ax5-sweep-b.md`, not merged).
+Rows marked "2026-12-24" are from `fix/mobile-rc-round@ae5524aa` (2026-12-24, final AX5 sweep pass on simulator B in `runs/2026-12-24-mobile-ax5-sweep-b.md`, not merged). Rows marked "88c03d0e" are from `fix/mobile-rc-round@88c03d0e` (2026-12-24, re-check of the last mobile fixes on simulator B in `runs/2026-12-24-mobile-recheck-b.md`, not merged).
 
 Latest results are from `ux/round-1@4185c1b` (2026-12-11, Run 3 in `runs/2026-12-11-ai-coach.md`, not merged) where marked
 "2026-12-11 UX round"; otherwise `fix/qa-round-3@d154133` (Run 2 of the same file); rows those runs
@@ -21,9 +21,9 @@ didn't reach keep their result from Run 1 (`fix/qa-round-3@8195048`) or from `te
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| AI-A01 | Home → AI coach opens the screen with the Workout and Meal plan tabs (no Food diary, UX-015) | flow 01 | pass (ae5524aa, 2026-12-24) |
-| AI-A02 | The Chat button opens Coach chats with "N messages left this month" and the "No chats yet" empty state | flow 01 | pass (ae5524aa, 2026-12-24) |
-| AI-A03 | New chat shows the intro, the medical-advice line and the four suggestions | flow 01 | pass (ae5524aa, 2026-12-24) |
+| AI-A01 | Home → AI coach opens the screen with the Workout and Meal plan tabs (no Food diary, UX-015) | flow 01 | pass (88c03d0e, 2026-12-24) |
+| AI-A02 | The Chat button opens Coach chats with "N messages left this month" and the "No chats yet" empty state | flow 01 | pass (88c03d0e, 2026-12-24) |
+| AI-A03 | New chat shows the intro, the medical-advice line and the four suggestions | flow 01 | pass (88c03d0e, 2026-12-24) |
 | AI-A04 | The Chat button is clearly visible in the header | explore | pass (4185c1b, 2026-12-11 UX round: Chat pill in the plain header, dark and light) |
 | AI-A05 | VoiceOver labels on the AI coach screen (tabs, icons hidden, exercise card as one element with a Swap action) | explore | pass (hierarchy; BUG-0080 fixed) |
 | AI-A06 | VoiceOver labels in coach chat (message bubbles "You: / Coach:", Send, suggestions, chat options) | explore | pass (4185c1b, 2026-12-11 UX round: no glyph in the new-chat intro, BUG-0106 fixed) |
@@ -33,11 +33,11 @@ didn't reach keep their result from Run 1 (`fix/qa-round-3@8195048`) or from `te
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| AI-C01 | A short message gets an answer; the message shows at once and the input clears; the chat takes the message as its title | flow 02 | pass (ae5524aa, 2026-12-24) |
-| AI-C02 | The chat and its messages survive a relaunch | flow 02 | pass (ae5524aa, 2026-12-24) |
-| AI-C03 | Rename a chat | flow 02, explore | pass (ae5524aa, 2026-12-24) |
-| AI-C04 | Delete a chat after confirming; the list is empty again | flow 02 | pass (ae5524aa, 2026-12-24) |
-| AI-C05 | Empty or blank input can't be sent (Send disabled, API refuses a blank message) | flow 01, explore | pass (ae5524aa, 2026-12-24) |
+| AI-C01 | A short message gets an answer; the message shows at once and the input clears; the chat takes the message as its title | flow 02 | pass (88c03d0e, 2026-12-24) |
+| AI-C02 | The chat and its messages survive a relaunch | flow 02 | pass (88c03d0e, 2026-12-24) |
+| AI-C03 | Rename a chat | flow 02, explore | pass (88c03d0e, 2026-12-24) |
+| AI-C04 | Delete a chat after confirming; the list is empty again | flow 02 | pass (88c03d0e, 2026-12-24) |
+| AI-C05 | Empty or blank input can't be sent (Send disabled, API refuses a blank message) | flow 01, explore | pass (88c03d0e, 2026-12-24) |
 | AI-C06 | Very long input stops at 1,000 characters; the API refuses 1,001 | explore | pass |
 | AI-C07 | Sending twice quickly makes one request | explore | pass |
 | AI-C08 | Leaving the chat mid-request: the reply is saved and the chat is in the list | explore | pass |
@@ -63,7 +63,7 @@ didn't reach keep their result from Run 1 (`fix/qa-round-3@8195048`) or from `te
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| AI-L01 | The remaining count shows on the list and the chat and goes down after a message | flow 01, explore | pass (ae5524aa, 2026-12-24) |
+| AI-L01 | The remaining count shows on the list and the chat and goes down after a message | flow 01, explore | pass (88c03d0e, 2026-12-24) |
 | AI-L02 | 10 or fewer left: the line turns to the warning colour | explore | pass |
 | AI-L03 | At the limit: the composer pauses with the reset date, suggestions are disabled, no request is made | explore | pass |
 | AI-L04 | Limit reached after the screen opened: the send fails, the composer pauses, no Retry | explore | pass ("…They reset on Jan 1.", BUG-0076 fixed) |

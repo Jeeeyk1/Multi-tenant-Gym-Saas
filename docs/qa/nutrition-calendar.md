@@ -7,7 +7,7 @@ How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro
 **explore** means exploratory testing by `qa-nutrition-calendar`, and **phone** means a manual check on a real
 device.
 
-Rows marked "2026-12-24" are from `fix/mobile-rc-round@ae5524aa` (2026-12-24, final AX5 sweep pass on simulator B in `runs/2026-12-24-mobile-ax5-sweep-b.md`, not merged).
+Rows marked "2026-12-24" are from `fix/mobile-rc-round@ae5524aa` (2026-12-24, final AX5 sweep pass on simulator B in `runs/2026-12-24-mobile-ax5-sweep-b.md`, not merged). Rows marked "88c03d0e" are from `fix/mobile-rc-round@88c03d0e` (2026-12-24, re-check of the last mobile fixes on simulator B in `runs/2026-12-24-mobile-recheck-b.md`, not merged).
 
 Rows marked "2026-12-23" are from `fix/mobile-rc-round@f79abed6` (NC-T02 and NC-T03: `@5f35b385`, Run 2) (2026-12-23, mobile fixes re-test in `runs/2026-12-23-mobile-fixes-nutrition-me.md`, not merged). Otherwise, latest results are from `ux/round-1@4185c1b` (2026-12-11, UX round, Run 1 in `runs/2026-12-11-nutrition-calendar.md`, not merged) where marked "2026-12-11 UX round"; before that, `fix/qa-round-3@d154133` (2026-12-11, regression pass in `runs/2026-12-11-regression.md`, not merged) where marked "2026-12-11 regression"; otherwise `fix/qa-round-2@31c422c` (app code `e9e1911`; re-test on 2026-12-10, Run 2 in
 `runs/2026-12-10-nutrition-calendar-retest.md`), `fix/qa-round-2@29a44c3` (Run 1 of the same file) or `develop@77e9f94` (re-test on 2026-12-09, Run 1 in
@@ -18,7 +18,7 @@ Rows marked "2026-12-23" are from `fix/mobile-rc-round@f79abed6` (NC-T02 and NC-
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| NC-L01 | Quick add (name, calories, protein) logs a meal; today's total updates | flow 01 | pass (ae5524aa, 2026-12-24; scenario `clean` not run, today was empty) |
+| NC-L01 | Quick add (name, calories, protein) logs a meal; today's total updates | flow 01 | pass (88c03d0e, 2026-12-24; scenario `clean` not run, today was empty) |
 | NC-L02 | Quick add edge cases: calories only, 0, large numbers, decimals, empty name | explore | pass (BUG-0018, BUG-0019 fixed; re-tested on 77e9f94; calories only re-checked on e9e1911) |
 | NC-L03 | Text estimate: normal, vague and non-food descriptions | explore | pass (normal, non-food); vague not tested (AI budget) |
 | NC-L04 | Photo estimate from the library; the photo is kept on the meal | explore | pass (BUG-0026 fixed; end to end on 77e9f94; the local upload is intermittent) |
@@ -77,8 +77,9 @@ Rows marked "2026-12-23" are from `fix/mobile-rc-round@f79abed6` (NC-T02 and NC-
 | NC-U03 | Calendar opened with a date from Home's week card outlines that day | explore | pass (4185c1b, 2026-12-11 UX round) |
 | NC-U04 | Nutrition, Log a meal and Quick add at XXL text (after a relaunch) | explore | pass (4185c1b, 2026-12-11 UX round; "Describe it" wraps to two lines) |
 | NC-U05 | Nutrition, Log a meal and Quick add at AX5 (after a relaunch): words whole, Log it reachable | explore | pass (ae5524aa, 2026-12-24) |
-| NC-U06 | Change targets sheet at AX5: pace names whole, Goal date / Per week / Daily readable, Save targets reachable | explore | fail (BUG-0211, ae5524aa, 2026-12-24: "Ba/la/nc/ed", Daily cut on every card) |
+| NC-U06 | Change targets sheet at AX5: pace names whole, Goal date / Per week / Daily readable, Save targets reachable | explore | fail (BUG-0211, 88c03d0e, 2026-12-24, twice: stats now stack and read in full; "Balanced" still breaks "Ba/la/nc/ed" beside Recommended) |
 | NC-U07 | Progress calendar at AX5: Nutrition and Workouts tabs, grid and legend | explore | pass (ae5524aa, 2026-12-24; day sheet not tested) |
 | NC-U08 | Weigh-in sheet at AX5: text, field, Save and Cancel on screen | explore | pass (ae5524aa, 2026-12-24) |
-| NC-U09 | Nutrition at the default size after the AX5 sweep looks as before | explore | pass (ae5524aa, 2026-12-24, compared with a screenshot from before the sweep) |
+| NC-U09 | Nutrition at the default size after the AX5 sweep looks as before | explore | pass (88c03d0e, 2026-12-24, compared with screenshots from 2026-12-23) |
+| NC-U10 | Change targets sheet at the default size: three stats across on each card, Recommended beside Balanced; Close saves nothing | explore | pass (88c03d0e, 2026-12-24) |
 

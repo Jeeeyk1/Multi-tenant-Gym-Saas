@@ -153,8 +153,16 @@ function AnnouncementsRow({ newCount, onPress }: { newCount: number; onPress: ()
         <Icon name="megaphone-outline" size={20} color={theme.accentText} />
       </View>
       <View style={styles.rowText}>
-        <Text style={[styles.rowTitle, newCount > 0 && styles.rowTitleUnread]}>Announcements</Text>
-        <Text style={styles.rowMeta} numberOfLines={1}>
+        {/* One long word: at the largest sizes it shrinks a little to fit beside the icon rather than breaking. */}
+        <Text
+          style={[styles.rowTitle, newCount > 0 && styles.rowTitleUnread]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
+        >
+          Announcements
+        </Text>
+        <Text style={styles.rowMeta} numberOfLines={1} expandAtLargeText>
           {newCount > 0 ? newLabel : 'News from your gym'}
         </Text>
       </View>
@@ -198,7 +206,7 @@ function ChannelRow({ channel, onPress }: { channel: ChannelView; onPress: () =>
         <Text style={[styles.rowTitle, unread > 0 && styles.rowTitleUnread]} numberOfLines={1} expandAtLargeText>
           {channel.name}
         </Text>
-        <Text style={styles.rowMeta} numberOfLines={1}>
+        <Text style={styles.rowMeta} numberOfLines={1} expandAtLargeText>
           {memberCountLabel(channel.memberCount)}
         </Text>
       </View>

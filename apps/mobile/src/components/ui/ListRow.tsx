@@ -47,11 +47,11 @@ export function ListRow({ icon, title, subtitle, trailing, chevron = true, card 
     >
       <IconTile icon={icon} />
       <View style={styles.body}>
-        <Text style={[styles.title, { color: C.text }]} numberOfLines={largeText ? undefined : 1}>
+        <Text style={[styles.title, { color: C.text }]} numberOfLines={1} expandAtLargeText>
           {title}
         </Text>
         {subtitle ? (
-          <Text variant="caption" style={{ color: C.textSecondary }} numberOfLines={largeText ? undefined : 2}>
+          <Text variant="caption" style={{ color: C.textSecondary }} numberOfLines={2} expandAtLargeText>
             {subtitle}
           </Text>
         ) : null}

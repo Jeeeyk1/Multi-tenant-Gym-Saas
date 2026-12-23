@@ -608,7 +608,7 @@ export default function LeaderboardScreen() {
                             )}
                           </View>
                           <View style={styles.rankNameWrap}>
-                            <Text style={styles.rankName} numberOfLines={1}>
+                            <Text style={styles.rankName} numberOfLines={1} expandAtLargeText>
                               {entry.member.user.fullName}
                             </Text>
                             <BadgeStack

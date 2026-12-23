@@ -195,7 +195,7 @@ function ChannelRow({ channel, onPress }: { channel: ChannelView; onPress: () =>
         />
       </View>
       <View style={styles.rowText}>
-        <Text style={[styles.rowTitle, unread > 0 && styles.rowTitleUnread]} numberOfLines={1}>
+        <Text style={[styles.rowTitle, unread > 0 && styles.rowTitleUnread]} numberOfLines={1} expandAtLargeText>
           {channel.name}
         </Text>
         <Text style={styles.rowMeta} numberOfLines={1}>

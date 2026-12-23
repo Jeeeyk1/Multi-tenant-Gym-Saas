@@ -145,7 +145,6 @@ function PickerContent({ onClose, onAdd, addedIds, remaining }: Omit<ExercisePic
           added={addedIds.has(item.id)}
           canSelect={order !== null || !isFull}
           onToggle={toggle}
-          largeText={largeText}
           styles={styles}
         />
       </>
@@ -337,8 +336,6 @@ interface ExercisePickerRowProps {
   /** False once the workout is full; tapping then gives an error haptic instead of selecting. */
   canSelect: boolean;
   onToggle: (exercise: LibraryExercise) => void;
-  /** At the accessibility sizes names and details wrap in full, so similar variants can be told apart. */
-  largeText: boolean;
   /** The picker's styles, made once per theme and shared by every row. */
   styles: PickerStyles;
 }
@@ -349,7 +346,6 @@ const ExercisePickerRow = memo(function ExercisePickerRow({
   added,
   canSelect,
   onToggle,
-  largeText,
   styles,
 }: ExercisePickerRowProps) {
   const { theme } = useTheme();
@@ -371,11 +367,11 @@ const ExercisePickerRow = memo(function ExercisePickerRow({
     >
       <ExerciseThumbnail uri={exercise.imageUrls[0]} width={THUMBNAIL_WIDTH} />
       <View style={styles.rowBody}>
-        <Text style={styles.rowName} numberOfLines={largeText ? undefined : 2}>
+        <Text style={styles.rowName} numberOfLines={2} expandAtLargeText>
           {exercise.name}
         </Text>
         <View style={styles.rowMetaLine}>
-          <Text variant="caption" style={{ color: C.textMuted, flexShrink: 1 }} numberOfLines={largeText ? undefined : 1}>
+          <Text variant="caption" style={{ color: C.textMuted, flexShrink: 1 }} numberOfLines={1} expandAtLargeText>
             {meta}
           </Text>
           {added ? (

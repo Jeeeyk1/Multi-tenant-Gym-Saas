@@ -74,10 +74,10 @@ export function RoutineExerciseRow({ item, index, count, dragHandle, onEdit, onR
       <ExerciseThumbnail uri={exercise?.imageUrls[0]} width={THUMBNAIL_WIDTH} />
 
       <View style={styles.body}>
-        <Text style={styles.name} numberOfLines={1}>
+        <Text style={styles.name} numberOfLines={1} expandAtLargeText>
           {exercise ? exercise.name : 'Exercise no longer available'}
         </Text>
-        <Text variant="caption" style={{ color: C.textMuted }} numberOfLines={1}>
+        <Text variant="caption" style={{ color: C.textMuted }} numberOfLines={1} expandAtLargeText>
           {exercise ? exerciseMeta(exercise) : 'Remove it to save this workout'}
         </Text>
         {exercise ? (

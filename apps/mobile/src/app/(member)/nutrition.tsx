@@ -286,7 +286,7 @@ export default function NutritionScreen() {
                     ]}
                   >
                     <View style={{ flex: 1, gap: 2 }}>
-                      <Text variant="bodyMed" style={{ color: C.text }} numberOfLines={2}>
+                      <Text variant="bodyMed" style={{ color: C.text }} numberOfLines={2} expandAtLargeText>
                         {log.description}
                       </Text>
                       <Text variant="caption" style={{ color: C.textMuted }}>

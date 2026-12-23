@@ -23,7 +23,7 @@ function PlanCard({ item }: { item: MembershipPlan }) {
   return (
     <View style={[styles.card, inactive && styles.cardInactive]}>
       <View style={styles.cardTop}>
-        <Text style={styles.planName} numberOfLines={1}>{item.name}</Text>
+        <Text style={styles.planName} numberOfLines={1} expandAtLargeText>{item.name}</Text>
         <Text style={[styles.price, { color: COLORS.primary }]}>{formatMoney(item.price)}</Text>
       </View>
       <View style={styles.metaRow}>

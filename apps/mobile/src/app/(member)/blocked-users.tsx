@@ -64,7 +64,7 @@ export default function BlockedUsersScreen() {
         }
         renderItem={({ item }) => (
           <View style={styles.row}>
-            <Text style={styles.name} numberOfLines={1}>
+            <Text style={styles.name} numberOfLines={1} expandAtLargeText>
               {item.fullName}
             </Text>
             <Button

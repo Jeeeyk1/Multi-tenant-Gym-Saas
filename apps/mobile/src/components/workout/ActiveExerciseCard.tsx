@@ -66,7 +66,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({
           <Text style={styles.name} accessibilityRole="header">
             {library.name}
           </Text>
-          <Text variant="caption" style={{ color: C.textMuted }} numberOfLines={1}>
+          <Text variant="caption" style={{ color: C.textMuted }} numberOfLines={1} expandAtLargeText>
             {meta}
           </Text>
           {lastTime ? (

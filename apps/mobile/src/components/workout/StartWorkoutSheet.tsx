@@ -9,7 +9,6 @@ import { routineSummary } from '../../lib/exercise-format';
 import { Text } from '../Text';
 import { Icon, IconTile, type IconName, PressableScale, Sheet, Skeleton } from '../ui';
 import { useStartWorkout } from './useStartWorkout';
-import { useIsLargeText } from '../../hooks/large-text';
 
 const AI_OPTION = 'ai';
 const EMPTY_OPTION = 'empty';
@@ -32,7 +31,6 @@ interface OptionProps {
 function Option({ icon, title, subtitle, onPress, disabled, busy, styles }: OptionProps) {
   const { theme } = useTheme();
   // At the accessibility sizes the title and subtitle wrap in full instead of being cut short.
-  const largeText = useIsLargeText();
   return (
     <PressableScale
       onPress={onPress}
@@ -44,10 +42,10 @@ function Option({ icon, title, subtitle, onPress, disabled, busy, styles }: Opti
     >
       <IconTile icon={icon} />
       <View style={styles.optionBody}>
-        <Text style={styles.optionTitle} numberOfLines={largeText ? undefined : 1}>
+        <Text style={styles.optionTitle} numberOfLines={1} expandAtLargeText>
           {title}
         </Text>
-        <Text variant="caption" style={styles.optionSubtitle} numberOfLines={largeText ? undefined : 2}>
+        <Text variant="caption" style={styles.optionSubtitle} numberOfLines={2} expandAtLargeText>
           {subtitle}
         </Text>
       </View>

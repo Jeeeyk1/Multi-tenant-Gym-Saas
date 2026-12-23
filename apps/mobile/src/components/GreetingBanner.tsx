@@ -137,7 +137,7 @@ export function GreetingBanner({ name, streak = 0, lastCheckInToday = false, kca
           <DayPartIcon part={part} color={theme.accentText} />
           <Text style={s.dayPartLabel}>{part.label}</Text>
         </View>
-        <Text style={s.name} numberOfLines={1}>
+        <Text style={s.name} numberOfLines={1} expandAtLargeText>
           {name}
         </Text>
         <Text style={s.subtitle}>{getSubtitle(streak, lastCheckInToday, kcalLeft)}</Text>

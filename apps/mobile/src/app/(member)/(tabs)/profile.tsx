@@ -245,7 +245,7 @@ function EquippedSlots({ equipped, hasBadges, onPress }: { equipped: EquippedBad
               )}
               <Text
                 style={[{ color: badge ? C.text : C.textMuted, fontSize: 12, textAlign: 'center' }, largeText && { flex: 1, textAlign: 'left' }]}
-                numberOfLines={largeText ? undefined : 2}
+                numberOfLines={2} expandAtLargeText
               >
                 {badge?.name ?? CATEGORY_LABEL[category]}
               </Text>
@@ -665,7 +665,6 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
 // ─── Main screen ──────────────────────────────────────────────────────────────
 
 export default function ProfileScreen() {
-  const largeText = useIsLargeText();
   const router = useRouter();
   // Tab screens hide the header, so keep content clear of the notch / status bar.
   const insets = useSafeAreaInsets();
@@ -758,7 +757,7 @@ export default function ProfileScreen() {
                 <Text style={s.gymInitialText}>{gymInfo.gymName[0].toUpperCase()}</Text>
               </View>
             )}
-            <Text style={s.gymName} numberOfLines={largeText ? undefined : 1}>{gymInfo.gymName}</Text>
+            <Text style={s.gymName} numberOfLines={1} expandAtLargeText>{gymInfo.gymName}</Text>
           </View>
         ) : null}
 

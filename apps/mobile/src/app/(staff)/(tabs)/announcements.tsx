@@ -336,7 +336,7 @@ function AnnouncementCard({
               style={styles.pinIcon}
             />
           )}
-          <Text style={styles.cardTitle} numberOfLines={2}>
+          <Text style={styles.cardTitle} numberOfLines={2} expandAtLargeText>
             {item.title}
           </Text>
         </View>

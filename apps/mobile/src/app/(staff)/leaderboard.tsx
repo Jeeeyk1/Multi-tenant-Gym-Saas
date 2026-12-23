@@ -67,7 +67,7 @@ function SubmissionCard({
       {/* Content */}
       <View style={styles.cardBody}>
         {/* Member + exercise */}
-        <Text style={styles.cardName} numberOfLines={1}>
+        <Text style={styles.cardName} numberOfLines={1} expandAtLargeText>
           {item.member.user.fullName}
         </Text>
         <Text style={styles.cardExercise}>{item.exercise.name}</Text>

@@ -73,7 +73,7 @@ function MemberRow({ item, showDetails, onPress }: { item: MemberListItem; showD
         <Text maxFontSizeMultiplier={AVATAR_INITIALS_MAX_FONT_SCALE} style={[styles.avatarText, { color: COLORS.primary }]}>{getInitials(item.user.fullName)}</Text>
       </View>
       <View style={styles.rowInfo}>
-        <Text style={styles.memberName} numberOfLines={1}>
+        <Text style={styles.memberName} numberOfLines={1} expandAtLargeText>
           {item.user.fullName}
         </Text>
         {showDetails && (

@@ -71,7 +71,7 @@ export default function BrowseChannelsScreen() {
     return (
       <View key={channel.id} style={styles.card} testID={`browse-channel-row-${channel.id}`}>
         <View style={styles.cardHeader}>
-          <Text style={styles.name} numberOfLines={1}>
+          <Text style={styles.name} numberOfLines={1} expandAtLargeText>
             {channel.name}
           </Text>
           <Text style={styles.meta}>{memberCountLabel(channel.memberCount)}</Text>

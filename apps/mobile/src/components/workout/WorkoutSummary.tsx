@@ -85,7 +85,7 @@ export function WorkoutSummary({ stats, unit, state, progress = [] }: WorkoutSum
         <Animated.View entering={FadeInDown.delay(200).springify().damping(18)} style={styles.progress}>
           {improved.map((p) => (
             <View key={p.exerciseId} style={styles.progressRow}>
-              <Text style={styles.progressName} numberOfLines={1}>
+              <Text style={styles.progressName} numberOfLines={1} expandAtLargeText>
                 {p.exerciseName}
               </Text>
               <ProgressNote progress={p} unit={unit} />

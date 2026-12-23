@@ -65,7 +65,7 @@ function CheckInRow({
         <Text maxFontSizeMultiplier={AVATAR_INITIALS_MAX_FONT_SCALE} style={[styles.avatarText, { color: COLORS.primary }]}>{getInitials(item.member.user.fullName)}</Text>
       </View>
       <View style={styles.rowInfo}>
-        <Text style={styles.rowName} numberOfLines={1}>{item.member.user.fullName}</Text>
+        <Text style={styles.rowName} numberOfLines={1} expandAtLargeText>{item.member.user.fullName}</Text>
         <Text style={styles.rowSub}>
           {[item.member.membershipNumber, `In at ${formatTime(item.checkedInAt)}`, formatElapsed(item.checkedInAt)].filter(Boolean).join(' · ')}
         </Text>
@@ -118,7 +118,7 @@ function MemberRow({
         <Text maxFontSizeMultiplier={AVATAR_INITIALS_MAX_FONT_SCALE} style={[styles.memberAvatarText, { color: COLORS.primary }]}>{getInitials(item.user.fullName)}</Text>
       </View>
       <View style={styles.memberInfo}>
-        <Text style={styles.memberName} numberOfLines={1}>{item.user.fullName}</Text>
+        <Text style={styles.memberName} numberOfLines={1} expandAtLargeText>{item.user.fullName}</Text>
         {item.membershipNumber ? <Text style={styles.memberSub}>{item.membershipNumber}</Text> : null}
       </View>
       <View style={[styles.statusDot, { backgroundColor: statusColor(item.status) }]} />

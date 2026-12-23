@@ -457,7 +457,7 @@ export default function ActiveWorkoutScreen() {
                   }}
                 >
                   {handle}
-                  <Text style={styles.reorderName} numberOfLines={largeText ? undefined : 1}>
+                  <Text style={styles.reorderName} numberOfLines={1} expandAtLargeText>
                     {exercise.exercise.name}
                   </Text>
                   <Text variant="caption" style={{ color: C.textMuted }}>

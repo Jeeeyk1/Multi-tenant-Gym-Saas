@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text as RNText, useWindowDimensions, type TextProps } from 'react-native';
+import { ACCESSIBILITY_FONT_SCALE } from '../hooks/large-text';
 import { lineHeightFor, maxFontScaleFor, type as typeStyles } from '../theme/typography';
 
 type Variant = keyof typeof typeStyles;
@@ -9,8 +10,17 @@ type Variant = keyof typeof typeStyles;
  * (local `style` overrides win over the variant default, same as before).
  * A local `fontSize` without its own `lineHeight` gets a proportional one instead of the
  * variant's, which would clip larger text. Text stops growing at the app's maximum size
- * (`maxFontScaleFor`) unless the caller passes its own `maxFontSizeMultiplier`. */
-export function Text({ variant = 'body', style, maxFontSizeMultiplier, ...props }: TextProps & { variant?: Variant }) {
+ * (`maxFontScaleFor`) unless the caller passes its own `maxFontSizeMultiplier`.
+ * `expandAtLargeText` lifts `numberOfLines` at the accessibility sizes, for names and titles that must be read in
+ * full there (two exercises both cut to "Barb…" can't be told apart); previews and meta lines keep their limit. */
+export function Text({
+  variant = 'body',
+  style,
+  maxFontSizeMultiplier,
+  numberOfLines,
+  expandAtLargeText = false,
+  ...props
+}: TextProps & { variant?: Variant; expandAtLargeText?: boolean }) {
   // A system text size change while the app is open: iOS keeps each text's old measured box, so re-rendering
   // isn't enough (BUG-0110). The key remounts the text at the new scale; the change is rare, so this is cheap.
   const { fontScale } = useWindowDimensions();
@@ -23,6 +33,7 @@ export function Text({ variant = 'body', style, maxFontSizeMultiplier, ...props 
       key={fontScale}
       style={[typeStyles[variant], style, derived]}
       maxFontSizeMultiplier={maxFontSizeMultiplier ?? maxFontScaleFor(fontSize)}
+      numberOfLines={expandAtLargeText && fontScale >= ACCESSIBILITY_FONT_SCALE ? undefined : numberOfLines}
       {...props}
     />
   );

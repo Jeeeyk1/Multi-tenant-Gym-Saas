@@ -21,7 +21,7 @@ function RenewalRow({ item }: { item: GymRenewal }) {
   return (
     <View style={styles.row}>
       <View style={styles.rowTop}>
-        <Text style={styles.name} numberOfLines={1}>{item.member.user.fullName}</Text>
+        <Text style={styles.name} numberOfLines={1} expandAtLargeText>{item.member.user.fullName}</Text>
         <Text style={[styles.amount, { color: COLORS.primary }]}>{formatMoney(item.amountPaid)}</Text>
       </View>
       <View style={styles.rowMeta}>

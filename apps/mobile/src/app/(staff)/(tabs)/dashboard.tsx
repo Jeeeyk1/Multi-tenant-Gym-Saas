@@ -109,7 +109,7 @@ function ActiveRow({
         </Text>
       </View>
       <View style={styles.activeInfo}>
-        <Text style={styles.activeName} numberOfLines={1}>
+        <Text style={styles.activeName} numberOfLines={1} expandAtLargeText>
           {item.member.user.fullName}
         </Text>
         <Text style={styles.activeSince}>

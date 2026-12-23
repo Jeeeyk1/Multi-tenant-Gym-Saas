@@ -41,7 +41,7 @@ function BadgeCell({ badge, onPress, largeText }: { badge: CollectionBadge; onPr
         <Text
           variant="caption"
           style={{ color: earned ? C.text : C.textSecondary, textAlign: largeText ? 'left' : 'center' }}
-          numberOfLines={largeText ? undefined : 2}
+          numberOfLines={2} expandAtLargeText
         >
           {badge.name}
         </Text>
@@ -116,7 +116,7 @@ export default function BadgesScreen() {
                 <Text
                   variant="caption"
                   style={{ color: equipped ? C.text : C.textMuted, textAlign: largeText ? 'left' : 'center' }}
-                  numberOfLines={equipped && !largeText ? 2 : undefined}
+                  numberOfLines={equipped ? 2 : undefined} expandAtLargeText
                 >
                   {equipped ? equipped.name : 'Tap a badge below'}
                 </Text>

@@ -36,7 +36,7 @@ export function SessionExerciseCard({ exercise, sets, progress, unit }: SessionE
             {name}
           </Text>
           {exercise ? (
-            <Text variant="caption" style={{ color: C.textMuted }} numberOfLines={1}>
+            <Text variant="caption" style={{ color: C.textMuted }} numberOfLines={1} expandAtLargeText>
               {exerciseMeta(exercise)}
             </Text>
           ) : null}

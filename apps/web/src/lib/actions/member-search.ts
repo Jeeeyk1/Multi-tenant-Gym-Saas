@@ -3,6 +3,7 @@
 import { api } from '@/lib/api';
 import { getSessionUser } from '@/lib/auth';
 import type { MemberListItem } from '@/types/api';
+import { SEARCH_MAX_LENGTH } from '@/lib/utils';
 
 export interface MemberSearchResult {
   id: string;
@@ -13,7 +14,6 @@ export interface MemberSearchResult {
 /** Enough to pick from in ⌘K; the full list is on the Members page. */
 const PALETTE_RESULT_LIMIT = 8;
 /** The API's limit for `search`. */
-const SEARCH_MAX_LENGTH = 100;
 
 /**
  * ⌘K member search, by name, email or membership number, in the signed-in session's gym. The API checks the

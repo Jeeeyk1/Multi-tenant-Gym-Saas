@@ -265,11 +265,19 @@ function EquippedSlots({ equipped, hasBadges, onPress }: { equipped: EquippedBad
 
 // ─── Form sub-components ──────────────────────────────────────────────────────
 
+/** Label with its field on the right; the field goes under the label at the accessibility sizes. */
 function NumericInput({ label, unit, value, onChange, C }: {
   label: string; unit?: string; value: string; onChange: (v: string) => void; C: ColorPalette;
 }) {
+  const stacked = useIsLargeText();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+    <View
+      style={
+        stacked
+          ? { gap: SPACING.xs }
+          : { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }
+      }
+    >
       <Text style={{ color: C.textSecondary, fontSize: 14, ...FONT.medium, marginBottom: 2 }}>{label}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.xs }}>
         <TextInput
@@ -282,6 +290,7 @@ function NumericInput({ label, unit, value, onChange, C }: {
           value={value}
           onChangeText={onChange}
           keyboardType="numeric"
+          accessibilityLabel={unit ? `${label} in ${unit}` : label}
           placeholder="—"
           placeholderTextColor={C.textMuted}
         />
@@ -356,7 +365,7 @@ function DaysPicker({ value, onChange, C, primary }: {
   value: number | null; onChange: (v: number) => void; C: ColorPalette; primary: string;
 }) {
   return (
-    <View style={{ flexDirection: 'row', gap: SPACING.xs, marginTop: SPACING.xs }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs, marginTop: SPACING.xs }}>
       {[1, 2, 3, 4, 5, 6, 7].map((d) => (
         <Pressable
           key={d}
@@ -433,6 +442,7 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
 }) {
   const { theme } = useTheme();
   const C = theme.colors;
+  const largeText = useIsLargeText();
   const [form, setForm] = useState<ProfileForm>(initialForm);
   const [error, setError] = useState<string | null>(null);
   const updateProfile = useUpdateMyProfile();
@@ -488,6 +498,8 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
       paddingBottom: SPACING.md,
       borderBottomWidth: 1, borderBottomColor: C.border,
     },
+    headerStacked: { flexDirection: 'column', alignItems: 'stretch', gap: SPACING.sm },
+    headerControls: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     headerBtn: { minWidth: 60, paddingVertical: 4 },
     title: { color: C.text, fontSize: 17, ...FONT.semibold },
     cancel: { color: C.textSecondary, fontSize: 16 },
@@ -512,19 +524,47 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
     errorText: { color: C.error, fontSize: 14 },
   }), [C]);
 
+  const cancelButton = (
+    <Pressable onPress={onClose} style={s.headerBtn} accessibilityRole="button">
+      <Text style={s.cancel}>Cancel</Text>
+    </Pressable>
+  );
+  const saveButton = (
+    <Pressable
+      onPress={saving ? undefined : handleSave}
+      style={[s.headerBtn, saving && { opacity: 0.5 }]}
+      accessibilityRole="button"
+      accessibilityState={{ busy: saving }}
+    >
+      <Text style={{ color: theme.accentText, fontSize: 16, ...FONT.semibold, textAlign: 'right' }}>
+        {saving ? 'Saving…' : 'Save'}
+      </Text>
+    </Pressable>
+  );
+  const title = (
+    <Text style={s.title} accessibilityRole="header">
+      Edit profile
+    </Text>
+  );
+
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={s.header}>
-          <Pressable onPress={onClose} style={s.headerBtn}>
-            <Text style={s.cancel}>Cancel</Text>
-          </Pressable>
-          <Text style={s.title}>Edit profile</Text>
-          <Pressable onPress={saving ? undefined : handleSave} style={[s.headerBtn, saving && { opacity: 0.5 }]}>
-            <Text style={{ color: theme.accentText, fontSize: 16, ...FONT.semibold, textAlign: 'right' }}>
-              {saving ? 'Saving…' : 'Save'}
-            </Text>
-          </Pressable>
+        {/* At the accessibility sizes Cancel and Save share the top row and the title goes under them, so Save stays on screen. */}
+        <View style={[s.header, largeText && s.headerStacked]}>
+          {largeText ? (
+            <View style={s.headerControls}>
+              {cancelButton}
+              {saveButton}
+            </View>
+          ) : (
+            <>
+              {cancelButton}
+              {title}
+              {saveButton}
+            </>
+          )}
+          {largeText ? title : null}
         </View>
 
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: SPACING.md, paddingBottom: SPACING.xxl, gap: SPACING.xs }} keyboardShouldPersistTaps="handled">

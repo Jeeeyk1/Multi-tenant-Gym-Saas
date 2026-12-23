@@ -28,6 +28,8 @@ const SECONDS_STEP = 5;
 const DELETE_ACTION_WIDTH = 80;
 /** The kg and reps fields have a fixed column width, so their numbers grow less than other text to stay readable. */
 const SET_INPUT_MAX_FONT_SCALE = 1.3;
+/** Two digits of the 15 pt set number fit the 32 pt column up to this scale (24 pt); a fixed size, not auto-fit. */
+const SET_NUMBER_MAX_FONT_SCALE = 1.6;
 
 type Field = 'weight' | 'amount';
 
@@ -208,8 +210,7 @@ export const SetRow = memo(function SetRow({
           <Text
             style={[styles.setNumberText, set.done && { color: theme.accentText }]}
             numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.5}
+            maxFontSizeMultiplier={SET_NUMBER_MAX_FONT_SCALE}
           >
             {index + 1}
           </Text>

@@ -44,9 +44,15 @@ export const MAX_SCALED_FONT_SIZE = 34;
 const MIN_TEXT_GROWTH = 1.6;
 const DEFAULT_FONT_SIZE = 15;
 
-/** `maxFontSizeMultiplier` for text of this size under the rule above. */
-export function maxFontScaleFor(fontSize: number | undefined): number {
-  return Math.max(MIN_TEXT_GROWTH, MAX_SCALED_FONT_SIZE / (fontSize ?? DEFAULT_FONT_SIZE));
+/**
+ * `maxFontSizeMultiplier` for text of this size under the rule above. With a `lineHeight` it's rounded down so the
+ * capped line height is a whole number of points: an unlimited-lines text is laid out in a box exactly its measured
+ * height, and with a fractional line height (12 pt text with a 16 pt line height capped at 2.83x is 45.33 pt) the
+ * rounded box can come out a hair short, so iOS drops the last line and clips the one before it (BUG-0220).
+ */
+export function maxFontScaleFor(fontSize: number | undefined, lineHeight?: number): number {
+  const scale = Math.max(MIN_TEXT_GROWTH, MAX_SCALED_FONT_SIZE / (fontSize ?? DEFAULT_FONT_SIZE));
+  return lineHeight ? Math.floor(lineHeight * scale) / lineHeight : scale;
 }
 
 /**

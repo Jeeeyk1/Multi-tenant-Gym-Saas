@@ -418,7 +418,8 @@ function makeStyles(theme: GymTheme) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: SPACING.sm,
-      height: SIZE.input,
+      // Grows with the text at the large sizes instead of clipping it.
+      minHeight: SIZE.input,
       marginHorizontal: SPACING.md,
       paddingHorizontal: SPACING.sm + 4,
       borderRadius: RADIUS.control,
@@ -426,7 +427,7 @@ function makeStyles(theme: GymTheme) {
       borderColor: C.border,
       backgroundColor: C.surface,
     },
-    searchInput: { flex: 1, height: '100%', fontSize: 15, color: C.text, ...FONT.regular },
+    searchInput: { flex: 1, alignSelf: 'stretch', fontSize: 15, color: C.text, ...FONT.regular },
     clear: { width: 32, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -SPACING.xs },
     chipsScroll: { flexGrow: 0 },
     chips: { gap: SPACING.sm, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm + 4 },

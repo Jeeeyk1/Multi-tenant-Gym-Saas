@@ -4,6 +4,7 @@ import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
+import { useIsLargeText } from '../../hooks/large-text';
 import { useTheme } from '../../context/ThemeContext';
 import { useWorkout } from '../../context/WorkoutContext';
 import { useLogWorkoutSession } from '../../hooks/workouts';
@@ -40,6 +41,7 @@ export default function WorkoutScreen() {
   const { theme } = useTheme();
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(C, theme.onPrimary), [C, theme.onPrimary]);
+  const largeText = useIsLargeText();
   const { activeSession, showIdlePrompt, startSession, endSession, confirmStillWorking } = useWorkout();
 
   const [stage, setStage] = useState<Stage>(activeSession ? 'active' : 'select');
@@ -139,7 +141,7 @@ export default function WorkoutScreen() {
             {WORKOUT_TYPES.map(({ type, icon }) => (
               <Pressable
                 key={type}
-                style={({ pressed }) => [styles.typeCard, pressed && styles.typeCardPressed]}
+                style={({ pressed }) => [styles.typeCard, largeText && styles.typeCardFull, pressed && styles.typeCardPressed]}
                 onPress={() => handleStart(type)}
                 accessibilityRole="button"
                 accessibilityLabel={type}
@@ -368,6 +370,8 @@ const makeStyles = (C: ColorPalette, onPrimary: string) => StyleSheet.create({
     padding: SPACING.md,
     gap: SPACING.sm,
   },
+  // One column at the accessibility sizes, so type names don't break mid-word in half the width.
+  typeCardFull: { width: '100%' },
   typeCardPressed: { opacity: 0.75 },
   typeLabel: { fontSize: 15, color: C.text, ...FONT.semibold },
 

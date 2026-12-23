@@ -7,6 +7,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { Icon, type IconName } from '../ui';
 import { SIZE, SPACING } from '../../constants/theme';
 import { fonts } from '../../theme/typography';
+import { useIsLargeText } from '../../hooks/large-text';
 
 
 export interface Option<T extends string | number> {
@@ -29,8 +30,11 @@ export function OptionList<T extends string | number>({
   columns?: 1 | 2;
 }) {
   const { theme } = useTheme();
+  // One column at the accessibility sizes: half the width breaks longer labels like "Pescatarian" mid-word.
+  const largeText = useIsLargeText();
+  const twoColumns = columns === 2 && !largeText;
   return (
-    <View style={[styles.optionList, columns === 2 && styles.optionGrid]} accessibilityRole="radiogroup">
+    <View style={[styles.optionList, twoColumns && styles.optionGrid]} accessibilityRole="radiogroup">
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -45,7 +49,7 @@ export function OptionList<T extends string | number>({
             accessibilityLabel={option.description ? `${option.label}. ${option.description}` : option.label}
             style={[
               styles.option,
-              columns === 2 && styles.optionHalf,
+              twoColumns && styles.optionHalf,
               {
                 backgroundColor: selected ? theme.primaryMuted : theme.colors.surface,
                 borderColor: selected ? theme.primary : theme.colors.border,

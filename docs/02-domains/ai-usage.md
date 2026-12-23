@@ -37,6 +37,14 @@ the plan, the new values and the admin. Defaults:
 - **Daily limit per person** (gym timezone): Owner 40, Staff 15. On top of that there's the 15-per-minute burst
   limit.
 - **Per question:** the last 6 turns of history, at most 4 model steps, 800 output tokens per step.
+- **Dates are the gym's** (`gyms.timezone`, read once per question with the gym's AI plan), never the server's or
+  the database's: `today` starts at the gym's midnight, `this_week` on the gym's Monday (weeks run Monday to Sunday,
+  as `mondayOf` and Postgres `date_trunc('week')`), `this_month` on the gym's 1st. A `from`/`to` date covers the
+  gym's whole day; `last_n_days` is a rolling window back from now. `get_trend` buckets by the gym's day, week and
+  month (`AT TIME ZONE` with the zone as a bound parameter), and `get_member_checkin_status` checks the gym's day
+  (today by default). A stored zone Intl can't read falls back to Asia/Manila with a warning.
+- **Range limits:** `last_n_days` is a whole number from 1 to 366. A trend covers at most 366 days by day, and
+  1096 days (three years) by week or month; `from` must not be after `to`. Refusals go back to the model.
 - **Actions** (register, renew, suspend, reactivate a member) are only proposed by the model. The API checks the
   input and the person's permission, stores the action in Redis for 10 minutes under the gym and person, and returns
   it as `pendingAction`. It runs only when that person presses confirm (`POST …/insights/actions/:id/confirm`); it can

@@ -119,7 +119,9 @@ meantime fails the repeated condition and is left alone.
 1. Acquire lock
 2. Query `gym_members` joined with `gyms` where:
    - `status = 'EXPIRED'`
-   - `expiry_date < now() - (gym.auto_suspend_months months)`
+   - `expiry_date` on or before the gym's today (`gyms.timezone`) minus `gym.auto_suspend_months` calendar months
+     (a day the target month doesn't have becomes its last day: 31 Mar minus one month is 28 Feb). A gym whose zone
+     can't be read is skipped
 3. Process in batches of 100
 4. Update `status = 'SUSPENDED'`
 5. Log total count per gym
@@ -202,7 +204,9 @@ meantime fails the repeated condition and is left alone.
 
 They send Expo pushes, which can't be undone, so they hold the lock for the full TTL (see "Distributed lock
 design"). `notification_logs` records each member notified per day, and the queries skip members already
-notified today.
+notified today. That day (`sent_date`) is the member's gym's date (`gyms.timezone`), not the server's midnight:
+the finders return it with each target and the job logs the send under it. The attendance reminder's "no check-in
+for 3 days" also counts from the gym's midnight. A gym whose zone can't be read gets no pushes.
 
 They're the only jobs that don't run in UTC: members get them in the morning, so the `@Cron` decorators pass
 `timeZone: MEMBER_PUSH_TIME_ZONE` (`Asia/Manila`, in `config/cron.config.ts`). Every gym is in the Philippines today.

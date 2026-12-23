@@ -159,6 +159,7 @@ nano .env       # or your preferred editor
 | `NODE_ENV` | `production` |
 | `PORT` | `9001` (API port; Nginx proxies to this) |
 | `API_PREFIX` | `api/v1` |
+| `PLATFORM_TIMEZONE` | Optional, default `Asia/Manila`. The platform's business zone (an IANA name): admin console revenue this month follows its calendar. Gym figures use each gym's own timezone. An invalid name stops the API at startup |
 | `TRUST_CF_CONNECTING_IP` | `true` behind Cloudflare Tunnel, so rate limits see the visitor's IP rather than the tunnel's. Leave `false` on any host that also accepts traffic directly |
 | `INTERNAL_PROXY_SECRET` | Optional, same value for the API, web and admin servers. Web and admin send it with the visitor's IP on server-side API calls, so sign-in rate limits count each visitor. Generate: `openssl rand -base64 48` (at least 32 characters) |
 | `DATABASE_URL` | `postgresql://gym_app:PASSWORD@localhost:5432/gymsaas?connection_limit=10&pool_timeout=15&connect_timeout=10` |

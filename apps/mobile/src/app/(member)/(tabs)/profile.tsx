@@ -35,7 +35,7 @@ import { GymLogo } from '../../../components/GymLogo';
 import { APP_VERSION, PRIVACY_URL, TERMS_URL, VERSOLUTIONS_URL } from '../../../constants/brand';
 import type { ColorPalette } from '../../../constants/theme';
 import { setPreferredView } from '../../../lib/preferred-view';
-import { Icon, type IconName, StatusBarFill } from '../../../components/ui';
+import { Icon, InfoRow, type IconName, StatusBarFill } from '../../../components/ui';
 
 // ─── Display label maps ───────────────────────────────────────────────────────
 
@@ -123,23 +123,6 @@ function StatusBadge({ status }: { status: GymMember['status'] }) {
     </View>
   );
 }
-
-/** Label and value side by side; stacked (label above value) at the accessibility sizes, so neither breaks mid-word. */
-function Row({ label, value, C }: { label: string; value: string; C: ColorPalette }) {
-  const stacked = useIsLargeText();
-  return (
-    <View style={stacked ? rowStyles.stacked : rowStyles.inline}>
-      <Text style={{ color: C.textSecondary, fontSize: 14 }}>{label}</Text>
-      <Text style={[{ color: C.text, fontSize: 14, ...FONT.medium }, !stacked && rowStyles.inlineValue]}>{value}</Text>
-    </View>
-  );
-}
-
-const rowStyles = StyleSheet.create({
-  inline: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4 },
-  inlineValue: { flexShrink: 1, textAlign: 'right', marginLeft: SPACING.sm },
-  stacked: { paddingVertical: 4, gap: 2 },
-});
 
 /** A footer link with its own 44pt target. */
 function AboutLink({ label, onPress, color }: { label: string; onPress: () => void; color: string }) {
@@ -768,9 +751,9 @@ export default function ProfileScreen() {
             </Text>
             <Icon name="chevron-forward" size={20} color={C.textMuted} />
           </View>
-          <Row label="Membership #" value={member.membershipNumber} C={C} />
-          <Row label="Plan" value={member.plan?.name ?? '—'} C={C} />
-          <Row label="Expires" value={expiryDate} C={C} />
+          <InfoRow label="Membership #" value={member.membershipNumber} />
+          <InfoRow label="Plan" value={member.plan?.name ?? '—'} />
+          <InfoRow label="Expires" value={expiryDate} />
         </Pressable>
 
         <View style={s.card}>
@@ -787,18 +770,18 @@ export default function ProfileScreen() {
           </View>
           {hasProfileData ? (
             <>
-              {profile!.fitnessGoal && <Row label="Goal" value={fmtEnum(profile!.fitnessGoal, GOAL_LABELS)} C={C} />}
-              {profile!.activityLevel && <Row label="Activity" value={fmtEnum(profile!.activityLevel, ACTIVITY_LABELS)} C={C} />}
-              {profile!.experienceLevel && <Row label="Experience" value={fmtEnum(profile!.experienceLevel, EXPERIENCE_LABELS)} C={C} />}
-              {profile!.preferredStyle && <Row label="Style" value={fmtEnum(profile!.preferredStyle, STYLE_LABELS)} C={C} />}
-              {profile!.dietType && profile!.dietType !== DietType.NONE && <Row label="Diet" value={fmtEnum(profile!.dietType, DIET_LABELS)} C={C} />}
-              {profile!.daysPerWeek != null && <Row label="Days / week" value={`${profile!.daysPerWeek} day${profile!.daysPerWeek !== 1 ? 's' : ''}`} C={C} />}
-              {profile!.age != null && <Row label="Age" value={`${profile!.age} yrs`} C={C} />}
-              {profile!.weightKg != null && <Row label="Weight" value={weightLabel(profile!.weightKg, imperial)} C={C} />}
-              {profile!.targetWeightKg != null && <Row label="Target" value={weightLabel(profile!.targetWeightKg, imperial)} C={C} />}
-              {profile!.heightCm != null && <Row label="Height" value={formatHeight(profile!.heightCm, imperial)} C={C} />}
-              {profile!.injuries && <Row label="Injuries" value={profile!.injuries} C={C} />}
-              {allergySummary(profile!) && <Row label="Allergies" value={allergySummary(profile!)!} C={C} />}
+              {profile!.fitnessGoal && <InfoRow label="Goal" value={fmtEnum(profile!.fitnessGoal, GOAL_LABELS)} />}
+              {profile!.activityLevel && <InfoRow label="Activity" value={fmtEnum(profile!.activityLevel, ACTIVITY_LABELS)} />}
+              {profile!.experienceLevel && <InfoRow label="Experience" value={fmtEnum(profile!.experienceLevel, EXPERIENCE_LABELS)} />}
+              {profile!.preferredStyle && <InfoRow label="Style" value={fmtEnum(profile!.preferredStyle, STYLE_LABELS)} />}
+              {profile!.dietType && profile!.dietType !== DietType.NONE && <InfoRow label="Diet" value={fmtEnum(profile!.dietType, DIET_LABELS)} />}
+              {profile!.daysPerWeek != null && <InfoRow label="Days / week" value={`${profile!.daysPerWeek} day${profile!.daysPerWeek !== 1 ? 's' : ''}`} />}
+              {profile!.age != null && <InfoRow label="Age" value={`${profile!.age} yrs`} />}
+              {profile!.weightKg != null && <InfoRow label="Weight" value={weightLabel(profile!.weightKg, imperial)} />}
+              {profile!.targetWeightKg != null && <InfoRow label="Target" value={weightLabel(profile!.targetWeightKg, imperial)} />}
+              {profile!.heightCm != null && <InfoRow label="Height" value={formatHeight(profile!.heightCm, imperial)} />}
+              {profile!.injuries && <InfoRow label="Injuries" value={profile!.injuries} />}
+              {allergySummary(profile!) && <InfoRow label="Allergies" value={allergySummary(profile!)!} />}
             </>
           ) : (
             <Text style={s.emptyText}>Tap Edit to complete your fitness profile</Text>

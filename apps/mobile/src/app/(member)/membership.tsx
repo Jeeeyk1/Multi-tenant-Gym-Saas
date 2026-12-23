@@ -4,12 +4,13 @@ import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
 import { useMyMember, useMyRenewals } from '../../hooks/members';
 import { useTheme } from '../../context/ThemeContext';
+import { useIsLargeText } from '../../hooks/large-text';
 import { AppLoader } from '../../components/AppLoader';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import type { ColorPalette } from '../../constants/theme';
 import type { GymMember, MembershipRenewal } from '../../types';
 import { formatMoney, paymentMethodLabel } from '../../lib/money';
-import { Icon, ScreenHeader } from '../../components/ui';
+import { Icon, InfoRow, ScreenHeader } from '../../components/ui';
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', {
@@ -69,15 +70,6 @@ export default function MembershipScreen() {
           marginBottom: SPACING.xs,
         },
 
-        row: {
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          paddingVertical: 4,
-        },
-        rowLabel: { color: C.textSecondary, fontSize: 14 },
-        rowValue: { color: C.text, fontSize: 14, ...FONT.medium },
-
         expiryBadge: {
           flexDirection: 'row',
           alignItems: 'center',
@@ -110,6 +102,8 @@ export default function MembershipScreen() {
           paddingVertical: SPACING.sm,
           gap: SPACING.md,
         },
+        // At the accessibility sizes the amount goes under the dates, so the dates keep the full width.
+        renewalRowStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: SPACING.xs },
         renewalRowBorder: { borderTopWidth: 1, borderTopColor: C.border },
         renewalDate: { color: C.text, fontSize: 14, ...FONT.semibold },
         renewalSub: { color: C.textSecondary, fontSize: 12, marginTop: 2 },
@@ -169,9 +163,9 @@ function CurrentCard({ member, styles, C }: { member: GymMember; styles: Members
   return (
     <View style={styles.card}>
       <Text style={styles.cardTitle}>Current membership</Text>
-      <Row label="Plan" value={member.plan?.name ?? '—'} styles={styles} />
-      <Row label="Membership #" value={member.membershipNumber} styles={styles} />
-      <Row label="Expires" value={formatDate(member.expiryDate)} styles={styles} />
+      <InfoRow label="Plan" value={member.plan?.name ?? '—'} />
+      <InfoRow label="Membership #" value={member.membershipNumber} />
+      <InfoRow label="Expires" value={formatDate(member.expiryDate)} />
       <View style={[styles.expiryBadge, { backgroundColor: expiry.color + '22' }]}>
         <Icon name="time-outline" size={16} color={expiry.color} />
         <Text style={[styles.expiryBadgeText, { color: expiry.color }]}>{expiry.text}</Text>
@@ -184,6 +178,7 @@ function CurrentCard({ member, styles, C }: { member: GymMember; styles: Members
 }
 
 function RenewalsSection({ renewals, styles, C }: { renewals: MembershipRenewal[]; styles: MembershipStyles; C: ColorPalette }) {
+  const largeText = useIsLargeText();
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>Renewal history</Text>
@@ -197,9 +192,9 @@ function RenewalsSection({ renewals, styles, C }: { renewals: MembershipRenewal[
           {renewals.map((r, idx) => (
             <View
               key={r.id}
-              style={[styles.renewalRow, idx > 0 && styles.renewalRowBorder]}
+              style={[styles.renewalRow, largeText && styles.renewalRowStacked, idx > 0 && styles.renewalRowBorder]}
             >
-              <View style={{ flex: 1 }}>
+              <View style={largeText ? undefined : { flex: 1 }}>
                 <Text style={styles.renewalDate}>{formatDate(r.renewedAt)}</Text>
                 <Text style={styles.renewalSub}>
                   Extended to {formatDate(r.newExpiry)}
@@ -213,15 +208,6 @@ function RenewalsSection({ renewals, styles, C }: { renewals: MembershipRenewal[
           ))}
         </View>
       )}
-    </View>
-  );
-}
-
-function Row({ label, value, styles }: { label: string; value: string; styles: MembershipStyles }) {
-  return (
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={styles.rowValue}>{value}</Text>
     </View>
   );
 }

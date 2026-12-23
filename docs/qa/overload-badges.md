@@ -7,7 +7,7 @@ How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro
 means exploratory testing by `qa-overload-badges`, and **phone** means a manual check on a real device. Scenarios
 are in `db/qa/`.
 
-Latest results are from `ux/round-1@4185c1b` (2026-12-11, UX round, Run 1 in `runs/2026-12-11-overload-badges.md`, not merged) where marked "2026-12-11 UX round"; before that, `fix/qa-round-3@d154133` (2026-12-11, regression pass in `runs/2026-12-11-regression.md`, not merged) where marked "2026-12-11 regression"; otherwise `develop@77e9f94` (2026-12-09, re-test run 1) where marked "2026-12-09"; the rest are from
+Rows marked "2026-12-23" are from `fix/mobile-rc-round@f79abed6` (2026-12-23, mobile fixes re-test in `runs/2026-12-23-mobile-fixes-nutrition-me.md`, not merged; the fixture's own badges, no scenario). Otherwise, latest results are from `ux/round-1@4185c1b` (2026-12-11, UX round, Run 1 in `runs/2026-12-11-overload-badges.md`, not merged) where marked "2026-12-11 UX round"; before that, `fix/qa-round-3@d154133` (2026-12-11, regression pass in `runs/2026-12-11-regression.md`, not merged) where marked "2026-12-11 regression"; otherwise `develop@77e9f94` (2026-12-09, re-test run 1) where marked "2026-12-09"; the rest are from
 `test/qa-overload-badges@c011625` with uncommitted QA setup (2026-12-08, run 2).
 
 ## Progressive overload
@@ -70,6 +70,8 @@ Latest results are from `ux/round-1@4185c1b` (2026-12-11, UX round, Run 1 in `ru
 | OB-B05 | Badge detail sheet and grid are read cleanly by VoiceOver (no stray glyphs) | explore | pass in the accessibility tree (2026-12-09; BUG-0016 fixed); not checked by ear |
 | OB-B06 | Badge detail sheet, grid and popup: medal artwork clear of the text | explore | pass (2026-12-09; BUG-0017 fixed) |
 | OB-B07 | Equip from the new-badge popup fills the category slot; the equipped badge's sheet offers Unequip | explore (overload-silver-ready) | pass (2026-12-09) |
+| OB-B08 | Badges screen at AX5: Equipped and category badges one per row with full names and progress; empty slot reads "Tap a badge below"; tapping opens the detail; three across at the default size | explore | pass (BUG-0194 fixed; f79abed6, 2026-12-23) |
+| OB-B09 | Badge detail sheet at AX5: every line fits, including Your progress | explore | fail (BUG-0205, f79abed6, 2026-12-23) |
 
 ## UX round 1 (2026-12-11)
 

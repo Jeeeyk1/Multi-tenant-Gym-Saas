@@ -15,7 +15,8 @@ tags: [workouts]
     visible: "Workout history"
     timeout: 15000
 - assertNotVisible: "No sessions yet"
-- assertVisible: "Sessions"
+# The summary tiles read as one element each, "Sessions: N".
+- assertVisible: "Sessions: [0-9]+"
 # Session rows read "<type>, <time>, N minute(s)".
 - tapOn:
     text: ".*, [0-9]+ minutes?"

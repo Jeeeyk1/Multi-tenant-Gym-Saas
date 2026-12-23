@@ -7,3 +7,4 @@ executionOrder:
     - 02-log-sets-and-finish
     - 03-history
     - 04-empty-workout-discard
+    - 05-keyboard-done-set

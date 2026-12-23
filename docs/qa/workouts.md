@@ -6,53 +6,58 @@ spec: `docs/00-product/member-app-feature-notes.md` §4.
 How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro/workouts/`, **explore** means
 exploratory testing by `qa-workouts`, and **phone** means a manual check on a real device.
 
-Latest results are from `ux/round-1@4185c1b` (2026-12-11, UX round, Run 1 in `runs/2026-12-11-workouts.md`, not merged) where marked "2026-12-11 UX round"; before that, `fix/qa-round-3@d154133` (2026-12-11, regression pass in `runs/2026-12-11-regression.md`, not merged) where marked "2026-12-11 regression"; otherwise branch `fix/qa-round-2@e9e1911` (2026-12-10, run 4, not merged) for the checks run then, `fix/qa-round-2@e7e0bb2` (2026-12-10, run 2) for that run's other checks, and `fix/qa-round-2@0fdfa26` (2026-12-10, run 1) for the rest of that day's checks; then `develop@77e9f94` (2026-12-09); other rows are from `develop@c562c01` (2026-12-08) and branch `fix/workouts-qa-round-1` ("round 1").
+Latest results are from `qa/rc-2026-12-23@f0eaf9e` (develop at f0eaf9e, 2026-12-23, release-candidate regression, Run 1 in `runs/2026-12-23-workouts.md`) where marked "2026-12-23 RC"; before that, `ux/round-1@4185c1b` (2026-12-11, UX round, Run 1 in `runs/2026-12-11-workouts.md`, not merged) where marked "2026-12-11 UX round"; before that, `fix/qa-round-3@d154133` (2026-12-11, regression pass in `runs/2026-12-11-regression.md`, not merged) where marked "2026-12-11 regression"; otherwise branch `fix/qa-round-2@e9e1911` (2026-12-10, run 4, not merged) for the checks run then, `fix/qa-round-2@e7e0bb2` (2026-12-10, run 2) for that run's other checks, and `fix/qa-round-2@0fdfa26` (2026-12-10, run 1) for the rest of that day's checks; then `develop@77e9f94` (2026-12-09); other rows are from `develop@c562c01` (2026-12-08) and branch `fix/workouts-qa-round-1` ("round 1").
 
 ## Builder (routines)
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| WK-B01 | Create a workout with two exercises from the picker and save it; it shows on Train | flow 01 | pass (4185c1b, 2026-12-11 UX round) |
-| WK-B02 | Picker: search, select, and the Add button stays above the keyboard | flow 01, explore | pass (BUG-0001 fixed in #74) |
-| WK-B03 | Empty or whitespace-only name is rejected | explore | pass |
-| WK-B04 | Long name is capped at 80 characters and trimmed | explore | pass |
-| WK-B05 | The same exercise can be added twice and shows as "Added" in the picker | explore | pass |
-| WK-B06 | Drag to reorder | explore | pass |
-| WK-B07 | Remove an exercise, then Undo restores it in its old position | explore | pass (BUG-0006 fixed, re-tested 77e9f94) |
-| WK-B08 | Leaving with unsaved changes asks Keep editing / Discard | explore | pass |
+| WK-B01 | Create a workout with two exercises from the picker and save it; it shows on Train | flow 01 | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-B02 | Picker: search, select, and the Add button stays above the keyboard | flow 01, explore | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-B03 | Empty or whitespace-only name is rejected | explore | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-B04 | Long name is capped at 80 characters and trimmed | explore | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-B05 | The same exercise can be added twice and shows as "Added" in the picker | explore | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-B06 | Drag to reorder | explore | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-B07 | Remove an exercise, then Undo restores it in its old position | explore | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-B08 | Leaving with unsaved changes asks Keep editing / Discard | explore | pass (f0eaf9e, 2026-12-23 RC) |
 | WK-B09 | Opening a saved workout shows every exercise as its own row | explore | pass (BUG-0005 fixed, re-tested 77e9f94) |
-| WK-B10 | Delete a saved workout | flow 01/03 cleanup | pass (4185c1b, 2026-12-11 UX round) |
+| WK-B10 | Delete a saved workout | flow 01/03 cleanup | pass (f0eaf9e, 2026-12-23 RC) |
 | WK-B11 | Drag reorder on a freshly opened saved workout keeps one row per exercise | explore | pass (77e9f94) |
 | WK-B12 | Train empty states ("Build your first workout", "No sessions yet"): icons hidden from screen readers | explore | pass (BUG-0031 fixed on fix/qa-round-2, 0fdfa26) |
+| WK-B13 | After adding exercises from the picker the keyboard stays closed and the list is visible | explore | fail (BUG-0191, f0eaf9e, 2026-12-23 RC) |
+| WK-B14 | Exercise picker at AX5: Close reachable, chips readable, names wrap in full | explore | fail (BUG-0188, f0eaf9e, 2026-12-23 RC) |
 
 ## Active workout and sets
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| WK-A01 | Start a saved workout from its editor | flow 02 | pass (4185c1b, 2026-12-11 UX round) |
-| WK-A02 | Start an empty workout from the Start workout sheet | flow 04 | pass (4185c1b, 2026-12-11 UX round) |
-| WK-A03 | Log weight and reps, tick the set | flow 02 | pass (4185c1b, 2026-12-11 UX round) |
-| WK-A04 | Add a set (becomes set 4) | flow 02 | pass (4185c1b, 2026-12-11 UX round) |
-| WK-A05 | Swipe to delete a set; sets renumber | explore | pass |
-| WK-A06 | Limits: weight 1000 kg, reps 1000, seconds 36000 | explore | pass |
-| WK-A07 | Time mode (Plank) logs seconds | explore | pass |
-| WK-A08 | Typing 0 reps is never replaced by last time's value; ticking it is refused | explore | pass (BUG-0007 fixed, re-tested 77e9f94) |
-| WK-A09 | Weights with 2 decimals show the same in the set row, history and totals | explore | pass (BUG-0009 fixed, re-tested 77e9f94) |
+| WK-A01 | Start a saved workout from its editor | flow 02 | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-A02 | Start an empty workout from the Start workout sheet | flow 04 | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-A03 | Log weight and reps, tick the set | flow 02 | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-A04 | Add a set (becomes set 4) | flow 02 | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-A05 | Swipe to delete a set; sets renumber | explore | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-A06 | Limits: weight 1000 kg, reps 1000, seconds 36000 | explore | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-A07 | Time mode (Plank) logs seconds | explore | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-A08 | Typing 0 reps is never replaced by last time's value; ticking it is refused | explore | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-A09 | Weights with 2 decimals show the same in the set row, history and totals | explore | pass (f0eaf9e, 2026-12-23 RC) (62.25 kg in the set row) |
 | WK-A10 | Workout options sheet: Reorder and Discard (VoiceOver labels) | flow 04, explore | pass (Discard in flow 04 and by hand, 4185c1b, 2026-12-11 UX round; Reorder not re-run) |
-| WK-A11 | Exercise options sheet and routine exercise settings sheet open | explore | pass |
-| WK-A12 | Discard an empty workout; nothing is saved | flow 04 | pass (4185c1b, 2026-12-11 UX round) |
+| WK-A11 | Exercise options sheet and routine exercise settings sheet open | explore | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-A12 | Discard an empty workout; nothing is saved | flow 04 | pass (f0eaf9e, 2026-12-23 RC) |
 | WK-A13 | The next set's greyed-out value never offers 0 | explore | pass (77e9f94) |
 | WK-A14 | A ticked set left with no reps or seconds when its edit ends is un-ticked (retyping through 0 doesn't un-tick) | explore | pass (round 1) |
-| WK-A15 | Time mode: 0 seconds can't be ticked; a ticked set edited to 0 seconds un-ticks | explore | pass (77e9f94) |
+| WK-A15 | Time mode: 0 seconds can't be ticked; a ticked set edited to 0 seconds un-ticks | explore | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-A16 | The keyboard bar's "Done set" ticks the set being edited, with its typed values | explore | fail (BUG-0187, f0eaf9e, 2026-12-23 RC) |
+| WK-A17 | Active workout at AX5: set table headers and Last readable; set rows reachable above Finish workout | explore | fail (BUG-0189, f0eaf9e, 2026-12-23 RC) |
+| WK-A18 | Start workout sheet at AX5: option titles and subtitles wrap in full; the sheet scrolls | explore | pass (BUG-0121 fixed, f0eaf9e, 2026-12-23 RC) |
 
 ## Rest timer
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| WK-R01 | Ticking a set starts rest | flow 02 | pass (4185c1b, 2026-12-11 UX round) |
-| WK-R02 | +15 / −15; −15 past zero ends rest | flow 02, explore | pass (+15 in flow 02, 4185c1b, 2026-12-11 UX round) |
-| WK-R03 | Skip rest | flow 02 | pass (4185c1b, 2026-12-11 UX round) |
-| WK-R04 | Finish while rest is running | explore | pass |
+| WK-R01 | Ticking a set starts rest | flow 02 | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-R02 | +15 / −15; −15 past zero ends rest | flow 02, explore | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-R03 | Skip rest | flow 02 | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-R04 | Finish while rest is running | explore | pass (f0eaf9e, 2026-12-23 RC) |
 | WK-R05 | Lock-screen "Rest over" notification | phone | not tested (simulator) |
 | WK-R06 | Haptic when rest ends | phone | not tested (simulator) |
 
@@ -60,15 +65,15 @@ Latest results are from `ux/round-1@4185c1b` (2026-12-11, UX round, Run 1 in `ru
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| WK-F01 | Unticked sets ask "Finish workout?" before saving | flow 02 | pass (4185c1b, 2026-12-11 UX round) |
-| WK-F02 | Nothing ticked asks "Nothing logged yet" | explore | pass |
-| WK-F03 | Summary appears; Done lands on Train | flow 02 | pass (4185c1b, 2026-12-11 UX round) |
-| WK-F04 | Server doesn't respond: save fails with Retry / Keep editing / Discard after about 20 s | explore | pass (BUG-0008 fixed, re-tested 77e9f94) |
+| WK-F01 | Unticked sets ask "Finish workout?" before saving | flow 02 | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-F02 | Nothing ticked asks "Nothing logged yet" | explore | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-F03 | Summary appears; Done lands on Train | flow 02 | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-F04 | Server doesn't respond: save fails with Retry / Keep editing / Discard after about 20 s | explore | not tested (f0eaf9e, 2026-12-23 RC): the shared API must not be stopped |
 | WK-F05 | Server fully down (connection refused): error state and Retry | explore | not tested (77e9f94: shared local API not stopped) |
-| WK-F06 | Retry after a failed save saves once (no duplicate) | explore | pass (77e9f94, history 3 → 4) |
-| WK-F10 | Keep editing after a failed save, then Finish again, saves once | explore | pass (77e9f94) |
-| WK-F11 | Discard workout from the save error state saves nothing, even when the server then resumes | explore | pass (77e9f94) |
-| WK-F07 | Overload celebration on a set that beats last time | explore | pass |
+| WK-F06 | Retry after a failed save saves once (no duplicate) | explore | not tested (f0eaf9e, 2026-12-23 RC): the shared API must not be stopped |
+| WK-F10 | Keep editing after a failed save, then Finish again, saves once | explore | not tested (f0eaf9e, 2026-12-23 RC): the shared API must not be stopped |
+| WK-F11 | Discard workout from the save error state saves nothing, even when the server then resumes | explore | not tested (f0eaf9e, 2026-12-23 RC): the shared API must not be stopped |
+| WK-F07 | Overload celebration on a set that beats last time | explore | pass (f0eaf9e, 2026-12-23 RC): card seen in a screenshot burst; Maestro is too slow to assert it |
 | WK-F09 | A token refresh that times out keeps the member signed in and the save retryable | explore | not tested (code review only) |
 | WK-F08 | Health sync on save | phone | not tested (simulator, HealthKit declined) |
 
@@ -76,14 +81,15 @@ Latest results are from `ux/round-1@4185c1b` (2026-12-11, UX round, Run 1 in `ru
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| WK-H01 | New session shows in Workout history with its exercises, sets and units | flow 03, explore | pass (4185c1b, 2026-12-11 UX round) |
-| WK-H02 | Session detail opens | flow 03 | pass (4185c1b, 2026-12-11 UX round) |
+| WK-H01 | New session shows in Workout history with its exercises, sets and units | flow 03, explore | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-H02 | Session detail opens | flow 03 | pass (f0eaf9e, 2026-12-23 RC) |
 | WK-H03 | History and calendar day sheet counts match | explore | pass |
 | WK-H04 | VoiceOver labels read durations correctly ("1 minute") | explore | pass in history and calendar day sheet (BUG-0010 fixed, re-tested 77e9f94) |
-| WK-H05 | Load more (more than 20 sessions) | explore | not tested (0fdfa26: member had 1 session) |
+| WK-H05 | Load more (more than 20 sessions) | explore | not tested (f0eaf9e, 2026-12-23 RC): member had 2 sessions |
 | WK-H06 | Calendar day sheet shows session times in the same format as Workout history | explore | pass (BUG-0030 fixed on fix/qa-round-2, 0fdfa26) |
 | WK-H07 | Workout history back button and session detail icons are labelled or hidden for screen readers | explore | pass (BUG-0029 fixed on fix/qa-round-2, 0fdfa26) |
-| WK-H08 | Session detail shows the date and start–end times in the same format as history | explore | pass (4185c1b, 2026-12-11 UX round: "Today · 8:10 AM – 8:15 AM") |
+| WK-H08 | Session detail shows the date and start–end times in the same format as history | explore | pass (f0eaf9e, 2026-12-23 RC) |
+| WK-H09 | Workout history summary strip: each tile reads as one labelled element | explore | fail (BUG-0190, f0eaf9e, 2026-12-23 RC) |
 
 ## Other screens checked in workouts runs
 

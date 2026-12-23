@@ -8,10 +8,10 @@ and `docs/03-engineering/api-security.md`.
 How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro/auth-onboarding/`, **explore**
 means exploratory testing by `qa-auth-onboarding`, and **phone** means a manual check on a real device.
 
-Latest results are from `qa/port-94@b0102bc` (2026-12-12, `runs/2026-12-12-port-94-retest.md`) for the flow rows and
-the delete-account rows re-tested there, including flows 04–07 ported from PR #94; the UX round section is from `ux/round-1@4185c1b` (Run 2 in
-`runs/2026-12-11-auth-onboarding.md`); other rows keep their result from `fix/qa-round-3@0f6a17d` (Run 1) or
-`test/qa-new-areas@4710331` (2026-12-10).
+Latest results are from `qa/rc-2026-12-23@f0eaf9e` (2026-12-23, `runs/2026-12-23-auth-onboarding.md`) for the flow
+rows and every row marked 2026-12-23; the UX round section is from `ux/round-1@4185c1b` (Run 2 in
+`runs/2026-12-11-auth-onboarding.md`); other rows keep their result from `qa/port-94@b0102bc` (2026-12-12),
+`fix/qa-round-3@0f6a17d` (2026-12-11) or `test/qa-new-areas@4710331` (2026-12-10).
 
 ## Gym code
 
@@ -30,15 +30,17 @@ the delete-account rows re-tested there, including flows 04–07 ported from PR 
 | AO-S01 | Gym code → sign in → Home | flow 01 | pass |
 | AO-S02 | Wrong password and unknown email give the same plain message | flow 04, explore | pass ("Wrong email or password. Please try again."; API 401 INVALID_CREDENTIALS for both) |
 | AO-S03 | Empty email or password | flow 04, explore | pass ("Please fill in all fields", checked in the app before any request) |
-| AO-S04 | Email in capitals or with spaces signs in | explore | pass (app trims and lower-cases; the API also accepts capitals) |
-| AO-S05 | A 200-character password is refused like any wrong password | explore | pass (API 401, no raw text) |
-| AO-S06 | Staff account lands in the staff app | explore | pass (staff@devgym.com lands on the staff Dashboard) |
+| AO-S04 | Email in capitals or with spaces signs in | explore | pass, 2026-12-23 (app and API; also straight after activating) |
+| AO-S05 | A 73+ character password is refused like any wrong password | explore | pass, 2026-12-23 (API 401 INVALID_CREDENTIALS, counted as a failure) |
+| AO-S06 | Staff account lands in the staff app | explore | pass, 2026-12-23 (staff@devgym.com lands on the staff Dashboard) |
 | AO-S07 | Trainer can switch to the member view and back | explore | pass (BUG-0090 fixed: the onboarding welcome has "Back to staff view", which returns to the staff Dashboard; a relaunch stays in the staff app) |
 | AO-S08 | Sign in can't be submitted twice (button disabled while signing in) | explore | pass (code: disabled while loading; spinner seen) |
 | AO-S09 | Suspended membership: plain message, no session | explore | pass ("Your account has been suspended. Contact your gym."; API 403 MEMBERSHIP_SUSPENDED, a wrong password still gets 401) |
 | AO-S10 | Expired membership (§13): sign-in allowed, membership status visible, features blocked | explore | pass (BUG-0046 fixed: an expired member with no plan gets Home with "Expired", Check in says the membership has ended; relaunch OK) |
 | AO-S12 | A member with no plan (active, 7 days or less left) gets Home | explore | pass (Plan "—", days left shown; Membership screen "—" and "No renewals yet") |
 | AO-S11 | Unactivated account (no password yet) can't sign in | explore | pass (API 401 INVALID_CREDENTIALS) |
+| AO-S13 | 10 failures from one IP lock the account there: the right password gets 429 `LOGIN_LOCKED`; the app says "Too many attempts…" in plain words | explore | pass, 2026-12-23 |
+| AO-S14 | More than 30 attempts a minute for one account: 429 `LOGIN_RATE_LIMITED` | explore | not tested (the per-IP throttle answers first from one machine) |
 
 ## Forgot password and activation
 
@@ -51,11 +53,13 @@ the delete-account rows re-tested there, including flows 04–07 ported from PR 
 | AO-P04 | Owner registers a member; the invite is emailed, never returned | explore | pass (no token in the response; `emailSent: false` locally) |
 | AO-P05 | Activation in the app (deep link) with a valid password | explore | pass ("Account activated!") |
 | AO-P06 | Activation: under 8 characters, mismatch, over 72 characters | flow 06 (under 8, mismatch), explore | pass (BUG-0050 fixed: "at least 8" / "at most 72 characters" checked in the app; mismatch pass on 2026-12-10) |
-| AO-P07 | A used or invalid activation token | flow 06 (unknown token), explore | pass ("This activation link has expired or was already used. Ask your gym to send a new one."; "Already activated? Sign in" is the way out) |
-| AO-P08 | Sign in straight after activating | explore | pass (no stored code: goes to the code screen, then signs in) |
-| AO-P10 | "Already activated? Sign in", then Change code | explore | fail (BUG-0047 still open: with the app already on login when the link opens, Change code does nothing) |
+| AO-P07 | A used or invalid activation token | flow 06 (unknown token), explore | pass, 2026-12-23 ("This activation link has expired or was already used. Ask your gym to send a new one."; "Already activated? Sign in" is the way out) |
+| AO-P08 | Sign in straight after activating | explore | pass, 2026-12-23 (no stored code: goes to the code screen, then signs in) |
+| AO-P10 | "Already activated? Sign in", then Change code | explore | pass, 2026-12-23 (BUG-0047 fixed: with the app already on login when the link opens, Change code goes to the code screen) |
 | AO-P11 | The login screen opened with no stored gym code goes to the code screen | explore | pass (by link) |
 | AO-P09 | Activate screens lay out cleanly | explore | pass (BUG-0052 fixed) |
+| AO-P13 | A common password at activation gets a message that says so | explore | fail, 2026-12-23 (BUG-0180: "Your password must be 8 to 72 characters.") |
+| AO-P14 | The password length rule holds for any characters | explore | fail, 2026-12-23 (BUG-0182) |
 
 ## Session
 
@@ -66,6 +70,8 @@ the delete-account rows re-tested there, including flows 04–07 ported from PR 
 | AO-T03 | Using the app after the 15-minute access token expires refreshes silently | explore | pass (17-minute idle, then Me and Home: the refresh token rotated, still signed in) |
 | AO-T04 | Opening the app offline with an expired access token (BUG-0013) | explore | not tested (needs the API stopped, which other sessions use) |
 | AO-T05 | A password reset elsewhere ends the app's session at its next refresh | explore | pass (API: the reset revoked every other refresh token) |
+| AO-T06 | A refresh with a token rotated less than 30 s ago gets `TOKEN_SUPERSEDED` and revokes nothing | explore | pass, 2026-12-23 (API) |
+| AO-T07 | A refresh with a token rotated more than 30 s ago revokes the newest one too | explore | pass, 2026-12-23 (API: TOKEN_INVALID for both) |
 
 ## Onboarding
 
@@ -77,9 +83,23 @@ the delete-account rows re-tested there, including flows 04–07 ported from PR 
 | AO-O04 | Age 13–100, height 120–230 cm, weight 30–300 kg | explore | pass for age (12, 101, 3030) and height (119, 299, 180181 cm); weight 8484 kg shows "That weight looks off"; Continue disabled for each |
 | AO-O05 | Units switch keeps the numbers (kg ↔ lb, cm ↔ ft/in) | flow 03, explore | pass (BUG-0051 fixed: 181 cm / 84 kg stay after lb · ft and back, and are saved as 181 / 84.00) |
 | AO-O06 | Goal weight must match the goal (below current to lose fat) | flow 03 | pass |
-| AO-O07 | Skipping consent ("Not now") finishes onboarding without health data | explore | pass for an active member (2026-12-10); the expired case was not re-run (BUG-0046's Home crash is fixed) |
+| AO-O07 | Skipping consent ("Not now") finishes onboarding without health data | explore | pass, 2026-12-23 (active member: Home with "Set up your plan"); the expired case was not re-run |
 | AO-O08 | The keyboard doesn't cover the fields | explore | pass (BUG-0048 fixed: the form scrolls above the number pad, Done bar and drag close it) |
 | AO-O09 | Home after onboarding shows the name, kcal left and weight card | flow 03 | pass |
+
+## Email case and staff invitations
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| AO-L01 | A member registered with capitals in the email is stored lower-case | explore | pass, 2026-12-23 |
+| AO-L02 | The same email in another case is refused | explore | pass, 2026-12-23 (409 EMAIL_TAKEN) |
+| AO-I01 | A staff invitation stores the email lower-case and doesn't create staff until accepted | explore | pass, 2026-12-23 |
+| AO-I02 | Preview shows the gym, email, role and whether a password is needed (new person: yes; existing account: no) | explore | pass, 2026-12-23 |
+| AO-I03 | Accepting as a new person without a password | explore | pass, 2026-12-23 (422 PASSWORD_REQUIRED) |
+| AO-I04 | Accepting as a new person: password rules | explore | fail, 2026-12-23 (BUG-0181) |
+| AO-I05 | A used invitation link is refused | explore | pass, 2026-12-23 (409 STAFF_INVITE_USED) |
+| AO-I06 | Accepting while signed in as a different account is refused | explore | pass, 2026-12-23 (403 SIGNED_IN_AS_DIFFERENT_USER) |
+| AO-I07 | The web accept page (`/staff-invite/accept`) | explore | not tested (web; this area tests the API and the member app) |
 
 ## Delete account
 

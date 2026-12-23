@@ -92,11 +92,23 @@ export function TodayCard({
     </>
   );
 
-  // A plain View when not tappable, so screen readers don't announce it as disabled.
+  // A plain View when not tappable, so screen readers don't announce it as disabled. The action (e.g. Nutrition's
+  // "Change targets") still shows under it, outside the grouped summary so it stays its own button.
   if (!onPress) {
-    return (
-      <View style={[styles.card, { backgroundColor: C.surface, borderColor: C.border }]} accessible accessibilityLabel={label}>
+    const plain = (
+      <View
+        style={action ? styles.inner : [styles.card, { backgroundColor: C.surface, borderColor: C.border }]}
+        accessible
+        accessibilityLabel={label}
+      >
         {body}
+      </View>
+    );
+    if (!action) return plain;
+    return (
+      <View style={[styles.card, { backgroundColor: C.surface, borderColor: C.border }]}>
+        {plain}
+        {action}
       </View>
     );
   }

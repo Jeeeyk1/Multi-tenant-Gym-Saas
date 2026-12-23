@@ -115,9 +115,23 @@ describe('ChatGateway connection', () => {
     const socket = socketWith();
 
     await gateway().handleConnection(socket as never);
-    expect(repo.hasGymAccess).toHaveBeenCalledWith('gym-1', 'u-1');
+    expect(repo.hasGymAccess).toHaveBeenCalledWith(expect.objectContaining({ gymId: 'gym-1', sub: 'u-1' }));
+    expect(repo.hasGymAccess).toHaveBeenCalledTimes(2);
     expect(socket.join).toHaveBeenCalledWith(['gym-user:gym-1:u-1', 'gym:gym-1', 'user:u-1']);
     expect(socket.disconnect).not.toHaveBeenCalled();
+  });
+
+  it('closes a socket whose access ended while it was joining its rooms', async () => {
+    // A removal committed between the first check and the room join: its close missed this socket.
+    tokens.verifyUser.mockReturnValue({ ...user, exp: Math.floor(Date.now() / 1000) + 600 });
+    repo.hasGymAccess.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    const socket = socketWith();
+
+    await gateway().handleConnection(socket as never);
+    expect(socket.join).toHaveBeenCalled();
+    expect(socket.emit).toHaveBeenCalledWith('error', expect.objectContaining({ code: 'UNAUTHORIZED' }));
+    expect(socket.disconnect).toHaveBeenCalled();
+    expect(socket.data.user).toBeUndefined();
   });
 
   it('refuses a token whose holder was suspended or removed since it was issued', async () => {

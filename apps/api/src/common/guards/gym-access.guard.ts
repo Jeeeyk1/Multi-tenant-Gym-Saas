@@ -3,7 +3,9 @@ import type { Request } from 'express';
 import { AccessTokenService } from '../auth/access-token.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CacheService } from '../cache/cache.service';
-import { ForbiddenError } from '../errors';
+import { ForbiddenError, UnauthorizedError } from '../errors';
+import { SessionErrorCode } from '../enums';
+import { gymSessionEnded } from '../auth/member-session';
 import type { AuthenticatedUser } from '../types/auth.types';
 
 // A gym never changes organization, so this mapping is effectively immutable —
@@ -15,7 +17,11 @@ const GYM_ORG_TTL_SECONDS = 300;
  * (any route carrying a `:gymId` param). It decodes the JWT itself, so it needs
  * no per-controller wiring and does not depend on JwtAuthGuard having run first.
  *
- * - gym token    → the token's gymId must equal the `:gymId` in the URL.
+ * - gym token    → the token's gymId must equal the `:gymId` in the URL, and the access the token
+ *                  was issued for must still exist (`gymSessionEnded`: active staff for a token with
+ *                  a staff role, a membership that signs in for a member-only token, an active user),
+ *                  or the request gets 401 SESSION_ENDED. The token's claims outlive a removal or
+ *                  deactivation by up to the access token lifetime; the refresh token is revoked.
  * - org token    → the `:gymId` must belong to the caller's organization.
  * - no `:gymId` param, or no/invalid token → pass through (the route isn't
  *   gym-scoped, or JwtAuthGuard will reject the request with 401).
@@ -49,6 +55,7 @@ export class GymAccessGuard implements CanActivate {
     switch (user.type) {
       case 'gym':
         if (user.gymId !== gymId) throw denied();
+        if (await gymSessionEnded(this.prisma, user)) throw sessionEnded();
         return true;
 
       case 'org': {
@@ -84,6 +91,10 @@ export class GymAccessGuard implements CanActivate {
     });
     return gym?.organizationId ?? '';
   }
+}
+
+function sessionEnded(): UnauthorizedError {
+  return new UnauthorizedError('Your access to this gym has ended', SessionErrorCode.SESSION_ENDED);
 }
 
 function denied(): ForbiddenError {

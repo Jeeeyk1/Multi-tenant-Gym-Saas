@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
-import { ConversationType, GymStatus, MemberStatus } from '../../../../common/enums';
+import { ConversationType, GymStatus } from '../../../../common/enums';
 import { effectiveMemberStatus } from '../../../members/domain/membership-expiry';
+import { gymSessionEnded } from '../../../../common/auth/member-session';
+import type { GymAuthUser } from '../../../../common/types/auth.types';
 
 const MESSAGE_SELECT = {
   id: true,
@@ -74,21 +76,17 @@ export class ChatRepository {
   }
 
   /**
-   * Whether the person may still use this gym's chat: an active gym, an active login with active staff access or a
-   * membership that still signs in (active or expired). Checked when a socket connects, because the
-   * access token can outlive a suspension or removal by up to 15 minutes.
+   * Whether the token may still use this gym's chat: an active gym, and the access the token was issued for still
+   * exists (`gymSessionEnded`: active staff for a staff token, a membership that signs in for a member token, an
+   * active user). Checked when a socket connects and again once it is in its rooms, because the access token can
+   * outlive a suspension or removal by up to 15 minutes.
    */
-  async hasGymAccess(gymId: string, userId: string): Promise<boolean> {
-    const [gym, user, staff, member] = await Promise.all([
-      this.prisma.gym.findFirst({ where: { id: gymId, status: GymStatus.ACTIVE }, select: { id: true } }),
-      this.prisma.user.findFirst({ where: { id: userId, isActive: true, deletedAt: null }, select: { id: true } }),
-      this.prisma.gymStaff.findFirst({ where: { gymId, userId, isActive: true }, select: { id: true } }),
-      this.prisma.gymMember.findFirst({
-        where: { gymId, userId, status: { in: [MemberStatus.ACTIVE, MemberStatus.EXPIRED] } },
-        select: { id: true },
-      }),
+  async hasGymAccess(user: GymAuthUser): Promise<boolean> {
+    const [gym, ended] = await Promise.all([
+      this.prisma.gym.findFirst({ where: { id: user.gymId, status: GymStatus.ACTIVE }, select: { id: true } }),
+      gymSessionEnded(this.prisma, user),
     ]);
-    return Boolean(gym && user && (staff || member));
+    return Boolean(gym) && !ended;
   }
 
   /**

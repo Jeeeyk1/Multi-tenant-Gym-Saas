@@ -150,10 +150,13 @@ export default function TrainScreen() {
       alignItems: 'center',
       justifyContent: 'center',
     },
+    // Wraps, so at the accessibility sizes the link drops under the title instead of running off the screen.
     sectionHeader: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       justifyContent: 'space-between',
       alignItems: 'center',
+      columnGap: SPACING.sm,
       marginBottom: SPACING.sm,
     },
     sectionTitle: {

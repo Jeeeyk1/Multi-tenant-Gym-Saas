@@ -36,7 +36,8 @@ type ListRowProps = Omit<PressableProps, 'style' | 'children'> & {
 export function ListRow({ icon, title, subtitle, trailing, chevron = true, card = false, style, ...pressable }: ListRowProps) {
   const { theme } = useTheme();
   const C = theme.colors;
-  // At the accessibility sizes one line holds a word or two, so titles and subtitles wrap in full.
+  // At the accessibility sizes one line holds a word or two, so titles and subtitles wrap in full and `trailing`
+  // moves under them, leaving the text the full width.
   const largeText = useIsLargeText();
   return (
     <PressableScale
@@ -54,8 +55,9 @@ export function ListRow({ icon, title, subtitle, trailing, chevron = true, card 
             {subtitle}
           </Text>
         ) : null}
+        {largeText && trailing ? <View style={styles.trailingStacked}>{trailing}</View> : null}
       </View>
-      {trailing}
+      {largeText ? null : trailing}
       {chevron ? <Icon name="chevron-forward" size={20} color={C.textMuted} /> : null}
     </PressableScale>
   );
@@ -73,5 +75,6 @@ const styles = StyleSheet.create({
   },
   card: { borderRadius: RADIUS.xl, borderWidth: 1 },
   body: { flex: 1, minWidth: 0, gap: 2 },
+  trailingStacked: { alignSelf: 'flex-start', marginTop: SPACING.xs },
   title: { fontSize: 15, ...FONT.semibold },
 });

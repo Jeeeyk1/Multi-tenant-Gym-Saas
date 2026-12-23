@@ -442,10 +442,13 @@ const styles = StyleSheet.create({
   chartWrap: { marginBottom: SPACING.lg },
 
   // Section header
+  // Wraps, so at the accessibility sizes See all drops under the title instead of running off the screen.
   sectionRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    columnGap: SPACING.sm,
     marginBottom: SPACING.sm,
   },
   sectionTitle: {

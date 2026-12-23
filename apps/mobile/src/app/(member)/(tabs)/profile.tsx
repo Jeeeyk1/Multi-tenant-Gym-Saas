@@ -665,6 +665,7 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
 // ─── Main screen ──────────────────────────────────────────────────────────────
 
 export default function ProfileScreen() {
+  const largeText = useIsLargeText();
   const router = useRouter();
   // Tab screens hide the header, so keep content clear of the notch / status bar.
   const insets = useSafeAreaInsets();
@@ -697,8 +698,9 @@ export default function ProfileScreen() {
     avatarWrap: { alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.md },
     avatar: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', marginBottom: SPACING.xs },
     avatarInitials: { color: theme.onPrimary, fontSize: 28, ...FONT.bold },
-    fullNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    fullName: { color: C.text, fontSize: 22, ...FONT.bold },
+    // Wraps, so a long name or the large text sizes put the badges under the name instead of past the edge.
+    fullNameRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 8 },
+    fullName: { color: C.text, fontSize: 22, ...FONT.bold, flexShrink: 1, textAlign: 'center' },
     email: { color: C.textSecondary, fontSize: 14 },
     card: {
       backgroundColor: C.surface, borderRadius: RADIUS.xl,
@@ -756,7 +758,7 @@ export default function ProfileScreen() {
                 <Text style={s.gymInitialText}>{gymInfo.gymName[0].toUpperCase()}</Text>
               </View>
             )}
-            <Text style={s.gymName} numberOfLines={1}>{gymInfo.gymName}</Text>
+            <Text style={s.gymName} numberOfLines={largeText ? undefined : 1}>{gymInfo.gymName}</Text>
           </View>
         ) : null}
 

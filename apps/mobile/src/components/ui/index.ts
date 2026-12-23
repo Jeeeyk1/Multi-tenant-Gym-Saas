@@ -4,6 +4,7 @@ export { HoldButton } from './HoldButton';
 export { Icon, type IconName, type IconSize } from './Icon';
 export { IconTile, ListRow } from './ListRow';
 export { InfoRow } from './InfoRow';
+export { ModalHeader } from './ModalHeader';
 export { PressableScale } from './PressableScale';
 export { ScreenHeader } from './ScreenHeader';
 export { Sheet } from './Sheet';

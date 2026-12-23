@@ -35,7 +35,7 @@ import { GymLogo } from '../../../components/GymLogo';
 import { APP_VERSION, PRIVACY_URL, TERMS_URL, VERSOLUTIONS_URL } from '../../../constants/brand';
 import type { ColorPalette } from '../../../constants/theme';
 import { setPreferredView } from '../../../lib/preferred-view';
-import { Icon, InfoRow, type IconName, StatusBarFill } from '../../../components/ui';
+import { Icon, InfoRow, ModalHeader, type IconName, StatusBarFill } from '../../../components/ui';
 
 // ─── Display label maps ───────────────────────────────────────────────────────
 
@@ -442,7 +442,6 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
 }) {
   const { theme } = useTheme();
   const C = theme.colors;
-  const largeText = useIsLargeText();
   const [form, setForm] = useState<ProfileForm>(initialForm);
   const [error, setError] = useState<string | null>(null);
   const updateProfile = useUpdateMyProfile();
@@ -491,18 +490,6 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
 
   const s = useMemo(() => StyleSheet.create({
     root: { flex: 1, backgroundColor: C.background },
-    header: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-      paddingHorizontal: SPACING.md,
-      paddingTop: Platform.OS === 'ios' ? SPACING.lg : SPACING.md,
-      paddingBottom: SPACING.md,
-      borderBottomWidth: 1, borderBottomColor: C.border,
-    },
-    headerStacked: { flexDirection: 'column', alignItems: 'stretch', gap: SPACING.sm },
-    headerControls: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    headerBtn: { minWidth: 60, paddingVertical: 4 },
-    title: { color: C.text, fontSize: 17, ...FONT.semibold },
-    cancel: { color: C.textSecondary, fontSize: 16 },
     divider: { height: 1, backgroundColor: C.border, marginVertical: 2 },
     formCard: {
       backgroundColor: C.surface, borderRadius: RADIUS.xl,
@@ -524,48 +511,16 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
     errorText: { color: C.error, fontSize: 14 },
   }), [C]);
 
-  const cancelButton = (
-    <Pressable onPress={onClose} style={s.headerBtn} accessibilityRole="button">
-      <Text style={s.cancel}>Cancel</Text>
-    </Pressable>
-  );
-  const saveButton = (
-    <Pressable
-      onPress={saving ? undefined : handleSave}
-      style={[s.headerBtn, saving && { opacity: 0.5 }]}
-      accessibilityRole="button"
-      accessibilityState={{ busy: saving }}
-    >
-      <Text style={{ color: theme.accentText, fontSize: 16, ...FONT.semibold, textAlign: 'right' }}>
-        {saving ? 'Saving…' : 'Save'}
-      </Text>
-    </Pressable>
-  );
-  const title = (
-    <Text style={s.title} accessibilityRole="header">
-      Edit profile
-    </Text>
-  );
-
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        {/* At the accessibility sizes Cancel and Save share the top row and the title goes under them, so Save stays on screen. */}
-        <View style={[s.header, largeText && s.headerStacked]}>
-          {largeText ? (
-            <View style={s.headerControls}>
-              {cancelButton}
-              {saveButton}
-            </View>
-          ) : (
-            <>
-              {cancelButton}
-              {title}
-              {saveButton}
-            </>
-          )}
-          {largeText ? title : null}
-        </View>
+        <ModalHeader
+          title="Edit profile"
+          onCancel={onClose}
+          actionLabel={saving ? 'Saving…' : 'Save'}
+          onAction={handleSave}
+          busy={saving}
+        />
 
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: SPACING.md, paddingBottom: SPACING.xxl, gap: SPACING.xs }} keyboardShouldPersistTaps="handled">
           {error && <View style={s.errorBanner}><Text style={s.errorText}>{error}</Text></View>}

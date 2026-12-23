@@ -178,10 +178,11 @@ function makeStyles(theme: GymTheme) {
       alignItems: 'center',
       justifyContent: 'center',
       gap: SPACING.xs,
-      height: 44,
+      minHeight: 44,
+      paddingVertical: SPACING.xs,
       borderRadius: RADIUS.lg,
       backgroundColor: theme.primaryMuted,
     },
-    addSetText: { fontSize: 14, color: C.text, ...FONT.semibold },
+    addSetText: { flexShrink: 1, fontSize: 14, color: C.text, ...FONT.semibold, textAlign: 'center' },
   });
 }

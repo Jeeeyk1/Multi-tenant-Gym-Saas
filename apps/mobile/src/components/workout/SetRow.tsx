@@ -202,7 +202,14 @@ export const SetRow = memo(function SetRow({
           accessibilityActions={[{ name: 'remove', label: 'Remove set' }]}
           onAccessibilityAction={handleAction}
         >
-          <Text style={[styles.setNumberText, set.done && { color: theme.accentText }]}>{index + 1}</Text>
+          <Text
+            style={[styles.setNumberText, set.done && { color: theme.accentText }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.5}
+          >
+            {index + 1}
+          </Text>
         </View>
 
         <Text
@@ -336,7 +343,8 @@ function makeStyles(theme: GymTheme) {
       borderRadius: RADIUS.lg,
       backgroundColor: C.surface,
     },
-    setNumber: { width: SET_COLUMNS.number, height: 44, alignItems: 'center', justifyContent: 'center' },
+    // minHeight, so a set number at the large text sizes isn't clipped top and bottom.
+    setNumber: { width: SET_COLUMNS.number, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     setNumberText: { fontSize: 15, color: C.textSecondary, ...FONT.bold, fontVariant: ['tabular-nums'] },
     last: { flex: 1, fontSize: 13, color: C.textMuted, ...FONT.medium, fontVariant: ['tabular-nums'] },
     input: {

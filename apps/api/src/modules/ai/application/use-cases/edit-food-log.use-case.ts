@@ -36,17 +36,27 @@ export class EditFoodLogUseCase {
     if (!(await this.aiRepository.deleteFoodLog(logId, memberId))) throw notFound();
     this.logger.log(`Meal deleted: log=${logId} gym=${gymId} member=${memberId} by=${actorUserId}`);
     void this.badges.checkAuto(memberId, gymId, [BadgeCriteriaType.NUTRITION_MONTHS]);
-    if (log.photoUrl) await this.deletePhoto(log.photoUrl, { logId, gymId, memberId });
+    // Cloud storage can take longer than the app waits, so the photo is removed after the response.
+    if (log.photoUrl) void this.deletePhoto(log.photoUrl, { logId, gymId, memberId });
   }
 
-  /** Best effort, after the meal is gone: a leftover image is better than a delete that fails. */
+  /**
+   * Best effort, after the meal is gone: a leftover image is better than a delete that fails. Runs after the response
+   * and never throws; every outcome is logged.
+   */
   private async deletePhoto(url: string, ids: { logId: string; gymId: string; memberId: string }): Promise<void> {
     const where = `log=${ids.logId} gym=${ids.gymId} member=${ids.memberId}`;
+    // Started and finished lines, so a clean-up lost to a restart shows up as a start with no finish.
+    this.logger.log(`Meal photo clean-up started: ${where}`);
     try {
       // Another meal can carry the same photo (e.g. a meal logged again).
-      if (await this.aiRepository.isFoodPhotoInUse(ids.memberId, url)) return;
+      if (await this.aiRepository.isFoodPhotoInUse(ids.memberId, url)) {
+        this.logger.log(`Meal photo clean-up finished, photo kept (another meal uses it): ${where}`);
+        return;
+      }
       const deleted = await this.storage.deleteImageByUrl(url, [foodPhotoFolder(ids.memberId)]);
-      if (!deleted) this.logger.warn(`Meal photo left in place (not ours, or already gone): ${where}`);
+      if (deleted) this.logger.log(`Meal photo clean-up finished: ${where}`);
+      else this.logger.warn(`Meal photo left in place (not ours, or already gone): ${where}`);
     } catch (err) {
       this.logger.error(`Meal photo not deleted: ${where}`, err instanceof Error ? err.stack : String(err));
     }

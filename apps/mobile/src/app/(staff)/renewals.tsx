@@ -95,10 +95,12 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     gap: 6,
   },
-  rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
-  name: { flex: 1, fontSize: 15, color: COLORS.text, ...FONT.semibold },
+  // Wraps, so at the large text sizes the second item drops under the first instead of breaking words.
+  rowTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  name: { flexGrow: 1, flexShrink: 1, fontSize: 15, color: COLORS.text, ...FONT.semibold },
   amount: { fontSize: 15, ...FONT.bold },
-  rowMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  // Wraps, so at the large text sizes the second item drops under the first instead of breaking words.
+  rowMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   metaText: { fontSize: 13, color: COLORS.textSecondary, ...FONT.regular },
   subText: { fontSize: 12, color: COLORS.textMuted, ...FONT.regular },
 

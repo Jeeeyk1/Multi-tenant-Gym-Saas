@@ -670,8 +670,12 @@ const styles = StyleSheet.create({
   cardMeta: { gap: 2 },
   cardMetaText: { fontSize: 11, color: COLORS.textMuted, ...FONT.regular },
 
+  // Wraps, so at the large text sizes the second item drops under the first instead of breaking words.
+
   cardFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: SPACING.sm,
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: 2,

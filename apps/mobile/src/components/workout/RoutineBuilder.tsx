@@ -389,8 +389,11 @@ function makeStyles(theme: GymTheme) {
       borderColor: C.border,
       backgroundColor: C.surface,
     },
+    // Wraps, so at the large text sizes the second item drops under the first instead of breaking words.
     sectionHeader: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
+      columnGap: SPACING.sm,
       justifyContent: 'space-between',
       alignItems: 'center',
       marginBottom: SPACING.sm,

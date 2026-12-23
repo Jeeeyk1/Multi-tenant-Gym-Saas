@@ -263,7 +263,7 @@ export default function WorkoutScreen() {
           <View style={styles.summaryCard}>
             <View style={styles.summaryRow}>
               <Text style={styles.summaryLabel}>Type</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
                 <Icon name={typeInfo?.icon ?? DEFAULT_WORKOUT_ICON} size={16} color={theme.accentText} />
                 <Text style={styles.summaryValue}>{summary.workoutType}</Text>
               </View>
@@ -484,8 +484,11 @@ const makeStyles = (C: ColorPalette, onPrimary: string) => StyleSheet.create({
     marginBottom: SPACING.xl,
     overflow: 'hidden',
   },
+  // Wraps, so at the large text sizes the second item drops under the first instead of breaking words.
   summaryRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: SPACING.sm,
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: SPACING.md,
@@ -495,7 +498,7 @@ const makeStyles = (C: ColorPalette, onPrimary: string) => StyleSheet.create({
   summaryRowLast: { borderBottomWidth: 0 },
   summaryLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   summaryLabel: { fontSize: 14, color: C.textSecondary, ...FONT.regular },
-  summaryValue: { fontSize: 14, color: C.text, ...FONT.semibold },
+  summaryValue: { flexShrink: 1, fontSize: 14, color: C.text, ...FONT.semibold },
   hkBadge: {
     fontSize: 10,
     color: C.error,

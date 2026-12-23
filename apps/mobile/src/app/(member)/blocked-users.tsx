@@ -93,8 +93,10 @@ function makeStyles(C: ColorPalette) {
     root: { flex: 1, backgroundColor: C.background },
     content: { paddingHorizontal: SPACING.md, paddingBottom: SPACING.xxl, gap: SPACING.sm },
     hint: { color: C.textMuted, fontSize: 13, marginBottom: SPACING.xs },
+    // Wraps, so at the large text sizes the second item drops under the first instead of breaking words.
     row: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: SPACING.sm,
@@ -105,6 +107,6 @@ function makeStyles(C: ColorPalette) {
       paddingHorizontal: SPACING.md,
       paddingVertical: SPACING.sm,
     },
-    name: { color: C.text, fontSize: 15, ...FONT.medium, flex: 1 },
+    name: { color: C.text, fontSize: 15, ...FONT.medium, flexGrow: 1, flexShrink: 1 },
   });
 }

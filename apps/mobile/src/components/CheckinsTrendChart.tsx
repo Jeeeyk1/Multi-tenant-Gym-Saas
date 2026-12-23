@@ -113,8 +113,11 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     marginBottom: SPACING.lg,
   },
+  // Wraps, so at the large text sizes the second item drops under the first instead of breaking words.
   header: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: SPACING.sm,
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: SPACING.sm,

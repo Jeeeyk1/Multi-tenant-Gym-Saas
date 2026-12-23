@@ -120,8 +120,9 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   cardInactive: { opacity: 0.6 },
-  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
-  planName: { flex: 1, fontSize: 16, color: COLORS.text, ...FONT.semibold },
+  // Wraps, so at the large text sizes the second item drops under the first instead of breaking words.
+  cardTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  planName: { flexGrow: 1, flexShrink: 1, fontSize: 16, color: COLORS.text, ...FONT.semibold },
   price: { fontSize: 16, ...FONT.bold },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   typePill: {

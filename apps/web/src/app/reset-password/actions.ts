@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { authClient } from '@/lib/api';
-import axios from 'axios';
+import { passwordLinkError } from '@/lib/password-errors';
 
 export async function resetPassword(
   token: string,
@@ -18,14 +18,7 @@ export async function resetPassword(
   try {
     await authClient.post('/auth/reset-password', { token, password });
   } catch (err) {
-    if (axios.isAxiosError(err)) {
-      if (err.response?.status === 400 || err.response?.status === 404) {
-        return { error: 'This reset link is invalid or has expired. Please request a new one.' };
-      }
-      const message = (err.response?.data as { message?: string })?.message;
-      return { error: message ?? 'Reset failed. Please try again.' };
-    }
-    return { error: 'Could not reach the server. Try again shortly.' };
+    return { error: passwordLinkError(err, 'This reset link is invalid or has expired. Please request a new one.', 'Reset failed. Please try again.') };
   }
 
   redirect('/?reset=1');

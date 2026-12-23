@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
+import { MemberStatus } from '../../../../common/enums';
+import { addDays, localDate } from '../../../../common/time/local-date';
+import { expiryDateValue } from '../../../members/domain/membership-expiry';
 
 /** A gym's pushes go to devices registered at that gym, plus tokens from before tokens recorded a gym. */
 function tokensForGym(tokens: { token: string; gymId: string | null }[], gymId: string): string[] {
@@ -71,18 +74,21 @@ export class NotificationsRepository {
 
   /**
    * Returns active members whose membership expires exactly `daysUntilExpiry`
-   * days from today, who have at least one registered device token, and have
-   * not received the given notification type today.
+   * days from today (today in each gym's timezone), who have at least one registered
+   * device token, and have not received the given notification type today.
    */
   async findMembersExpiringSoonWithTokens(
     daysUntilExpiry: number,
     notificationType: string,
+    now: Date = new Date(),
   ) {
-    const target = new Date();
-    target.setDate(target.getDate() + daysUntilExpiry);
-    target.setHours(0, 0, 0, 0);
-    const dayAfter = new Date(target);
-    dayAfter.setDate(dayAfter.getDate() + 1);
+    // One target date per gym timezone in use (a handful), so each gym counts from its own today.
+    const zones = await this.prisma.gym.findMany({ distinct: ['timezone'], select: { timezone: true } });
+    if (zones.length === 0) return [];
+    const expiresOnTarget = zones.map(({ timezone }) => ({
+      gym: { timezone },
+      expiryDate: expiryDateValue(addDays(localDate(now, timezone), daysUntilExpiry)),
+    }));
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -91,8 +97,8 @@ export class NotificationsRepository {
 
     const members = await this.prisma.gymMember.findMany({
       where: {
-        status: 'ACTIVE',
-        expiryDate: { gte: target, lt: dayAfter },
+        status: MemberStatus.ACTIVE,
+        OR: expiresOnTarget,
         user: {
           deviceTokens: { some: {} },
           notificationLogs: {

@@ -3,7 +3,12 @@ import type { InsightsRepository } from '../../infrastructure/persistence/insigh
 import type { MembershipPlansRepository } from '../../../membership-plans/infrastructure/persistence/membership-plans.repository';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 
-const repo = { findMembers: jest.fn(), runMetric: jest.fn(), runTrend: jest.fn() } as unknown as jest.Mocked<InsightsRepository>;
+const repo = {
+  findMembers: jest.fn(),
+  runMetric: jest.fn(),
+  runTrend: jest.fn(),
+  getMemberCheckinStatus: jest.fn(),
+} as unknown as jest.Mocked<InsightsRepository>;
 const plansRepo = { listByGym: jest.fn() } as unknown as jest.Mocked<MembershipPlansRepository>;
 
 const caller: AuthenticatedUser = {
@@ -13,7 +18,7 @@ const caller: AuthenticatedUser = {
   roles: ['MANAGER'],
   permissions: ['insights.query', 'members.create'],
 };
-const ctx: ToolContext = { gymId: 'gym-1', caller };
+const ctx: ToolContext = { gymId: 'gym-1', caller, timeZone: 'Asia/Manila' };
 
 function makeRegistry() {
   return new ToolRegistry(repo, plansRepo);
@@ -45,8 +50,8 @@ describe('ToolRegistry read tools', () => {
 });
 
 describe('ToolRegistry revenue tools', () => {
-  const staffCtx: ToolContext = { gymId: 'gym-1', caller: { ...caller, permissions: ['insights.query'] } };
-  const ownerCtx: ToolContext = { gymId: 'gym-1', caller: { ...caller, permissions: ['insights.query', 'reports.view'] } };
+  const staffCtx: ToolContext = { ...ctx, caller: { ...caller, permissions: ['insights.query'] } };
+  const ownerCtx: ToolContext = { ...ctx, caller: { ...caller, permissions: ['insights.query', 'reports.view'] } };
   const revenue = { id: 't1', name: 'query_metric', input: { entity: 'renewals', metric: 'sum', field: 'amount' } };
 
   beforeEach(() => {
@@ -77,5 +82,51 @@ describe('ToolRegistry revenue tools', () => {
   it('answers revenue for the owner', async () => {
     const result = await makeRegistry().execute(revenue, ownerCtx);
     expect(result).toMatchObject({ isError: false, data: { value: 12000 } });
+  });
+});
+
+describe("ToolRegistry dates use the gym's timezone", () => {
+  const memberId = 'a1b2c3d4-0000-4000-8000-000000000009';
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    // 01:30 on Thu 24 Dec in Manila; the UTC date is still 23 Dec.
+    jest.useFakeTimers({ now: new Date('2026-12-23T17:30:00Z'), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    (repo.runMetric as jest.Mock).mockResolvedValue({ value: 3 });
+    (repo.runTrend as jest.Mock).mockResolvedValue({ rows: [] });
+    (repo.getMemberCheckinStatus as jest.Mock).mockResolvedValue({ found: true });
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('checks a member\'s check-ins on the gym\'s today by default', async () => {
+    await makeRegistry().execute({ id: 'c1', name: 'get_member_checkin_status', input: { member_id: memberId } }, ctx);
+    expect(repo.getMemberCheckinStatus).toHaveBeenCalledWith('gym-1', memberId, '2026-12-24', 'Asia/Manila');
+  });
+
+  it('passes a given day through, and refuses one that is not a real YYYY-MM-DD date', async () => {
+    await makeRegistry().execute(
+      { id: 'c1', name: 'get_member_checkin_status', input: { member_id: memberId, date: '2026-12-20' } },
+      ctx,
+    );
+    expect(repo.getMemberCheckinStatus).toHaveBeenCalledWith('gym-1', memberId, '2026-12-20', 'Asia/Manila');
+
+    const bad = await makeRegistry().execute(
+      { id: 'c2', name: 'get_member_checkin_status', input: { member_id: memberId, date: '2026-02-30' } },
+      ctx,
+    );
+    expect(bad).toMatchObject({ isError: true, content: { content: '"date" must be a date in YYYY-MM-DD' } });
+  });
+
+  it("counts today's check-ins from the gym's midnight", async () => {
+    await makeRegistry().execute(
+      { id: 'c1', name: 'query_metric', input: { entity: 'checkins', metric: 'count', date_range: { preset: 'today' } } },
+      ctx,
+    );
+    expect(repo.runMetric).toHaveBeenCalledWith('gym-1', expect.objectContaining({ range: { gte: new Date('2026-12-23T16:00:00Z') } }));
+  });
+
+  it("buckets a trend in the gym's timezone", async () => {
+    await makeRegistry().execute({ id: 'c1', name: 'get_trend', input: { entity: 'checkins', granularity: 'week' } }, ctx);
+    expect(repo.runTrend).toHaveBeenCalledWith('gym-1', expect.objectContaining({ timeZone: 'Asia/Manila' }));
   });
 });

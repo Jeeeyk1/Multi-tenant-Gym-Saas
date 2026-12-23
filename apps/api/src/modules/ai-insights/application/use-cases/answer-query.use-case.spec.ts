@@ -78,7 +78,7 @@ describe('AnswerQueryUseCase', () => {
     allowance.recordAssistant.mockResolvedValue(undefined);
   });
 
-  it('runs the tool loop, injects gymId, and records token usage', async () => {
+  it("runs the tool loop, injects gymId and the gym's timezone, and records token usage", async () => {
     llm.complete
       .mockResolvedValueOnce(step([{ type: 'tool_use', id: 't1', name: 'query_metric', input: {} }], 10, 2))
       .mockResolvedValueOnce(step([{ type: 'text', text: 'There were 5 check-ins today.' }], 6, 2));
@@ -87,7 +87,7 @@ describe('AnswerQueryUseCase', () => {
 
     expect(tools.execute).toHaveBeenCalledWith(
       expect.objectContaining({ id: 't1' }),
-      { gymId: 'gym-1', caller: manager },
+      { gymId: 'gym-1', caller: manager, timeZone: 'Asia/Manila' },
     );
     expect(result).toEqual({
       answer: 'There were 5 check-ins today.',
@@ -100,6 +100,25 @@ describe('AnswerQueryUseCase', () => {
       inputTokens: 16,
       outputTokens: 4,
     });
+  });
+
+  it("takes the timezone from the gym's own row, and the default zone (with a warning) for one Intl can't read", async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const run = async (timezone: string) => {
+      tools.execute.mockClear();
+      allowance.reserveAssistant.mockResolvedValue({ ...reservation, plan: { ...plan, timezone } });
+      llm.complete
+        .mockResolvedValueOnce(step([{ type: 'tool_use', id: 't1', name: 'query_metric', input: {} }], 1, 1))
+        .mockResolvedValueOnce(step([{ type: 'text', text: 'ok' }], 1, 1));
+      await useCase.execute('gym-1', { message: 'check-ins today?' }, manager);
+      return (tools.execute.mock.calls[0][1] as { timeZone: string }).timeZone;
+    };
+
+    expect(await run('America/New_York')).toBe('America/New_York');
+    expect(warn).not.toHaveBeenCalled();
+    expect(await run('Garbage')).toBe('Asia/Manila');
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('gym timezone not readable gym=gym-1'));
+    warn.mockRestore();
   });
 
   it('omits a step for a tool call that errored, but keeps looping', async () => {

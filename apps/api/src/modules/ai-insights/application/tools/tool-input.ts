@@ -1,4 +1,5 @@
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
+import { ISO_DATE_PATTERN } from '../../../../common/time/local-date';
 
 export interface ToolCall {
   id: string;
@@ -7,8 +8,11 @@ export interface ToolCall {
 }
 
 export interface ToolContext {
+  /** From the route, checked against the caller's token (assertGymAccess); never from the model. */
   gymId: string;
   caller: AuthenticatedUser;
+  /** The gym's timezone (`gyms.timezone`), loaded once per question: "today", weeks and months are the gym's. */
+  timeZone: string;
 }
 
 // Tool inputs come from the model, so every field is checked. Errors are fed back to the model.
@@ -30,6 +34,16 @@ export function requireUuid(value: unknown, field: string, hint: string): string
   const id = requireString(value, field).trim();
   if (!UUID_RE.test(id)) throw new ToolInputError(`"${field}" is not a valid id. ${hint}`);
   return id;
+}
+
+/** An optional calendar date (YYYY-MM-DD) that is a real day. */
+export function optionalIsoDate(value: unknown, field: string): string | undefined {
+  const date = optionalString(value)?.trim();
+  if (date === undefined) return undefined;
+  if (!ISO_DATE_PATTERN.test(date) || new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) {
+    throw new ToolInputError(`"${field}" must be a date in YYYY-MM-DD`);
+  }
+  return date;
 }
 
 export function optionalString(value: unknown): string | undefined {

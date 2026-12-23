@@ -11,6 +11,7 @@ import {
   useUpdateMyProfile,
 } from '../../../hooks/members';
 import { useMyBadges } from '../../../hooks/badges';
+import { useIsLargeText } from '../../../hooks/large-text';
 import type { EquippedBadge, GymMember, MemberBadge, MemberProfile } from '../../../types';
 import { BadgeMedal, rareMedalRoom } from '../../../components/badges/BadgeMedal';
 import { BadgeStack } from '../../../components/badges/BadgeStack';
@@ -122,16 +123,22 @@ function StatusBadge({ status }: { status: GymMember['status'] }) {
   );
 }
 
+/** Label and value side by side; stacked (label above value) at the accessibility sizes, so neither breaks mid-word. */
 function Row({ label, value, C }: { label: string; value: string; C: ColorPalette }) {
+  const stacked = useIsLargeText();
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4 }}>
+    <View style={stacked ? rowStyles.stacked : rowStyles.inline}>
       <Text style={{ color: C.textSecondary, fontSize: 14 }}>{label}</Text>
-      <Text style={{ color: C.text, fontSize: 14, ...FONT.medium, flexShrink: 1, textAlign: 'right', marginLeft: SPACING.sm }}>
-        {value}
-      </Text>
+      <Text style={[{ color: C.text, fontSize: 14, ...FONT.medium }, !stacked && rowStyles.inlineValue]}>{value}</Text>
     </View>
   );
 }
+
+const rowStyles = StyleSheet.create({
+  inline: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4 },
+  inlineValue: { flexShrink: 1, textAlign: 'right', marginLeft: SPACING.sm },
+  stacked: { paddingVertical: 4, gap: 2 },
+});
 
 /** A footer link with its own 44pt target. */
 function AboutLink({ label, onPress, color }: { label: string; onPress: () => void; color: string }) {
@@ -213,9 +220,11 @@ function equippedBadges(badges: MemberBadge[]): EquippedBadge[] {
 
 const EQUIPPED_MEDAL_SIZE = 44;
 
+/** One slot per category, three across; one per row (medal, then the name) at the accessibility sizes. */
 function EquippedSlots({ equipped, hasBadges, onPress }: { equipped: EquippedBadge[]; hasBadges: boolean; onPress: () => void }) {
   const { theme } = useTheme();
   const C = theme.colors;
+  const largeText = useIsLargeText();
   return (
     <Pressable
       onPress={onPress}
@@ -223,11 +232,14 @@ function EquippedSlots({ equipped, hasBadges, onPress }: { equipped: EquippedBad
       accessibilityLabel={`${equipped.length > 0 ? `Equipped: ${equipped.map((b) => b.name).join(', ')}. ` : ''}See all badges`}
       style={({ pressed }) => pressed && { opacity: 0.85 }}
     >
-      <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
+      <View style={{ flexDirection: largeText ? 'column' : 'row', gap: SPACING.sm }}>
         {CATEGORY_ORDER.map((category) => {
           const badge = equipped.find((b) => b.category === category);
           return (
-            <View key={category} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+            <View
+              key={category}
+              style={largeText ? { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm } : { flex: 1, alignItems: 'center', gap: 6 }}
+            >
               {badge ? (
                 <BadgeMedal category={category} tier={badge.tier} color={badge.color} icon={badge.icon} size={EQUIPPED_MEDAL_SIZE} rarity={badge.rarity} alignWithRare />
               ) : (
@@ -247,7 +259,10 @@ function EquippedSlots({ equipped, hasBadges, onPress }: { equipped: EquippedBad
                   <Icon name="add" size={20} color={C.textMuted} />
                 </View>
               )}
-              <Text style={{ color: badge ? C.text : C.textMuted, fontSize: 12, textAlign: 'center' }} numberOfLines={2}>
+              <Text
+                style={[{ color: badge ? C.text : C.textMuted, fontSize: 12, textAlign: 'center' }, largeText && { flex: 1, textAlign: 'left' }]}
+                numberOfLines={largeText ? undefined : 2}
+              >
                 {badge?.name ?? CATEGORY_LABEL[category]}
               </Text>
             </View>
@@ -665,9 +680,11 @@ export default function ProfileScreen() {
       backgroundColor: C.surface, borderRadius: RADIUS.xl,
       borderWidth: 1, borderColor: C.border, padding: SPACING.md, gap: SPACING.sm,
     },
-    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: SPACING.sm },
+    // Takes the width the chevron or Edit leaves, so the title wraps instead of squeezing them off the card.
+    cardTitle: { flex: 1 },
     sectionTitle: { color: C.text, fontSize: 16, ...FONT.semibold },
-    editButton: { minHeight: 44, minWidth: 44, paddingHorizontal: SPACING.sm, marginVertical: -SPACING.sm, marginRight: -SPACING.sm, alignItems: 'flex-end', justifyContent: 'center' },
+    editButton: { flexShrink: 0, minHeight: 44, minWidth: 44, paddingHorizontal: SPACING.sm, marginVertical: -SPACING.sm, marginRight: -SPACING.sm, alignItems: 'flex-end', justifyContent: 'center' },
     emptyText: { color: C.textMuted, fontSize: 14, textAlign: 'center', paddingVertical: SPACING.sm },
     switchRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 52, paddingHorizontal: SPACING.md },
     switchLabel: { flex: 1, fontSize: 15, color: C.text, ...FONT.medium },
@@ -744,7 +761,10 @@ export default function ProfileScreen() {
           accessibilityLabel={`Membership, number ${member.membershipNumber}, plan ${member.plan?.name ?? 'none'}, expires ${expiryDate}`}
         >
           <View style={s.cardHeader}>
-            <Text style={s.sectionTitle}>Membership</Text>
+            {/* One long word: at AX5 it shrinks a little to fit rather than losing its last letter to a second line. */}
+            <Text style={[s.sectionTitle, s.cardTitle]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+              Membership
+            </Text>
             <Icon name="chevron-forward" size={20} color={C.textMuted} />
           </View>
           <Row label="Membership #" value={member.membershipNumber} C={C} />
@@ -754,7 +774,7 @@ export default function ProfileScreen() {
 
         <View style={s.card}>
           <View style={s.cardHeader}>
-            <Text style={s.sectionTitle}>Fitness profile</Text>
+            <Text style={[s.sectionTitle, s.cardTitle]}>Fitness profile</Text>
             <Pressable
               onPress={() => setEditVisible(true)}
               style={s.editButton}

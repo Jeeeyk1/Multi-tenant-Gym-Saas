@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { ForbiddenError, ValidationError } from '../../../../common/errors';
+import { ValidationError } from '../../../../common/errors';
 import { GymRepository } from '../../infrastructure/persistence/gym.repository';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
-import { hasPermission } from '../../../../common/auth/authorization';
+import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
 import { scheduleTimeMinutes } from '../../domain/schedule-time';
 
@@ -22,23 +22,11 @@ export class UpdateGymSchedulesUseCase {
     schedules: ScheduleInput[],
     caller: AuthenticatedUser,
   ): Promise<void> {
-    this.assertAccess(gymId, caller);
+    // Org tokens: GymAccessGuard already limited the gym to the caller's organization.
+    assertGymAccess(caller, gymId);
+    assertPermission(caller, Permission.GYM_SETTINGS);
     this.validateSchedules(schedules);
     await this.repo.updateSchedules(gymId, schedules);
-  }
-
-  private assertAccess(gymId: string, caller: AuthenticatedUser): void {
-    if (caller.type === 'gym') {
-      if (caller.gymId !== gymId) {
-        throw new ForbiddenError('Access denied', 'GYM_ACCESS_DENIED');
-      }
-      if (!hasPermission(caller, Permission.GYM_SETTINGS)) {
-        throw new ForbiddenError(
-          'gym.settings permission required',
-          'PERMISSION_DENIED',
-        );
-      }
-    }
   }
 
   private validateSchedules(schedules: ScheduleInput[]): void {

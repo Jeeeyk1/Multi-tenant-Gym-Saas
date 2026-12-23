@@ -11,7 +11,6 @@ import { useConfirm } from '@/components/ui/confirm-dialog';
 import type { GymRole, StaffMember } from '@/types/api';
 
 interface Props {
-  gymId: string;
   member: StaffMember;
   roles: GymRole[];
   /** Only owners can grant or remove the owner role. */
@@ -20,7 +19,7 @@ interface Props {
 }
 
 /** Tick the roles a staff member should have. Save applies only what changed. */
-export function EditRolesDialog({ gymId, member, roles, canGrantOwner, onClose }: Props) {
+export function EditRolesDialog({ member, roles, canGrantOwner, onClose }: Props) {
   const toast = useToast();
   const confirm = useConfirm();
   // Roles on the server, updated per change so a retry skips what landed.
@@ -75,13 +74,13 @@ export function EditRolesDialog({ gymId, member, roles, canGrantOwner, onClose }
     try {
       // Add first so they never have zero roles.
       for (const roleId of toAdd) {
-        const result = await assignRole(gymId, member.id, roleId);
+        const result = await assignRole(member.id, roleId);
         if (result.error) return fail(result.error);
         landed++;
         setSaved((prev) => new Set(prev).add(roleId));
       }
       for (const roleId of toRemove) {
-        const result = await removeRole(gymId, member.id, roleId);
+        const result = await removeRole(member.id, roleId);
         if (result.error) return fail(result.error);
         landed++;
         setSaved((prev) => {

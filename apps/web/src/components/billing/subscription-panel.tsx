@@ -5,10 +5,10 @@ import { PaymentForm } from './payment-form';
 import { FitOpsLockup } from '@/components/brand/fitops-mark';
 import { PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL } from '@/lib/brand';
 
-export async function SubscriptionPanel({ gymId }: { gymId: string }) {
+export async function SubscriptionPanel() {
   let data;
   try {
-    data = await getMySubscription(gymId);
+    data = await getMySubscription();
   } catch (err) {
     const e = err as { message?: string };
     return (
@@ -98,7 +98,7 @@ export async function SubscriptionPanel({ gymId }: { gymId: string }) {
                 )}
                 <p className="text-xs text-muted-foreground pt-1">{paymentInstructions.note}</p>
               </div>
-              <PaymentForm gymId={gymId} invoiceId={invoice.id} />
+              <PaymentForm invoiceId={invoice.id} />
             </>
           )}
         </div>

@@ -11,10 +11,13 @@ export interface ApiError {
   requestId?: string;
 }
 
+const UNREACHABLE_MESSAGE = "Couldn't reach the server. Check your connection and try again.";
+
 function normalizeError(err: unknown): never {
   if (axios.isAxiosError(err)) {
     const e = err as AxiosError<{ message?: string; code?: string; requestId?: string }>;
-    const message = e.response?.data?.message ?? e.message ?? 'Request failed';
+    // Without a response, axios's own text names the internal API address ("connect ECONNREFUSED …"): never shown.
+    const message = e.response ? (e.response.data?.message ?? 'Request failed') : UNREACHABLE_MESSAGE;
     const code = e.response?.data?.code;
     const statusCode = e.response?.status;
     const requestId = e.response?.data?.requestId;

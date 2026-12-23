@@ -19,7 +19,7 @@ function makeService(overrides: Record<string, string> = {}) {
 
 const gymUser: GymAuthUser = { sub: 'u1', type: 'gym', gymId: 'g1', roles: ['STAFF'], permissions: ['members.view'] };
 const orgUser: OrgAuthUser = { sub: 'u2', type: 'org', organizationId: 'o1', orgRole: 'OWNER' };
-const admin: SystemAdminAuthUser = { sub: 'a1', type: 'system_admin', email: 'admin@example.com' };
+const admin: SystemAdminAuthUser = { sub: 'a1', type: 'system_admin', email: 'admin@example.com', sessionVersion: 0 };
 
 function claims(token: string): Record<string, unknown> {
   return JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
@@ -52,9 +52,9 @@ describe('AccessTokenService', () => {
   });
 
   it('refuses the MFA step token everywhere except verifyAdminMfa', () => {
-    const mfa = service.signAdminMfa('a1');
-    expect(claims(mfa)).toMatchObject({ aud: 'admin-mfa', sub: 'a1', type: 'admin_mfa' });
-    expect(service.verifyAdminMfa(mfa)).toMatchObject({ sub: 'a1', type: 'admin_mfa' });
+    const mfa = service.signAdminMfa('a1', 3);
+    expect(claims(mfa)).toMatchObject({ aud: 'admin-mfa', sub: 'a1', type: 'admin_mfa', sessionVersion: 3 });
+    expect(service.verifyAdminMfa(mfa)).toMatchObject({ sub: 'a1', type: 'admin_mfa', sessionVersion: 3 });
     expect(() => service.verifyAdmin(mfa)).toThrow(AccessTokenRejectedError);
     expect(() => service.verifyUser(mfa)).toThrow(AccessTokenRejectedError);
     expect(() => service.verifyAdminMfa(service.signAdmin(admin))).toThrow(AccessTokenRejectedError);

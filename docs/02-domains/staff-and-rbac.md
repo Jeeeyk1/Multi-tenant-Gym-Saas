@@ -173,6 +173,7 @@ Never check role names for access (`roles.includes('STAFF')`). The exceptions ar
 - `gymId` comes from the authenticated context, never the request body.
 - Only an owner grants, removes or acts on the Owner role. Nobody changes their own roles or deactivates themself.
 - Org tokens (the organization owner) pass permission checks for gyms they own; `GymAccessGuard` scopes them.
+  Their org role must be one that manages gyms (all three org roles today); any other fails closed.
 
 ## Edge cases
 

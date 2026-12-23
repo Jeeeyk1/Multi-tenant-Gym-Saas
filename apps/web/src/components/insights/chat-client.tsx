@@ -44,7 +44,7 @@ const STATUS_FOR_HISTORY: Record<ActionStatus, string> = {
   failed: 'failed',
 };
 
-export function InsightsChatClient({ gymId, initialUsage }: { gymId: string; initialUsage: AiUsageView | null }) {
+export function InsightsChatClient({ initialUsage }: { initialUsage: AiUsageView | null }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [usage, setUsage] = useState(initialUsage);
   // Set by a limit error, so the input pauses even if the meter couldn't be loaded.
@@ -65,7 +65,7 @@ export function InsightsChatClient({ gymId, initialUsage }: { gymId: string; ini
     if (!paused) return;
     function recheck() {
       if (document.visibilityState !== 'visible') return;
-      getAiUsage(gymId).then((next) => {
+      getAiUsage().then((next) => {
         if (!next) return;
         setUsage(next);
         setLimitHit(false);
@@ -73,7 +73,7 @@ export function InsightsChatClient({ gymId, initialUsage }: { gymId: string; ini
     }
     document.addEventListener('visibilitychange', recheck);
     return () => document.removeEventListener('visibilitychange', recheck);
-  }, [paused, gymId]);
+  }, [paused]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -123,7 +123,7 @@ export function InsightsChatClient({ gymId, initialUsage }: { gymId: string; ini
       return;
     }
     setActionStatus((prev) => ({ ...prev, [action.id]: 'running' }));
-    const result = await confirmInsightsAction(gymId, action.id);
+    const result = await confirmInsightsAction(action.id);
     setActionStatus((prev) => ({ ...prev, [action.id]: result.error ? 'failed' : 'done' }));
     setMessages((prev) => [
       ...prev,
@@ -137,7 +137,7 @@ export function InsightsChatClient({ gymId, initialUsage }: { gymId: string; ini
     if (handledActions.current.has(action.id)) return;
     handledActions.current.add(action.id);
     setActionStatus((prev) => ({ ...prev, [action.id]: 'cancelled' }));
-    void cancelInsightsAction(gymId, action.id);
+    void cancelInsightsAction(action.id);
   }
 
   function send(text: string) {
@@ -150,9 +150,9 @@ export function InsightsChatClient({ gymId, initialUsage }: { gymId: string; ini
 
     startTransition(async () => {
       const history = buildHistory();
-      const result = await queryInsights(gymId, trimmed, history);
+      const result = await queryInsights(trimmed, history);
       // Every answer (and every limit error) changes the meter.
-      getAiUsage(gymId).then((next) => next && setUsage(next));
+      getAiUsage().then((next) => next && setUsage(next));
 
       if (result.error) {
         if (result.limit) setLimitHit(true);

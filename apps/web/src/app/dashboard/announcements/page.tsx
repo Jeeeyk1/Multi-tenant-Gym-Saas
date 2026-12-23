@@ -25,7 +25,7 @@ export default async function AnnouncementsPage() {
 
   return (
     <PageContainer>
-      <AnnouncementsClient gymId={user.gymId} announcements={sorted} />
+      <AnnouncementsClient announcements={sorted} />
     </PageContainer>
   );
 }

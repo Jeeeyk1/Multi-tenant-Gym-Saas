@@ -1,4 +1,4 @@
-import { randomBytes } from 'crypto';
+import { randomInt } from 'crypto';
 
 /**
  * Safe character set for the random suffix.
@@ -31,12 +31,10 @@ function deriveNamePart(gymName: string): string {
  * Generates a random suffix of the given length using the safe character set.
  */
 function randomSuffix(length: number): string {
-  // Use randomBytes for cryptographic randomness
-  const bytes = randomBytes(length * 2);
+  // randomInt draws each index uniformly (no modulo bias) from a cryptographic source.
   let result = '';
-  for (let i = 0; i < bytes.length && result.length < length; i++) {
-    const index = bytes[i] % SAFE_CHARS.length;
-    result += SAFE_CHARS[index];
+  for (let i = 0; i < length; i++) {
+    result += SAFE_CHARS[randomInt(SAFE_CHARS.length)];
   }
   return result;
 }

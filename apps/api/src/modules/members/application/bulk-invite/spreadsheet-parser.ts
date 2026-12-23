@@ -13,8 +13,10 @@ export interface ParsedMemberRow {
 
 /** Most members one import may hold; larger gyms split the file. */
 export const MAX_IMPORT_ROWS = 2000;
-/** Most columns the header row may have. The import reads three. */
+/** Most columns a row may have. The import reads three. */
 export const MAX_IMPORT_COLUMNS = 50;
+/** Largest file the import accepts, in bytes. The upload route enforces it too. */
+export const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024;
 /**
  * Most bytes the .xlsx may unpack to. Checked twice before it is opened: the sizes its zip directory
  * declares, then the bytes its entries actually inflate to (declared sizes can lie).
@@ -42,12 +44,11 @@ type Sheet = { rowNumber: number; cells: unknown[] }[];
  * MAX_XLSX_UNPACKED_BYTES is refused before it is opened; rows and columns are limited for both formats.
  */
 export async function parseMemberSpreadsheet(buffer: Buffer): Promise<ParsedMemberRow[]> {
+  if (buffer.length > MAX_IMPORT_FILE_BYTES) throw tooLarge();
   const sheet = isZip(buffer) ? await readXlsx(buffer) : readCsv(buffer);
   const [header, ...rows] = sheet;
   if (!header) return [];
-  if (header.cells.length > MAX_IMPORT_COLUMNS) {
-    throw new SpreadsheetError(`The sheet has more than ${MAX_IMPORT_COLUMNS} columns`, 'SPREADSHEET_TOO_WIDE');
-  }
+  if (header.cells.length > MAX_IMPORT_COLUMNS) throw tooWide();
 
   const names = header.cells.map((c) => cellText(c).toLowerCase());
   const column = (aliases: string[]) => names.findIndex((n) => aliases.includes(n));
@@ -71,6 +72,10 @@ function isZip(buffer: Buffer): boolean {
 /** Old binary Excel (.xls) and other OLE files start with this signature. */
 function isOleFile(buffer: Buffer): boolean {
   return buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
+}
+
+function tooWide(): SpreadsheetError {
+  return new SpreadsheetError(`The sheet has more than ${MAX_IMPORT_COLUMNS} columns`, 'SPREADSHEET_TOO_WIDE');
 }
 
 function tooManyRows(): SpreadsheetError {
@@ -103,6 +108,7 @@ async function readXlsx(buffer: Buffer): Promise<Sheet> {
   worksheet.eachRow((row, rowNumber) => {
     // row.values is 1-based (index 0 is empty).
     const cells = (row.values as unknown[]).slice(1);
+    if (cells.length > MAX_IMPORT_COLUMNS) throw tooWide();
     if (cells.every((c) => cellText(c) === '')) return;
     if (sheet.length > MAX_IMPORT_ROWS) throw tooManyRows();
     sheet.push({ rowNumber, cells });
@@ -214,6 +220,8 @@ function readCsv(buffer: Buffer): Sheet {
     throw new SpreadsheetError('Upload an .xlsx or .csv file', 'UNSUPPORTED_SPREADSHEET');
   }
   const text = buffer.toString('utf8').replace(/^\uFEFF/, '');
+  // UTF-8 never decodes to more characters than bytes, so this only fails for a buffer the caller didn't check.
+  if (text.length > MAX_IMPORT_FILE_BYTES) throw tooLarge();
   const sheet: Sheet = [];
   let cells: string[] = [];
   let field = '';
@@ -248,6 +256,8 @@ function readCsv(buffer: Buffer): Sheet {
     } else if (ch === ',') {
       cells.push(field);
       field = '';
+      // This comma starts field number cells.length + 1.
+      if (cells.length >= MAX_IMPORT_COLUMNS) throw tooWide();
     } else if (ch === '\n' || ch === '\r') {
       if (ch === '\r' && text[i + 1] === '\n') i++;
       endRow();

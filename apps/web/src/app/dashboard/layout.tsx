@@ -42,7 +42,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   if (subscriptionLocked) {
     return (
       <AppShell permissions={user.permissions} userName={user.fullName || user.email} roleLabel={role} gymCode={user.gymCode}>
-        {user.permissions.includes('billing.manage') ? <SubscriptionPanel gymId={user.gymId} /> : <SubscriptionInactiveNotice />}
+        {user.permissions.includes('billing.manage') ? <SubscriptionPanel /> : <SubscriptionInactiveNotice />}
       </AppShell>
     );
   }
@@ -62,7 +62,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
         gymLocation={gymDetail?.city}
         gymColor={gymDetail?.profile?.primaryColor}
         logoUrl={gymDetail?.profile?.logoUrl}
-        action={user.permissions.includes('checkins.manage') ? <CheckInDialog gymId={user.gymId} /> : undefined}
+        action={user.permissions.includes('checkins.manage') ? <CheckInDialog /> : undefined}
       >
         {children}
       </AppShell>

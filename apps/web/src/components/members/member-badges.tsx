@@ -39,7 +39,6 @@ function EarnedBadgeRow({ badge }: { badge: CollectionBadge }) {
 }
 
 interface Props {
-  gymId: string;
   memberId: string;
   /** `null` when it couldn't be loaded. */
   collection: BadgeCollection | null;
@@ -48,8 +47,8 @@ interface Props {
 }
 
 /** The badges the member has earned, by category. */
-export function MemberBadges({ gymId, memberId, collection, award }: Props) {
-  const aside = award ? <AwardBadgeDialog gymId={gymId} memberId={memberId} customBadges={award.customBadges} /> : null;
+export function MemberBadges({ memberId, collection, award }: Props) {
+  const aside = award ? <AwardBadgeDialog memberId={memberId} customBadges={award.customBadges} /> : null;
 
   return (
     <HubSection id="badges" title="Badges" aside={aside}>

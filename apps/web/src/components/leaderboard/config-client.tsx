@@ -44,11 +44,9 @@ function buildState(
 export function LeaderboardConfigClient({
   allExercises,
   config,
-  gymId,
 }: {
   allExercises: Exercise[];
   config: LeaderboardConfigItem[];
-  gymId: string;
 }) {
   const [exercises, setExercises] = useState<ExerciseState[]>(() => buildState(allExercises, config));
   /** The lifts shown as last saved, to count and discard unsaved changes. */
@@ -75,7 +73,7 @@ export function LeaderboardConfigClient({
     const shown = exercises.filter((e) => e.isActive);
     const payload = shown.map((e, idx) => ({ exerciseId: e.exerciseId, isActive: true, displayOrder: idx }));
 
-    const res = await updateLeaderboardConfig(gymId, payload).catch(() => ({ error: 'Could not save leaderboard. Check your connection and try again.' }));
+    const res = await updateLeaderboardConfig(payload).catch(() => ({ error: 'Could not save leaderboard. Check your connection and try again.' }));
     setSaving(false);
     if (res.error) {
       setError(res.error);

@@ -3,12 +3,15 @@
 import { revalidatePath } from 'next/cache';
 import { api } from '@/lib/api';
 import { formatApiError } from '@/lib/format-error';
+import { actionGym } from '@/lib/session-gym';
 import {
   ANNOUNCEMENT_CONTENT_MAX_LENGTH,
   ANNOUNCEMENT_TITLE_MAX_LENGTH,
   tooLongMessage,
 } from '@/lib/form-validation';
 import type { StaffAnnouncement } from '@/types/api';
+
+const ANNOUNCEMENT_NOT_FOUND = 'Announcement not found.';
 
 function announcementLimitError(title: string | undefined, content: string | undefined): string | null {
   if (title && title.length > ANNOUNCEMENT_TITLE_MAX_LENGTH) return tooLongMessage('Title', ANNOUNCEMENT_TITLE_MAX_LENGTH);
@@ -18,7 +21,6 @@ function announcementLimitError(title: string | undefined, content: string | und
 }
 
 export async function createAnnouncement(
-  gymId: string,
   _prev: { error?: string },
   formData: FormData,
 ): Promise<{ error?: string }> {
@@ -31,9 +33,11 @@ export async function createAnnouncement(
   if (!title || !content) return { error: 'Title and content are required.' };
   const limitError = announcementLimitError(title, content);
   if (limitError) return { error: limitError };
+  const t = await actionGym([]);
+  if ('error' in t) return t;
 
   try {
-    await api.post<StaffAnnouncement>(`/gyms/${gymId}/announcements`, {
+    await api.post<StaffAnnouncement>(`/gyms/${t.gymId}/announcements`, {
       title,
       content,
       isPinned,
@@ -48,7 +52,6 @@ export async function createAnnouncement(
 }
 
 export async function updateAnnouncement(
-  gymId: string,
   announcementId: string,
   _prev: { error?: string },
   formData: FormData,
@@ -70,8 +73,11 @@ export async function updateAnnouncement(
     body.expiresAt = expiresAtRaw ? new Date(expiresAtRaw).toISOString() : null;
   }
 
+  const t = await actionGym([announcementId], ANNOUNCEMENT_NOT_FOUND);
+  if ('error' in t) return t;
+
   try {
-    await api.patch<StaffAnnouncement>(`/gyms/${gymId}/announcements/${announcementId}`, body);
+    await api.patch<StaffAnnouncement>(`/gyms/${t.gymId}/announcements/${encodeURIComponent(announcementId)}`, body);
     revalidatePath('/dashboard/announcements');
     return {};
   } catch (err: unknown) {
@@ -79,12 +85,11 @@ export async function updateAnnouncement(
   }
 }
 
-export async function archiveAnnouncement(
-  gymId: string,
-  announcementId: string,
-): Promise<{ error?: string }> {
+export async function archiveAnnouncement(announcementId: string): Promise<{ error?: string }> {
+  const t = await actionGym([announcementId], ANNOUNCEMENT_NOT_FOUND);
+  if ('error' in t) return t;
   try {
-    await api.delete(`/gyms/${gymId}/announcements/${announcementId}`);
+    await api.delete(`/gyms/${t.gymId}/announcements/${encodeURIComponent(announcementId)}`);
     revalidatePath('/dashboard/announcements');
     return {};
   } catch (err: unknown) {

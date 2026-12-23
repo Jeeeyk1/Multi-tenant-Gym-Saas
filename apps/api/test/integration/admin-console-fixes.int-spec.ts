@@ -18,7 +18,7 @@ describe('Admin console fixes', () => {
     const email = uniqueEmail('admin');
     const row = await t.prisma.systemAdmin.create({ data: { email, passwordHash: 'not-used-here' } });
     adminId = row.id;
-    admin = t.app.get(AccessTokenService).signAdmin({ sub: row.id, type: 'system_admin', email });
+    admin = t.app.get(AccessTokenService).signAdmin({ sub: row.id, type: 'system_admin', email, sessionVersion: row.sessionVersion });
     billingPlanId = (await t.prisma.plan.findFirstOrThrow({ where: { isActive: true }, select: { id: true } })).id;
   });
   afterAll(() => t.close());

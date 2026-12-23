@@ -3,13 +3,15 @@ import { validate } from 'class-validator';
 import { ActivateAccountDto } from './activate-account.dto';
 import { ResetPasswordDto } from './reset-password.dto';
 import { PASSWORD_MAX_LENGTH } from './password-rules';
+import { AcceptStaffInvitationDto } from '../../../staff/presentation/dto/staff-invitation-token.dto';
 
 describe.each([
-  ['ActivateAccountDto', ActivateAccountDto],
-  ['ResetPasswordDto', ResetPasswordDto],
-])('%s password', (_name, Dto) => {
+  ['ActivateAccountDto', ActivateAccountDto, 'abc'],
+  ['ResetPasswordDto', ResetPasswordDto, 'abc'],
+  ['AcceptStaffInvitationDto', AcceptStaffInvitationDto, 'a'.repeat(64)],
+] as const)('%s password', (_name, Dto, token) => {
   const errorsFor = async (password: string) =>
-    (await validate(plainToInstance(Dto, { token: 'abc', password }))).map((e) => e.property);
+    (await validate(plainToInstance(Dto, { token, password }))).map((e) => e.property);
 
   it(`accepts 8 to ${PASSWORD_MAX_LENGTH} characters`, async () => {
     expect(await errorsFor('k7#pLm2q')).toEqual([]);
@@ -19,6 +21,12 @@ describe.each([
   it('refuses shorter and longer passwords', async () => {
     expect(await errorsFor('k7#pLm2')).toEqual(['password']);
     expect(await errorsFor('k7#pLm2q'.repeat(PASSWORD_MAX_LENGTH / 8) + 'x')).toEqual(['password']);
+  });
+
+  it('refuses a password over 72 bytes even when it is 72 characters or fewer (bcrypt would cut it)', async () => {
+    expect(await errorsFor('é'.repeat(36))).toEqual([]);
+    expect(await errorsFor('é'.repeat(37))).toEqual(['password']);
+    expect(await errorsFor('🏋️'.repeat(12) + 'k7#pLm2q')).toEqual(['password']);
   });
 
   it('refuses a common password, whatever its case', async () => {

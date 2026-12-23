@@ -40,7 +40,7 @@ export default async function ChannelJoinRequestsPage({ searchParams }: Props) {
         back={{ href: '/dashboard/chat', label: 'Chat' }}
         linkAs={Link}
       />
-      <JoinRequestsQueue gymId={user.gymId} result={result} />
+      <JoinRequestsQueue result={result} />
     </PageContainer>
   );
 }

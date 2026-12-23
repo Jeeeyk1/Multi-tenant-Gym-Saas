@@ -70,6 +70,11 @@ const FIXTURE_EMAILS: Record<FixtureRole, string> = {
   Member: 'member@devgym.com',
 };
 
+/** Escapes every regex metacharacter, so the value only matches itself. */
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /**
  * A dev fixture account's sign-in, read from the seed file's header ("--   Owner  : <email>  / <password>"), so the
  * password is never written into a test or printed.
@@ -77,7 +82,7 @@ const FIXTURE_EMAILS: Record<FixtureRole, string> = {
 export function fixtureLogin(role: FixtureRole): { email: string; password: string } {
   const email = FIXTURE_EMAILS[role];
   const seed = fs.readFileSync(path.join(REPO_ROOT, 'db/seeds/005_dev_fixtures.sql'), 'utf8');
-  const line = seed.split('\n').find((l) => new RegExp(`^--\\s+${role}\\s*:\\s*${email.replace(/\./g, '\\.')}\\s*/`).test(l));
+  const line = seed.split('\n').find((l) => new RegExp(`^--\\s+${escapeRegExp(role)}\\s*:\\s*${escapeRegExp(email)}\\s*/`).test(l));
   const password = line?.split('/')[1]?.trim().split(/\s+/)[0];
   if (!password) throw new Error(`Could not read the ${role} fixture sign-in from 005_dev_fixtures.sql`);
   return { email, password };

@@ -136,6 +136,12 @@ describe('ActiveMembershipGuard', () => {
       expect(findFirst).not.toHaveBeenCalled();
     });
 
+    it('refuses a token type that is neither gym nor org', async () => {
+      const adminLike = { sub: 'u-admin', type: 'system_admin' };
+      await expect(guard.canActivate(httpCtx(adminLike as never))).rejects.toBeInstanceOf(UnauthorizedError);
+      expect(findFirst).not.toHaveBeenCalled();
+    });
+
     it('fails closed when no user is on the request', async () => {
       await expect(guard.canActivate(httpCtx(undefined))).rejects.toBeInstanceOf(UnauthorizedError);
     });

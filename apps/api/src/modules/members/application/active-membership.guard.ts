@@ -52,7 +52,9 @@ export class ActiveMembershipGuard implements CanActivate {
     const { user, memberId } = this.callerOf(context);
     // Fail closed: the decorator sits under the auth guard, so a missing user means it was wired in the wrong order.
     if (!user) throw new UnauthorizedError('Authentication required');
-    if (user.type !== 'gym') return true;
+    // Org tokens own the gym and have no membership. Any other token type shouldn't reach here: refuse it.
+    if (user.type === 'org') return true;
+    if (user.type !== 'gym') throw new UnauthorizedError('Authentication required');
     if (options.staffPermission && hasPermission(user, options.staffPermission)) return true;
 
     const select = { userId: true, status: true, expiryDate: true, gym: { select: { timezone: true } } } as const;

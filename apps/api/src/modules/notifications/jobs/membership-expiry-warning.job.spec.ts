@@ -35,6 +35,7 @@ const target = {
   fullName: 'Ana Cruz',
   gymName: 'Iron Gym',
   tokens: ['ExponentPushToken[abc]', 'not-a-token'],
+  sentDate: '2026-12-24',
 };
 
 describe('MembershipExpiryWarningJob', () => {
@@ -74,7 +75,7 @@ describe('MembershipExpiryWarningJob', () => {
     expect(messages).toHaveLength(1);
     expect(messages[0]).toMatchObject({ to: 'ExponentPushToken[abc]', title: 'Iron Gym', data: { type: 'MEMBERSHIP_EXPIRY_WARNING' } });
     expect(repo.logNotification).toHaveBeenCalledTimes(1);
-    expect(repo.logNotification).toHaveBeenCalledWith('user-1', 'MEMBERSHIP_EXPIRY_WARNING');
+    expect(repo.logNotification).toHaveBeenCalledWith('user-1', 'MEMBERSHIP_EXPIRY_WARNING', '2026-12-24');
   });
 
   it('does nothing when there is no one to notify', async () => {

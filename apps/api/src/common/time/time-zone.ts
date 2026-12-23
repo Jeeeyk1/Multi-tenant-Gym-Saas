@@ -33,3 +33,6 @@ export function IsTimeZone(options?: ValidationOptions): PropertyDecorator {
     options,
   );
 }
+
+/** The zone a gym gets when none is given, and the platform's business zone by default. */
+export const DEFAULT_TIME_ZONE = 'Asia/Manila';

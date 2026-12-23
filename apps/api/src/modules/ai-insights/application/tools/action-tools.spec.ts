@@ -26,7 +26,7 @@ const caller: AuthenticatedUser = {
   roles: ['STAFF'],
   permissions: ['insights.query', 'members.create', 'members.renew', 'members.suspend', 'members.edit'],
 };
-const ctx: ToolContext = { gymId: 'gym-1', caller };
+const ctx: ToolContext = { gymId: 'gym-1', caller, timeZone: 'Asia/Manila' };
 const juan = {
   memberId: M1,
   name: 'Juan Cruz',

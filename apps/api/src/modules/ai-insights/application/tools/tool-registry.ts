@@ -7,7 +7,8 @@ import { METRIC_ENTITIES, validateMetricQuery, describeFilterValues, type Metric
 import { validateTrendQuery } from './trend.whitelist';
 import { hasPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
-import { optionalString, requireString, type ToolCall, type ToolContext } from './tool-input';
+import { optionalIsoDate, requireString, type ToolCall, type ToolContext } from './tool-input';
+import { localDate } from '../../../../common/time/local-date';
 
 export type { ToolCall, ToolContext } from './tool-input';
 
@@ -68,6 +69,7 @@ export class ToolRegistry {
       ...lines,
       '',
       'Date ranges accept: { "preset": "today" | "this_week" | "this_month" }, { "last_n_days": N }, or { "from": "YYYY-MM-DD", "to": "YYYY-MM-DD" }.',
+      "Dates are the gym's calendar days. Weeks start on Monday. last_n_days is 1 to 366; a day trend covers at most a year.",
       'get_trend returns one row per period (zero-filled). Check-in methods: MANUAL_STAFF, QR_STAFF_SCAN, QR_SELF_SCAN, APP_SELF_CHECKIN.',
       '',
       'Actions you can take: register_member (invite by email), renew_membership, suspend_member, reactivate_member.',
@@ -103,7 +105,7 @@ export class ToolRegistry {
   }
 
   private async dispatch(call: ToolCall, ctx: ToolContext): Promise<unknown> {
-    const { gymId, caller } = ctx;
+    const { gymId, caller, timeZone } = ctx;
     const input = call.input;
 
     switch (call.name) {
@@ -113,15 +115,16 @@ export class ToolRegistry {
         return this.repo.getMemberCheckinStatus(
           gymId,
           requireString(input.member_id, 'member_id'),
-          optionalString(input.date),
+          optionalIsoDate(input.date, 'date') ?? localDate(new Date(), timeZone),
+          timeZone,
         );
       case 'query_metric': {
-        const query = validateMetricQuery(input);
+        const query = validateMetricQuery(input, timeZone);
         if (query.entity === 'renewals' && query.aggregate !== 'count') assertCanSeeRevenue(caller);
         return this.repo.runMetric(gymId, query);
       }
       case 'get_trend': {
-        const query = validateTrendQuery(input);
+        const query = validateTrendQuery(input, timeZone);
         if (query.field === 'amount') assertCanSeeRevenue(caller);
         return this.repo.runTrend(gymId, query);
       }

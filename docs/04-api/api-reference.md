@@ -1957,6 +1957,8 @@ Credentials:
 (`insights.query`). Only the last 6 history turns are used.
 Errors: `403 FEATURE_NOT_AVAILABLE`, `429 AI_ALLOWANCE_EXCEEDED` (monthly pool, message gives the reset date),
 `429 AI_DAILY_LIMIT_REACHED` (Owner 40 / Staff 15 per day), `429 RATE_LIMITED`. Revenue tools need `reports.view`.
+The tools' dates (`today`, `this_week` from Monday, `this_month`, trend periods) are the gym's calendar days
+(`gyms.timezone`); see `docs/02-domains/ai-usage.md`.
 
 Returns `{ answer, toolsUsed, steps, pendingAction }`. `pendingAction` is null unless the assistant proposed an action
 (register, renew, suspend or reactivate a member). Proposed actions never run on their own:
@@ -2017,6 +2019,8 @@ Subscription plans (`POST`/`PATCH /admin/plans`): name 1–100 characters, descr
 up to 200, prices 0–10,000,000 with at most 2 decimals, member limit 1–1,000,000, sort order 0–1000.
 `POST /admin/invoices/:id/verify` records the signed-in admin as `verifiedBy`; nothing in the body sets it.
 `GET /admin/stats` `totalUsers` counts the same users as `GET /admin/users` (deleted accounts left out).
+`checkInsToday` counts each check-in against its own gym's day. `revenueThisMonth` (invoices paid this month, all
+organizations) uses the month in `PLATFORM_TIMEZONE` (default `Asia/Manila`), not the server's.
 
 ### Exercise media
 

@@ -3,6 +3,10 @@ import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CronLockService } from '../shared/cron-lock.service';
 import { BATCH_SIZE, CRON_LOCK_TTL, CRON_SCHEDULE } from '../../config/cron.config';
+import { MemberStatus } from '../../common/enums';
+import { addMonths, localDate } from '../../common/time/local-date';
+import { isValidTimeZone } from '../../common/time/time-zone';
+import { expiryCalendarDate } from '../../modules/members/domain/membership-expiry';
 
 const LOCK_KEY = 'lock:cron:auto-suspend';
 
@@ -33,11 +37,11 @@ export class AutoSuspendJob {
         while (true) {
           // Load EXPIRED members with their gym's threshold config
           const batch = await this.prisma.gymMember.findMany({
-            where: { status: 'EXPIRED', ...(cursor ? { id: { gt: cursor } } : {}) },
+            where: { status: MemberStatus.EXPIRED, ...(cursor ? { id: { gt: cursor } } : {}) },
             select: {
               id: true,
               expiryDate: true,
-              gym: { select: { autoSuspendMonths: true } },
+              gym: { select: { autoSuspendMonths: true, timezone: true } },
             },
             orderBy: { id: 'asc' },
             take: BATCH_SIZE,
@@ -45,17 +49,18 @@ export class AutoSuspendJob {
 
           if (batch.length === 0) break;
 
-          // Filter: only those past their gym's inactivity threshold
+          // Filter: only those past their gym's inactivity threshold, counted in calendar months from the gym's
+          // today (gyms.timezone). A gym whose zone can't be read is skipped rather than failing the batch.
           const toSuspend = batch.filter((m) => {
-            const threshold = new Date(now);
-            threshold.setMonth(threshold.getMonth() - m.gym.autoSuspendMonths);
-            return new Date(m.expiryDate) < threshold;
+            if (!isValidTimeZone(m.gym.timezone)) return false;
+            const threshold = addMonths(localDate(now, m.gym.timezone), -m.gym.autoSuspendMonths);
+            return expiryCalendarDate(m.expiryDate) <= threshold;
           });
 
           if (toSuspend.length > 0) {
             await this.prisma.gymMember.updateMany({
               where: { id: { in: toSuspend.map((m) => m.id) } },
-              data: { status: 'SUSPENDED', updatedAt: new Date() },
+              data: { status: MemberStatus.SUSPENDED, updatedAt: new Date() },
             });
             totalProcessed += toSuspend.length;
           }

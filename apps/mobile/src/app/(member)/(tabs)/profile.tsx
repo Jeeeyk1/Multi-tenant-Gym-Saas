@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { TextInput } from '../../../components/TextInput';
 import { Text } from '../../../components/Text';
 import { useRouter } from 'expo-router';
@@ -26,8 +26,18 @@ import {
   FitnessGoal,
   PreferredStyle,
   UnitSystem,
+  ValidationErrorCode,
 } from '../../../constants/enums';
 import { cmToFeetInches, feetInchesToCm, formatWeight, parseWeight, toNumber } from '../../../lib/units';
+import {
+  ageRangeError,
+  ageRangeLabel,
+  heightRangeError,
+  heightRangeLabel,
+  weightRangeError,
+  weightRangeLabel,
+} from '../../../lib/body-limit-errors';
+import type { ApiErrorFields } from '../../../services/api';
 import { FONT, RADIUS, SIZE, SPACING } from '../../../constants/theme';
 import { onAccent } from '../../../theme/accent';
 import { PoweredByFitOps } from '../../../components/Logo';
@@ -265,37 +275,48 @@ function EquippedSlots({ equipped, hasBadges, onPress }: { equipped: EquippedBad
 
 // ─── Form sub-components ──────────────────────────────────────────────────────
 
-/** Label with its field on the right; the field goes under the label at the accessibility sizes. */
-function NumericInput({ label, unit, value, onChange, C }: {
-  label: string; unit?: string; value: string; onChange: (v: string) => void; C: ColorPalette;
+/**
+ * Label with its field on the right; the field goes under the label at the accessibility sizes. `error` (e.g. the
+ * allowed range) shows under the row and marks the field.
+ */
+function NumericInput({ label, unit, value, onChange, error, C }: {
+  label: string; unit?: string; value: string; onChange: (v: string) => void; error?: string | null; C: ColorPalette;
 }) {
   const stacked = useIsLargeText();
   return (
-    <View
-      style={
-        stacked
-          ? { gap: SPACING.xs }
-          : { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }
-      }
-    >
-      <Text style={{ color: C.textSecondary, fontSize: 14, ...FONT.medium, marginBottom: 2 }}>{label}</Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.xs }}>
-        <TextInput
-          style={{
-            color: C.text, fontSize: 16, ...FONT.medium, textAlign: 'right',
-            minWidth: 60, paddingVertical: 4, paddingHorizontal: SPACING.sm,
-            backgroundColor: C.background, borderRadius: RADIUS.control,
-            borderWidth: 1, borderColor: C.border,
-          }}
-          value={value}
-          onChangeText={onChange}
-          keyboardType="numeric"
-          accessibilityLabel={unit ? `${label} in ${unit}` : label}
-          placeholder="—"
-          placeholderTextColor={C.textMuted}
-        />
-        {unit && <Text style={{ color: C.textMuted, fontSize: 13, minWidth: 24 }}>{unit}</Text>}
+    <View style={{ gap: SPACING.xs }}>
+      <View
+        style={
+          stacked
+            ? { gap: SPACING.xs }
+            : { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }
+        }
+      >
+        <Text style={{ color: C.textSecondary, fontSize: 14, ...FONT.medium, marginBottom: 2 }}>{label}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.xs }}>
+          <TextInput
+            style={{
+              color: C.text, fontSize: 16, ...FONT.medium, textAlign: 'right',
+              minWidth: 60, paddingVertical: 4, paddingHorizontal: SPACING.sm,
+              backgroundColor: C.background, borderRadius: RADIUS.control,
+              borderWidth: 1, borderColor: error ? C.error : C.border,
+            }}
+            value={value}
+            onChangeText={onChange}
+            keyboardType="numeric"
+            accessibilityLabel={unit ? `${label} in ${unit}` : label}
+            accessibilityHint={error ?? undefined}
+            placeholder="—"
+            placeholderTextColor={C.textMuted}
+          />
+          {unit && <Text style={{ color: C.textMuted, fontSize: 13, minWidth: 24 }}>{unit}</Text>}
+        </View>
       </View>
+      {error ? (
+        <Text style={{ color: C.error, fontSize: 13 }} accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -461,12 +482,28 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
   const changed = (...keys: (keyof ProfileForm)[]) => keys.some((k) => form[k] !== initialForm[k]);
   const toKg = (v: string) => parseWeight(v, imperial ? 'lb' : 'kg');
 
+  // The API's limits (BODY_LIMITS), checked as the member types so the allowed range shows before Save.
+  const weightUnit = imperial ? 'lb' : 'kg';
+  const heightValue = imperial
+    ? form.heightFt !== '' ? feetInchesToCm(parseInt(form.heightFt, 10), parseInt(form.heightIn || '0', 10)) : null
+    : form.heightCm !== '' ? parseInt(form.heightCm, 10) : null;
+  const fieldErrors = {
+    age: ageRangeError(form.age !== '' ? parseInt(form.age, 10) : null),
+    weight: weightRangeError(form.weight !== '' ? toKg(form.weight) : null, weightUnit),
+    targetWeight: weightRangeError(form.targetWeight !== '' ? toKg(form.targetWeight) : null, weightUnit, 'a target weight'),
+    height: heightRangeError(heightValue, imperial),
+  };
+  const hasFieldErrors = Object.values(fieldErrors).some(Boolean);
+
   function handleSave() {
     setError(null);
+    if (hasFieldErrors) {
+      const message = 'Some body metrics are outside the allowed range. Check the values marked in red.';
+      setError(message);
+      AccessibilityInfo.announceForAccessibility(message);
+      return;
+    }
     const heightChanged = imperial ? changed('heightFt', 'heightIn') : changed('heightCm');
-    const heightValue = imperial
-      ? form.heightFt !== '' ? feetInchesToCm(parseInt(form.heightFt, 10), parseInt(form.heightIn || '0', 10)) : null
-      : form.heightCm !== '' ? parseInt(form.heightCm, 10) : null;
     const data: Partial<Omit<MemberProfile, 'id' | 'memberId'>> = {
       ...(form.age !== '' && { age: parseInt(form.age, 10) }),
       ...(form.weight !== '' && changed('weight') && { weightKg: toKg(form.weight) }),
@@ -484,7 +521,12 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
     };
     updateProfile.mutate(data, {
       onSuccess: () => onClose(),
-      onError: () => setError('Failed to save. Please try again.'),
+      onError: (err) =>
+        setError(
+          (err as ApiErrorFields).code === ValidationErrorCode.VALIDATION_FAILED
+            ? `Some details are outside what can be saved. Age: ${ageRangeLabel()}. Weight: ${weightRangeLabel(weightUnit)}. Height: ${heightRangeLabel(imperial)}.`
+            : 'Failed to save. Please try again.',
+        ),
     });
   }
 
@@ -527,20 +569,20 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
 
           <Text style={s.formSection}>Body metrics</Text>
           <View style={s.formCard}>
-            <NumericInput label="Age" unit="yrs" value={form.age} onChange={(v) => set('age', v)} C={C} />
+            <NumericInput label="Age" unit="yrs" value={form.age} onChange={(v) => set('age', v)} error={fieldErrors.age} C={C} />
             <View style={s.divider} />
-            <NumericInput label="Weight" unit={imperial ? 'lb' : 'kg'} value={form.weight} onChange={(v) => set('weight', v)} C={C} />
+            <NumericInput label="Weight" unit={weightUnit} value={form.weight} onChange={(v) => set('weight', v)} error={fieldErrors.weight} C={C} />
             <View style={s.divider} />
-            <NumericInput label="Target weight" unit={imperial ? 'lb' : 'kg'} value={form.targetWeight} onChange={(v) => set('targetWeight', v)} C={C} />
+            <NumericInput label="Target weight" unit={weightUnit} value={form.targetWeight} onChange={(v) => set('targetWeight', v)} error={fieldErrors.targetWeight} C={C} />
             <View style={s.divider} />
             {imperial ? (
               <>
                 <NumericInput label="Height, feet" unit="ft" value={form.heightFt} onChange={(v) => set('heightFt', v)} C={C} />
                 <View style={s.divider} />
-                <NumericInput label="Height, inches" unit="in" value={form.heightIn} onChange={(v) => set('heightIn', v)} C={C} />
+                <NumericInput label="Height, inches" unit="in" value={form.heightIn} onChange={(v) => set('heightIn', v)} error={fieldErrors.height} C={C} />
               </>
             ) : (
-              <NumericInput label="Height" unit="cm" value={form.heightCm} onChange={(v) => set('heightCm', v)} C={C} />
+              <NumericInput label="Height" unit="cm" value={form.heightCm} onChange={(v) => set('heightCm', v)} error={fieldErrors.height} C={C} />
             )}
           </View>
 

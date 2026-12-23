@@ -5,9 +5,9 @@ import { Text } from '../Text';
 import { useTheme } from '../../context/ThemeContext';
 import { useWeighIn, useWeightLogs } from '../../hooks/fitness-plan';
 import { NumberField, Notice, PrimaryButton, TextButton } from '../onboarding/controls';
-import { formatWeight, kgToLb, parseWeight, toNumber } from '../../lib/units';
+import { formatWeight, parseWeight, toNumber } from '../../lib/units';
 import { formatApiError } from '../../lib/format-error';
-import { BODY_LIMITS } from '../../constants/body-limits';
+import { weightRangeError } from '../../lib/body-limit-errors';
 import { FitnessDirection } from '../../constants/enums';
 import type { FitnessPlan, WeighInResult } from '../../types';
 import { SPACING } from '../../constants/theme';
@@ -62,11 +62,7 @@ export function WeightCard({
         ? `Goal ${show(target)} ${unit} · reached`
         : `Goal ${show(target)} ${unit} · ${show(Math.abs(current - target))} ${unit} to go`;
   const typedKg = parseWeight(value, unit);
-  const [minKg, maxKg] = BODY_LIMITS.weightKg;
-  const rangeError =
-    typedKg !== null && (typedKg < minKg || typedKg > maxKg)
-      ? `Enter a weight between ${limitLabel(minKg, unit, 'up')} and ${limitLabel(maxKg, unit, 'down')} ${unit}.`
-      : null;
+  const rangeError = weightRangeError(typedKg, unit);
 
   async function save() {
     const kg = typedKg;
@@ -156,12 +152,6 @@ export function WeightCard({
 }
 
 /** A limit in the member's unit, rounded inward to lb's 1 decimal so typing the number shown is accepted. */
-function limitLabel(kg: number, unit: 'kg' | 'lb', round: 'up' | 'down'): string {
-  if (unit === 'kg') return formatWeight(kg, unit);
-  const tenths = kgToLb(kg) * 10;
-  return String((round === 'up' ? Math.ceil(tenths) : Math.floor(tenths)) / 10);
-}
-
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 16, paddingVertical: SPACING.sm, gap: SPACING.sm, marginBottom: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },

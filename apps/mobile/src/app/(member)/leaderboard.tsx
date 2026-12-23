@@ -370,6 +370,10 @@ function SubmitPrModal({
 
 // ─── Main screen ──────────────────────────────────────────────────────────────
 
+/** The floating Submit a PR button. */
+const FAB_SIZE = 56;
+const FAB_BOTTOM = SPACING.xl;
+
 export default function LeaderboardScreen() {
   const { theme } = useTheme();
   const C = theme.colors;
@@ -491,10 +495,10 @@ export default function LeaderboardScreen() {
         fab: {
           position: 'absolute',
           right: SPACING.lg,
-          bottom: SPACING.xl,
-          width: 56,
-          height: 56,
-          borderRadius: 28,
+          bottom: FAB_BOTTOM,
+          width: FAB_SIZE,
+          height: FAB_SIZE,
+          borderRadius: FAB_SIZE / 2,
           alignItems: 'center',
           justifyContent: 'center',
         },
@@ -523,6 +527,8 @@ export default function LeaderboardScreen() {
       <ScreenHeader title="Leaderboard" onBack={() => router.back()} />
       <ScrollView
         style={{ flex: 1 }}
+        // Room under the last card, so the + button never covers text (it wraps to more lines at the large sizes).
+        contentContainerStyle={{ paddingBottom: FAB_BOTTOM + FAB_SIZE + SPACING.md }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.accentText} />}
       >
         <View style={styles.header}>
@@ -535,7 +541,13 @@ export default function LeaderboardScreen() {
                 accessibilityRole="tab"
                 accessibilityState={{ selected: tab === t }}
               >
-                <Text style={[styles.tabText, tab === t && { color: theme.accentText, ...FONT.semibold }]}>
+                {/* One word per tab: it shrinks a little to fit its half of the row rather than breaking mid-word. */}
+                <Text
+                  style={[styles.tabText, tab === t && { color: theme.accentText, ...FONT.semibold }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.6}
+                >
                   {t === 'board' ? 'Rankings' : 'My PRs'}
                 </Text>
               </Pressable>

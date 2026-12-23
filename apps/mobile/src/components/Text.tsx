@@ -28,12 +28,15 @@ export function Text({
   const derived =
     local?.fontSize != null && local.lineHeight == null ? { lineHeight: lineHeightFor(local.fontSize) } : null;
   const fontSize = local?.fontSize ?? typeStyles[variant].fontSize;
+  const lineLimit = expandAtLargeText && fontScale >= ACCESSIBILITY_FONT_SCALE ? undefined : numberOfLines;
   return (
     <RNText
-      key={fontScale}
+      // The line limit is in the key too: a text that keeps its native view when the limit is lifted can be drawn
+      // with its old one-line layout inside a two-line box (BUG-0220).
+      key={`${fontScale}-${lineLimit ?? 'all'}`}
       style={[typeStyles[variant], style, derived]}
       maxFontSizeMultiplier={maxFontSizeMultiplier ?? maxFontScaleFor(fontSize)}
-      numberOfLines={expandAtLargeText && fontScale >= ACCESSIBILITY_FONT_SCALE ? undefined : numberOfLines}
+      numberOfLines={lineLimit}
       {...props}
     />
   );

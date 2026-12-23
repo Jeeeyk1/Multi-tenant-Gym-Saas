@@ -3,7 +3,7 @@ import { InsightsRepository } from '../../infrastructure/persistence/insights.re
 import { MembershipPlansRepository } from '../../../membership-plans/infrastructure/persistence/membership-plans.repository';
 import type { LlmContent, LlmToolSchema } from '../../domain/llm.types';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
-import { DATE_PRESETS, METRIC_ENTITIES, validateMetricQuery, describeFilterValues, type MetricEntity } from './metric.whitelist';
+import { DATE_PRESETS, METRIC_ENTITIES, validateMetricQuery, describeFilterValues, describePeriod, type MetricEntity } from './metric.whitelist';
 import { validateTrendQuery } from './trend.whitelist';
 import { hasPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
@@ -75,6 +75,8 @@ export class ToolRegistry {
       'previous calendar day, Monday-to-Sunday week and month: use those presets, not last_n_days (a rolling window',
       'back from now). For another day or span ("last Monday", "Dec 3 to 10"), pass from/to dates; to look at one',
       'member on another day, pass that date to get_member_checkin_status.',
+      'query_metric results include "period" { "from", "to" }: the first and last day the numbers cover (from is null',
+      'for all time). When you mention the dates of a period, quote those exactly; never work them out yourself.',
       'Times in tool results are already in the gym\'s local time, as { "date": "YYYY-MM-DD", "time": "HH:MM" (24-hour),',
       '"timeZone" }. Report them as they are, in 12-hour form (00:10 is 12:10 AM). Never convert them to or from UTC,',
       'and never mention UTC.',
@@ -131,7 +133,9 @@ export class ToolRegistry {
       case 'query_metric': {
         const query = validateMetricQuery(input, timeZone);
         if (query.entity === 'renewals' && query.aggregate !== 'count') assertCanSeeRevenue(caller);
-        return this.repo.runMetric(gymId, query);
+        const result = await this.repo.runMetric(gymId, query);
+        // The days the range resolved to, so the answer quotes them rather than the model's own date maths.
+        return { ...result, period: describePeriod(query.range, timeZone) };
       }
       case 'get_trend': {
         const query = validateTrendQuery(input, timeZone);

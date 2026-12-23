@@ -1,4 +1,4 @@
-import { resolveDateRange, validateMetricQuery } from './metric.whitelist';
+import { describePeriod, resolveDateRange, validateMetricQuery } from './metric.whitelist';
 
 const TZ = 'Asia/Manila';
 const validate = (raw: Record<string, unknown>) => validateMetricQuery(raw, TZ);
@@ -142,3 +142,31 @@ describe('resolveDateRange in the gym timezone', () => {
     expect(() => resolveDateRange({ from: 'next tuesday' }, TZ, now)).toThrow(/Invalid date/);
   });
 });
+
+describe('describePeriod', () => {
+  const TZ = 'Asia/Manila';
+  // 01:30 on Thu 24 Dec in Manila (17:30 UTC on Wed 23 Dec).
+  const now = new Date('2026-12-23T17:30:00Z');
+
+  it('gives last week as the previous Monday to Sunday in the gym calendar', () => {
+    expect(describePeriod(resolveDateRange({ preset: 'last_week' }, TZ, now), TZ, now)).toEqual({
+      from: '2026-12-14',
+      to: '2026-12-20',
+      timeZone: TZ,
+    });
+  });
+
+  it('gives yesterday and this month as gym days, with an open end meaning today', () => {
+    expect(describePeriod(resolveDateRange({ preset: 'yesterday' }, TZ, now), TZ, now)).toMatchObject({ from: '2026-12-23', to: '2026-12-23' });
+    expect(describePeriod(resolveDateRange({ preset: 'this_month' }, TZ, now), TZ, now)).toMatchObject({ from: '2026-12-01', to: '2026-12-24' });
+  });
+
+  it('gives a rolling window from the day it starts on', () => {
+    expect(describePeriod(resolveDateRange({ last_n_days: 7 }, TZ, now), TZ, now)).toMatchObject({ from: '2026-12-17', to: '2026-12-24' });
+  });
+
+  it('gives all time as a null start', () => {
+    expect(describePeriod(undefined, TZ, now)).toEqual({ from: null, to: '2026-12-24', timeZone: TZ });
+  });
+});
+

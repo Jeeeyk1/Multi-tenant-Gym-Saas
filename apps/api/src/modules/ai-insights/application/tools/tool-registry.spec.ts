@@ -128,6 +128,25 @@ describe("ToolRegistry dates use the gym's timezone", () => {
     );
   });
 
+  it('returns the calendar days a preset covered, so the answer can quote them', async () => {
+    (repo.runMetric as jest.Mock).mockResolvedValue({ value: 4 });
+    jest.useFakeTimers({ now: new Date('2026-12-23T17:30:00Z'), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    let result;
+    try {
+      result = await makeRegistry().execute(
+        { id: 'c1', name: 'query_metric', input: { entity: 'checkins', metric: 'count', date_range: { preset: 'last_week' } } },
+        ctx,
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(result.data).toEqual({ value: 4, period: { from: '2026-12-14', to: '2026-12-20', timeZone: 'Asia/Manila' } });
+  });
+
+  it('tells the model to quote the period dates rather than work them out', () => {
+    expect(makeRegistry().systemPrompt()).toContain('query_metric results include "period"');
+  });
+
   it('passes a given day through, and refuses one that is not a real YYYY-MM-DD date', async () => {
     await makeRegistry().execute(
       { id: 'c1', name: 'get_member_checkin_status', input: { member_id: memberId, date: '2026-12-20' } },

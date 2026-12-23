@@ -44,6 +44,14 @@ export function PaceCards({
         const isSelected = selected === option.pace;
         const isFast = option.pace === GoalPace.FAST;
         const accent = isFast ? theme.colors.error : theme.primary;
+        const showTag = recommended === option.pace && option.available;
+        const tag = (
+          <View style={[styles.tag, { backgroundColor: theme.primary }]}>
+            <Text variant="caption" style={{ color: theme.onPrimary, fontFamily: 'Inter_600SemiBold' }}>
+              Recommended
+            </Text>
+          </View>
+        );
 
         return (
           <Pressable
@@ -69,14 +77,10 @@ export function PaceCards({
               <Text variant="h3" style={[styles.title, { color: theme.colors.text }]}>
                 {copy.title}
               </Text>
-              {recommended === option.pace && option.available && (
-                <View style={[styles.tag, { backgroundColor: theme.primary }]}>
-                  <Text variant="caption" style={{ color: theme.onPrimary, fontFamily: 'Inter_600SemiBold' }}>
-                    Recommended
-                  </Text>
-                </View>
-              )}
+              {showTag && !largeText ? tag : null}
             </View>
+            {/* At the accessibility sizes the badge gets its own line, so the pace name has the card's full width. */}
+            {showTag && largeText ? <View style={styles.tagLine}>{tag}</View> : null}
 
             {option.available ? (
               <>
@@ -118,11 +122,11 @@ function Stat({ label, value, stacked }: { label: string; value: string; stacked
 const styles = StyleSheet.create({
   list: { gap: 10 },
   card: { borderWidth: 1.5, borderRadius: 16, padding: 14, gap: 6 },
-  // Wraps, so a long pace name puts Recommended under it instead of squeezing the name mid-word.
-  header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  title: { flexGrow: 1, flexShrink: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  title: { flex: 1 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   tag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
+  tagLine: { alignItems: 'flex-start' },
   stats: { flexDirection: 'row', gap: 16, marginTop: 4 },
   stat: { gap: 2 },
   statsStacked: { flexDirection: 'column', gap: 4 },

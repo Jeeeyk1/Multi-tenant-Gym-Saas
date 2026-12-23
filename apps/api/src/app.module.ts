@@ -4,6 +4,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { ScheduleModule } from '@nestjs/schedule';
 import * as Joi from 'joi';
+import { DEFAULT_TIME_ZONE, isValidTimeZone } from './common/time/time-zone';
 import { appConfig } from './config/app.config';
 import { databaseConfig } from './config/database.config';
 import { jwtConfig } from './config/jwt.config';
@@ -65,6 +66,12 @@ import { TokenAudience } from './common/enums';
         INTERNAL_PROXY_SECRET: Joi.string().min(32).allow('').optional(),
         // Public landing chat: replies per UTC day across all visitors.
         LANDING_CHAT_DAILY_BUDGET: Joi.number().integer().min(0).default(2000),
+        // The platform's business zone (an IANA name): admin console totals such as revenue this month use its
+        // calendar. Gym figures use each gym's own timezone instead.
+        PLATFORM_TIMEZONE: Joi.string().default(DEFAULT_TIME_ZONE).custom((value: string) => {
+          if (!isValidTimeZone(value)) throw new Error('PLATFORM_TIMEZONE must be an IANA time zone such as Asia/Manila');
+          return value;
+        }),
         DATABASE_URL: Joi.string().required(),
         REDIS_URL: Joi.string().required(),
         // Gym and organization tokens. At least 32 characters (openssl rand -base64 48).

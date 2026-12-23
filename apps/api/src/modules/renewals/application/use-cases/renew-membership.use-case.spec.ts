@@ -1,4 +1,4 @@
-import { RenewMembershipUseCase } from './renew-membership.use-case';
+import { computeNewExpiry, RenewMembershipUseCase } from './renew-membership.use-case';
 import type { RenewalsRepository } from '../../infrastructure/persistence/renewals.repository';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 
@@ -26,6 +26,7 @@ const expiredMember = {
   status: 'EXPIRED',
   expiryDate: new Date('2025-01-01'),
   membershipPlanId: 'plan-1',
+  gym: { timezone: 'Asia/Manila' },
 };
 
 const activeMember = {
@@ -33,6 +34,7 @@ const activeMember = {
   status: 'ACTIVE',
   expiryDate: new Date('2099-06-30'),
   membershipPlanId: 'plan-1',
+  gym: { timezone: 'Asia/Manila' },
 };
 
 const renewalResult = {
@@ -133,5 +135,28 @@ describe('RenewMembershipUseCase', () => {
       code: 'MEMBER_DELETED',
     });
     expect(mockRepo.processRenewal).not.toHaveBeenCalled();
+  });
+});
+
+describe('computeNewExpiry (server in UTC, gym in Asia/Manila)', () => {
+  const MANILA = 'Asia/Manila';
+  const date = (iso: string) => new Date(`${iso}T00:00:00Z`);
+  // 03:00 Manila on Dec 23 is still Dec 22 in UTC.
+  const earlyMorningAfterExpiry = new Date('2026-12-22T19:00:00Z');
+
+  it('extends from the expiry date on the expiry day itself', () => {
+    const onExpiryDay = new Date('2026-12-22T15:00:00Z'); // 23:00 Manila, Dec 22
+    expect(computeNewExpiry({ status: 'ACTIVE', expiryDate: date('2026-12-22') }, 30, MANILA, onExpiryDay))
+      .toEqual(date('2027-01-21'));
+  });
+
+  it("starts from the gym's today once the expiry day is over, even if the job hasn't marked it EXPIRED", () => {
+    expect(computeNewExpiry({ status: 'ACTIVE', expiryDate: date('2026-12-22') }, 30, MANILA, earlyMorningAfterExpiry))
+      .toEqual(date('2027-01-22'));
+  });
+
+  it("starts an EXPIRED membership from the gym's today, not the UTC date", () => {
+    expect(computeNewExpiry({ status: 'EXPIRED', expiryDate: date('2026-11-01') }, 30, MANILA, earlyMorningAfterExpiry))
+      .toEqual(date('2027-01-22'));
   });
 });

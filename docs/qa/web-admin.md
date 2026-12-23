@@ -5,7 +5,7 @@ main flow. How each check is tested: **pw** means a Playwright spec in `e2e/test
 "E2E smoke (web + admin)"); **explore** means a manual
 exploration run with Playwright scripts by the `qa-web-portal` agent. How to run them: [`docs/03-engineering/e2e-testing.md`](../03-engineering/e2e-testing.md).
 
-Latest results: WA-W113 to WA-W121 and WA-A52 to WA-A55 from `sec/hardening-round@fb9e201` (Run 1) and `sec/hardening-round@a11c781` (Run 2; WA-W115, WA-W116, WA-W118 to WA-W121, WA-A55) in `runs/2026-12-23-security-round.md`. **pw** checks from `fix/web-portal-round@ad99905` (Run 1 in `runs/2026-12-22-web-portal.md`;
+Latest results: WA-W122 to WA-W130 and WA-A56 from `fix/membership-dates@a1cbca6` (Run 1 in `runs/2026-12-23-membership-dates.md`; the integration spec for WA-W128 at `@0e81371`). WA-W113 to WA-W121 and WA-A52 to WA-A55 from `sec/hardening-round@fb9e201` (Run 1) and `sec/hardening-round@a11c781` (Run 2; WA-W115, WA-W116, WA-W118 to WA-W121, WA-A55) in `runs/2026-12-23-security-round.md`. **pw** checks from `fix/web-portal-round@ad99905` (Run 1 in `runs/2026-12-22-web-portal.md`;
 first run `runs/2026-12-10-web-admin.md`); the suite passed 13/13 on `integ/beta-round@667c4c4` before Run 3, so
 WA-W02 to WA-W04 pass with the label fix (BUG-0152). **explore** checks (exploration per role by the `qa-web-portal`
 agent): WA-W78, WA-W82, WA-W110 to WA-W112 and the regression rows WA-W24, WA-W30, WA-W31, WA-W39, WA-W44, WA-W74 and
@@ -142,6 +142,15 @@ WA-A51 from `integ/beta-round@d4a4188` (Run 2; first run `integ/beta-round@d4008
 | WA-W119 | Activate, member-activate and reset-password (web page and API) refuse a common password and one over 72 bytes, and the page says why; a strong password works | explore | fail (BUG-0192: the API refuses them correctly, but the web pages say the link is invalid) |
 | WA-W120 | A server action whose API call gets no response shows "Couldn't reach the server…", never the internal address | explore | not tested (no way to make one call fail without stopping the shared API) |
 | WA-W121 | `awardBadge` replayed with its second argument missing, `null`, a string or `{}` answers "Member or badge not found.", not a 500 | explore | pass |
+| WA-W122 | A membership ACTIVE in the DB but past its expiry date (gym's day): `members/me` and staff detail say EXPIRED; self, staff (API) and portal check-in refused `MEMBERSHIP_EXPIRED`; chat and member AI 403 `MEMBERSHIP_NOT_ACTIVE`; PR submissions 403 `MEMBER_NOT_ACTIVE` | explore | pass (BUG-0195 fixed) |
+| WA-W123 | The same member in the portal: member page Expired with Renew primary and no Check in; Reactivate says to renew instead; dashboard "already expired" counts them; Renewals Due lists them as expired | explore | pass (BUG-0195 fixed) |
+| WA-W124 | On the expiry day itself (expiry today): `members/me` ACTIVE, check-in, check-out and chat allowed | explore | pass |
+| WA-W125 | Renew a lapsed membership (stored EXPIRED, or ACTIVE past its date): new expiry is the gym's today + the plan's days; an active one extends from its expiry (API and portal) | explore | pass |
+| WA-W126 | Register with a plan: expiry is the gym's today + the plan's days (API and portal preview); a past expiry is refused (422 `INVALID_EXPIRY_DATE`) | explore | pass |
+| WA-W127 | The hourly expiry job (`5 * * * *`) flips an ACTIVE row past its gym's date to EXPIRED and leaves an expiry-today row ACTIVE | explore | pass (two live runs, 12:05 and 13:05 UTC) |
+| WA-W128 | Between 00:00 and 08:00 Manila with the API on `TZ=UTC`, yesterday's expiry is refused | explore | not tested live (run in the Manila evening); `membership-dates.int-spec.ts` passes with a fake clock (BUG-0197 fixed) |
+| WA-W129 | Members list and the Check in member dialog show EXPIRED for an ACTIVE row past its date | explore | fail (BUG-0200, documented deferral) |
+| WA-W130 | Regression after the membership-dates fix: check in and out, members list and filters, Renewals Due and History, dashboard cards | explore | pass |
 
 Staff invitation API rules (no existence leak, typed data only, single use, other gyms) are covered by
 `apps/api/test/integration/staff-invitations.int-spec.ts`. Run record: `runs/2026-12-11-staff-invitations.md`.
@@ -205,3 +214,4 @@ Staff invitation API rules (no existence leak, typed data only, single use, othe
 | WA-A53 | Resetting the admin's password (`admin-qa.ts create`) ends the old session at once; sign-in with the new password and TOTP works | explore | pass |
 | WA-A54 | Invite gym client creates the QA gym with the code typed (6 characters, `^[A-Z0-9]{3,12}$`) | explore | pass (generated codes from `gym-code.generator.ts` are 12 characters, unchanged) |
 | WA-A55 | Regression after the security round: sign-in with password and TOTP (twice), sign-out; Back and dashboard URLs go to sign-in | explore | pass |
+| WA-A56 | Admin console after the membership-dates fix: sign-in with password and TOTP (twice), Overview "Check-ins Today" matches the database's gym day | explore | pass |

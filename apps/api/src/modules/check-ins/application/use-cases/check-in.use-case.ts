@@ -5,7 +5,8 @@ import { isOutOfHours } from '../../domain/schedule-validator';
 import { BadgesService } from '../../../badges/badges.service';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
-import { Permission } from '../../../../common/enums';
+import { MemberStatus, Permission } from '../../../../common/enums';
+import { hasMembershipExpired } from '../../../members/domain/membership-expiry';
 
 const VALID_METHODS = ['MANUAL_STAFF', 'QR_STAFF_SCAN', 'QR_SELF_SCAN', 'APP_SELF_CHECKIN'] as const;
 type CheckInMethod = (typeof VALID_METHODS)[number];
@@ -54,15 +55,14 @@ export class CheckInUseCase {
     }
 
     // Validate membership
-    if (member.status !== 'ACTIVE') {
+    if (member.status !== MemberStatus.ACTIVE) {
       throw new ForbiddenError(
         `Member is not active (status: ${member.status})`,
         'MEMBER_NOT_ACTIVE',
       );
     }
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    if (new Date(member.expiryDate) < today) {
+    // Valid through the expiry date in the gym's timezone, not the server's (core-flows §7).
+    if (hasMembershipExpired(member.expiryDate, gym.timezone)) {
       throw new ForbiddenError('Membership has expired', 'MEMBERSHIP_EXPIRED');
     }
 

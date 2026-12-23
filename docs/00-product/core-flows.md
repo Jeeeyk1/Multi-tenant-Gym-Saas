@@ -115,7 +115,7 @@ System checks:
 - member exists
 - member belongs to gym
 - membership status = ACTIVE
-- expiry_date >= today
+- expiry_date >= today, where today is the gym's local date (`gyms.timezone`), not the server's
 - member is not already checked in
 - gym is open (unless 24/7)
 
@@ -209,7 +209,8 @@ If invalid:
 
 ### Rules
 
-When membership is EXPIRED:
+When membership is EXPIRED (or still ACTIVE in the database but past its expiry date in the gym's timezone,
+before the nightly expiry job has run):
 
 Allowed:
 - login

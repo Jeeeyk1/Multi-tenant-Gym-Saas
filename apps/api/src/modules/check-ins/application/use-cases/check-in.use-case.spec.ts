@@ -132,6 +132,35 @@ describe('CheckInUseCase', () => {
     ).rejects.toMatchObject({ code: 'MEMBERSHIP_EXPIRED' });
   });
 
+  // BUG-0197: production runs in UTC; Manila is UTC+8, so 00:00–08:00 Manila is still the previous date in UTC.
+  describe('expiry at a fixed clock, server in UTC, gym in Asia/Manila', () => {
+    afterEach(() => jest.useRealTimers());
+
+    const selfCheckIn = (now: string, expiryDate: string) => {
+      jest.useFakeTimers({ now: new Date(now) });
+      mockRepo.findMemberByUserId.mockResolvedValue({ ...activeMember, expiryDate: new Date(expiryDate) } as any);
+      return useCase.execute('gym-1', { method: 'APP_SELF_CHECKIN' }, memberCaller);
+    };
+
+    it.each([
+      ['00:00', '2026-12-22T16:00:00Z'],
+      ['03:00', '2026-12-22T19:00:00Z'],
+      ['07:59', '2026-12-22T23:59:00Z'],
+      ['08:00', '2026-12-23T00:00:00Z'],
+    ])('refuses at %s Manila the day after the expiry date', async (_label, now) => {
+      await expect(selfCheckIn(now, '2026-12-22')).rejects.toMatchObject({ code: 'MEMBERSHIP_EXPIRED' });
+      expect(mockRepo.createCheckin).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['00:00', '2026-12-21T16:00:00Z'],
+      ['12:00', '2026-12-22T04:00:00Z'],
+      ['23:59', '2026-12-22T15:59:00Z'],
+    ])('allows at %s Manila on the expiry day itself', async (_label, now) => {
+      await expect(selfCheckIn(now, '2026-12-22')).resolves.toEqual(newCheckin);
+    });
+  });
+
   it('throws ForbiddenError when staff caller lacks checkins.manage', async () => {
     const limited: AuthenticatedUser = { ...staffCaller, permissions: ['checkins.view'] };
     await expect(

@@ -85,19 +85,25 @@ e.g. lock:cron:auto-checkout
 
 **Purpose:** Transition members from `ACTIVE` to `EXPIRED` when their `expiry_date` has passed.
 
-**Schedule:** Daily at `01:00` (server UTC)
+**Schedule:** Hourly at `:05`
 
 **Lock TTL:** 5 minutes
 
 **Logic:**
 1. Acquire lock
-2. Query `gym_members` where `status = 'ACTIVE'` AND `expiry_date < today`
-3. Process in batches of 100
-4. Update `status = 'EXPIRED'` for each batch
-5. Log total count
-6. Release lock
+2. Update, 100 rows per statement, `gym_members` joined to `gyms` where `status = 'ACTIVE'` AND
+   `expiry_date < (now AT TIME ZONE gyms.timezone)::date`, setting `status = 'EXPIRED'` and `updated_at`
+3. Repeat while a statement updated a full batch
+4. Log total count
+5. Release lock
 
-**Idempotency:** Safe. A record already `EXPIRED` will not match the query.
+"Today" is each gym's own date, never the server's or the database's. Running hourly flips each gym's memberships
+within about an hour of its local midnight, wherever the gym is. Until the job reaches a row, the API already treats
+an `ACTIVE` membership past its expiry date as expired (`effectiveMemberStatus` in
+`modules/members/domain/membership-expiry.ts`), so the delay only affects the stored status.
+
+**Idempotency:** Safe. A record already `EXPIRED` will not match the query, and a row a renewal changed in the
+meantime fails the repeated condition and is left alone.
 
 ---
 
@@ -225,7 +231,7 @@ Follow this checklist:
 
 | Job | Schedule | Expression |
 |---|---|---|
-| MembershipExpiryJob | Daily at 01:00 UTC | `0 1 * * *` |
+| MembershipExpiryJob | Hourly at :05 (compares each gym's local date) | `5 * * * *` |
 | AutoSuspendJob | Daily at 02:00 UTC | `0 2 * * *` |
 | AutoCheckoutJob | Every 15 minutes | `*/15 * * * *` |
 | AnnouncementPublisherJob | Every 5 minutes | `*/5 * * * *` |

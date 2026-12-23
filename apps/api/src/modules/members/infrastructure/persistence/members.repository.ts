@@ -100,8 +100,20 @@ export class MembersRepository {
     });
   }
 
-  countExpiredMembers(gymId: string) {
-    return this.prisma.gymMember.count({ where: { gymId, status: MemberStatus.EXPIRED } });
+  /**
+   * Expired members: EXPIRED, plus ACTIVE ones whose expiry date is before `today` (the gym's YYYY-MM-DD), which are
+   * expired already and only waiting for the nightly expiry job.
+   */
+  countExpiredMembers(gymId: string, today: string) {
+    return this.prisma.gymMember.count({
+      where: {
+        gymId,
+        OR: [
+          { status: MemberStatus.EXPIRED },
+          { status: MemberStatus.ACTIVE, expiryDate: { lt: new Date(today) } },
+        ],
+      },
+    });
   }
 
   /**
@@ -222,7 +234,13 @@ export class MembersRepository {
   findGymById(gymId: string) {
     return this.prisma.gym.findUnique({
       where: { id: gymId },
-      select: { id: true, name: true, code: true, profile: { select: { logoUrl: true, primaryColor: true } } },
+      select: {
+        id: true,
+        name: true,
+        code: true,
+        timezone: true,
+        profile: { select: { logoUrl: true, primaryColor: true } },
+      },
     });
   }
 

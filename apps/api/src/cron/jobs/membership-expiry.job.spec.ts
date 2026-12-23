@@ -11,65 +11,59 @@ function makeLock(acquired = true): jest.Mocked<CronLockService> {
 }
 
 const mockPrisma = {
-  gymMember: {
-    findMany: jest.fn(),
-    updateMany: jest.fn(),
-  },
+  $executeRaw: jest.fn(),
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 } as any;
+
+/** The SQL text of the nth $executeRaw call (a tagged template: the strings, then the values). */
+const sqlOf = (call: number) => (mockPrisma.$executeRaw.mock.calls[call][0] as TemplateStringsArray).join('?');
+const valuesOf = (call: number) => mockPrisma.$executeRaw.mock.calls[call].slice(1);
 
 describe('MembershipExpiryJob', () => {
   beforeEach(() => jest.resetAllMocks());
 
-  it('updates ACTIVE members past expiry to EXPIRED in batches', async () => {
-    const batch = [{ id: 'member-1' }, { id: 'member-2' }];
-    mockPrisma.gymMember.findMany
-      .mockResolvedValueOnce(batch as any) // first batch (< 100 → last)
-      .mockResolvedValueOnce([] as any);   // would not be called but safety
-
-    mockPrisma.gymMember.updateMany.mockResolvedValue({ count: 2 } as any);
+  it("expires ACTIVE memberships whose expiry date is before each gym's local date, not the server's", async () => {
+    mockPrisma.$executeRaw.mockResolvedValueOnce(2);
+    const now = new Date('2026-12-22T16:30:00Z'); // 00:30 Manila, Dec 23
 
     const job = new MembershipExpiryJob(mockPrisma, makeLock());
-    await job.run();
+    await expect(job.expire(now)).resolves.toBe(2);
 
-    expect(mockPrisma.gymMember.findMany).toHaveBeenCalledTimes(1);
-    expect(mockPrisma.gymMember.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { id: { in: ['member-1', 'member-2'] } },
-        data: expect.objectContaining({ status: 'EXPIRED' }),
-      }),
-    );
+    expect(mockPrisma.$executeRaw).toHaveBeenCalledTimes(1);
+    const sql = sqlOf(0);
+    expect(sql).toContain('FROM gyms g');
+    expect(sql).toContain('(?::timestamptz AT TIME ZONE g.timezone)::date');
+    // Only a zone Postgres knows is converted, so one bad gyms.timezone can't fail the statement for every gym.
+    expect(sql).toContain('CASE WHEN g.timezone IN (SELECT name FROM pg_timezone_names)');
+    expect(sql).not.toMatch(/CURRENT_DATE|now\(\)::date/);
+    expect(valuesOf(0)).toEqual(expect.arrayContaining(['EXPIRED', 'ACTIVE', now, 100]));
   });
 
-  it('loops until no more records remain', async () => {
-    const fullBatch = Array.from({ length: 100 }, (_, i) => ({ id: `m-${i}` }));
-    mockPrisma.gymMember.findMany
-      .mockResolvedValueOnce(fullBatch as any) // first batch = 100 → continue
-      .mockResolvedValueOnce([] as any);       // second batch = 0 → stop
+  it('loops while a full batch was expired', async () => {
+    mockPrisma.$executeRaw.mockResolvedValueOnce(100).mockResolvedValueOnce(100).mockResolvedValueOnce(7);
 
-    mockPrisma.gymMember.updateMany.mockResolvedValue({ count: 100 } as any);
+    const job = new MembershipExpiryJob(mockPrisma, makeLock());
+    await expect(job.expire(new Date())).resolves.toBe(207);
+    expect(mockPrisma.$executeRaw).toHaveBeenCalledTimes(3);
+  });
+
+  it('runs under the lock with the current time', async () => {
+    mockPrisma.$executeRaw.mockResolvedValueOnce(0);
 
     const job = new MembershipExpiryJob(mockPrisma, makeLock());
     await job.run();
-
-    expect(mockPrisma.gymMember.findMany).toHaveBeenCalledTimes(2);
-    expect(mockPrisma.gymMember.updateMany).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.$executeRaw).toHaveBeenCalledTimes(1);
   });
 
   it('skips all db work when lock is already held', async () => {
     const job = new MembershipExpiryJob(mockPrisma, makeLock(false));
     await job.run();
-
-    expect(mockPrisma.gymMember.findMany).not.toHaveBeenCalled();
-    expect(mockPrisma.gymMember.updateMany).not.toHaveBeenCalled();
+    expect(mockPrisma.$executeRaw).not.toHaveBeenCalled();
   });
 
-  it('does nothing when no expired members exist', async () => {
-    mockPrisma.gymMember.findMany.mockResolvedValue([] as any);
-
+  it('logs and swallows a database error', async () => {
+    mockPrisma.$executeRaw.mockRejectedValueOnce(new Error('db down'));
     const job = new MembershipExpiryJob(mockPrisma, makeLock());
-    await job.run();
-
-    expect(mockPrisma.gymMember.updateMany).not.toHaveBeenCalled();
+    await expect(job.run()).resolves.toBeUndefined();
   });
 });

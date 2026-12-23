@@ -5,11 +5,16 @@ import { localDate } from '../../../../common/time/local-date';
 import { costUsdMicros } from '../../../../common/adapters/ai/ai-pricing';
 import { groupExerciseOptions } from '../../domain/workout-exercise-options';
 import { hasHealthDataConsent } from '../../../members/domain/health-data-consent';
+import { effectiveMemberStatus } from '../../../members/domain/membership-expiry';
 
 export interface MemberContext {
   memberId: string;
   userId: string;
-  /** gym_members.status (MemberStatus). Member AI is only for ACTIVE members (MemberAiLimitsService.run). */
+  /**
+   * The membership's current status (MemberStatus, `effectiveMemberStatus`): EXPIRED once the expiry date has passed
+   * in the gym's timezone, even before the nightly job writes it. Member AI is only for ACTIVE members
+   * (MemberAiLimitsService.run).
+   */
   memberStatus: string;
   fullName: string;
   gymId: string;
@@ -79,6 +84,7 @@ export class AiRepository {
         id: true,
         userId: true,
         status: true,
+        expiryDate: true,
         gym: {
           select: {
             id: true,
@@ -123,7 +129,8 @@ export class AiRepository {
     return {
       memberId: member.id,
       userId: member.userId,
-      memberStatus: member.status,
+      // ACTIVE past the expiry date (gym's day) is expired already, before the nightly job writes it.
+      memberStatus: effectiveMemberStatus(member, member.gym.timezone),
       fullName: member.user.fullName,
       gymId: member.gym.id,
       gymName: member.gym.name,

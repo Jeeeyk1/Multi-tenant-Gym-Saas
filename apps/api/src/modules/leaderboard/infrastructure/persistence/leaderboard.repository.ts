@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
 import { MemberStatus, PrSubmissionStatus } from '../../../../common/enums';
+import { effectiveMemberStatus } from '../../../members/domain/membership-expiry';
 
 @Injectable()
 export class LeaderboardRepository {
@@ -8,19 +9,26 @@ export class LeaderboardRepository {
 
   // ── Member lookup ──────────────────────────────────────────────────────────
 
-  findMemberByUserId(userId: string, gymId: string) {
-    return this.prisma.gymMember.findUnique({
+  // `status` is the membership's current status (`effectiveMemberStatus`): EXPIRED once the expiry date has passed
+  // in the gym's timezone, even before the nightly expiry job writes it.
+
+  async findMemberByUserId(userId: string, gymId: string): Promise<{ id: string; status: string } | null> {
+    const member = await this.prisma.gymMember.findUnique({
       where: { gymId_userId: { gymId, userId } },
-      select: { id: true, status: true },
+      select: { id: true, status: true, expiryDate: true, gym: { select: { timezone: true } } },
     });
+    return member ? { id: member.id, status: effectiveMemberStatus(member, member.gym.timezone) } : null;
   }
 
   /** Members who deleted their account are left out: nothing new is written onto them. */
-  findMemberInGym(memberId: string, gymId: string) {
-    return this.prisma.gymMember.findFirst({
+  async findMemberInGym(memberId: string, gymId: string): Promise<{ id: string; status: string; userId: string } | null> {
+    const member = await this.prisma.gymMember.findFirst({
       where: { id: memberId, gymId, status: { not: MemberStatus.DELETED } },
-      select: { id: true, status: true, userId: true },
+      select: { id: true, status: true, userId: true, expiryDate: true, gym: { select: { timezone: true } } },
     });
+    return member
+      ? { id: member.id, status: effectiveMemberStatus(member, member.gym.timezone), userId: member.userId }
+      : null;
   }
 
   // ── Exercises ──────────────────────────────────────────────────────────────

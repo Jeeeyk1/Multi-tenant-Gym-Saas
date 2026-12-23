@@ -3,7 +3,7 @@
  * Change schedule here — not in the job class.
  */
 export const CRON_SCHEDULE = {
-  MEMBERSHIP_EXPIRY: '0 1 * * *',       // Daily at 01:00 UTC
+  MEMBERSHIP_EXPIRY: '5 * * * *',       // Hourly at :05 — each gym's memberships expire just after its local midnight
   AUTO_SUSPEND: '0 2 * * *',             // Daily at 02:00 UTC
   AUTO_CHECKOUT: '*/15 * * * *',         // Every 15 minutes
   ANNOUNCEMENT_PUBLISHER: '*/5 * * * *', // Every 5 minutes
@@ -22,6 +22,8 @@ export const CRON_SCHEDULE = {
  * Time zone of the member push jobs above (the other jobs run in UTC). Every gym is in the Philippines today, so
  * one zone is enough; per-gym times (gyms.timezone) would need a job that runs hourly and picks the gyms whose
  * local hour it is. 08:00 and 09:00 Manila are 00:00 and 01:00 UTC.
+ * Membership dates don't depend on this zone: expiry compares with each gym's own date (`gyms.timezone`), and the
+ * membership expiry job runs hourly so it picks each gym up just after its midnight.
  */
 export const MEMBER_PUSH_TIME_ZONE = 'Asia/Manila';
 

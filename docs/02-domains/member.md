@@ -96,6 +96,15 @@ UNIQUE(gym_id, user_id)
 | SUSPENDED | ✅ | ❌ | ❌ | Gym-scoped block, login unaffected |
 | DELETED | — | ❌ | ❌ | The member deleted their account. The row now belongs to a "Deleted member" placeholder, kept for the gym's records. Staff can read its history but not change it (`MEMBER_DELETED`) |
 
+**Membership dates are the gym's calendar days.**
+`expiry_date` is a date, and "today" is always the gym's local date (`gyms.timezone`), never the server's or the
+database's: production runs in UTC, and 00:00 to 08:00 in Manila is still the previous day there. A membership is
+valid through its expiry date and lapses at the gym's next midnight. From then on it counts as `EXPIRED` everywhere,
+even before the expiry job writes the status: check-in, chat, member AI and PR submissions refuse it, and
+`GET /members/me` and `GET /members/:memberId` report `EXPIRED`, so Home, Membership and Check in agree. A new plan
+(registering with a plan, or renewing a lapsed membership) starts from the gym's today. The rules live in
+`modules/members/domain/membership-expiry.ts` (`hasMembershipExpired`, `effectiveMemberStatus`).
+
 **Suspension is gym-scoped.**
 A member suspended at one gym can still log in and access other gyms they belong to.
 Suspension only blocks access within the gym where it was applied.
@@ -149,9 +158,9 @@ The account is anonymised rather than removed, so the gym's records still add up
 ## Automated status transitions
 
 ### ACTIVE → EXPIRED
-Triggered by: `MembershipExpiryJob` cron (runs daily at 01:00 UTC)
+Triggered by: `MembershipExpiryJob` cron (runs hourly at :05)
 
-Condition: `status = 'ACTIVE'` AND `expiry_date < today`
+Condition: `status = 'ACTIVE'` AND `expiry_date < today`, today being the gym's local date (`gyms.timezone`)
 
 ### EXPIRED → SUSPENDED
 Triggered by: `AutoSuspendJob` cron (runs daily at 02:00 UTC)

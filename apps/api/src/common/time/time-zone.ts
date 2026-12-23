@@ -10,7 +10,8 @@ export const TIME_ZONE_MAX_LENGTH = 64;
  */
 export function isValidTimeZone(value: unknown): value is string {
   if (typeof value !== 'string' || value.length === 0 || value.length > TIME_ZONE_MAX_LENGTH) return false;
-  if (!/^[A-Za-z]+(?:[/_-][A-Za-z0-9+_-]+)*$/.test(value) || /^(UTC|GMT)[+-]/i.test(value)) return false;
+  // Characters only (a flat class, no nesting, so the check is linear); Intl below decides what is a real zone.
+  if (!/^[A-Za-z][A-Za-z0-9/_+-]*$/.test(value) || /^(UTC|GMT)[+-]/i.test(value)) return false;
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: value });
     return true;

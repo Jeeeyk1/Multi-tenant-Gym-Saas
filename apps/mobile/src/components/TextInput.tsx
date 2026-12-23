@@ -13,10 +13,10 @@ const SCALE_MARKER_DIVISOR = 1000;
 /**
  * React Native's TextInput, updated in place when the system text size changes: placeholder and typed text take
  * the new size, and the field keeps its text and focus. Typed text stops growing at the app's maximum text size,
- * like `Text`. A caller's own `maxFontSizeMultiplier` is left alone.
+ * like `Text`, or at the caller's own `maxFontSizeMultiplier`.
  */
 export function TextInput({ ref, maxFontSizeMultiplier, style, ...props }: TextInputProps & { ref?: Ref<RNTextInput> }) {
   const { fontScale } = useWindowDimensions();
-  const cap = maxFontScaleFor(StyleSheet.flatten(style)?.fontSize) + fontScale / SCALE_MARKER_DIVISOR;
-  return <RNTextInput ref={ref} style={style} maxFontSizeMultiplier={maxFontSizeMultiplier ?? cap} {...props} />;
+  const cap = (maxFontSizeMultiplier ?? maxFontScaleFor(StyleSheet.flatten(style)?.fontSize)) + fontScale / SCALE_MARKER_DIVISOR;
+  return <RNTextInput ref={ref} style={style} maxFontSizeMultiplier={cap} {...props} />;
 }

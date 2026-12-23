@@ -26,6 +26,8 @@ const WEIGHT_STEP: Record<WeightUnit, number> = { kg: 2.5, lb: 5 };
 const REPS_STEP = 1;
 const SECONDS_STEP = 5;
 const DELETE_ACTION_WIDTH = 80;
+/** The kg and reps fields have a fixed column width, so their numbers grow less than other text to stay readable. */
+const SET_INPUT_MAX_FONT_SCALE = 1.3;
 
 type Field = 'weight' | 'amount';
 
@@ -177,6 +179,7 @@ export const SetRow = memo(function SetRow({
     inputAccessoryViewID: Platform.OS === 'ios' ? accessoryId(field) : undefined,
     selectTextOnFocus: true,
     placeholderTextColor: C.textMuted,
+    maxFontSizeMultiplier: SET_INPUT_MAX_FONT_SCALE,
   });
 
   return (
@@ -387,13 +390,19 @@ function makeStyles(theme: GymTheme) {
     },
     accessoryStep: {
       width: 52,
-      height: 40,
+      minHeight: 40,
       borderRadius: RADIUS.control,
       backgroundColor: C.background,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    accessoryNext: { height: 40, paddingHorizontal: SPACING.md, borderRadius: RADIUS.control, justifyContent: 'center' },
+    accessoryNext: {
+      minHeight: 40,
+      paddingHorizontal: SPACING.md,
+      paddingVertical: SPACING.xs,
+      borderRadius: RADIUS.control,
+      justifyContent: 'center',
+    },
     accessoryNextText: { fontSize: 15, ...FONT.semibold },
   });
 }

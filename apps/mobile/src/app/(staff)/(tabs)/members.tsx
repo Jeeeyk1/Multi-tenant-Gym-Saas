@@ -288,9 +288,9 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.sm,
     paddingHorizontal: SPACING.md,
     gap: SPACING.sm,
-    height: 44,
+    minHeight: 44,
   },
-  searchInput: { flex: 1, fontSize: 14, color: COLORS.text, ...FONT.regular },
+  searchInput: { flex: 1, alignSelf: 'stretch', fontSize: 14, color: COLORS.text, ...FONT.regular },
 
   // Filter chips
   chipsScroll: { flexGrow: 0, marginBottom: SPACING.md },

@@ -600,7 +600,7 @@ const styles = StyleSheet.create({
   searchIcon: { marginLeft: 4 },
   searchInput: {
     flex: 1,
-    height: 44,
+    minHeight: 44,
     fontSize: 15,
     color: COLORS.text,
     ...FONT.regular,

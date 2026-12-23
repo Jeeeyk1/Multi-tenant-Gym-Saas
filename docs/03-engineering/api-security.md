@@ -58,6 +58,13 @@ and roles in `docs/01-architecture/auth-and-rbac.md`.
   member deleting their account revoke that person's refresh tokens for that gym
   (`SessionRevocationService`) and disconnect their chat sockets for that gym on every instance. The
   access token they hold lasts at most 15 more minutes.
+- **Member-only tokens are checked on every request.** A gym token whose only role is `MEMBER` must
+  still have a membership at the token's gym that signs in (not removed, `SUSPENDED` or `DELETED`):
+  `GymAccessGuard` answers `401 SESSION_ENDED` on every `/gyms/:gymId/...` route otherwise, and
+  `SocketSessionGuard` refuses chat socket events with `{ error: 'SESSION_ENDED' }` and closes the
+  socket (`common/auth/member-session.ts`, one lookup on the unique `(gym_id, user_id)` index, no
+  cache). Tokens that also carry a staff role are not checked this way: the person keeps their staff
+  access, and their next refresh drops the member role.
 - **Chat sockets** are authenticated when they connect, so they get extra rules: at connect the person
   must still have active staff access or a membership that signs in at the token's gym; the socket is
   closed at the token's expiry (`error` `{ code: 'TOKEN_EXPIRED' }` first) and events after expiry are

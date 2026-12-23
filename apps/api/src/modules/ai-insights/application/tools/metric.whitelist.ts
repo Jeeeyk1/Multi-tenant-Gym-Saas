@@ -1,4 +1,4 @@
-import { addDays, firstOfMonth, ISO_DATE_PATTERN, localDate, mondayOf, startOfLocalDayUtc } from '../../../../common/time/local-date';
+import { addDays, addMonths, firstOfMonth, ISO_DATE_PATTERN, localDate, mondayOf, startOfLocalDayUtc } from '../../../../common/time/local-date';
 
 export const METRIC_ENTITIES = {
   members: {
@@ -39,6 +39,9 @@ export interface MetricQuery {
   where: Record<string, string | number | boolean>;
   range?: { gte?: Date; lte?: Date };
 }
+
+/** Named ranges, all calendar periods in the gym's zone. Weeks run Monday to Sunday. */
+export const DATE_PRESETS = ['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month'] as const;
 
 const AGGREGATES: MetricAggregate[] = ['count', 'sum', 'avg'];
 
@@ -90,7 +93,8 @@ export function validateMetricQuery(raw: Record<string, unknown>, timeZone: stri
 /**
  * A model-supplied date range as instants. Presets and YYYY-MM-DD dates are calendar days in `timeZone` (the
  * gym's): "today" starts at the gym's midnight, weeks start on Monday (as `mondayOf` and Postgres
- * `date_trunc('week')`), and a `to` date includes that whole day. `last_n_days` is a rolling window back from now.
+ * `date_trunc('week')`), and a `to` date includes that whole day. `yesterday`, `last_week` and `last_month` are the
+ * whole previous day, Monday-to-Sunday week and month. `last_n_days` is a rolling window back from now.
  */
 export function resolveDateRange(
   range: Record<string, unknown> | undefined,
@@ -108,13 +112,27 @@ export function resolveDateRange(
   }
 
   const today = localDate(now, timeZone);
+  const start = (date: string) => startOfLocalDayUtc(date, timeZone);
+  // The last millisecond before `date` begins in the gym's zone: "yesterday" ends where today starts.
+  const before = (date: string) => new Date(start(date).getTime() - 1);
   switch (range.preset) {
+    case undefined:
+      break;
     case 'today':
-      return { gte: startOfLocalDayUtc(today, timeZone) };
+      return { gte: start(today) };
+    case 'yesterday':
+      return { gte: start(addDays(today, -1)), lte: before(today) };
     case 'this_week':
-      return { gte: startOfLocalDayUtc(mondayOf(today), timeZone) };
+      return { gte: start(mondayOf(today)) };
+    case 'last_week':
+      return { gte: start(addDays(mondayOf(today), -7)), lte: before(mondayOf(today)) };
     case 'this_month':
-      return { gte: startOfLocalDayUtc(firstOfMonth(today), timeZone) };
+      return { gte: start(firstOfMonth(today)) };
+    case 'last_month':
+      return { gte: start(addMonths(firstOfMonth(today), -1)), lte: before(firstOfMonth(today)) };
+    default:
+      // Before, an unknown preset quietly meant "all time".
+      throw new Error(`Unknown preset "${String(range.preset)}". Allowed: ${DATE_PRESETS.join(', ')}.`);
   }
 
   const out: { gte?: Date; lte?: Date } = {};

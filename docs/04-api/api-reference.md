@@ -1957,8 +1957,12 @@ Credentials:
 (`insights.query`). Only the last 6 history turns are used.
 Errors: `403 FEATURE_NOT_AVAILABLE`, `429 AI_ALLOWANCE_EXCEEDED` (monthly pool, message gives the reset date),
 `429 AI_DAILY_LIMIT_REACHED` (Owner 40 / Staff 15 per day), `429 RATE_LIMITED`. Revenue tools need `reports.view`.
-The tools' dates (`today`, `this_week` from Monday, `this_month`, trend periods) are the gym's calendar days
-(`gyms.timezone`); see `docs/02-domains/ai-usage.md`.
+The tools' dates (`today`, `yesterday`, `this_week` and `last_week` from Monday, `this_month`, `last_month`, trend
+periods) are the gym's calendar days (`gyms.timezone`), and times in `steps[].data` are the gym's wall clock
+(`{ "date", "time": "HH:MM", "timeZone" }`, never UTC); see `docs/02-domains/ai-usage.md`. The
+`get_member_checkin_status` step's data is
+`{ found, member, date, timeZone, checkedIn, count, lastCheckInOnDate, previousCheckIn }` (it replaced
+`lastCheckInAt`, a UTC timestamp).
 
 Returns `{ answer, toolsUsed, steps, pendingAction }`. `pendingAction` is null unless the assistant proposed an action
 (register, renew, suspend or reactivate a member). Proposed actions never run on their own:

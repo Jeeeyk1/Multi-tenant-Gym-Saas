@@ -43,19 +43,24 @@ export class MembershipExpiryJob {
     // eslint-disable-next-line no-constant-condition
     while (true) {
       // The outer WHERE repeats the condition, so a row a renewal changed since the subquery read it is skipped.
+      // A gym whose timezone Postgres can't read is skipped rather than failing the statement for every gym: CASE
+      // only converts a known zone (a plain AND filter doesn't stop Postgres evaluating AT TIME ZONE first), and the
+      // NULL it gives otherwise matches no row.
       const count = await this.prisma.$executeRaw`
         UPDATE gym_members gm
         SET status = ${MemberStatus.EXPIRED}, updated_at = now()
         FROM gyms g
         WHERE g.id = gm.gym_id
           AND gm.status = ${MemberStatus.ACTIVE}
-          AND gm.expiry_date < (${now}::timestamptz AT TIME ZONE g.timezone)::date
+          AND gm.expiry_date < CASE WHEN g.timezone IN (SELECT name FROM pg_timezone_names)
+                                    THEN (${now}::timestamptz AT TIME ZONE g.timezone)::date END
           AND gm.id IN (
             SELECT m.id
             FROM gym_members m
             JOIN gyms mg ON mg.id = m.gym_id
             WHERE m.status = ${MemberStatus.ACTIVE}
-              AND m.expiry_date < (${now}::timestamptz AT TIME ZONE mg.timezone)::date
+              AND m.expiry_date < CASE WHEN mg.timezone IN (SELECT name FROM pg_timezone_names)
+                                       THEN (${now}::timestamptz AT TIME ZONE mg.timezone)::date END
             LIMIT ${BATCH_SIZE}
           )
       `;

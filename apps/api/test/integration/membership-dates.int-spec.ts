@@ -1,6 +1,6 @@
 import { createTestApp, TestApp } from './support/test-app';
 import { buildWorld, World } from './support/world';
-import { api, gymLogin } from './support/http';
+import { api, gymLogin, orgLogin } from './support/http';
 import { MembershipExpiryJob } from '../../src/cron/jobs/membership-expiry.job';
 import { MemberStatus } from '../../src/common/enums';
 
@@ -119,5 +119,33 @@ describe('Membership dates in the gym timezone', () => {
     expect(await status(world.a.member1.memberId)).toBe(MemberStatus.EXPIRED);
     expect(await status(world.a.member2.memberId)).toBe(MemberStatus.ACTIVE);
     expect(await status(world.b.member1.memberId)).toBe(MemberStatus.ACTIVE);
+  });
+
+  it("skips a gym whose stored timezone can't be read, and still expires the other gyms", async () => {
+    // Gym B holds a value the API no longer accepts; it must not fail the statement for gym A.
+    await t.prisma.gym.update({ where: { id: world.b.gymId }, data: { timezone: 'Garbage' } });
+    await t.prisma.gymMember.update({
+      where: { id: world.a.member1.memberId },
+      data: { status: MemberStatus.ACTIVE, expiryDate: dateValue(expiredYesterday) },
+    });
+    await t.prisma.gymMember.update({
+      where: { id: world.b.member1.memberId },
+      data: { status: MemberStatus.ACTIVE, expiryDate: dateValue(expiredYesterday) },
+    });
+
+    await expect(t.app.get(MembershipExpiryJob).expire(new Date())).resolves.toBeGreaterThanOrEqual(1);
+
+    const status = async (id: string) =>
+      (await t.prisma.gymMember.findUniqueOrThrow({ where: { id }, select: { status: true } })).status;
+    expect(await status(world.a.member1.memberId)).toBe(MemberStatus.EXPIRED);
+    expect(await status(world.b.member1.memberId)).toBe(MemberStatus.ACTIVE);
+    await t.prisma.gym.update({ where: { id: world.b.gymId }, data: { timezone: 'Asia/Manila' } });
+  });
+
+  it('refuses a gym created with a timezone that is not an IANA name', async () => {
+    const { accessToken } = await orgLogin(t.app, world.a.orgSlug, world.a.owner.email);
+    const res = await api(t.app).post('/gyms', { name: 'QA Bad Zone', timezone: 'UTC+8' }, accessToken);
+    expect([res.status, res.body.code]).toEqual([400, 'VALIDATION_FAILED']);
+    expect(await t.prisma.gym.count({ where: { name: 'QA Bad Zone' } })).toBe(0);
   });
 });

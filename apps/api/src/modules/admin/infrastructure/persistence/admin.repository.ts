@@ -63,7 +63,8 @@ export class AdminRepository {
         SELECT COUNT(*)::int AS count
         FROM check_ins c
         JOIN gyms g ON g.id = c.gym_id
-        WHERE c.checked_in_at >= (date_trunc('day', now() AT TIME ZONE g.timezone) AT TIME ZONE g.timezone)
+        WHERE c.checked_in_at >= CASE WHEN g.timezone IN (SELECT name FROM pg_timezone_names)
+          THEN (date_trunc('day', now() AT TIME ZONE g.timezone) AT TIME ZONE g.timezone) END
       `,
       this.prisma.gym.count({ where: { status: 'ACTIVE' } }),
       this.prisma.user.count({ where: LISTED_USER }),

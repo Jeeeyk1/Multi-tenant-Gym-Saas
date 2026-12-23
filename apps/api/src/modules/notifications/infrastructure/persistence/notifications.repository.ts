@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
 import { MemberStatus } from '../../../../common/enums';
 import { addDays, localDate } from '../../../../common/time/local-date';
+import { isValidTimeZone } from '../../../../common/time/time-zone';
 import { expiryDateValue } from '../../../members/domain/membership-expiry';
 
 /** A gym's pushes go to devices registered at that gym, plus tokens from before tokens recorded a gym. */
@@ -85,10 +86,12 @@ export class NotificationsRepository {
     // One target date per gym timezone in use (a handful), so each gym counts from its own today.
     const zones = await this.prisma.gym.findMany({ distinct: ['timezone'], select: { timezone: true } });
     if (zones.length === 0) return [];
-    const expiresOnTarget = zones.map(({ timezone }) => ({
+    // A zone Intl can't read (a bad gyms.timezone) is skipped, so one gym can't stop the reminders for all of them.
+    const expiresOnTarget = zones.filter(({ timezone }) => isValidTimeZone(timezone)).map(({ timezone }) => ({
       gym: { timezone },
       expiryDate: expiryDateValue(addDays(localDate(now, timezone), daysUntilExpiry)),
     }));
+    if (expiresOnTarget.length === 0) return [];
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);

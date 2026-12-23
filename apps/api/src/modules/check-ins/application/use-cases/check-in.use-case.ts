@@ -5,7 +5,7 @@ import { isOutOfHours } from '../../domain/schedule-validator';
 import { BadgesService } from '../../../badges/badges.service';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
-import { Permission } from '../../../../common/enums';
+import { MemberStatus, Permission } from '../../../../common/enums';
 import { hasMembershipExpired } from '../../../members/domain/membership-expiry';
 
 const VALID_METHODS = ['MANUAL_STAFF', 'QR_STAFF_SCAN', 'QR_SELF_SCAN', 'APP_SELF_CHECKIN'] as const;
@@ -55,7 +55,7 @@ export class CheckInUseCase {
     }
 
     // Validate membership
-    if (member.status !== 'ACTIVE') {
+    if (member.status !== MemberStatus.ACTIVE) {
       throw new ForbiddenError(
         `Member is not active (status: ${member.status})`,
         'MEMBER_NOT_ACTIVE',

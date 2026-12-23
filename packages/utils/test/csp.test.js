@@ -49,7 +49,8 @@ test('Sentry DSN adds the ingest origin and a report-uri', () => {
   const d = directives(
     buildContentSecurityPolicy({ nonce: 'n', isDev: false, sentryDsn: 'https://pubkey@o1.ingest.sentry.io/42' }),
   );
-  assert.ok(d['connect-src'].includes('https://o1.ingest.sentry.io'));
+  const hosts = d['connect-src'].filter((src) => src.startsWith('https://')).map((src) => new URL(src).host);
+  assert.ok(hosts.some((host) => host === 'o1.ingest.sentry.io'));
   assert.deepEqual(d['report-uri'], ['https://o1.ingest.sentry.io/api/42/security/?sentry_key=pubkey']);
 });
 

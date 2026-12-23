@@ -15,11 +15,7 @@ function getInitials(name: string): string {
   return parts[0].slice(0, 2).toUpperCase();
 }
 
-interface Props {
-  gymId: string;
-}
-
-export function CheckInDialog({ gymId }: Props) {
+export function CheckInDialog() {
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [members, setMembers] = useState<MemberListItem[]>([]);
@@ -45,7 +41,7 @@ export function CheckInDialog({ gymId }: Props) {
     const timer = setTimeout(async () => {
       setLoadingMembers(true);
       try {
-        const data = await loadMembers(gymId, search);
+        const data = await loadMembers(search);
         if (!cancelled) setMembers(data);
       } catch {
         if (!cancelled) setError('Could not load members. Please try again.');
@@ -57,7 +53,7 @@ export function CheckInDialog({ gymId }: Props) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [open, search, gymId]);
+  }, [open, search]);
 
   function handleClose() {
     clearTimeout(closeTimer.current);
@@ -76,7 +72,7 @@ export function CheckInDialog({ gymId }: Props) {
     setCheckingInId(member.id);
     setError(null);
     try {
-      const result = await checkInMember(gymId, member.id);
+      const result = await checkInMember(member.id);
       if (result.error) {
         setError(result.error);
         toast.error(result.error);

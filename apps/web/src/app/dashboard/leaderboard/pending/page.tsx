@@ -27,7 +27,7 @@ export default async function PendingApprovalsPage() {
         linkAs={Link}
       />
 
-      <PendingClient submissions={submissions} gymId={user.gymId} />
+      <PendingClient submissions={submissions} />
     </PageContainer>
   );
 }

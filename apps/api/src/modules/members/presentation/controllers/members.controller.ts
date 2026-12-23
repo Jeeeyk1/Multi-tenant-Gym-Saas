@@ -43,6 +43,7 @@ import { GetExpiringMembershipsUseCase } from '../../application/use-cases/get-e
 import { ListRenewalsDueUseCase } from '../../application/use-cases/list-renewals-due.use-case';
 import { RegisterMemberDto } from '../dto/register-member.dto';
 import { BulkInviteDto } from '../dto/bulk-invite.dto';
+import { MAX_IMPORT_FILE_BYTES } from '../../application/bulk-invite/spreadsheet-parser';
 import { ListMembersQueryDto } from '../dto/list-members-query.dto';
 import { UpsertMyProfileDto } from '../dto/upsert-my-profile.dto';
 import { LogWeightDto } from '../dto/log-weight.dto';
@@ -115,7 +116,7 @@ export class MembersController {
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(
     FileInterceptor('file', {
-      limits: { fileSize: 5 * 1024 * 1024 },
+      limits: { fileSize: MAX_IMPORT_FILE_BYTES },
       fileFilter: (_req, file, cb) => {
         const ok = /\.(xlsx|csv)$/i.test(file.originalname);
         cb(ok ? null : new BadRequestException('Upload an .xlsx or .csv file'), ok);

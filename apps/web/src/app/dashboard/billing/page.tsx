@@ -11,5 +11,5 @@ export default async function BillingPage() {
   if (!user) redirect('/');
   if (!user.permissions.includes('billing.manage')) redirectWithoutAccess('/dashboard/billing');
 
-  return <SubscriptionPanel gymId={user.gymId} />;
+  return <SubscriptionPanel />;
 }

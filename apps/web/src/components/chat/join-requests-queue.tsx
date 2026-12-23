@@ -13,7 +13,7 @@ import type { JoinRequestPage, PendingJoinRequest } from '@/types/api';
 const COLUMNS = 'md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_10rem_2rem]';
 
 
-export function JoinRequestsQueue({ gymId, result }: { gymId: string; result: JoinRequestPage | null }) {
+export function JoinRequestsQueue({ result }: { result: JoinRequestPage | null }) {
   if (!result) {
     return (
       <EmptyState
@@ -48,7 +48,7 @@ export function JoinRequestsQueue({ gymId, result }: { gymId: string; result: Jo
         </div>
         <ul className="divide-y divide-border">
           {result.data.map((request) => (
-            <JoinRequestRow key={request.id} gymId={gymId} request={request} />
+            <JoinRequestRow key={request.id} request={request} />
           ))}
         </ul>
       </div>
@@ -68,7 +68,7 @@ export function JoinRequestsQueue({ gymId, result }: { gymId: string; result: Jo
   );
 }
 
-function JoinRequestRow({ gymId, request }: { gymId: string; request: PendingJoinRequest }) {
+function JoinRequestRow({ request }: { request: PendingJoinRequest }) {
   const toast = useToast();
   const router = useRouter();
 
@@ -100,14 +100,14 @@ function JoinRequestRow({ gymId, request }: { gymId: string; request: PendingJoi
               id: 'approve',
               label: 'Approve',
               icon: checkmarkOutline,
-              onSelect: () => run(() => approveJoinRequest(gymId, request.id), `${user.fullName} added to ${channel.name}.`),
+              onSelect: () => run(() => approveJoinRequest(request.id), `${user.fullName} added to ${channel.name}.`),
             },
             {
               id: 'decline',
               label: 'Decline',
               icon: closeOutline,
               destructive: true,
-              onSelect: () => run(() => declineJoinRequest(gymId, request.id), 'Request declined.'),
+              onSelect: () => run(() => declineJoinRequest(request.id), 'Request declined.'),
             },
           ]}
         />

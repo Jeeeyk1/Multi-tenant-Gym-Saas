@@ -1,6 +1,12 @@
 import * as ExcelJS from 'exceljs';
 import { deflateRawSync } from 'node:zlib';
-import { MAX_IMPORT_COLUMNS, MAX_IMPORT_ROWS, MAX_XLSX_UNPACKED_BYTES, parseMemberSpreadsheet } from './spreadsheet-parser';
+import {
+  MAX_IMPORT_COLUMNS,
+  MAX_IMPORT_FILE_BYTES,
+  MAX_IMPORT_ROWS,
+  MAX_XLSX_UNPACKED_BYTES,
+  parseMemberSpreadsheet,
+} from './spreadsheet-parser';
 
 async function xlsx(rows: unknown[][]): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
@@ -123,6 +129,36 @@ describe('parseMemberSpreadsheet', () => {
     it(`refuses more than ${MAX_IMPORT_ROWS} members`, async () => {
       const lines = ['Name,Email,Expiry', ...members(MAX_IMPORT_ROWS + 1).map((r) => r.join(','))];
       await expect(parseMemberSpreadsheet(csv(lines))).rejects.toMatchObject({ code: 'SPREADSHEET_TOO_LARGE' });
+    });
+
+    it(`accepts a row with ${MAX_IMPORT_COLUMNS} columns and refuses a data row with more`, async () => {
+      const wide = (n: number) => ['Ana', 'ana@example.com', '2027-01-31', ...Array(n - 3).fill('x')].join(',');
+      const ok = await parseMemberSpreadsheet(csv(['Name,Email,Expiry', wide(MAX_IMPORT_COLUMNS)]));
+      expect(ok).toHaveLength(1);
+      await expect(parseMemberSpreadsheet(csv(['Name,Email,Expiry', wide(MAX_IMPORT_COLUMNS + 1)]))).rejects.toMatchObject({
+        code: 'SPREADSHEET_TOO_WIDE',
+      });
+    });
+
+    it('refuses a row of separators near the size limit quickly', async () => {
+      const start = Date.now();
+      await expect(parseMemberSpreadsheet(Buffer.from('Name,Email,Expiry\n' + ','.repeat(MAX_IMPORT_FILE_BYTES - 100)))).rejects.toMatchObject({
+        code: 'SPREADSHEET_TOO_WIDE',
+      });
+      expect(Date.now() - start).toBeLessThan(1000);
+    });
+
+    it('refuses a file over the size limit before reading it', async () => {
+      await expect(parseMemberSpreadsheet(Buffer.alloc(MAX_IMPORT_FILE_BYTES + 1, 0x61))).rejects.toMatchObject({
+        code: 'SPREADSHEET_TOO_LARGE',
+      });
+    });
+
+    it('reads a long quoted field without slowing down', async () => {
+      const start = Date.now();
+      const rows = await parseMemberSpreadsheet(csv(['Name,Email,Expiry', `"${'"" '.repeat(500_000)}",ana@example.com,2027-01-31`]));
+      expect(rows).toHaveLength(1);
+      expect(Date.now() - start).toBeLessThan(2000);
     });
 
     it('refuses old .xls files and binary content', async () => {

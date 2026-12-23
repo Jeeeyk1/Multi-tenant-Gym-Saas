@@ -26,6 +26,8 @@ function decodeJwtPayload(token: string): Record<string, unknown> {
 }
 
 
+const SESSION_COOKIES = ['access_token', 'refresh_token', SESSION_USER_COOKIE, REFRESH_RETRY_COOKIE];
+
 function redirectToLogin(request: NextRequest): NextResponse {
   const res = NextResponse.redirect(new URL('/', request.url));
   res.cookies.delete('access_token');
@@ -33,6 +35,31 @@ function redirectToLogin(request: NextRequest): NextResponse {
   res.cookies.delete(SESSION_USER_COOKIE);
   res.cookies.delete(REFRESH_RETRY_COOKIE);
   return res;
+}
+
+/**
+ * A server action whose session has ended: it runs with the session cookies stripped (and deleted in the browser),
+ * so the action itself answers "Your session has ended" instead of the browser getting a redirect it can't show.
+ * Every action takes its gym from the session and calls the API with the session's token, so without them it
+ * changes nothing.
+ */
+function sessionEndedForAction(request: NextRequest, csp: RequestCsp): NextResponse {
+  const headers = new Headers(request.headers);
+  const kept = request.cookies
+    .getAll()
+    .filter((c) => !SESSION_COOKIES.includes(c.name))
+    .map((c) => `${c.name}=${c.value}`)
+    .join('; ');
+  if (kept) headers.set('cookie', kept);
+  else headers.delete('cookie');
+  const res = next(request, csp, headers);
+  for (const name of SESSION_COOKIES) res.cookies.delete(name);
+  return res;
+}
+
+/** The session ended: pages go to sign-in, server actions run without the session (see sessionEndedForAction). */
+function signedOut(request: NextRequest, csp: RequestCsp): NextResponse {
+  return request.headers.has('next-action') ? sessionEndedForAction(request, csp) : redirectToLogin(request);
 }
 
 /** Sends the browser back to the same URL with its cookies untouched; by then it holds the rotated tokens. */
@@ -119,7 +146,7 @@ async function authenticate(request: NextRequest, csp: RequestCsp): Promise<Next
 
   const token = request.cookies.get('access_token')?.value;
 
-  if (!token) return redirectToLogin(request);
+  if (!token) return signedOut(request, csp);
 
   try {
     const payload = decodeJwtPayload(token);
@@ -134,7 +161,7 @@ async function authenticate(request: NextRequest, csp: RequestCsp): Promise<Next
         // (that response was cancelled), sign out as before.
         if (newTokens === SUPERSEDED) {
           const retries = Number(request.cookies.get(REFRESH_RETRY_COOKIE)?.value ?? 0) || 0;
-          if (retries >= SUPERSEDED_MAX_RETRIES) return redirectToLogin(request);
+          if (retries >= SUPERSEDED_MAX_RETRIES) return signedOut(request, csp);
           return retryWithNewerTokens(request, retries + 1);
         }
         if (newTokens) {
@@ -166,7 +193,7 @@ async function authenticate(request: NextRequest, csp: RequestCsp): Promise<Next
         }
       }
 
-      return redirectToLogin(request);
+      return signedOut(request, csp);
     }
 
     const tokenType = payload.type as string;
@@ -183,7 +210,7 @@ async function authenticate(request: NextRequest, csp: RequestCsp): Promise<Next
     if (request.cookies.has(REFRESH_RETRY_COOKIE)) response.cookies.delete(REFRESH_RETRY_COOKIE);
     return response;
   } catch {
-    return redirectToLogin(request);
+    return signedOut(request, csp);
   }
 }
 

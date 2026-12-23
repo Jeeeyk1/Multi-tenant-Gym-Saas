@@ -28,7 +28,6 @@ import type { StaffMember, StaffInvitation, GymRole } from '@/types/api';
 const COLUMNS = 'md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_2rem]';
 
 interface Props {
-  gymId: string;
   staff: StaffMember[];
   /** People invited who haven't accepted yet. */
   invitations: StaffInvitation[];
@@ -39,7 +38,7 @@ interface Props {
   currentUserId: string;
 }
 
-export function StaffClient({ gymId, staff, invitations, roles, canGrantOwner, currentUserId }: Props) {
+export function StaffClient({ staff, invitations, roles, canGrantOwner, currentUserId }: Props) {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [editing, setEditing] = useState<StaffMember | null>(null);
 
@@ -81,7 +80,6 @@ export function StaffClient({ gymId, staff, invitations, roles, canGrantOwner, c
             {staff.map((s) => (
               <StaffRow
                 key={s.id}
-                gymId={gymId}
                 member={s}
                 canManage={s.isActive && s.user.id !== currentUserId && (canGrantOwner || !isOwner(s))}
                 // Empty when roles failed to load.
@@ -91,7 +89,6 @@ export function StaffClient({ gymId, staff, invitations, roles, canGrantOwner, c
             {invitations.map((i) => (
               <InvitationRow
                 key={i.id}
-                gymId={gymId}
                 invitation={i}
                 canManage={canGrantOwner || i.role !== StaffRole.OWNER}
               />
@@ -101,11 +98,10 @@ export function StaffClient({ gymId, staff, invitations, roles, canGrantOwner, c
       )}
 
       {inviteOpen && (
-        <InviteModal gymId={gymId} canGrantOwner={canGrantOwner} onClose={() => setInviteOpen(false)} />
+        <InviteModal canGrantOwner={canGrantOwner} onClose={() => setInviteOpen(false)} />
       )}
       {editing && (
         <EditRolesDialog
-          gymId={gymId}
           member={editing}
           roles={roles}
           canGrantOwner={canGrantOwner}
@@ -121,12 +117,10 @@ function isOwner(member: StaffMember): boolean {
 }
 
 function StaffRow({
-  gymId,
   member,
   canManage,
   onEditRoles,
 }: {
-  gymId: string;
   member: StaffMember;
   /** Mirrors the API: active, not yourself, owners only by an owner. */
   canManage: boolean;
@@ -136,7 +130,7 @@ function StaffRow({
 
   async function handleDeactivate() {
     try {
-      const result = await deactivateStaff(gymId, member.id);
+      const result = await deactivateStaff(member.id);
       if (result.error) toast.error(result.error);
       else toast.success(`${member.user.fullName} deactivated.`);
     } catch {
@@ -146,7 +140,7 @@ function StaffRow({
 
   async function handleResendInvite() {
     try {
-      const result = await resendStaffInvite(gymId, member.id);
+      const result = await resendStaffInvite(member.id);
       if (result.error) toast.error(result.error);
       else if (result.emailSent) toast.success(`Invite email sent to ${result.email}.`);
       else toast.error(`The invite email to ${result.email} could not be sent. Try again later.`);
@@ -203,11 +197,9 @@ function StaffRow({
 
 /** Someone invited who hasn't accepted yet: only what was typed in the invite, no access to the gym. */
 function InvitationRow({
-  gymId,
   invitation,
   canManage,
 }: {
-  gymId: string;
   invitation: StaffInvitation;
   /** Mirrors the API: owner invites only by an owner. */
   canManage: boolean;
@@ -216,7 +208,7 @@ function InvitationRow({
 
   async function handleResend() {
     try {
-      const result = await resendStaffInvitation(gymId, invitation.id);
+      const result = await resendStaffInvitation(invitation.id);
       if (result.error) toast.error(result.error);
       else if (result.emailSent) toast.success(`Invite email sent to ${result.email}.`);
       else toast.error(`The invite email to ${result.email} could not be sent. Try again later.`);
@@ -227,7 +219,7 @@ function InvitationRow({
 
   async function handleCancel() {
     try {
-      const result = await cancelStaffInvitation(gymId, invitation.id);
+      const result = await cancelStaffInvitation(invitation.id);
       if (result.error) toast.error(result.error);
       else toast.success(`Invite for ${invitation.email} cancelled.`);
     } catch {
@@ -281,7 +273,7 @@ function InvitationRow({
 
 const INVITE_ROLES = [StaffRole.STAFF, StaffRole.TRAINER, StaffRole.OWNER];
 
-function InviteModal({ gymId, canGrantOwner, onClose }: { gymId: string; canGrantOwner: boolean; onClose: () => void }) {
+function InviteModal({ canGrantOwner, onClose }: { canGrantOwner: boolean; onClose: () => void }) {
   const toast = useToast();
   const [role, setRole] = useState<StaffRole>(StaffRole.STAFF);
   const roleChoices = INVITE_ROLES.filter((r) => r !== StaffRole.OWNER || canGrantOwner);
@@ -294,7 +286,7 @@ function InviteModal({ gymId, canGrantOwner, onClose }: { gymId: string; canGran
     setIsPending(true);
     try {
       const fd = new FormData(e.currentTarget);
-      const result = await inviteStaff(gymId, {}, fd);
+      const result = await inviteStaff({}, fd);
       if (result.error) {
         setError(result.error);
         toast.error(result.error);

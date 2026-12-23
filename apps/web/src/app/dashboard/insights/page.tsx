@@ -30,7 +30,7 @@ export default async function InsightsPage() {
       />
 
       <div className="flex-1 min-h-0">
-        <InsightsChatClient gymId={user.gymId} initialUsage={usage} />
+        <InsightsChatClient initialUsage={usage} />
       </div>
     </div>
   );

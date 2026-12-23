@@ -49,7 +49,7 @@ export function MemberActions({ member, plans, checkedIn, allowed }: Props) {
   async function handleCheckIn() {
     setCheckingIn(true);
     try {
-      const result = await checkInMember(member.gymId, member.id);
+      const result = await checkInMember(member.id);
       if (result.error) {
         toast.error(result.error);
         return;

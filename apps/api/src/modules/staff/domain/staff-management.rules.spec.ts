@@ -46,7 +46,16 @@ describe('assertCanManageStaff', () => {
     expect(() => assertCanManageStaff(gymCaller(['OWNER']), staff('user-2', 'OWNER'))).not.toThrow();
   });
 
-  it('does not restrict org-level callers', () => {
+  it.each(['CO_OWNER', 'ORG_ADMIN'] as const)('stops an org %s from granting or acting on the owner role', (orgRole) => {
+    const caller = { ...orgCaller, orgRole };
+    expect(() => assertCanGrantRole(caller, 'OWNER')).toThrow(expect.objectContaining({ code: 'OWNER_ROLE_PROTECTED' }));
+    expect(() => assertCanManageStaff(caller, staff('user-x', 'OWNER'))).toThrow(expect.objectContaining({ code: 'OWNER_ROLE_PROTECTED' }));
+    expect(() => assertCanManageStaff(caller, staff('user-x', 'STAFF'), 'OWNER')).toThrow(expect.objectContaining({ code: 'OWNER_ROLE_PROTECTED' }));
+    expect(() => assertCanManageStaff(caller, staff('user-x', 'STAFF'), 'TRAINER')).not.toThrow();
+  });
+
+  it('does not restrict the organization OWNER', () => {
+    expect(() => assertCanGrantRole(orgCaller, 'OWNER')).not.toThrow();
     expect(() => assertCanManageStaff(orgCaller, staff('user-org', 'OWNER'), 'OWNER')).not.toThrow();
   });
 });

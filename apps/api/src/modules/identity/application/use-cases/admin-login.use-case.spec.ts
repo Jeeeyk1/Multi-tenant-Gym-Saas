@@ -14,7 +14,14 @@ const mockLockout = {
   run: jest.fn((_t: LoginType, _e: string, _ip: string, attempt: () => Promise<unknown>) => attempt()),
 };
 
-const admin = { id: 'admin-1', email: 'admin@example.com', passwordHash: 'hash', mfaEnabledAt: null as Date | null };
+const admin = {
+  id: 'admin-1',
+  email: 'admin@example.com',
+  passwordHash: 'hash',
+  mfaEnabledAt: null as Date | null,
+  isActive: true,
+  sessionVersion: 4,
+};
 
 describe('AdminLoginUseCase', () => {
   let useCase: AdminLoginUseCase;
@@ -35,7 +42,7 @@ describe('AdminLoginUseCase', () => {
     const result = await useCase.execute('admin@example.com', 'pw', '203.0.113.7');
 
     expect(result).toEqual({ mfaSetupRequired: true, mfaToken: 'mfa-step-token' });
-    expect(mockTokens.signAdminMfa).toHaveBeenCalledWith('admin-1');
+    expect(mockTokens.signAdminMfa).toHaveBeenCalledWith('admin-1', 4);
     expect(mockTokens.signAdmin).not.toHaveBeenCalled();
   });
 
@@ -50,6 +57,13 @@ describe('AdminLoginUseCase', () => {
     (bcrypt.compare as jest.Mock).mockResolvedValue(false);
 
     await expect(useCase.execute('admin@example.com', 'bad', '203.0.113.7')).rejects.toThrow(InvalidCredentialsError);
+    expect(mockTokens.signAdminMfa).not.toHaveBeenCalled();
+  });
+
+  it('rejects a deactivated admin with the right password the same way', async () => {
+    mockRepo.findSystemAdminByEmail.mockResolvedValue({ ...admin, isActive: false });
+
+    await expect(useCase.execute('admin@example.com', 'pw', '203.0.113.7')).rejects.toThrow(InvalidCredentialsError);
     expect(mockTokens.signAdminMfa).not.toHaveBeenCalled();
   });
 

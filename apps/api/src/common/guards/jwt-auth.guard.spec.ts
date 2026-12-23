@@ -47,11 +47,11 @@ describe('JwtAuthGuard', () => {
   });
 
   it('rejects a system admin token', () => {
-    const admin = tokens.signAdmin({ sub: 'a1', type: 'system_admin', email: 'a@x.com' });
+    const admin = tokens.signAdmin({ sub: 'a1', type: 'system_admin', email: 'a@x.com', sessionVersion: 0 });
     expect(() => guard.canActivate(buildContext(`Bearer ${admin}`))).toThrow(UnauthorizedException);
   });
 
   it('rejects the admin MFA step token', () => {
-    expect(() => guard.canActivate(buildContext(`Bearer ${tokens.signAdminMfa('a1')}`))).toThrow(UnauthorizedException);
+    expect(() => guard.canActivate(buildContext(`Bearer ${tokens.signAdminMfa('a1', 0)}`))).toThrow(UnauthorizedException);
   });
 });

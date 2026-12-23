@@ -27,7 +27,8 @@ https://<domain>/api             ← production
 
 Gym and org tokens carry `aud: "app"`; admin tokens are signed with a separate secret and carry `aud: "admin"`.
 Every token also carries `iss`. An admin token is refused on gym and org routes (401), and a gym or org token
-is refused on `/admin/*` (401).
+is refused on `/admin/*` (401). An admin token is also refused (401) as soon as that admin is removed or
+deactivated, or their password, email or authenticator changes; they sign in again.
 
 ### Sending the token
 

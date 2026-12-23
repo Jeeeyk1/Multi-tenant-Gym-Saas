@@ -46,11 +46,10 @@ function scheduleLine(a: StaffAnnouncement): string {
 }
 
 interface Props {
-  gymId: string;
   announcements: StaffAnnouncement[];
 }
 
-export function AnnouncementsClient({ gymId, announcements }: Props) {
+export function AnnouncementsClient({ announcements }: Props) {
   const [tab, setTab] = useState<StatusFilter>('ALL');
   const [createOpen, setCreateOpen] = useState(false);
   const [editAnnouncement, setEditAnnouncement] = useState<StaffAnnouncement | null>(null);
@@ -60,7 +59,7 @@ export function AnnouncementsClient({ gymId, announcements }: Props) {
 
   async function handleArchive(a: StaffAnnouncement) {
     try {
-      const result = await archiveAnnouncement(gymId, a.id);
+      const result = await archiveAnnouncement(a.id);
       if (result.error) toast.error(result.error);
       else toast.success('Announcement archived.');
     } catch {
@@ -167,11 +166,10 @@ export function AnnouncementsClient({ gymId, announcements }: Props) {
 
       {/* Modals */}
       {createOpen && (
-        <AnnouncementModal gymId={gymId} onClose={() => setCreateOpen(false)} />
+        <AnnouncementModal onClose={() => setCreateOpen(false)} />
       )}
       {editAnnouncement && (
         <AnnouncementModal
-          gymId={gymId}
           announcement={editAnnouncement}
           onClose={() => setEditAnnouncement(null)}
         />

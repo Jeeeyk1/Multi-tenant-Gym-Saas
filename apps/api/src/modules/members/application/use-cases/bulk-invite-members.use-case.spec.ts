@@ -51,6 +51,24 @@ describe('BulkInviteMembersUseCase', () => {
     );
   });
 
+  it('rejects long, malformed emails quickly', async () => {
+    const hostile = [
+      'a@' + '.'.repeat(100_000) + ' x',
+      'a@' + 'a.'.repeat(50_000) + '@',
+      'a@' + 'a'.repeat(100_000),
+    ];
+    const start = Date.now();
+    const result = await useCase.execute(
+      'gym-1',
+      hostile.map((email) => ({ email, fullName: 'X', expiryDate: '2027-01-01' })),
+      caller,
+    );
+    expect(Date.now() - start).toBeLessThan(500);
+    expect(result.created).toBe(0);
+    expect(result.skipped.map((s) => s.reason)).toEqual(['Invalid email', 'Invalid email', 'Invalid email']);
+    expect(repo.findEmailsOfGymMembers).not.toHaveBeenCalled();
+  });
+
   it('skips (does not abort) a row whose create fails, e.g. email taken mid-batch', async () => {
     repo.bulkCreateMemberWithOutbox
       .mockRejectedValueOnce(new Error('unique constraint'))

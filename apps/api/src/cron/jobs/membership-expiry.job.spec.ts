@@ -32,7 +32,9 @@ describe('MembershipExpiryJob', () => {
     expect(mockPrisma.$executeRaw).toHaveBeenCalledTimes(1);
     const sql = sqlOf(0);
     expect(sql).toContain('FROM gyms g');
-    expect(sql).toContain('gm.expiry_date < (?::timestamptz AT TIME ZONE g.timezone)::date');
+    expect(sql).toContain('(?::timestamptz AT TIME ZONE g.timezone)::date');
+    // Only a zone Postgres knows is converted, so one bad gyms.timezone can't fail the statement for every gym.
+    expect(sql).toContain('CASE WHEN g.timezone IN (SELECT name FROM pg_timezone_names)');
     expect(sql).not.toMatch(/CURRENT_DATE|now\(\)::date/);
     expect(valuesOf(0)).toEqual(expect.arrayContaining(['EXPIRED', 'ACTIVE', now, 100]));
   });

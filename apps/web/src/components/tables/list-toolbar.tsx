@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { searchOutline } from 'ionicons/icons';
 import { Icon, SegmentedControl, Spinner } from '@gym-saas/ui';
+import { SEARCH_MAX_LENGTH } from '@/lib/utils';
 
 interface ListToolbarProps {
   searchLabel: string;
@@ -62,6 +63,7 @@ export function ListToolbar({ searchLabel, statuses, filterParam = 'status', fil
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          maxLength={SEARCH_MAX_LENGTH}
           placeholder={searchLabel}
           autoComplete="off"
           autoCorrect="off"

@@ -14,10 +14,10 @@ import { Text } from '../Text';
 const DOCK_HEIGHT = 62;
 /**
  * Like iOS's own tab bar, labels stop growing at the accessibility text sizes (BUG-0130): the dock keeps its
- * height and the tab's VoiceOver label is unchanged. Long labels shrink slightly instead of being cut.
+ * height and the tab's VoiceOver label is unchanged. The cap is low enough that every label fits its tab.
  */
-const LABEL_MAX_FONT_SCALE = 1.4;
-const LABEL_MIN_FIT_SCALE = 0.8;
+/** The longest label ("Check-ins") fits its fifth of the dock up to this scale; labels don't auto-shrink. */
+const LABEL_MAX_FONT_SCALE = 1.3;
 
 /** Colours the dock draws with. Members get the gym's theme; staff pass their fixed palette. */
 export interface DockPalette {
@@ -169,8 +169,6 @@ function DockItem({
         <Text
           numberOfLines={1}
           maxFontSizeMultiplier={LABEL_MAX_FONT_SCALE}
-          adjustsFontSizeToFit
-          minimumFontScale={LABEL_MIN_FIT_SCALE}
           style={[styles.label, focused && styles.labelFocused, { color: focused ? palette.label : palette.inactive }]}
         >
           {label}

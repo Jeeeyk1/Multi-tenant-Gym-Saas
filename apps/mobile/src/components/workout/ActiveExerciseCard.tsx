@@ -15,8 +15,8 @@ import { ghostValues, setRowMode, type ActiveExercise, type SetPatch } from './a
 import type { LastSets } from '../../types';
 
 const CLIP_HEIGHT = 150;
-/** Column labels shrink to fit their column at the accessibility sizes instead of breaking mid-word. */
-const COLUMN_LABEL_FIT = { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.4 } as const;
+/** Column labels sit in fixed-width columns ("Set" in 32 pt), so they stop growing at 1.6x, where they still fit. */
+const COLUMN_LABEL_FIT = { numberOfLines: 1, maxFontSizeMultiplier: 1.6 } as const;
 
 interface ActiveExerciseCardProps {
   exercise: ActiveExercise;

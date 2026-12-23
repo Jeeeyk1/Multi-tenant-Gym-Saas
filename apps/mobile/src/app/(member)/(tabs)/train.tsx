@@ -280,7 +280,7 @@ export default function TrainScreen() {
         <View style={[s.statsRow, largeText && s.stacked]}>
           {stats.map((stat) => (
             <View key={stat.label} style={[s.statCard, largeText && s.statCardStacked]} accessible accessibilityLabel={stat.spoken}>
-              <Text style={[s.statNum, { color: theme.accentText }]} numberOfLines={1} adjustsFontSizeToFit>
+              <Text style={[s.statNum, { color: theme.accentText }]} numberOfLines={1}>
                 {stat.value}
               </Text>
               <Text style={s.statLabel}>{stat.label}</Text>

@@ -528,13 +528,7 @@ export default function LeaderboardScreen() {
                 accessibilityRole="tab"
                 accessibilityState={{ selected: tab === t }}
               >
-                {/* One word per tab: it shrinks a little to fit its half of the row rather than breaking mid-word. */}
-                <Text
-                  style={[styles.tabText, tab === t && { color: theme.accentText, ...FONT.semibold }]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.6}
-                >
+                <Text style={[styles.tabText, tab === t && { color: theme.accentText, ...FONT.semibold }]}>
                   {t === 'board' ? 'Rankings' : 'My PRs'}
                 </Text>
               </Pressable>

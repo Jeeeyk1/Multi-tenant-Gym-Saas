@@ -783,10 +783,7 @@ export default function ProfileScreen() {
           accessibilityLabel={`Membership, number ${member.membershipNumber}, plan ${member.plan?.name ?? 'none'}, expires ${expiryDate}`}
         >
           <View style={s.cardHeader}>
-            {/* One long word: at AX5 it shrinks a little to fit rather than losing its last letter to a second line. */}
-            <Text style={[s.sectionTitle, s.cardTitle]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
-              Membership
-            </Text>
+            <Text style={[s.sectionTitle, s.cardTitle]}>Membership</Text>
             <Icon name="chevron-forward" size={20} color={C.textMuted} />
           </View>
           <InfoRow label="Membership #" value={member.membershipNumber} />

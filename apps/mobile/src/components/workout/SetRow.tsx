@@ -219,9 +219,8 @@ export const SetRow = memo(function SetRow({
         <Text
           style={styles.last}
           numberOfLines={1}
-          // At the accessibility sizes "45 × 8" shrinks to fit rather than being cut to "4…".
-          adjustsFontSizeToFit
-          minimumFontScale={0.4}
+          // Like the kg and reps fields, the last-time value grows less, so "45 × 8" fits its column.
+          maxFontSizeMultiplier={SET_INPUT_MAX_FONT_SCALE}
           importantForAccessibility="no"
           accessibilityElementsHidden
         >

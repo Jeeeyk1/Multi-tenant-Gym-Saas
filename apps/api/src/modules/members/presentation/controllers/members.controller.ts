@@ -53,6 +53,7 @@ import { DeleteMyAccountDto } from '../dto/delete-my-account.dto';
 import { ExpiringMembersQueryDto } from '../dto/expiring-members-query.dto';
 import { RenewalsDueQueryDto } from '../dto/renewals-due-query.dto';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
+import { RequireActiveMembership } from '../../application/require-active-membership.decorator';
 
 @Controller('gyms/:gymId/members')
 @UseGuards(JwtAuthGuard)
@@ -402,6 +403,7 @@ export class MembersController {
    * Log a weight entry for a member.
    */
   @Post(':memberId/weight-logs')
+  @RequireActiveMembership()
   @HttpCode(HttpStatus.CREATED)
   logWeight(
     @Param('gymId') gymId: string,

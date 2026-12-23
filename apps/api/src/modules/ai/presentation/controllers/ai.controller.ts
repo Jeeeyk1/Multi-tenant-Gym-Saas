@@ -42,6 +42,7 @@ import { GenerateMealPlanDto } from '../dto/generate-meal-plan.dto';
 import { GenerateWorkoutPlanDto } from '../dto/generate-workout-plan.dto';
 import { SwapWorkoutExerciseDto } from '../dto/swap-workout-exercise.dto';
 import { ListFoodLogsQueryDto } from '../dto/list-food-logs-query.dto';
+import { RequireActiveMembership } from '../../../members/application/require-active-membership.decorator';
 
 @Controller('gyms/:gymId/members/:memberId')
 @UseGuards(JwtAuthGuard, MemberAccessGuard)
@@ -85,6 +86,7 @@ export class AiController {
   }
 
   @Post('ai/exercise-instructions')
+  @RequireActiveMembership()
   @HttpCode(HttpStatus.OK)
   getExerciseInstructions(
     @Param('gymId') gymId: string,
@@ -95,6 +97,7 @@ export class AiController {
   }
 
   @Post('ai/workout-suggestion')
+  @RequireActiveMembership()
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(IdempotencyInterceptor)
   workoutSuggestion(
@@ -106,6 +109,7 @@ export class AiController {
   }
 
   @Post('ai/workout-exercise-swap')
+  @RequireActiveMembership()
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(IdempotencyInterceptor)
   swapWorkoutExercise(
@@ -117,6 +121,7 @@ export class AiController {
   }
 
   @Post('ai/meal-suggestion')
+  @RequireActiveMembership()
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(IdempotencyInterceptor)
   mealSuggestion(
@@ -135,6 +140,7 @@ export class AiController {
 
   /** Upload a food photo and get back its Cloudinary URL. */
   @Post('ai/food-photo')
+  @RequireActiveMembership()
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(
     FileInterceptor('photo', {
@@ -152,6 +158,7 @@ export class AiController {
 
   /** Analyse a meal — by photo URL (vision) or text description (text AI). */
   @Post('ai/analyse-meal')
+  @RequireActiveMembership()
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(IdempotencyInterceptor)
   analyseMeal(
@@ -169,6 +176,7 @@ export class AiController {
   }
 
   @Post('food-logs')
+  @RequireActiveMembership()
   @HttpCode(HttpStatus.CREATED)
   @UseInterceptors(IdempotencyInterceptor)
   logFood(
@@ -190,6 +198,7 @@ export class AiController {
 
   /** PATCH .../food-logs/:logId — edit a meal from today or the last 30 days */
   @Patch('food-logs/:logId')
+  @RequireActiveMembership()
   updateFoodLog(
     @Param('gymId') gymId: string,
     @Param('memberId') memberId: string,
@@ -202,6 +211,7 @@ export class AiController {
 
   /** DELETE .../food-logs/:logId — delete a meal from today or the last 30 days */
   @Delete('food-logs/:logId')
+  @RequireActiveMembership()
   @HttpCode(HttpStatus.NO_CONTENT)
   async deleteFoodLog(
     @Param('gymId') gymId: string,

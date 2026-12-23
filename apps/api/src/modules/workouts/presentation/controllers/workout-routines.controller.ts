@@ -6,6 +6,7 @@ import { SaveWorkoutRoutineUseCase } from '../../application/use-cases/save-work
 import { DeleteWorkoutRoutineUseCase } from '../../application/use-cases/delete-workout-routine.use-case';
 import { SaveWorkoutRoutineDto } from '../dto/save-workout-routine.dto';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
+import { RequireActiveMembership } from '../../../members/application/require-active-membership.decorator';
 
 /** A member's saved workouts ("routines"), e.g. "Push Day". Always the caller's own. */
 @Controller('gyms/:gymId/workout-routines')
@@ -23,6 +24,7 @@ export class WorkoutRoutinesController {
   }
 
   @Post()
+  @RequireActiveMembership()
   @HttpCode(HttpStatus.CREATED)
   create(@Param('gymId') gymId: string, @Body() dto: SaveWorkoutRoutineDto, @CurrentUser() caller: AuthenticatedUser) {
     return this.saveRoutine.create(gymId, dto, caller);
@@ -30,6 +32,7 @@ export class WorkoutRoutinesController {
 
   /** Replaces the routine's name and whole exercise list. */
   @Put(':routineId')
+  @RequireActiveMembership()
   update(
     @Param('gymId') gymId: string,
     @Param('routineId', ParseUUIDPipe) routineId: string,
@@ -40,6 +43,7 @@ export class WorkoutRoutinesController {
   }
 
   @Delete(':routineId')
+  @RequireActiveMembership()
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(
     @Param('gymId') gymId: string,

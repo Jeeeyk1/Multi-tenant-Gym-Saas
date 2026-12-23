@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { STORAGE_PORT, StoragePort } from '../../../../common/adapters/storage/storage.port';
 import { ForbiddenError, NotFoundError } from '../../../../common/errors';
-import { LeaderboardErrorCode, MemberStatus, PrSubmissionStatus, PrSubmissionType, Permission } from '../../../../common/enums';
+import { LeaderboardErrorCode, MembershipAccessErrorCode, MemberStatus, PrSubmissionStatus, PrSubmissionType, Permission } from '../../../../common/enums';
 import { withoutMemberDetails } from '../../../../common/auth/member-details';
 import { calculateEstimated1rm } from '../../domain/pr-calculator';
 import { LeaderboardRepository } from '../../infrastructure/persistence/leaderboard.repository';
@@ -62,7 +62,7 @@ export class SubmitPrUseCase {
       const member = await this.repo.findMemberByUserId(caller.sub, gymId);
       if (!member) throw new NotFoundError('Member not found', 'MEMBER_NOT_FOUND');
       if (member.status !== MemberStatus.ACTIVE) {
-        throw new ForbiddenError('Only active members can submit PRs', 'MEMBER_NOT_ACTIVE');
+        throw new ForbiddenError('Only active members can submit PRs', MembershipAccessErrorCode.MEMBERSHIP_NOT_ACTIVE);
       }
       memberId = member.id;
     }

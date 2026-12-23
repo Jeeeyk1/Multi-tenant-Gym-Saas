@@ -347,6 +347,12 @@ export enum AiFeatureKey {
   COACH_CHAT = 'coach_chat',
 }
 
+// The refusal every member write returns while the membership isn't ACTIVE: an expired membership is read-only
+// (apps/api/src/common/enums/membership-access-error-code.enum.ts)
+export enum MembershipAccessErrorCode {
+  MEMBERSHIP_NOT_ACTIVE = 'MEMBERSHIP_NOT_ACTIVE',
+}
+
 // Error codes every member AI endpoint can return (apps/api/src/common/enums/member-ai-error-code.enum.ts)
 export enum MemberAiErrorCode {
   MEMBERSHIP_NOT_ACTIVE     = 'MEMBERSHIP_NOT_ACTIVE',

@@ -1,8 +1,13 @@
 # A "New ... badge" sheet appears when a run earns a badge (e.g. the 5th session). Close it.
+# At the largest text sizes the card scrolls and Later starts below the fold, so scroll to it first.
 appId: com.gymSaas.mobile
 ---
 - runFlow:
     when:
       visible: "New .*badge"
     commands:
+      - scrollUntilVisible:
+          element: "Later"
+          direction: DOWN
+          timeout: 10000
       - tapOn: "Later"

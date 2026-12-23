@@ -189,6 +189,7 @@ export class InsightsRepository {
         expiryDate: true,
         membershipPlanId: true,
         user: { select: { fullName: true } },
+        gym: { select: { timezone: true } },
       },
     });
     return row
@@ -198,6 +199,7 @@ export class InsightsRepository {
           membershipNumber: row.membershipNumber,
           status: row.status,
           expiryDate: row.expiryDate,
+          timezone: row.gym.timezone,
           hasPlan: row.membershipPlanId !== null,
         }
       : null;

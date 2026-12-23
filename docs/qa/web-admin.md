@@ -5,7 +5,7 @@ main flow. How each check is tested: **pw** means a Playwright spec in `e2e/test
 "E2E smoke (web + admin)"); **explore** means a manual
 exploration run with Playwright scripts by the `qa-web-portal` agent. How to run them: [`docs/03-engineering/e2e-testing.md`](../03-engineering/e2e-testing.md).
 
-Latest results: **pw** checks from `fix/web-portal-round@ad99905` (Run 1 in `runs/2026-12-22-web-portal.md`;
+Latest results: WA-W113 to WA-W121 and WA-A52 to WA-A55 from `sec/hardening-round@fb9e201` (Run 1) and `sec/hardening-round@a11c781` (Run 2; WA-W115, WA-W116, WA-W118 to WA-W121, WA-A55) in `runs/2026-12-23-security-round.md`. **pw** checks from `fix/web-portal-round@ad99905` (Run 1 in `runs/2026-12-22-web-portal.md`;
 first run `runs/2026-12-10-web-admin.md`); the suite passed 13/13 on `integ/beta-round@667c4c4` before Run 3, so
 WA-W02 to WA-W04 pass with the label fix (BUG-0152). **explore** checks (exploration per role by the `qa-web-portal`
 agent): WA-W78, WA-W82, WA-W110 to WA-W112 and the regression rows WA-W24, WA-W30, WA-W31, WA-W39, WA-W44, WA-W74 and
@@ -133,6 +133,15 @@ WA-A51 from `integ/beta-round@d4a4188` (Run 2; first run `integ/beta-round@d4008
 | WA-W110 | A trainer or member signing in on the web keeps no session; an older session gets Sign out, which clears the cookies and revokes the refresh token | explore | pass (BUG-0173 fixed) |
 | WA-W111 | ⌘K: Escape with text typed closes the palette | explore | pass (BUG-0172 fixed) |
 | WA-W112 | Sign-in submitted before the page's JavaScript runs never puts the email or password in the URL | explore | fail (BUG-0179) |
+| WA-W113 | Server actions after the security round, owner and staff at 1440 and 390 px: dashboard trend 7/30, check in (dialog and member page), check out; plans create, edit, deactivate, activate; announcements create, edit, archive; channels create, edit, archive, restore; message delete (socket and server action); reports dismiss and remove; join requests approve and decline; staff invite, resend (invitation and pending activation), cancel, add and remove a role, deactivate; badges create, ladder off and on, award; leaderboard approve, reject, config; billing payment on a QA invoice; role setting; bulk invite preview and import; members register, renew, suspend, reactivate, remove | explore | pass |
+| WA-W114 | A server action replayed with another gym's id, a non-UUID id, an extra gym id argument or another role's call is refused and changes nothing (check-ins, plans, channels, messages, reports, join requests, staff, roles, badges, ladders, leaderboard, invoice, role setting, assistant actions) | explore | pass |
+| WA-W115 | An action after signing out in another tab says "Your session has ended. Sign in again." and changes nothing; the chart shows it above itself and keeps its range; the open chat tab goes to sign-in | explore | fail (BUG-0183: plan save, check in and chat pass; the chart switch goes to sign-in with no message) |
+| WA-W116 | Bulk invite: long or odd emails are answered fast; a sheet over 50 columns (header or one row) is refused with "The sheet has more than 50 columns"; emails over 255 characters and `name@...example` are Invalid in the preview and skipped with "Invalid email" on import | explore | pass (BUG-0184 fixed) |
+| WA-W117 | Assistant: one question proposes an action; confirm runs it once, cancel changes nothing; the questions-left meter counts down; a used or cancelled action id is refused | explore | pass |
+| WA-W118 | Staff-invite accept as a new person (web page and API) refuses a common password and one over 72 bytes (37 "é"), with the API's reason; a strong password joins | explore | pass (BUG-0181, BUG-0182 fixed) |
+| WA-W119 | Activate, member-activate and reset-password (web page and API) refuse a common password and one over 72 bytes, and the page says why; a strong password works | explore | fail (BUG-0192: the API refuses them correctly, but the web pages say the link is invalid) |
+| WA-W120 | A server action whose API call gets no response shows "Couldn't reach the server…", never the internal address | explore | not tested (no way to make one call fail without stopping the shared API) |
+| WA-W121 | `awardBadge` replayed with its second argument missing, `null`, a string or `{}` answers "Member or badge not found.", not a 500 | explore | pass |
 
 Staff invitation API rules (no existence leak, typed data only, single use, other gyms) are covered by
 `apps/api/test/integration/staff-invitations.int-spec.ts`. Run record: `runs/2026-12-11-staff-invitations.md`.
@@ -192,3 +201,7 @@ Staff invitation API rules (no existence leak, typed data only, single use, othe
 | WA-A49 | Subscription `updated_at` moves on verify and extend trial | explore | pass (BUG-0177 fixed) |
 | WA-A50 | Regression: sign-in with TOTP, sign-out (Back goes to sign-in), gym and user search, filters and paging, extend trial, suspend and activate, Payments verify, Leads contacted and convert, Plans create (one on a double click), edit and delete | explore | pass |
 | WA-A51 | 390, 768 and 1440 px: no sideways page scroll on every console page | explore | pass |
+| WA-A52 | Setting the admin inactive in the DB refuses the next API request (401) and the console goes to sign-in with "Your session has ended"; reactivating doesn't revive the old cookie; an inactive admin's sign-in says "Invalid email or password" | explore | pass |
+| WA-A53 | Resetting the admin's password (`admin-qa.ts create`) ends the old session at once; sign-in with the new password and TOTP works | explore | pass |
+| WA-A54 | Invite gym client creates the QA gym with the code typed (6 characters, `^[A-Z0-9]{3,12}$`) | explore | pass (generated codes from `gym-code.generator.ts` are 12 characters, unchanged) |
+| WA-A55 | Regression after the security round: sign-in with password and TOTP (twice), sign-out; Back and dashboard URLs go to sign-in | explore | pass |

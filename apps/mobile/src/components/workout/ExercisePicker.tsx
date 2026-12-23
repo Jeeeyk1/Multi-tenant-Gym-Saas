@@ -23,6 +23,8 @@ const SEARCH_DEBOUNCE_MS = 300;
 const SEARCH_MAX_LENGTH = 80;
 const SKELETON_ROWS = 7;
 const THUMBNAIL_WIDTH = 66;
+/** The pick order fits the 26 pt check circle (22 pt inside its border) up to this scale. */
+const CHECK_NUMBER_MAX_FONT_SCALE = 1.2;
 /** Muscle chips in the order people train them most: chest, back, shoulders, legs, arms, core, then the rest. */
 const MUSCLES: LibraryMuscle[] = [
   LibraryMuscle.CHEST,
@@ -387,7 +389,11 @@ const ExercisePickerRow = memo(function ExercisePickerRow({
           selected ? { backgroundColor: theme.primary, borderColor: theme.primary } : { borderColor: C.border },
         ]}
       >
-        {selected ? <Text style={[styles.checkText, { color: theme.onPrimary }]}>{order}</Text> : null}
+        {selected ? (
+          <Text style={[styles.checkText, { color: theme.onPrimary }]} maxFontSizeMultiplier={CHECK_NUMBER_MAX_FONT_SCALE}>
+            {order}
+          </Text>
+        ) : null}
       </View>
     </PressableScale>
   );

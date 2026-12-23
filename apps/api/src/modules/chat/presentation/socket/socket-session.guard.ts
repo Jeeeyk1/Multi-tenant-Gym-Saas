@@ -2,7 +2,7 @@ import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { WsException } from '@nestjs/websockets';
 import type { Socket } from 'socket.io';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
-import { memberSessionEnded } from '../../../../common/auth/member-session';
+import { gymSessionEnded } from '../../../../common/auth/member-session';
 import { SessionErrorCode } from '../../../../common/enums';
 import type { GymAuthUser } from '../../../../common/types/auth.types';
 
@@ -18,9 +18,10 @@ export function socketExpiresAt(socket: Socket): number | undefined {
  * with. Events sent after the token's expiry are refused with `{ error: 'TOKEN_EXPIRED' }`; the
  * client reconnects with a fresh token. (The gateway also closes the socket at expiry.)
  *
- * A member-only socket whose membership no longer signs in (removed, deleted, suspended) is refused
- * with `{ error: 'SESSION_ENDED' }` and closed, like the HTTP routes (GymAccessGuard). Removal
- * already closes the person's sockets; this covers a close that didn't reach every instance.
+ * A socket whose access is gone (`gymSessionEnded`: staff deactivated or left without a role, a
+ * member-only token whose membership no longer signs in, a deactivated or deleted user) is refused
+ * with `{ error: 'SESSION_ENDED' }` and closed, like the HTTP routes (GymAccessGuard). Those changes
+ * already close the person's sockets; this covers a close that didn't reach every instance.
  */
 @Injectable()
 export class SocketSessionGuard implements CanActivate {
@@ -34,10 +35,10 @@ export class SocketSessionGuard implements CanActivate {
     if (!socket.data?.user || expiresAt === undefined || Date.now() >= expiresAt) {
       throw new WsException({ error: TOKEN_EXPIRED, message: 'Session expired. Reconnect with a new token.' });
     }
-    if (await memberSessionEnded(this.prisma, socket.data.user as GymAuthUser)) {
+    if (await gymSessionEnded(this.prisma, socket.data.user as GymAuthUser)) {
       // Closed after the refusal is acknowledged, so the client reads the code and stops receiving the rooms.
       setImmediate(() => socket.disconnect(true));
-      throw new WsException({ error: SessionErrorCode.SESSION_ENDED, message: 'Your membership at this gym has ended.' });
+      throw new WsException({ error: SessionErrorCode.SESSION_ENDED, message: 'Your access to this gym has ended.' });
     }
     return true;
   }

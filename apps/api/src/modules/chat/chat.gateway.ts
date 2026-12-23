@@ -139,12 +139,15 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
       if (typeof exp !== 'number') throw new Error('Token has no expiry');
 
       // The token can outlive a suspension or removal by up to 15 minutes: check access now.
-      if (!(await this.repo.hasGymAccess(user.gymId, user.sub))) throw new Error('No access to this gym');
+      if (!(await this.repo.hasGymAccess(user))) throw new Error('No access to this gym');
 
       socket.data.user = user;
       socket.data.expiresAt = exp * 1000;
       this.scheduleExpiry(socket, exp * 1000);
       await socket.join([gymUserRoom(user.gymId, user.sub), gymRoom(user.gymId), userRoom(user.sub)]);
+      // A removal that committed while this socket was connecting closed the person's sockets before this one was in
+      // its rooms, so it was missed: check again now that it would receive room messages.
+      if (!(await this.repo.hasGymAccess(user))) throw new Error('No access to this gym');
       this.logger.debug(`Connected: socket=${socket.id} user=${user.sub} gym=${user.gymId}`);
     } catch (err: any) {
       // An event waiting on `ready` must not pass the session guard on a socket that failed here (for example the

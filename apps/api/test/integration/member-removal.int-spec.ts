@@ -10,9 +10,10 @@ import { api, gymLogin, type Session } from './support/http';
  * A member whose access ends (staff remove them, staff suspend them, they delete their account) is refused
  * straight away with the token they already hold, not when it expires: HTTP routes answer 401, a new chat socket
  * is refused, an open one is closed, and the refresh token no longer works. Staff who are also members keep their
- * staff access.
+ * staff access when the membership ends; staff who are deactivated or lose their last role lose it straight away,
+ * also when they are members.
  */
-describe('Member removal ends the session', () => {
+describe('Removal and deactivation end the session', () => {
   let t: TestApp;
   let world: World;
   let url: string;
@@ -150,5 +151,103 @@ describe('Member removal ends the session', () => {
     const fresh = await gymLogin(t.app, b.gymCode, b.trainer.email);
     const roles = JSON.parse(Buffer.from(fresh.accessToken.split('.')[1], 'base64url').toString()).roles as string[];
     expect(roles).toEqual(['TRAINER']);
+  });
+
+  /** The 401 a gym route answers once the token's access is gone. */
+  async function expectSessionEnded(path: string, token: string): Promise<void> {
+    const res = await api(t.app).get(path, token);
+    expect({ path, status: res.status }).toEqual({ path, status: 401 });
+    expect(JSON.stringify(res.body)).toContain('SESSION_ENDED');
+  }
+
+  it('refuses a deactivated staff member straight away, with staff permissions and the socket', async () => {
+    const { a } = world;
+    const staff = await gymLogin(t.app, a.gymCode, a.staff.email);
+    const owner = await gymLogin(t.app, a.gymCode, a.owner.email);
+    const memberPath = `/gyms/${a.gymId}/members/${a.member1.memberId}`;
+    expect((await api(t.app).get(memberPath, staff.accessToken)).status).toBe(200);
+
+    expect((await api(t.app).delete(`/gyms/${a.gymId}/staff/${a.staff.staffId}`, owner.accessToken)).status).toBe(204);
+
+    await expectSessionEnded(memberPath, staff.accessToken);
+    await expectSessionEnded(`/gyms/${a.gymId}/members`, staff.accessToken);
+    await expectSessionEnded(`/gyms/${a.gymId}/channels`, staff.accessToken);
+    await expect(connect(staff.accessToken)).rejects.toThrow();
+    expect((await api(t.app).post('/auth/refresh', { refreshToken: staff.refreshToken })).status).toBe(401);
+  });
+
+  it('refuses staff who lost their last role', async () => {
+    const { b } = world;
+    const staff = await gymLogin(t.app, b.gymCode, b.staff.email);
+    const owner = await gymLogin(t.app, b.gymCode, b.owner.email);
+    expect((await api(t.app).get(`/gyms/${b.gymId}/channels`, staff.accessToken)).status).toBe(200);
+
+    const removed = await api(t.app).delete(`/gyms/${b.gymId}/staff/${b.staff.staffId}/roles/${world.roleIds.STAFF}`, owner.accessToken);
+    expect(removed.status).toBe(204);
+
+    await expectSessionEnded(`/gyms/${b.gymId}/channels`, staff.accessToken);
+    await expectSessionEnded(`/gyms/${b.gymId}/members/${b.member1.memberId}`, staff.accessToken);
+  });
+
+  it('refuses a deactivated trainer who is also a member; they sign in again as a member', async () => {
+    const { a } = world;
+    const membership = await t.prisma.gymMember.create({
+      data: {
+        gymId: a.gymId,
+        userId: a.trainer.userId,
+        membershipPlanId: a.planId,
+        membershipNumber: `INT-${world.tag}-TRAINER-A`.toUpperCase(),
+        status: MemberStatus.ACTIVE,
+        qrCodeToken: randomBytes(32).toString('hex'),
+        expiryDate: new Date(Date.now() + 30 * 86_400_000),
+        privacy: { create: {} },
+      },
+    });
+    const trainer = await gymLogin(t.app, a.gymCode, a.trainer.email);
+    const owner = await gymLogin(t.app, a.gymCode, a.owner.email);
+    const socket = await connect(trainer.accessToken);
+    const closed = new Promise((resolve) => socket.once('disconnect', resolve));
+
+    expect((await api(t.app).delete(`/gyms/${a.gymId}/staff/${a.trainer.staffId}`, owner.accessToken)).status).toBe(204);
+
+    await expect(closed).resolves.toBeDefined();
+    await expectSessionEnded(`/gyms/${a.gymId}/members/${a.member1.memberId}`, trainer.accessToken);
+    await expectSessionEnded(`/gyms/${a.gymId}/channels`, trainer.accessToken);
+    await expect(connect(trainer.accessToken)).rejects.toThrow();
+
+    const asMember = await gymLogin(t.app, a.gymCode, a.trainer.email);
+    const roles = JSON.parse(Buffer.from(asMember.accessToken.split('.')[1], 'base64url').toString()).roles as string[];
+    expect(roles).toEqual(['MEMBER']);
+    await expectAllowed(asMember, a, membership.id);
+    expect((await api(t.app).get(`/gyms/${a.gymId}/members/${a.member1.memberId}`, asMember.accessToken)).status).toBe(403);
+  });
+
+  it('refuses a member whose login was deactivated, even when nothing else changed', async () => {
+    const { b } = world;
+    const member = await gymLogin(t.app, b.gymCode, b.member1.email);
+    await t.prisma.user.update({ where: { id: b.member1.userId }, data: { isActive: false } });
+    try {
+      await expectSessionEnded(`/gyms/${b.gymId}/channels`, member.accessToken);
+      await expectSessionEnded(`/gyms/${b.gymId}/members/me`, member.accessToken);
+      await expect(connect(member.accessToken)).rejects.toThrow();
+    } finally {
+      await t.prisma.user.update({ where: { id: b.member1.userId }, data: { isActive: true } });
+    }
+  });
+
+  it('refuses and closes an open socket whose close never arrived', async () => {
+    const { b } = world;
+    const member = await gymLogin(t.app, b.gymCode, b.member1.email);
+    const socket = await connect(member.accessToken);
+    const closed = new Promise((resolve) => socket.once('disconnect', resolve));
+    // Changed in the database only: no session revocation and no socket close, as if the close was lost.
+    await t.prisma.gymMember.update({ where: { id: b.member1.memberId }, data: { status: MemberStatus.SUSPENDED } });
+    try {
+      const ack = await socket.timeout(5000).emitWithAck('join', { conversationId: b.generalConversationId });
+      expect(ack).toMatchObject({ error: 'SESSION_ENDED' });
+      await expect(closed).resolves.toBeDefined();
+    } finally {
+      await t.prisma.gymMember.update({ where: { id: b.member1.memberId }, data: { status: MemberStatus.ACTIVE } });
+    }
   });
 });

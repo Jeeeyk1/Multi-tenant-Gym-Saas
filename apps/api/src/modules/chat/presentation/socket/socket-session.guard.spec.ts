@@ -8,13 +8,16 @@ const contextFor = (data: Record<string, unknown>) =>
 
 describe('SocketSessionGuard', () => {
   const findUnique = jest.fn();
-  const guard = new SocketSessionGuard({ gymMember: { findUnique } } as never);
-  const user = { sub: 'u-1' };
+  const findStaff = jest.fn();
+  const guard = new SocketSessionGuard({ gymMember: { findUnique }, gymStaff: { findUnique: findStaff } } as never);
+  const account = { isActive: true, deletedAt: null };
+  const user = { sub: 'u-1', type: 'gym', gymId: 'g-1', roles: ['STAFF'], permissions: [] };
   const memberOnly = { sub: 'u-2', type: 'gym', gymId: 'g-1', roles: ['MEMBER'], permissions: [] };
 
   beforeEach(() => {
     findUnique.mockReset();
     disconnect.mockReset();
+    findStaff.mockReset().mockResolvedValue({ isActive: true, user: account, _count: { roles: 1 } });
   });
 
   it('lets events through while the token is valid', async () => {
@@ -50,18 +53,15 @@ describe('SocketSessionGuard', () => {
   });
 
   it('lets a member-only socket through while the membership still signs in', async () => {
-    findUnique.mockResolvedValue({ status: 'EXPIRED' });
+    findUnique.mockResolvedValue({ status: 'EXPIRED', user: account });
     await expect(guard.canActivate(contextFor({ user: memberOnly, expiresAt: Date.now() + 60_000 }))).resolves.toBe(true);
-    expect(findUnique).toHaveBeenCalledWith({
-      where: { gymId_userId: { gymId: 'g-1', userId: 'u-2' } },
-      select: { status: true },
-    });
+    expect(findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { gymId_userId: { gymId: 'g-1', userId: 'u-2' } } }));
   });
 
   it.each([
     ['removed', null],
-    ['suspended', { status: 'SUSPENDED' }],
-    ['deleted', { status: 'DELETED' }],
+    ['suspended', { status: 'SUSPENDED', user: account }],
+    ['deleted', { status: 'DELETED', user: account }],
   ])('refuses and closes a member-only socket whose membership was %s', async (_label, row) => {
     findUnique.mockResolvedValue(row);
     const result = guard.canActivate(contextFor({ user: memberOnly, expiresAt: Date.now() + 60_000 }));
@@ -74,5 +74,14 @@ describe('SocketSessionGuard', () => {
     const staff = { ...memberOnly, roles: ['STAFF', 'MEMBER'] };
     await expect(guard.canActivate(contextFor({ user: staff, expiresAt: Date.now() + 60_000 }))).resolves.toBe(true);
     expect(findUnique).not.toHaveBeenCalled();
+  });
+
+  it('refuses and closes the socket of a deactivated trainer who is also a member', async () => {
+    findStaff.mockResolvedValue({ isActive: false, user: account, _count: { roles: 1 } });
+    const trainer = { ...memberOnly, roles: ['TRAINER', 'MEMBER'] };
+    const result = guard.canActivate(contextFor({ user: trainer, expiresAt: Date.now() + 60_000 }));
+    await expect(result).rejects.toMatchObject({ error: { error: 'SESSION_ENDED' } });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(disconnect).toHaveBeenCalledWith(true);
   });
 });

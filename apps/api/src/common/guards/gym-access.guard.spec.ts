@@ -10,18 +10,22 @@ function ctx(params: Record<string, string>, authorization?: string): ExecutionC
   } as unknown as ExecutionContext;
 }
 
+const ACCOUNT = { isActive: true, deletedAt: null };
+
 describe('GymAccessGuard', () => {
   let guard: GymAccessGuard;
   let verify: jest.Mock;
   let findUnique: jest.Mock;
   let findMember: jest.Mock;
+  let findStaff: jest.Mock;
 
   beforeEach(() => {
     verify = jest.fn();
     findUnique = jest.fn();
     findMember = jest.fn();
+    findStaff = jest.fn().mockResolvedValue({ isActive: true, user: ACCOUNT, _count: { roles: 1 } });
     const tokens = { verifyUser: verify } as never;
-    const prisma = { gym: { findUnique }, gymMember: { findUnique: findMember } } as never;
+    const prisma = { gym: { findUnique }, gymMember: { findUnique: findMember }, gymStaff: { findUnique: findStaff } } as never;
     // wrap just runs the compute fn so the prisma lookup is exercised.
     const cache = { wrap: (_k: string, _ttl: number, fn: () => unknown) => fn() } as never;
     guard = new GymAccessGuard(tokens, prisma, cache);
@@ -46,7 +50,7 @@ describe('GymAccessGuard', () => {
   });
 
   it('allows a gym token whose gymId matches the route', async () => {
-    verify.mockReturnValue({ type: 'gym', gymId: 'g1' });
+    verify.mockReturnValue({ type: 'gym', gymId: 'g1', sub: 'u1', roles: ['STAFF'] });
     await expect(guard.canActivate(ctx({ gymId: 'g1' }, AUTH))).resolves.toBe(true);
   });
 
@@ -88,18 +92,18 @@ describe('GymAccessGuard', () => {
 
     it.each(['ACTIVE', 'EXPIRED'])('allows a %s membership', async (status) => {
       verify.mockReturnValue(member);
-      findMember.mockResolvedValue({ status });
+      findMember.mockResolvedValue({ status, user: ACCOUNT });
       await expect(guard.canActivate(ctx({ gymId: 'g1' }, AUTH))).resolves.toBe(true);
-      expect(findMember).toHaveBeenCalledWith({
-        where: { gymId_userId: { gymId: 'g1', userId: 'u1' } },
-        select: { status: true },
-      });
+      expect(findMember).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { gymId_userId: { gymId: 'g1', userId: 'u1' } } }),
+      );
     });
 
     it.each([
       ['removed', null],
-      ['suspended', { status: 'SUSPENDED' }],
-      ['deleted', { status: 'DELETED' }],
+      ['suspended', { status: 'SUSPENDED', user: ACCOUNT }],
+      ['deleted', { status: 'DELETED', user: ACCOUNT }],
+      ['kept but the user was deactivated', { status: 'ACTIVE', user: { isActive: false, deletedAt: null } }],
     ])('answers 401 SESSION_ENDED when the membership was %s', async (_label, row) => {
       verify.mockReturnValue(member);
       findMember.mockResolvedValue(row);
@@ -108,14 +112,40 @@ describe('GymAccessGuard', () => {
       await expect(result).rejects.toMatchObject({ code: 'SESSION_ENDED' });
     });
 
-    it('keeps staff access for staff who are also members, without a membership lookup', async () => {
+    it('keeps staff access for active staff who are also members, without a membership lookup', async () => {
       verify.mockReturnValue({ ...member, roles: ['TRAINER', 'MEMBER'] });
       await expect(guard.canActivate(ctx({ gymId: 'g1' }, AUTH))).resolves.toBe(true);
       expect(findMember).not.toHaveBeenCalled();
     });
+  });
 
-    it('checks the gym before the membership (another gym is 403, not a lookup)', async () => {
-      verify.mockReturnValue(member);
+  describe('staff gym tokens', () => {
+    const staff = { sub: 'u1', type: 'gym', gymId: 'g1', roles: ['STAFF'], permissions: ['members.details'] };
+
+    it('allows active staff who still hold a role', async () => {
+      verify.mockReturnValue(staff);
+      await expect(guard.canActivate(ctx({ gymId: 'g1' }, AUTH))).resolves.toBe(true);
+      expect(findStaff).toHaveBeenCalledWith(expect.objectContaining({ where: { gymId_userId: { gymId: 'g1', userId: 'u1' } } }));
+    });
+
+    it.each([
+      ['deactivated', { isActive: false, user: ACCOUNT, _count: { roles: 1 } }],
+      ['left without a role', { isActive: true, user: ACCOUNT, _count: { roles: 0 } }],
+      ['removed', null],
+    ])('answers 401 SESSION_ENDED for staff %s', async (_label, row) => {
+      verify.mockReturnValue(staff);
+      findStaff.mockResolvedValue(row);
+      await expect(guard.canActivate(ctx({ gymId: 'g1' }, AUTH))).rejects.toMatchObject({ code: 'SESSION_ENDED' });
+    });
+
+    it('refuses a deactivated trainer who is also a member', async () => {
+      verify.mockReturnValue({ ...staff, roles: ['TRAINER', 'MEMBER'] });
+      findStaff.mockResolvedValue({ isActive: false, user: ACCOUNT, _count: { roles: 1 } });
+      await expect(guard.canActivate(ctx({ gymId: 'g1' }, AUTH))).rejects.toThrow(UnauthorizedError);
+    });
+
+    it('checks the gym before the session (another gym is 403, not a lookup)', async () => {
+      verify.mockReturnValue({ ...staff, roles: ['MEMBER'] });
       await expect(guard.canActivate(ctx({ gymId: 'g2' }, AUTH))).rejects.toThrow(ForbiddenError);
       expect(findMember).not.toHaveBeenCalled();
     });

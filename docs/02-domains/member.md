@@ -148,7 +148,8 @@ The account is anonymised rather than removed, so the gym's records still add up
   no email, name, phone or password, and sessions, devices and all chat go. Otherwise only the member side goes; a
   staff login stays until the owner removes it.
 - An access token issued before the deletion is refused straight away on gym routes (`401 SESSION_ENDED`) when the
-  person is only a member here. A staff login keeps its staff access until it next refreshes without the member role.
+  person is only a member here. A token with a staff role keeps its staff access; its next refresh drops the member
+  role.
 - Two deletions at once: the second gets `404` (the row is claimed first, inside the transaction).
 - Wrong password: `403 INVALID_PASSWORD` (not 401, so the apps don't treat it as an expired session). 5 attempts per
   15 minutes. Each deletion is logged with the gym, member and whether the login was deleted.

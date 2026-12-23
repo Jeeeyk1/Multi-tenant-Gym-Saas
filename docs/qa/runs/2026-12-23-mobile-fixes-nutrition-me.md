@@ -77,3 +77,29 @@ Flow fix: `01-quick-add` asserted `Today: 500 of [0-9]+ calories eaten`, and the
 - Not tested: camera, haptics (the targets save haptic), notifications, HealthKit, real-device performance.
 - No secret was printed. Passwords went through `with-fixture-env.sh` and `-e`, console output was masked, and
   Maestro's `commands.json` and `maestro.log` weren't opened.
+
+## Run 2: BUG-0185 re-test after the TodayCard fix
+
+- **Build:** `fix/mobile-rc-round@5f35b385` ("Today card shows its action when the card itself isn't tappable"),
+  loaded by relaunching the app. API, device and data as in Run 1. Default text size.
+- **Who:** `qa-nutrition-calendar`, 2026-12-23 from 21:50 Manila time.
+
+Each step was run twice, with a relaunch before each repetition.
+
+| Check | Result |
+|-------|--------|
+| Nutrition, Today shows "Change targets"; the card summary and the button are separate elements in the hierarchy | pass |
+| The sheet shows "Now: 2,310 kcal and 151 g protein a day…" with Balanced (the current pace) selected | pass |
+| "Calculating your targets…" while the options load | not observed: the options were ready in the first frame of a ~3 fps screenshot burst, so it's at most a brief flash |
+| Picking Steady updates the line (2,580 kcal); Save gives "Targets updated · 2,580 kcal a day" and the card reads "Today: 0 of 2,580" | pass |
+| Yesterday has no "Change targets" | pass |
+| Weight changed in Me > Edit profile (84 → 90, then 84 → 88 kg), then reopened: options recalculated (Balanced 2,400 / 162 g and 2,370 / 158 g, later goal dates); "Now" keeps the saved plan | pass |
+| Restore: Balanced 2,310 kcal / 151 g and 84 kg, checked through the API; no weight-log entries written | pass |
+
+Flow notes (my ad-hoc flows, not app bugs): at the default size, Me's Edit button sits under the floating tab bar
+until it's scrolled to the centre. The weight field is right-aligned, so a tap in its middle puts the cursor before
+the text and `eraseText` leaves it in place. One save with "9084" (out of range) showed "Failed to save. Please try
+again." and saved nothing.
+
+BUG-0185 is now verified fixed. Entering your own calorie and protein numbers is still not offered, which stays a
+product decision.

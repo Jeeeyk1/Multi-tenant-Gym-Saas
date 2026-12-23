@@ -7,7 +7,7 @@ How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro
 **explore** means exploratory testing by `qa-nutrition-calendar`, and **phone** means a manual check on a real
 device.
 
-Rows marked "2026-12-23" are from `fix/mobile-rc-round@f79abed6` (2026-12-23, mobile fixes re-test in `runs/2026-12-23-mobile-fixes-nutrition-me.md`, not merged). Otherwise, latest results are from `ux/round-1@4185c1b` (2026-12-11, UX round, Run 1 in `runs/2026-12-11-nutrition-calendar.md`, not merged) where marked "2026-12-11 UX round"; before that, `fix/qa-round-3@d154133` (2026-12-11, regression pass in `runs/2026-12-11-regression.md`, not merged) where marked "2026-12-11 regression"; otherwise `fix/qa-round-2@31c422c` (app code `e9e1911`; re-test on 2026-12-10, Run 2 in
+Rows marked "2026-12-23" are from `fix/mobile-rc-round@f79abed6` (NC-T02 and NC-T03: `@5f35b385`, Run 2) (2026-12-23, mobile fixes re-test in `runs/2026-12-23-mobile-fixes-nutrition-me.md`, not merged). Otherwise, latest results are from `ux/round-1@4185c1b` (2026-12-11, UX round, Run 1 in `runs/2026-12-11-nutrition-calendar.md`, not merged) where marked "2026-12-11 UX round"; before that, `fix/qa-round-3@d154133` (2026-12-11, regression pass in `runs/2026-12-11-regression.md`, not merged) where marked "2026-12-11 regression"; otherwise `fix/qa-round-2@31c422c` (app code `e9e1911`; re-test on 2026-12-10, Run 2 in
 `runs/2026-12-10-nutrition-calendar-retest.md`), `fix/qa-round-2@29a44c3` (Run 1 of the same file) or `develop@77e9f94` (re-test on 2026-12-09, Run 1 in
 `runs/2026-12-09-nutrition-calendar-retest.md`) where noted; other rows are from `test/qa-nutrition-calendar@b54e600`
 (Run 2 in `runs/2026-12-08-nutrition-calendar.md`).
@@ -52,8 +52,8 @@ Rows marked "2026-12-23" are from `fix/mobile-rc-round@f79abed6` (2026-12-23, mo
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
 | NC-T01 | kcal left: no meals, on target, over target | explore | pass (77e9f94) |
-| NC-T02 | Members can change their daily targets (spec §2) | explore | fail (BUG-0185, f79abed6, 2026-12-23: the "Change targets" link is not rendered on Nutrition, so the new sheet can't be opened) |
-| NC-T03 | Change targets sheet: "Calculating your targets…", current pace selected, pace change updates the line, toast "Targets updated · N kcal a day", today's card updates; no link on earlier days; recalculated after a profile weight edit | explore | blocked (BUG-0185, f79abed6, 2026-12-23) |
+| NC-T02 | Members can change their daily targets (spec §2) | explore | pass (BUG-0185 fixed; 5f35b385, 2026-12-23: by choosing a pace in Nutrition's Change targets; own numbers still not offered, a product decision) |
+| NC-T03 | Change targets sheet: "Calculating your targets…", current pace selected, pace change updates the line, toast "Targets updated · N kcal a day", today's card updates; no link on earlier days; recalculated after a profile weight edit | explore | pass (5f35b385, 2026-12-23, twice; the loading text was too brief to see) |
 
 ## Progress calendar
 

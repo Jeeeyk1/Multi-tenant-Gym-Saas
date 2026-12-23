@@ -3,7 +3,7 @@ import { Permission } from '../../../../common/enums';
 import type { MembersRepository } from '../../infrastructure/persistence/members.repository';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 
-const repo = { findMemberById: jest.fn() } as unknown as jest.Mocked<MembersRepository>;
+const repo = { findMemberById: jest.fn(), getGymTimezone: jest.fn() } as unknown as jest.Mocked<MembersRepository>;
 const staff = (permissions: string[]): AuthenticatedUser => ({
   sub: 'user-staff',
   type: 'gym',
@@ -16,6 +16,7 @@ const fullMember = {
   id: 'member-1',
   status: 'ACTIVE',
   membershipNumber: 'GYM-0001',
+  expiryDate: new Date('2099-12-31'),
   user: { id: 'user-1', fullName: 'Ana Cruz', email: 'ana@gym.test', phone: '0917' },
 };
 
@@ -25,6 +26,19 @@ describe('GetMemberUseCase', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     repo.findMemberById.mockResolvedValue(fullMember as never);
+    repo.getGymTimezone.mockResolvedValue('Asia/Manila');
+  });
+
+  it("reports an ACTIVE membership past its expiry date in the gym's day as EXPIRED (server in UTC)", async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-22T19:00:00Z') }); // 03:00 Manila, Dec 23
+    try {
+      repo.findMemberById.mockResolvedValue({ ...fullMember, expiryDate: new Date('2026-12-22') } as never);
+      await expect(useCase.execute('gym-1', 'member-1', staff([Permission.MEMBERS_VIEW]))).resolves.toMatchObject({
+        status: 'EXPIRED',
+      });
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('returns the full record to staff with members.details', async () => {

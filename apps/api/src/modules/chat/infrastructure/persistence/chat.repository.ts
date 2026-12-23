@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
 import { ConversationType, GymStatus, MemberStatus } from '../../../../common/enums';
+import { effectiveMemberStatus } from '../../../members/domain/membership-expiry';
 
 const MESSAGE_SELECT = {
   id: true,
@@ -90,11 +91,16 @@ export class ChatRepository {
     return Boolean(gym && user && (staff || member));
   }
 
-  findGymMemberStatus(gymId: string, userId: string) {
-    return this.prisma.gymMember.findFirst({
+  /**
+   * The caller's membership status here right now (`effectiveMemberStatus`): EXPIRED once the expiry date has
+   * passed in the gym's timezone, even before the nightly expiry job writes it. Null when they aren't a member.
+   */
+  async findGymMemberStatus(gymId: string, userId: string): Promise<{ status: string } | null> {
+    const member = await this.prisma.gymMember.findFirst({
       where: { gymId, userId },
-      select: { status: true },
+      select: { status: true, expiryDate: true, gym: { select: { timezone: true } } },
     });
+    return member ? { status: effectiveMemberStatus(member, member.gym.timezone) } : null;
   }
 
   listMessages(conversationId: string, opts: { limit: number; before?: Date; excludeSenderIds?: string[] }) {

@@ -61,7 +61,7 @@ export class SubmitPrUseCase {
     } else {
       const member = await this.repo.findMemberByUserId(caller.sub, gymId);
       if (!member) throw new NotFoundError('Member not found', 'MEMBER_NOT_FOUND');
-      if (member.status !== 'ACTIVE') {
+      if (member.status !== MemberStatus.ACTIVE) {
         throw new ForbiddenError('Only active members can submit PRs', 'MEMBER_NOT_ACTIVE');
       }
       memberId = member.id;

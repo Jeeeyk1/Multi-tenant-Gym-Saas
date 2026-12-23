@@ -118,6 +118,11 @@ enabling Metro to resolve `workspace:*` packages like `@gym-saas/contracts`.
 
 ## UI kit and motion
 
+Text size: all text goes through `components/Text` and every field through `components/TextInput` (never React
+Native's own), which apply one rule from `theme/typography.ts` (`maxFontScaleFor`). Text grows with the system size up
+to 34 pt, and always at least 1.6x, so at iOS's largest sizes (up to 3.57x) words still fit their column instead of
+breaking mid-word. At the accessibility sizes (`useIsLargeText()`), layouts stack instead of sitting side by side.
+
 Shared building blocks live in `src/components/ui` (import from `components/ui`):
 
 | Component | Use it for |

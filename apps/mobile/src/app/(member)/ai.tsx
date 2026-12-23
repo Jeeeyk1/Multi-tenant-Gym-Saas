@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
-import { View, StyleSheet, ScrollView, Pressable, ActivityIndicator, TextInput, Modal, KeyboardAvoidingView, Platform, type ViewStyle } from 'react-native';
+import { View, StyleSheet, ScrollView, Pressable, ActivityIndicator, Modal, KeyboardAvoidingView, Platform, type ViewStyle } from 'react-native';
+import { TextInput } from '../../components/TextInput';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
 import { Animated } from 'react-native';

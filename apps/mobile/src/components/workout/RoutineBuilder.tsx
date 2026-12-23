@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { AccessibilityInfo, Alert, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Alert, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, View, type TextInput as RNTextInput } from 'react-native';
+import { TextInput } from '../TextInput';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRouter } from 'expo-router';
@@ -58,7 +59,7 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  const nameRef = useRef<TextInput>(null);
+  const nameRef = useRef<RNTextInput>(null);
   // Set before leaving on purpose (saved or deleted), so the unsaved-changes prompt stays out of the way.
   const leavingRef = useRef(false);
   const { scroll, scrollViewProps } = useSortableScroll();

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity, Image, TextInput, Switch, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity, Image, Switch, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { TextInput } from '../../components/TextInput';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
 import { AppLoader } from '../../components/AppLoader';

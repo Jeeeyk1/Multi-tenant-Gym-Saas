@@ -1,5 +1,6 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity, Modal, TextInput, KeyboardAvoidingView, Platform, Pressable } from 'react-native';
+import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity, Modal, KeyboardAvoidingView, Platform, Pressable } from 'react-native';
+import { TextInput } from '../../../components/TextInput';
 import { Text } from '../../../components/Text';
 import { AVATAR_INITIALS_MAX_FONT_SCALE } from '../../../theme/typography';
 import { CameraView, useCameraPermissions } from 'expo-camera';

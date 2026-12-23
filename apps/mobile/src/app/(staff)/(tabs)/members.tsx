@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, FlatList, TextInput, StyleSheet, RefreshControl, TouchableOpacity, ScrollView, ActivityIndicator, Pressable, Keyboard } from 'react-native';
+import { View, FlatList, StyleSheet, RefreshControl, TouchableOpacity, ScrollView, ActivityIndicator, Pressable, Keyboard } from 'react-native';
+import { TextInput } from '../../../components/TextInput';
 import { Text } from '../../../components/Text';
 import { AVATAR_INITIALS_MAX_FONT_SCALE } from '../../../theme/typography';
 import { useRouter, useLocalSearchParams } from 'expo-router';

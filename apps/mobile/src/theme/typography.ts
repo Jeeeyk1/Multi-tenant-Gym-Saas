@@ -34,6 +34,22 @@ export const type: Record<string, TextStyle> = {
 };
 
 /**
+ * The app's one text-size rule: text grows with the system text size up to MAX_SCALED_FONT_SIZE points, and every
+ * text can still grow at least MIN_TEXT_GROWTH times (about iOS's first accessibility size). At the largest sizes
+ * iOS scales text up to 3.57x, so a 21 pt title word like "Leaderboard" would be wider than the screen and break
+ * mid-word whatever the layout; at 34 pt the longest words in the app fit their column. The default size and the
+ * regular sizes are unchanged, and only the accessibility sizes reach the cap.
+ */
+export const MAX_SCALED_FONT_SIZE = 34;
+const MIN_TEXT_GROWTH = 1.6;
+const DEFAULT_FONT_SIZE = 15;
+
+/** `maxFontSizeMultiplier` for text of this size under the rule above. */
+export function maxFontScaleFor(fontSize: number | undefined): number {
+  return Math.max(MIN_TEXT_GROWTH, MAX_SCALED_FONT_SIZE / (fontSize ?? DEFAULT_FONT_SIZE));
+}
+
+/**
  * Largest text scale for initials inside a fixed avatar circle. The full name sits beside the avatar at full
  * size, so capping the initials loses nothing and keeps them inside the circle at accessibility sizes.
  */

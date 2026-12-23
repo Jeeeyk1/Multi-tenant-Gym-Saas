@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
-import { ActivityIndicator, InputAccessoryView, Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, InputAccessoryView, Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { TextInput } from '../TextInput';
 import * as Haptics from 'expo-haptics';
 import { Text } from '../Text';
 import { useTheme } from '../../context/ThemeContext';

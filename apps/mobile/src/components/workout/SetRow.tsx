@@ -4,10 +4,11 @@ import {
   Keyboard,
   Platform,
   StyleSheet,
-  TextInput,
   View,
   type AccessibilityActionEvent,
+  type TextInput as RNTextInput,
 } from 'react-native';
+import { TextInput } from '../TextInput';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
@@ -75,7 +76,7 @@ export const SetRow = memo(function SetRow({
   const C = theme.colors;
   const styles = stylesFor(theme);
   const ghost: SetPatch = { reps: ghostReps, durationSeconds: ghostDurationSeconds, weightKg: ghostWeightKg };
-  const amountRef = useRef<TextInput>(null);
+  const amountRef = useRef<RNTextInput>(null);
   // The text being typed, so "62." survives until it's a full number.
   const [editing, setEditing] = useState<{ field: Field; text: string } | null>(null);
   const [focused, setFocused] = useState<Field | null>(null);

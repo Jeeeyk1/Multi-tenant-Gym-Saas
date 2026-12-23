@@ -103,7 +103,8 @@ const styles = StyleSheet.create({
   },
   // 44pt tap target; pulled left so the arrow lines up with the content edge.
   backBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10, marginRight: -6 },
-  screenTitle: { fontSize: 22, color: COLORS.text, ...FONT.bold },
+  // Shrinks, so a long title wraps beside the back button instead of running off the screen.
+  screenTitle: { flexShrink: 1, fontSize: 22, color: COLORS.text, ...FONT.bold },
 
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   listContent: { padding: SPACING.lg },

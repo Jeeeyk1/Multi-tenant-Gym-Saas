@@ -141,6 +141,27 @@ export function resolveDateRange(
   return out.gte || out.lte ? out : undefined;
 }
 
+/** The calendar days (YYYY-MM-DD, gym's zone) a resolved range covers, for the model to quote instead of guessing. */
+export interface MetricPeriod {
+  /** First day included, or null for no lower bound (all time). */
+  from: string | null;
+  /** Last day included: the range's end, or today when it runs up to now. */
+  to: string;
+  timeZone: string;
+}
+
+/**
+ * The period a query actually covered, as the gym's calendar days. A rolling `last_n_days` window starts part-way
+ * through `from`; the day is still the right one to quote.
+ */
+export function describePeriod(range: MetricQuery['range'], timeZone: string, now: Date = new Date()): MetricPeriod {
+  return {
+    from: range?.gte ? localDate(range.gte, timeZone) : null,
+    to: localDate(range?.lte ?? now, timeZone),
+    timeZone,
+  };
+}
+
 const DAY_MS = 86_400_000;
 /** Longest rolling window a tool may ask for: a year, plus a leap day. */
 export const MAX_LAST_N_DAYS = 366;

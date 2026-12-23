@@ -53,6 +53,9 @@ the plan, the new values and the admin. Defaults:
   previous calendar month) cover whole gym periods, next to `today`, `this_week` and `this_month`. Any other day or
   span ("last Monday", "3 to 10 Dec") is `from`/`to` dates, which the model works out from the gym's date. An unknown
   preset is refused (before, it quietly meant all time).
+- **Quoted dates:** `query_metric` results include `period: { from, to, timeZone }`, the first and last gym day the
+  numbers cover (`from` is null for all time). The model is told to quote those dates rather than work out a week or
+  month itself.
 - **Times in tool results are the gym's wall clock**, never UTC: `{ "date": "YYYY-MM-DD", "time": "HH:MM" (24-hour),
   "timeZone": "Asia/Manila" }` (`GymLocalTime` in `modules/ai-insights/domain/gym-local-time.ts`). Calendar-only
   values (trend periods, the day asked about) stay `YYYY-MM-DD`. Today only `get_member_checkin_status` returns

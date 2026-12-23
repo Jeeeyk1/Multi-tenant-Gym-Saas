@@ -109,7 +109,7 @@ describe('Gym day boundaries: assistant dates and push de-duplication', () => {
     const [metric, dayTrend, member, weekTrend] = ['t1', 't2', 't3', 't4'].map(resultOf);
 
     // Only the 00:30 check-in is on the gym's today; the 23:30 one was yesterday in Manila.
-    expect(metric).toEqual({ value: 1 });
+    expect(metric).toEqual({ value: 1, period: { from: '2026-12-24', to: '2026-12-24', timeZone: 'Asia/Manila' } });
 
     const byDay = Object.fromEntries(dayTrend.rows.map((r: { period: string; value: number }) => [r.period, r.value]));
     expect(byDay[manilaToday]).toBe(1);
@@ -170,7 +170,7 @@ describe('Gym day boundaries: assistant dates and push de-duplication', () => {
     const [count, trend, member2, member1] = ['y1', 'y2', 'y3', 'y4'].map(resultOf);
 
     // Yesterday in Manila: member 2 at 23:30 and member 1 at 23:50. The rolling last 24 hours would add 00:30 today.
-    expect(count).toEqual({ value: 2 });
+    expect(count).toEqual({ value: 2, period: { from: '2026-12-23', to: '2026-12-23', timeZone: 'Asia/Manila' } });
     expect(trend.rows).toEqual([{ period: manilaYesterday, value: 2 }]);
 
     // 00:30 Manila today, reported as gym time (the UTC time would be 16:30 the day before).

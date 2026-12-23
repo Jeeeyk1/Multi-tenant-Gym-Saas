@@ -20,3 +20,4 @@ export { StatCard } from './components/StatCard';
 export { StatusPill, type StatusTone } from './components/StatusPill';
 export { Switch } from './components/Switch';
 export { ToastProvider, useToast } from './components/Toast';
+export { useStalledTransitionRetry } from './hooks/useStalledTransitionRetry';

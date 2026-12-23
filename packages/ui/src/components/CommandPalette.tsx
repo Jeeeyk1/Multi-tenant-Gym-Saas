@@ -36,6 +36,13 @@ interface CommandPaletteProps {
 }
 
 const SEARCH_DELAY_MS = 250;
+/** A longer query is cut in the "No results" line, which also wraps a long word instead of running off the edge. */
+const QUOTED_QUERY_MAX = 60;
+
+function shortened(query: string): string {
+  const chars = Array.from(query); // by code point, so an emoji isn't cut in half
+  return chars.length > QUOTED_QUERY_MAX ? `${chars.slice(0, QUOTED_QUERY_MAX).join('')}…` : query;
+}
 
 type SearchState =
   | { status: 'idle' }
@@ -145,7 +152,7 @@ export function CommandPalette({
     : search.status === 'error'
       ? 'Search failed. Check your connection and try again.'
       : results.length === 0 && trimmed
-        ? `No results for “${trimmed}”`
+        ? `No results for “${shortened(trimmed)}”`
         : '';
 
   return (
@@ -227,7 +234,7 @@ export function CommandPalette({
         </button>
       </div>
       <div ref={listRef} className="max-h-[50dvh] overflow-y-auto p-2 sm:max-h-80">
-        <p id={statusId} role="status" className={cn('px-3 text-sm text-muted', status ? 'py-3' : 'sr-only')}>
+        <p id={statusId} role="status" className={cn('px-3 text-sm text-muted break-words', status ? 'py-3' : 'sr-only')}>
           {status || (trimmed ? `${results.length} ${results.length === 1 ? 'result' : 'results'}` : '')}
         </p>
         <div id={listId} role="listbox" aria-label={placeholder}>

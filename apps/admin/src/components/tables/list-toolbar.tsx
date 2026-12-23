@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { searchOutline } from 'ionicons/icons';
-import { Icon, SegmentedControl, Spinner } from '@gym-saas/ui';
+import { Icon, SegmentedControl, Spinner, useStalledTransitionRetry } from '@gym-saas/ui';
 import { SEARCH_MAX_LENGTH } from '@/lib/utils';
 
 interface ListToolbarProps {
@@ -23,7 +23,9 @@ export function ListToolbar({ searchLabel, statuses }: ListToolbarProps) {
   const pathname = usePathname();
   const params = useSearchParams();
   const [pending, startTransition] = useTransition();
-  const [search, setSearch] = useState(params.get('search') ?? '');
+  useStalledTransitionRetry(pending);
+  // Cut like the server page does, so a longer ?search= shows the text the results use.
+  const [search, setSearch] = useState((params.get('search') ?? '').trim().slice(0, SEARCH_MAX_LENGTH));
   const first = useRef(true);
 
   function apply(changes: Record<string, string>) {

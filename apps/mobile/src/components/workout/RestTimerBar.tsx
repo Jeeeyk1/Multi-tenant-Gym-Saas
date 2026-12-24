@@ -21,6 +21,12 @@ import { restRemainingSeconds, type RestState } from './active-workout';
 import { useRestAlertNotice } from './use-rest-alert-notice';
 
 const RING_SIZE = 56;
+/**
+ * Text in fixed shapes gets a fixed cap (as for set numbers): the clock fits "10:00" inside the 56 pt ring, and the
+ * ±15 labels fit their 44 pt buttons. VoiceOver reads the ring's own label, so nothing is lost at larger sizes.
+ */
+const CLOCK_MAX_FONT_SCALE = 1.1;
+const BUTTON_MAX_FONT_SCALE = 1.3;
 const RING_STROKE = 5;
 const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
@@ -122,7 +128,9 @@ export function RestTimerBar({ rest, exerciseName, onAdjust, onSkip, alertPermis
           {isOver ? (
             <Icon name="checkmark" size={24} color={theme.accentText} />
           ) : (
-            <Text style={styles.clock}>{formatClock(remaining)}</Text>
+            <Text style={styles.clock} maxFontSizeMultiplier={CLOCK_MAX_FONT_SCALE} numberOfLines={1}>
+              {formatClock(remaining)}
+            </Text>
           )}
         </View>
 
@@ -155,7 +163,9 @@ export function RestTimerBar({ rest, exerciseName, onAdjust, onSkip, alertPermis
           accessibilityRole="button"
           accessibilityLabel="15 seconds less"
         >
-          <Text style={styles.buttonText}>−15</Text>
+          <Text style={styles.buttonText} maxFontSizeMultiplier={BUTTON_MAX_FONT_SCALE} numberOfLines={1}>
+            −15
+          </Text>
         </PressableScale>
         <PressableScale
           onPress={() => adjust(ADJUST_SECONDS)}
@@ -164,7 +174,9 @@ export function RestTimerBar({ rest, exerciseName, onAdjust, onSkip, alertPermis
           accessibilityRole="button"
           accessibilityLabel="15 seconds more"
         >
-          <Text style={styles.buttonText}>+15</Text>
+          <Text style={styles.buttonText} maxFontSizeMultiplier={BUTTON_MAX_FONT_SCALE} numberOfLines={1}>
+            +15
+          </Text>
         </PressableScale>
         <PressableScale
           onPress={() => {

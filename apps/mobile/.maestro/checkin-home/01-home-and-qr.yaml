@@ -13,9 +13,23 @@ tags: [checkin-home]
 - extendedWaitUntil:
     visible: "(Good morning, Dev\\.|Good afternoon, Dev\\.|Good evening, Dev\\.|Still grinding, Dev\\?).*"
     timeout: 15000
-- assertVisible: "AI coach.*"
-- assertVisible: "Today: .* calories eaten"
-- assertVisible: "No one is here right now.*|.* here now.*"
+# Scrolled to in screen order (Today, AI coach, who's here). At the largest text sizes the Today card is taller than
+# the screen, so a low visibility percentage counts it as found.
+- scrollUntilVisible:
+    element: "Today: .* calories eaten"
+    direction: DOWN
+    visibilityPercentage: 10
+    timeout: 10000
+- scrollUntilVisible:
+    element: "AI coach.*"
+    direction: DOWN
+    visibilityPercentage: 10
+    timeout: 10000
+- scrollUntilVisible:
+    element: "No one is here right now.*|.* here now.*"
+    direction: DOWN
+    visibilityPercentage: 10
+    timeout: 10000
 - runFlow: ../subflows/open-checkin.yaml
 - extendedWaitUntil:
     visible: "Not checked in"

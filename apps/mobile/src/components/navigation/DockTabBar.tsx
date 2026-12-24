@@ -162,7 +162,9 @@ function DockItem({
             <Animated.View entering={FadeIn} style={[styles.dot, { backgroundColor: badgeColor ?? palette.badge, borderColor: palette.surface }]} />
           ) : badge != null ? (
             <View style={[styles.badge, { backgroundColor: badgeColor ?? palette.badge, borderColor: palette.surface }]}>
-              <Text style={[styles.badgeText, { color: palette.background }]}>{badge}</Text>
+              <Text style={[styles.badgeText, { color: palette.background }]} maxFontSizeMultiplier={LABEL_MAX_FONT_SCALE}>
+                {badge}
+              </Text>
             </View>
           ) : null}
         </View>

@@ -21,6 +21,9 @@ import { Icon } from '../../components/ui';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+/** The pending count fits its 20 pt badge up to this scale. */
+const PENDING_BADGE_MAX_FONT_SCALE = 1.3;
+
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', {
     month: 'short',
@@ -324,7 +327,9 @@ export default function StaffLeaderboardScreen() {
           <Text style={styles.screenTitle}>Leaderboard</Text>
           {pending.length > 0 && activeTab !== 'pending' && (
             <View style={styles.badge}>
-              <Text style={styles.badgeText}>{pending.length}</Text>
+              <Text style={styles.badgeText} maxFontSizeMultiplier={PENDING_BADGE_MAX_FONT_SCALE}>
+                {pending.length}
+              </Text>
             </View>
           )}
         </View>

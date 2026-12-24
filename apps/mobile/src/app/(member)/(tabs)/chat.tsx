@@ -135,6 +135,9 @@ export default function ChatScreen() {
 }
 
 /** Gym news, styled like a channel. The label stays "Announcements"; the new count is read as its value. */
+/** The unread count fits its 22 pt badge (a 17 pt line) up to this scale. */
+const UNREAD_MAX_FONT_SCALE = 1.2;
+
 function AnnouncementsRow({ newCount, onPress }: { newCount: number; onPress: () => void }) {
   const { theme } = useTheme();
   const C = theme.colors;
@@ -166,7 +169,9 @@ function AnnouncementsRow({ newCount, onPress }: { newCount: number; onPress: ()
       </View>
       {newCount > 0 ? (
         <View style={[styles.unreadBadge, { backgroundColor: theme.primary }]}>
-          <Text style={[styles.unreadText, { color: theme.onPrimary }]}>{unreadBadgeLabel(newCount)}</Text>
+          <Text style={[styles.unreadText, { color: theme.onPrimary }]} maxFontSizeMultiplier={UNREAD_MAX_FONT_SCALE}>
+            {unreadBadgeLabel(newCount)}
+          </Text>
         </View>
       ) : null}
       {largeText ? null : <Icon name="chevron-forward" size={20} color={C.textMuted} />}
@@ -217,7 +222,9 @@ function ChannelRow({ channel, onPress }: { channel: ChannelView; onPress: () =>
         </View>
       ) : unread > 0 ? (
         <View style={[styles.unreadBadge, { backgroundColor: theme.primary }]}>
-          <Text style={[styles.unreadText, { color: theme.onPrimary }]}>{unreadBadgeLabel(unread)}</Text>
+          <Text style={[styles.unreadText, { color: theme.onPrimary }]} maxFontSizeMultiplier={UNREAD_MAX_FONT_SCALE}>
+            {unreadBadgeLabel(unread)}
+          </Text>
         </View>
       ) : null}
       {largeText ? null : <Icon name="chevron-forward" size={20} color={C.textMuted} />}

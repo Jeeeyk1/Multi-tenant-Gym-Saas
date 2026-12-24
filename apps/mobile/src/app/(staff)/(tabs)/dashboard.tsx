@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { useIsLargeText } from '../../../hooks/large-text';
 import { Text } from '../../../components/Text';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../../context/AuthContext';
@@ -62,10 +63,13 @@ function MetricTile({
   onPress?: () => void;
 }) {
   const chipColor = accent ?? COLORS.textSecondary;
+  // One tile per row at the accessibility sizes: labels keep their words whole and the badge clears the icon.
+  const largeText = useIsLargeText();
   return (
     <TouchableOpacity
       style={[
         styles.metric,
+        largeText && styles.metricFull,
         primary && accent ? { backgroundColor: accent + '14', borderColor: accent + '40' } : null,
       ]}
       activeOpacity={onPress ? 0.75 : 1}
@@ -383,6 +387,7 @@ const styles = StyleSheet.create({
     position: 'relative',
     overflow: 'hidden',
   },
+  metricFull: { flexBasis: '100%' },
   metricChip: {
     width: 30,
     height: 30,

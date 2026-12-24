@@ -119,6 +119,17 @@ round section is from `ux/round-1@4185c1b` (2026-12-11 Run 2), and rows not re-t
 | SM-K06 | Announcement composer: sheet above the keyboard for every field (also with Schedule for later); Publish and Cancel reachable by scrolling | explore | pass |
 | SM-K07 | Member detail Renew membership sheet: sheet above the keyboard (text and number pad); Confirm and Cancel reachable | explore | pass |
 
+## Text size (2026-12-24)
+
+Rows from `fix/mobile-rc-round@bef74f44` (2026-12-24, `runs/2026-12-24-mobile-recheck-b2.md`, not merged).
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| SM-X01 | Tab headers at AX5 (Dashboard, Check-ins, Members, Announcements, More): titles whole and full size | explore | pass (twice) |
+| SM-X02 | Staff tab bar at AX5: every label whole | explore | fail (BUG-0234, twice: "Check-i…", "Announ…") |
+| SM-X03 | Dashboard stat tiles at AX5: labels whole, badge clear of the icon | explore | fail (BUG-0235, twice: "member / s", "7 days" over the icon) |
+| SM-X04 | Dashboard, Check-ins and Announcements at the default size look as before | explore | pass |
+
 ## Staff chat
 
 | Id | Check | How | Last result |

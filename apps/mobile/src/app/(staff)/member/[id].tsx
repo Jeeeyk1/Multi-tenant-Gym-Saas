@@ -195,7 +195,7 @@ function RenewModal({ visible, onClose, onSubmit, currentPlanId, submitting }: R
                           accessibilityState={{ checked: selected }}
                           accessibilityLabel={`${plan.name}, ${plan.durationDays} days, ${formatPrice(plan.price)}`}
                         >
-                          <Text style={styles.planName} numberOfLines={1}>{plan.name}</Text>
+                          <Text style={styles.planName} numberOfLines={1} expandAtLargeText>{plan.name}</Text>
                           <Text style={styles.planMeta}>
                             {plan.durationDays} days · {formatPrice(plan.price)}
                           </Text>
@@ -497,7 +497,7 @@ export default function MemberDetailScreen() {
             </View>
             <View style={styles.infoCell}>
               <Text style={styles.infoLabel}>Plan</Text>
-              <Text style={styles.infoValue} numberOfLines={2}>
+              <Text style={styles.infoValue} numberOfLines={2} expandAtLargeText>
                 {member.membershipPlan?.name ?? 'None'}
               </Text>
             </View>
@@ -681,8 +681,11 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     padding: SPACING.md,
   },
+  // Wraps, so at the large text sizes the second item drops under the first instead of breaking words.
   statusRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: SPACING.sm,
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: SPACING.md,

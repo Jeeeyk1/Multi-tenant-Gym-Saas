@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, TextInput, TouchableOpacity, FlatList, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import { View, TouchableOpacity, FlatList, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import { TextInput } from '../../components/TextInput';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
@@ -345,8 +346,9 @@ const styles = StyleSheet.create({
   },
   // 44pt tap target; pulled left so the arrow lines up with the content edge.
   backBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10, marginRight: -6 },
-  headerTitle: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  screenTitle: { fontSize: 22, color: COLORS.text, ...FONT.bold },
+  headerTitle: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  // Shrinks, so a long title wraps beside the back button instead of running off the screen.
+  screenTitle: { flexShrink: 1, fontSize: 22, color: COLORS.text, ...FONT.bold },
   statusDot: { width: 8, height: 8, borderRadius: 4 },
 
   // flexShrink 0: a long message list otherwise squeezes the row and clips the chip labels.

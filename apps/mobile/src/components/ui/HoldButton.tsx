@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, type StyleProp, type ViewStyl
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useTheme } from '../../context/ThemeContext';
-import { RADIUS } from '../../constants/theme';
+import { RADIUS, SPACING } from '../../constants/theme';
 import { fonts } from '../../theme/typography';
 import { SPRING } from '../../theme/motion';
 import { haptic } from '../../lib/haptics';
@@ -75,7 +75,8 @@ export function HoldButton({ label, onConfirm, tone = 'neutral', holdMs = 900, l
 
 const styles = StyleSheet.create({
   button: {
-    height: 48,
+    minHeight: 48,
+    paddingVertical: SPACING.xs,
     borderRadius: RADIUS.button,
     borderWidth: 1,
     alignItems: 'center',

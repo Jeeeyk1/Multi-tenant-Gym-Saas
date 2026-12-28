@@ -218,6 +218,11 @@ export enum AuthErrorCode {
   TOKEN_INVALID        = 'TOKEN_INVALID',
 }
 
+// Any endpoint's invalid request body (apps/api/src/common/pipes/app-validation.pipe.ts, 400)
+export enum ValidationErrorCode {
+  VALIDATION_FAILED = 'VALIDATION_FAILED',
+}
+
 // Error codes the app raises itself (src/services/api.ts), not the API
 export enum ClientErrorCode {
   /** The server didn't answer in time. Retryable, like being offline, but told apart from a failed connection. */

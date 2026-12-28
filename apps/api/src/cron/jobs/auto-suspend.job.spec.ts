@@ -21,8 +21,15 @@ const mockPrisma = {
 function expiredMember(monthsAgo: number, autoSuspendMonths = 3) {
   const expiry = new Date();
   expiry.setMonth(expiry.getMonth() - monthsAgo);
-  return { id: `m-${monthsAgo}`, expiryDate: expiry, gym: { autoSuspendMonths } };
+  return { id: `m-${monthsAgo}`, expiryDate: expiry, gym: { autoSuspendMonths, timezone: 'Asia/Manila' } };
 }
+
+/** An EXPIRED member whose membership ended on `isoDate` (a DATE column: UTC midnight). */
+const endedOn = (id: string, isoDate: string, timezone = 'Asia/Manila') => ({
+  id,
+  expiryDate: new Date(`${isoDate}T00:00:00Z`),
+  gym: { autoSuspendMonths: 3, timezone },
+});
 
 describe('AutoSuspendJob', () => {
   beforeEach(() => jest.resetAllMocks());
@@ -89,5 +96,31 @@ describe('AutoSuspendJob', () => {
     expect(mockPrisma.gymMember.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: { in: ['m-old'] } } }),
     );
+  });
+
+  describe("counts months from the gym's today", () => {
+    // 01:30 on 24 Dec in Manila; the UTC (server) date is still 23 Dec. Three months back is 24 Sep in Manila.
+    beforeEach(() => {
+      jest.useFakeTimers({ now: new Date('2026-12-23T17:30:00Z'), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    });
+    afterEach(() => jest.useRealTimers());
+
+    it('suspends a membership that ended three months before the gym\'s date, not the server\'s', async () => {
+      mockPrisma.gymMember.findMany.mockResolvedValue([
+        endedOn('m-sep24', '2026-09-24'), // exactly 3 months before Manila's 24 Dec: suspend
+        endedOn('m-sep25', '2026-09-25'), // a day short: stays EXPIRED
+        endedOn('m-utc', '2026-09-24', 'UTC'), // a UTC gym is still on 23 Dec: a day short
+        endedOn('m-bad', '2026-01-01', 'Garbage'), // unreadable zone: skipped
+      ] as any);
+      mockPrisma.gymMember.updateMany.mockResolvedValue({ count: 1 } as any);
+
+      await new AutoSuspendJob(mockPrisma, makeLock()).run();
+
+      expect(mockPrisma.gymMember.findMany.mock.calls[0][0].select.gym).toEqual({
+        select: { autoSuspendMonths: true, timezone: true },
+      });
+      expect(mockPrisma.gymMember.updateMany).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.gymMember.updateMany.mock.calls[0][0].where).toEqual({ id: { in: ['m-sep24'] } });
+    });
   });
 });

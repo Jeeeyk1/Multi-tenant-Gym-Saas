@@ -51,7 +51,7 @@ export function TodayCard({
   const left = targets.kcal - data.eaten.kcal;
   const over = left < 0;
 
-  const label = `${title}: ${data.eaten.kcal} of ${targets.kcal} calories eaten`;
+  const label = `${title}: ${data.eaten.kcal.toLocaleString()} of ${targets.kcal.toLocaleString()} calories eaten`;
   // At the accessibility sizes the number can't fit inside the ring, so it sits under it.
   const kcalLeft = (
     <View style={styles.kcalLeft}>
@@ -92,11 +92,23 @@ export function TodayCard({
     </>
   );
 
-  // A plain View when not tappable, so screen readers don't announce it as disabled.
+  // A plain View when not tappable, so screen readers don't announce it as disabled. The action (e.g. Nutrition's
+  // "Change targets") still shows under it, outside the grouped summary so it stays its own button.
   if (!onPress) {
-    return (
-      <View style={[styles.card, { backgroundColor: C.surface, borderColor: C.border }]} accessible accessibilityLabel={label}>
+    const plain = (
+      <View
+        style={action ? styles.inner : [styles.card, { backgroundColor: C.surface, borderColor: C.border }]}
+        accessible
+        accessibilityLabel={label}
+      >
         {body}
+      </View>
+    );
+    if (!action) return plain;
+    return (
+      <View style={[styles.card, { backgroundColor: C.surface, borderColor: C.border }]}>
+        {plain}
+        {action}
       </View>
     );
   }

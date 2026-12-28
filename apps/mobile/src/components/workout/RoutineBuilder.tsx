@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { AccessibilityInfo, Alert, KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Alert, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, View, type TextInput as RNTextInput } from 'react-native';
+import { TextInput } from '../TextInput';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRouter } from 'expo-router';
@@ -49,10 +50,16 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
   const [initial] = useState(() => draftFromRoutine(routine));
   const [draft, dispatch] = useReducer(routineDraftReducer, initial);
   const [pickerOpen, setPickerOpen] = useState(false);
+  // Blur the name field first: iOS gives focus back to it when the picker closes, and the keyboard would hide the
+  // exercises just added.
+  const openPicker = () => {
+    Keyboard.dismiss();
+    setPickerOpen(true);
+  };
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  const nameRef = useRef<TextInput>(null);
+  const nameRef = useRef<RNTextInput>(null);
   // Set before leaving on purpose (saved or deleted), so the unsaved-changes prompt stays out of the way.
   const leavingRef = useRef(false);
   const { scroll, scrollViewProps } = useSortableScroll();
@@ -271,7 +278,7 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
 
           {count === 0 ? (
             <PressableScale
-              onPress={() => setPickerOpen(true)}
+              onPress={openPicker}
               style={styles.emptyCard}
               accessibilityRole="button"
               accessibilityLabel="Add your first exercise"
@@ -309,7 +316,7 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
 
           {count > 0 ? (
             <PressableScale
-              onPress={() => setPickerOpen(true)}
+              onPress={openPicker}
               disabled={remaining === 0}
               style={[styles.addButton, remaining === 0 && styles.dimmed]}
               accessibilityRole="button"
@@ -382,8 +389,11 @@ function makeStyles(theme: GymTheme) {
       borderColor: C.border,
       backgroundColor: C.surface,
     },
+    // Wraps, so at the large text sizes the second item drops under the first instead of breaking words.
     sectionHeader: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
+      columnGap: SPACING.sm,
       justifyContent: 'space-between',
       alignItems: 'center',
       marginBottom: SPACING.sm,
@@ -405,14 +415,16 @@ function makeStyles(theme: GymTheme) {
       alignItems: 'center',
       justifyContent: 'center',
       gap: SPACING.xs,
-      height: 52,
+      minHeight: 52,
+      paddingVertical: SPACING.xs,
+      paddingHorizontal: SPACING.md,
       marginTop: SPACING.sm,
       borderRadius: RADIUS.xl,
       borderWidth: 1.5,
       borderStyle: 'dashed',
       borderColor: C.border,
     },
-    addText: { fontSize: 15, color: C.text, ...FONT.semibold },
+    addText: { flexShrink: 1, fontSize: 15, color: C.text, ...FONT.semibold, textAlign: 'center' },
     dimmed: { opacity: 0.5 },
     deleteButton: { marginTop: SPACING.xl, alignSelf: 'center' },
     footer: {

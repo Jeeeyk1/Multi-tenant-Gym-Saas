@@ -4,7 +4,7 @@ import { MembersRepository } from '../../infrastructure/persistence/members.repo
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
 import { MemberStatus, Permission } from '../../../../common/enums';
-import { hasMembershipExpired } from '../../domain/membership-expiry';
+import { effectiveMemberStatus, hasMembershipExpired } from '../../domain/membership-expiry';
 
 @Injectable()
 export class ReactivateMemberUseCase {
@@ -23,14 +23,17 @@ export class ReactivateMemberUseCase {
       throw new ConflictError('This member deleted their account', 'MEMBER_DELETED');
     }
 
-    if (member.status === MemberStatus.ACTIVE) {
+    // Dates are the gym's calendar days. An ACTIVE row past its expiry date is expired already (the nightly job
+    // hasn't run yet), so it gets MEMBERSHIP_EXPIRED below rather than ALREADY_ACTIVE.
+    const timeZone = await this.repo.getGymTimezone(gymId);
+    if (effectiveMemberStatus(member, timeZone) === MemberStatus.ACTIVE) {
       throw new ConflictError('Member is already active', 'ALREADY_ACTIVE');
     }
 
     // Reactivating lifts a suspension; it doesn't extend a membership. With the expiry date passed the member
     // would show as active but still be refused at check-in, so a lapsed membership comes back through a
     // renewal (core-flows §5, §13), which sets the new expiry and the status together.
-    if (hasMembershipExpired(member.expiryDate)) {
+    if (hasMembershipExpired(member.expiryDate, timeZone)) {
       throw new ConflictError('Membership has expired. Renew it to reactivate the member', 'MEMBERSHIP_EXPIRED');
     }
 

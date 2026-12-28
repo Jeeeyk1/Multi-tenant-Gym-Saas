@@ -90,7 +90,7 @@ export function MealEstimateCard({
 
   return (
     <Animated.View style={[styles.card, { backgroundColor: C.surface, borderColor: C.border, transform: [{ scale: pop }] }]}>
-      <Text variant="bodyMed" style={{ color: C.text }} numberOfLines={3}>
+      <Text variant="bodyMed" style={{ color: C.text }} numberOfLines={3} expandAtLargeText>
         {meal.description}
       </Text>
       <View style={styles.kcalRow}>

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { TextInput } from '../../../components/TextInput';
 import { Text } from '../../../components/Text';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../../context/AuthContext';
@@ -11,6 +12,7 @@ import {
   useUpdateMyProfile,
 } from '../../../hooks/members';
 import { useMyBadges } from '../../../hooks/badges';
+import { useIsLargeText } from '../../../hooks/large-text';
 import type { EquippedBadge, GymMember, MemberBadge, MemberProfile } from '../../../types';
 import { BadgeMedal, rareMedalRoom } from '../../../components/badges/BadgeMedal';
 import { BadgeStack } from '../../../components/badges/BadgeStack';
@@ -24,8 +26,18 @@ import {
   FitnessGoal,
   PreferredStyle,
   UnitSystem,
+  ValidationErrorCode,
 } from '../../../constants/enums';
 import { cmToFeetInches, feetInchesToCm, formatWeight, parseWeight, toNumber } from '../../../lib/units';
+import {
+  ageRangeError,
+  ageRangeLabel,
+  heightRangeError,
+  heightRangeLabel,
+  weightRangeError,
+  weightRangeLabel,
+} from '../../../lib/body-limit-errors';
+import type { ApiErrorFields } from '../../../services/api';
 import { FONT, RADIUS, SIZE, SPACING } from '../../../constants/theme';
 import { onAccent } from '../../../theme/accent';
 import { PoweredByFitOps } from '../../../components/Logo';
@@ -33,7 +45,7 @@ import { GymLogo } from '../../../components/GymLogo';
 import { APP_VERSION, PRIVACY_URL, TERMS_URL, VERSOLUTIONS_URL } from '../../../constants/brand';
 import type { ColorPalette } from '../../../constants/theme';
 import { setPreferredView } from '../../../lib/preferred-view';
-import { Icon, type IconName, StatusBarFill } from '../../../components/ui';
+import { Icon, InfoRow, ModalHeader, type IconName, StatusBarFill } from '../../../components/ui';
 
 // ─── Display label maps ───────────────────────────────────────────────────────
 
@@ -122,17 +134,6 @@ function StatusBadge({ status }: { status: GymMember['status'] }) {
   );
 }
 
-function Row({ label, value, C }: { label: string; value: string; C: ColorPalette }) {
-  return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4 }}>
-      <Text style={{ color: C.textSecondary, fontSize: 14 }}>{label}</Text>
-      <Text style={{ color: C.text, fontSize: 14, ...FONT.medium, flexShrink: 1, textAlign: 'right', marginLeft: SPACING.sm }}>
-        {value}
-      </Text>
-    </View>
-  );
-}
-
 /** A footer link with its own 44pt target. */
 function AboutLink({ label, onPress, color }: { label: string; onPress: () => void; color: string }) {
   return (
@@ -213,9 +214,11 @@ function equippedBadges(badges: MemberBadge[]): EquippedBadge[] {
 
 const EQUIPPED_MEDAL_SIZE = 44;
 
+/** One slot per category, three across; one per row (medal, then the name) at the accessibility sizes. */
 function EquippedSlots({ equipped, hasBadges, onPress }: { equipped: EquippedBadge[]; hasBadges: boolean; onPress: () => void }) {
   const { theme } = useTheme();
   const C = theme.colors;
+  const largeText = useIsLargeText();
   return (
     <Pressable
       onPress={onPress}
@@ -223,11 +226,14 @@ function EquippedSlots({ equipped, hasBadges, onPress }: { equipped: EquippedBad
       accessibilityLabel={`${equipped.length > 0 ? `Equipped: ${equipped.map((b) => b.name).join(', ')}. ` : ''}See all badges`}
       style={({ pressed }) => pressed && { opacity: 0.85 }}
     >
-      <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
+      <View style={{ flexDirection: largeText ? 'column' : 'row', gap: SPACING.sm }}>
         {CATEGORY_ORDER.map((category) => {
           const badge = equipped.find((b) => b.category === category);
           return (
-            <View key={category} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+            <View
+              key={category}
+              style={largeText ? { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm } : { flex: 1, alignItems: 'center', gap: 6 }}
+            >
               {badge ? (
                 <BadgeMedal category={category} tier={badge.tier} color={badge.color} icon={badge.icon} size={EQUIPPED_MEDAL_SIZE} rarity={badge.rarity} alignWithRare />
               ) : (
@@ -247,7 +253,10 @@ function EquippedSlots({ equipped, hasBadges, onPress }: { equipped: EquippedBad
                   <Icon name="add" size={20} color={C.textMuted} />
                 </View>
               )}
-              <Text style={{ color: badge ? C.text : C.textMuted, fontSize: 12, textAlign: 'center' }} numberOfLines={2}>
+              <Text
+                style={[{ color: badge ? C.text : C.textMuted, fontSize: 12, textAlign: 'center' }, largeText && { flex: 1, textAlign: 'left' }]}
+                numberOfLines={2} expandAtLargeText
+              >
                 {badge?.name ?? CATEGORY_LABEL[category]}
               </Text>
             </View>
@@ -266,28 +275,48 @@ function EquippedSlots({ equipped, hasBadges, onPress }: { equipped: EquippedBad
 
 // ─── Form sub-components ──────────────────────────────────────────────────────
 
-function NumericInput({ label, unit, value, onChange, C }: {
-  label: string; unit?: string; value: string; onChange: (v: string) => void; C: ColorPalette;
+/**
+ * Label with its field on the right; the field goes under the label at the accessibility sizes. `error` (e.g. the
+ * allowed range) shows under the row and marks the field.
+ */
+function NumericInput({ label, unit, value, onChange, error, C }: {
+  label: string; unit?: string; value: string; onChange: (v: string) => void; error?: string | null; C: ColorPalette;
 }) {
+  const stacked = useIsLargeText();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-      <Text style={{ color: C.textSecondary, fontSize: 14, ...FONT.medium, marginBottom: 2 }}>{label}</Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.xs }}>
-        <TextInput
-          style={{
-            color: C.text, fontSize: 16, ...FONT.medium, textAlign: 'right',
-            minWidth: 60, paddingVertical: 4, paddingHorizontal: SPACING.sm,
-            backgroundColor: C.background, borderRadius: RADIUS.control,
-            borderWidth: 1, borderColor: C.border,
-          }}
-          value={value}
-          onChangeText={onChange}
-          keyboardType="numeric"
-          placeholder="—"
-          placeholderTextColor={C.textMuted}
-        />
-        {unit && <Text style={{ color: C.textMuted, fontSize: 13, minWidth: 24 }}>{unit}</Text>}
+    <View style={{ gap: SPACING.xs }}>
+      <View
+        style={
+          stacked
+            ? { gap: SPACING.xs }
+            : { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }
+        }
+      >
+        <Text style={{ color: C.textSecondary, fontSize: 14, ...FONT.medium, marginBottom: 2 }}>{label}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.xs }}>
+          <TextInput
+            style={{
+              color: C.text, fontSize: 16, ...FONT.medium, textAlign: 'right',
+              minWidth: 60, paddingVertical: 4, paddingHorizontal: SPACING.sm,
+              backgroundColor: C.background, borderRadius: RADIUS.control,
+              borderWidth: 1, borderColor: error ? C.error : C.border,
+            }}
+            value={value}
+            onChangeText={onChange}
+            keyboardType="numeric"
+            accessibilityLabel={unit ? `${label} in ${unit}` : label}
+            accessibilityHint={error ?? undefined}
+            placeholder="—"
+            placeholderTextColor={C.textMuted}
+          />
+          {unit && <Text style={{ color: C.textMuted, fontSize: 13, minWidth: 24 }}>{unit}</Text>}
+        </View>
       </View>
+      {error ? (
+        <Text style={{ color: C.error, fontSize: 13 }} accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -357,7 +386,7 @@ function DaysPicker({ value, onChange, C, primary }: {
   value: number | null; onChange: (v: number) => void; C: ColorPalette; primary: string;
 }) {
   return (
-    <View style={{ flexDirection: 'row', gap: SPACING.xs, marginTop: SPACING.xs }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs, marginTop: SPACING.xs }}>
       {[1, 2, 3, 4, 5, 6, 7].map((d) => (
         <Pressable
           key={d}
@@ -453,12 +482,28 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
   const changed = (...keys: (keyof ProfileForm)[]) => keys.some((k) => form[k] !== initialForm[k]);
   const toKg = (v: string) => parseWeight(v, imperial ? 'lb' : 'kg');
 
+  // The API's limits (BODY_LIMITS), checked as the member types so the allowed range shows before Save.
+  const weightUnit = imperial ? 'lb' : 'kg';
+  const heightValue = imperial
+    ? form.heightFt !== '' ? feetInchesToCm(parseInt(form.heightFt, 10), parseInt(form.heightIn || '0', 10)) : null
+    : form.heightCm !== '' ? parseInt(form.heightCm, 10) : null;
+  const fieldErrors = {
+    age: ageRangeError(form.age !== '' ? parseInt(form.age, 10) : null),
+    weight: weightRangeError(form.weight !== '' ? toKg(form.weight) : null, weightUnit),
+    targetWeight: weightRangeError(form.targetWeight !== '' ? toKg(form.targetWeight) : null, weightUnit, 'a target weight'),
+    height: heightRangeError(heightValue, imperial),
+  };
+  const hasFieldErrors = Object.values(fieldErrors).some(Boolean);
+
   function handleSave() {
     setError(null);
+    if (hasFieldErrors) {
+      const message = 'Some body metrics are outside the allowed range. Check the values marked in red.';
+      setError(message);
+      AccessibilityInfo.announceForAccessibility(message);
+      return;
+    }
     const heightChanged = imperial ? changed('heightFt', 'heightIn') : changed('heightCm');
-    const heightValue = imperial
-      ? form.heightFt !== '' ? feetInchesToCm(parseInt(form.heightFt, 10), parseInt(form.heightIn || '0', 10)) : null
-      : form.heightCm !== '' ? parseInt(form.heightCm, 10) : null;
     const data: Partial<Omit<MemberProfile, 'id' | 'memberId'>> = {
       ...(form.age !== '' && { age: parseInt(form.age, 10) }),
       ...(form.weight !== '' && changed('weight') && { weightKg: toKg(form.weight) }),
@@ -476,22 +521,17 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
     };
     updateProfile.mutate(data, {
       onSuccess: () => onClose(),
-      onError: () => setError('Failed to save. Please try again.'),
+      onError: (err) =>
+        setError(
+          (err as ApiErrorFields).code === ValidationErrorCode.VALIDATION_FAILED
+            ? `Some details are outside what can be saved. Age: ${ageRangeLabel()}. Weight: ${weightRangeLabel(weightUnit)}. Height: ${heightRangeLabel(imperial)}.`
+            : 'Failed to save. Please try again.',
+        ),
     });
   }
 
   const s = useMemo(() => StyleSheet.create({
     root: { flex: 1, backgroundColor: C.background },
-    header: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-      paddingHorizontal: SPACING.md,
-      paddingTop: Platform.OS === 'ios' ? SPACING.lg : SPACING.md,
-      paddingBottom: SPACING.md,
-      borderBottomWidth: 1, borderBottomColor: C.border,
-    },
-    headerBtn: { minWidth: 60, paddingVertical: 4 },
-    title: { color: C.text, fontSize: 17, ...FONT.semibold },
-    cancel: { color: C.textSecondary, fontSize: 16 },
     divider: { height: 1, backgroundColor: C.border, marginVertical: 2 },
     formCard: {
       backgroundColor: C.surface, borderRadius: RADIUS.xl,
@@ -516,37 +556,33 @@ function EditProfileModal({ visible, initialForm, imperial, onClose }: {
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={s.header}>
-          <Pressable onPress={onClose} style={s.headerBtn}>
-            <Text style={s.cancel}>Cancel</Text>
-          </Pressable>
-          <Text style={s.title}>Edit profile</Text>
-          <Pressable onPress={saving ? undefined : handleSave} style={[s.headerBtn, saving && { opacity: 0.5 }]}>
-            <Text style={{ color: theme.accentText, fontSize: 16, ...FONT.semibold, textAlign: 'right' }}>
-              {saving ? 'Saving…' : 'Save'}
-            </Text>
-          </Pressable>
-        </View>
+        <ModalHeader
+          title="Edit profile"
+          onCancel={onClose}
+          actionLabel={saving ? 'Saving…' : 'Save'}
+          onAction={handleSave}
+          busy={saving}
+        />
 
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: SPACING.md, paddingBottom: SPACING.xxl, gap: SPACING.xs }} keyboardShouldPersistTaps="handled">
           {error && <View style={s.errorBanner}><Text style={s.errorText}>{error}</Text></View>}
 
           <Text style={s.formSection}>Body metrics</Text>
           <View style={s.formCard}>
-            <NumericInput label="Age" unit="yrs" value={form.age} onChange={(v) => set('age', v)} C={C} />
+            <NumericInput label="Age" unit="yrs" value={form.age} onChange={(v) => set('age', v)} error={fieldErrors.age} C={C} />
             <View style={s.divider} />
-            <NumericInput label="Weight" unit={imperial ? 'lb' : 'kg'} value={form.weight} onChange={(v) => set('weight', v)} C={C} />
+            <NumericInput label="Weight" unit={weightUnit} value={form.weight} onChange={(v) => set('weight', v)} error={fieldErrors.weight} C={C} />
             <View style={s.divider} />
-            <NumericInput label="Target weight" unit={imperial ? 'lb' : 'kg'} value={form.targetWeight} onChange={(v) => set('targetWeight', v)} C={C} />
+            <NumericInput label="Target weight" unit={weightUnit} value={form.targetWeight} onChange={(v) => set('targetWeight', v)} error={fieldErrors.targetWeight} C={C} />
             <View style={s.divider} />
             {imperial ? (
               <>
                 <NumericInput label="Height, feet" unit="ft" value={form.heightFt} onChange={(v) => set('heightFt', v)} C={C} />
                 <View style={s.divider} />
-                <NumericInput label="Height, inches" unit="in" value={form.heightIn} onChange={(v) => set('heightIn', v)} C={C} />
+                <NumericInput label="Height, inches" unit="in" value={form.heightIn} onChange={(v) => set('heightIn', v)} error={fieldErrors.height} C={C} />
               </>
             ) : (
-              <NumericInput label="Height" unit="cm" value={form.heightCm} onChange={(v) => set('heightCm', v)} C={C} />
+              <NumericInput label="Height" unit="cm" value={form.heightCm} onChange={(v) => set('heightCm', v)} error={fieldErrors.height} C={C} />
             )}
           </View>
 
@@ -658,16 +694,19 @@ export default function ProfileScreen() {
     avatarWrap: { alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.md },
     avatar: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', marginBottom: SPACING.xs },
     avatarInitials: { color: theme.onPrimary, fontSize: 28, ...FONT.bold },
-    fullNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    fullName: { color: C.text, fontSize: 22, ...FONT.bold },
+    // Wraps, so a long name or the large text sizes put the badges under the name instead of past the edge.
+    fullNameRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 8 },
+    fullName: { color: C.text, fontSize: 22, ...FONT.bold, flexShrink: 1, textAlign: 'center' },
     email: { color: C.textSecondary, fontSize: 14 },
     card: {
       backgroundColor: C.surface, borderRadius: RADIUS.xl,
       borderWidth: 1, borderColor: C.border, padding: SPACING.md, gap: SPACING.sm,
     },
-    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: SPACING.sm },
+    // Takes the width the chevron or Edit leaves, so the title wraps instead of squeezing them off the card.
+    cardTitle: { flex: 1 },
     sectionTitle: { color: C.text, fontSize: 16, ...FONT.semibold },
-    editButton: { minHeight: 44, minWidth: 44, paddingHorizontal: SPACING.sm, marginVertical: -SPACING.sm, marginRight: -SPACING.sm, alignItems: 'flex-end', justifyContent: 'center' },
+    editButton: { flexShrink: 0, minHeight: 44, minWidth: 44, paddingHorizontal: SPACING.sm, marginVertical: -SPACING.sm, marginRight: -SPACING.sm, alignItems: 'flex-end', justifyContent: 'center' },
     emptyText: { color: C.textMuted, fontSize: 14, textAlign: 'center', paddingVertical: SPACING.sm },
     switchRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 52, paddingHorizontal: SPACING.md },
     switchLabel: { flex: 1, fontSize: 15, color: C.text, ...FONT.medium },
@@ -715,7 +754,7 @@ export default function ProfileScreen() {
                 <Text style={s.gymInitialText}>{gymInfo.gymName[0].toUpperCase()}</Text>
               </View>
             )}
-            <Text style={s.gymName} numberOfLines={1}>{gymInfo.gymName}</Text>
+            <Text style={s.gymName} numberOfLines={1} expandAtLargeText>{gymInfo.gymName}</Text>
           </View>
         ) : null}
 
@@ -744,17 +783,17 @@ export default function ProfileScreen() {
           accessibilityLabel={`Membership, number ${member.membershipNumber}, plan ${member.plan?.name ?? 'none'}, expires ${expiryDate}`}
         >
           <View style={s.cardHeader}>
-            <Text style={s.sectionTitle}>Membership</Text>
+            <Text style={[s.sectionTitle, s.cardTitle]}>Membership</Text>
             <Icon name="chevron-forward" size={20} color={C.textMuted} />
           </View>
-          <Row label="Membership #" value={member.membershipNumber} C={C} />
-          <Row label="Plan" value={member.plan?.name ?? '—'} C={C} />
-          <Row label="Expires" value={expiryDate} C={C} />
+          <InfoRow label="Membership #" value={member.membershipNumber} />
+          <InfoRow label="Plan" value={member.plan?.name ?? '—'} />
+          <InfoRow label="Expires" value={expiryDate} />
         </Pressable>
 
         <View style={s.card}>
           <View style={s.cardHeader}>
-            <Text style={s.sectionTitle}>Fitness profile</Text>
+            <Text style={[s.sectionTitle, s.cardTitle]}>Fitness profile</Text>
             <Pressable
               onPress={() => setEditVisible(true)}
               style={s.editButton}
@@ -766,18 +805,18 @@ export default function ProfileScreen() {
           </View>
           {hasProfileData ? (
             <>
-              {profile!.fitnessGoal && <Row label="Goal" value={fmtEnum(profile!.fitnessGoal, GOAL_LABELS)} C={C} />}
-              {profile!.activityLevel && <Row label="Activity" value={fmtEnum(profile!.activityLevel, ACTIVITY_LABELS)} C={C} />}
-              {profile!.experienceLevel && <Row label="Experience" value={fmtEnum(profile!.experienceLevel, EXPERIENCE_LABELS)} C={C} />}
-              {profile!.preferredStyle && <Row label="Style" value={fmtEnum(profile!.preferredStyle, STYLE_LABELS)} C={C} />}
-              {profile!.dietType && profile!.dietType !== DietType.NONE && <Row label="Diet" value={fmtEnum(profile!.dietType, DIET_LABELS)} C={C} />}
-              {profile!.daysPerWeek != null && <Row label="Days / week" value={`${profile!.daysPerWeek} day${profile!.daysPerWeek !== 1 ? 's' : ''}`} C={C} />}
-              {profile!.age != null && <Row label="Age" value={`${profile!.age} yrs`} C={C} />}
-              {profile!.weightKg != null && <Row label="Weight" value={weightLabel(profile!.weightKg, imperial)} C={C} />}
-              {profile!.targetWeightKg != null && <Row label="Target" value={weightLabel(profile!.targetWeightKg, imperial)} C={C} />}
-              {profile!.heightCm != null && <Row label="Height" value={formatHeight(profile!.heightCm, imperial)} C={C} />}
-              {profile!.injuries && <Row label="Injuries" value={profile!.injuries} C={C} />}
-              {allergySummary(profile!) && <Row label="Allergies" value={allergySummary(profile!)!} C={C} />}
+              {profile!.fitnessGoal && <InfoRow label="Goal" value={fmtEnum(profile!.fitnessGoal, GOAL_LABELS)} />}
+              {profile!.activityLevel && <InfoRow label="Activity" value={fmtEnum(profile!.activityLevel, ACTIVITY_LABELS)} />}
+              {profile!.experienceLevel && <InfoRow label="Experience" value={fmtEnum(profile!.experienceLevel, EXPERIENCE_LABELS)} />}
+              {profile!.preferredStyle && <InfoRow label="Style" value={fmtEnum(profile!.preferredStyle, STYLE_LABELS)} />}
+              {profile!.dietType && profile!.dietType !== DietType.NONE && <InfoRow label="Diet" value={fmtEnum(profile!.dietType, DIET_LABELS)} />}
+              {profile!.daysPerWeek != null && <InfoRow label="Days / week" value={`${profile!.daysPerWeek} day${profile!.daysPerWeek !== 1 ? 's' : ''}`} />}
+              {profile!.age != null && <InfoRow label="Age" value={`${profile!.age} yrs`} />}
+              {profile!.weightKg != null && <InfoRow label="Weight" value={weightLabel(profile!.weightKg, imperial)} />}
+              {profile!.targetWeightKg != null && <InfoRow label="Target" value={weightLabel(profile!.targetWeightKg, imperial)} />}
+              {profile!.heightCm != null && <InfoRow label="Height" value={formatHeight(profile!.heightCm, imperial)} />}
+              {profile!.injuries && <InfoRow label="Injuries" value={profile!.injuries} />}
+              {allergySummary(profile!) && <InfoRow label="Allergies" value={allergySummary(profile!)!} />}
             </>
           ) : (
             <Text style={s.emptyText}>Tap Edit to complete your fitness profile</Text>

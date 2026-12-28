@@ -13,6 +13,7 @@ import {
 import { UnitSystem } from '../../constants/enums';
 import { WORKOUT_LIMITS } from '../../constants/workout-limits';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
+import { useIsLargeText } from '../../hooks/large-text';
 import { useMyProfile } from '../../hooks/members';
 import { useLastSets } from '../../hooks/workouts';
 import { haptic } from '../../lib/haptics';
@@ -57,6 +58,7 @@ const SKELETON_CARDS = 2;
 export default function ActiveWorkoutScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const largeText = useIsLargeText();
   const { theme } = useTheme();
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(theme), [theme]);
@@ -359,6 +361,20 @@ export default function ActiveWorkoutScreen() {
   const optionsExercise = workout.exercises.find((e) => e.key === optionsKey) ?? null;
   const restExerciseName = workout.exercises.find((e) => e.key === workout.rest?.exerciseKey)?.exercise.name ?? '';
 
+  // At the accessibility sizes the strip scrolls with the workout, so the pinned parts leave room for the sets.
+  const strip = (
+    <View style={[styles.strip, largeText && styles.stripLargeText]}>
+      <View style={styles.stripItem}>
+        <Icon name="time-outline" size={16} color={theme.accentText} />
+        <ElapsedTime since={workout.startedAt} label="Workout time" style={styles.stripValue} />
+      </View>
+      <View style={styles.stripItem}>
+        <Icon name="checkmark-done" size={16} color={theme.accentText} />
+        <Text style={styles.stripValue}>{`${done} ${done === 1 ? 'set' : 'sets'}`}</Text>
+      </View>
+    </View>
+  );
+
   return (
     <View style={styles.container}>
       <ScreenHeader
@@ -376,16 +392,7 @@ export default function ActiveWorkoutScreen() {
         }
       />
 
-      <View style={styles.strip}>
-        <View style={styles.stripItem}>
-          <Icon name="time-outline" size={16} color={theme.accentText} />
-          <ElapsedTime since={workout.startedAt} label="Workout time" style={styles.stripValue} />
-        </View>
-        <View style={styles.stripItem}>
-          <Icon name="checkmark-done" size={16} color={theme.accentText} />
-          <Text style={styles.stripValue}>{`${done} ${done === 1 ? 'set' : 'sets'}`}</Text>
-        </View>
-      </View>
+      {largeText ? null : strip}
 
       <Animated.ScrollView
         {...scrollViewProps}
@@ -397,6 +404,7 @@ export default function ActiveWorkoutScreen() {
         automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
       >
+        {largeText ? strip : null}
         {workout.unmatchedNames.length > 0 ? (
           <Animated.View entering={FadeIn} exiting={FadeOut} style={[styles.banner, { backgroundColor: C.warningBg }]}>
             <Icon name="information-circle-outline" size={20} color={C.warning} />
@@ -449,7 +457,7 @@ export default function ActiveWorkoutScreen() {
                   }}
                 >
                   {handle}
-                  <Text style={styles.reorderName} numberOfLines={1}>
+                  <Text style={styles.reorderName} numberOfLines={1} expandAtLargeText>
                     {exercise.exercise.name}
                   </Text>
                   <Text variant="caption" style={{ color: C.textMuted }}>
@@ -520,7 +528,8 @@ export default function ActiveWorkoutScreen() {
             onRequestAlerts={requestAlerts}
           />
         ) : null}
-        <Button label="Finish workout" icon="flag-outline" onPress={handleFinish} />
+        {/* The stacked icon at the accessibility sizes would make the pinned footer taller than the sets it covers. */}
+        <Button label="Finish workout" icon={largeText ? undefined : 'flag-outline'} onPress={handleFinish} />
       </View>
 
       <ExercisePicker
@@ -584,12 +593,21 @@ function makeStyles(theme: GymTheme) {
     content: { paddingHorizontal: SPACING.md, gap: SPACING.md },
     headerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -SPACING.sm },
     strip: { flexDirection: 'row', gap: SPACING.lg, paddingHorizontal: SPACING.md, paddingBottom: SPACING.md },
+    // Inside the scroll content, which already has the side padding; wraps rather than squeezing at the large sizes.
+    stripLargeText: { flexWrap: 'wrap', rowGap: SPACING.xs, paddingHorizontal: 0, paddingBottom: 0 },
     stripItem: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
     stripValue: { fontSize: 15, color: C.text, ...FONT.semibold },
     banner: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm, padding: SPACING.md, borderRadius: RADIUS.xl },
     bannerLink: { fontSize: 14, ...FONT.semibold, textDecorationLine: 'underline', marginTop: SPACING.xs },
     bannerClose: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', margin: -SPACING.xs },
-    reorderHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    // Wraps, so at the large text sizes Done drops under the hint instead of running off the screen.
+    reorderHeader: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: SPACING.sm,
+    },
     reorderRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -619,13 +637,15 @@ function makeStyles(theme: GymTheme) {
       alignItems: 'center',
       justifyContent: 'center',
       gap: SPACING.xs,
-      height: 52,
+      minHeight: 52,
+      paddingVertical: SPACING.xs,
+      paddingHorizontal: SPACING.md,
       borderRadius: RADIUS.xl,
       borderWidth: 1.5,
       borderStyle: 'dashed',
       borderColor: C.border,
     },
-    addText: { fontSize: 15, color: C.text, ...FONT.semibold },
+    addText: { flexShrink: 1, fontSize: 15, color: C.text, ...FONT.semibold, textAlign: 'center' },
     footer: {
       paddingHorizontal: SPACING.md,
       paddingTop: SPACING.sm,

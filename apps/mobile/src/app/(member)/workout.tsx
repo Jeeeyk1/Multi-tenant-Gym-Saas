@@ -4,6 +4,7 @@ import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
+import { useIsLargeText } from '../../hooks/large-text';
 import { useTheme } from '../../context/ThemeContext';
 import { useWorkout } from '../../context/WorkoutContext';
 import { useLogWorkoutSession } from '../../hooks/workouts';
@@ -13,6 +14,13 @@ import { SPACING, RADIUS, FONT, SHADOW_1, type ColorPalette } from '../../consta
 import { onAccent } from '../../theme/accent';
 import { WORKOUT_TYPES, DEFAULT_WORKOUT_ICON } from '../../constants/workout-types';
 import type { WorkoutType } from '../../types';
+
+/**
+ * The elapsed time sits in a fixed 196 pt circle. At 44 pt it's already larger than body text at the biggest sizes,
+ * so it doesn't grow further (an hour-long "1:08:13" just fits); its label grows to 1.6x.
+ */
+const TIMER_MAX_FONT_SCALE = 1;
+const TIMER_LABEL_MAX_FONT_SCALE = 1.6;
 
 function formatDuration(seconds: number): string {
   const h = Math.floor(seconds / 3600);
@@ -40,6 +48,7 @@ export default function WorkoutScreen() {
   const { theme } = useTheme();
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(C, theme.onPrimary), [C, theme.onPrimary]);
+  const largeText = useIsLargeText();
   const { activeSession, showIdlePrompt, startSession, endSession, confirmStillWorking } = useWorkout();
 
   const [stage, setStage] = useState<Stage>(activeSession ? 'active' : 'select');
@@ -139,7 +148,7 @@ export default function WorkoutScreen() {
             {WORKOUT_TYPES.map(({ type, icon }) => (
               <Pressable
                 key={type}
-                style={({ pressed }) => [styles.typeCard, pressed && styles.typeCardPressed]}
+                style={({ pressed }) => [styles.typeCard, largeText && styles.typeCardFull, pressed && styles.typeCardPressed]}
                 onPress={() => handleStart(type)}
                 accessibilityRole="button"
                 accessibilityLabel={type}
@@ -194,8 +203,12 @@ export default function WorkoutScreen() {
           {/* Timer ring */}
           <View style={[styles.timerRing, { backgroundColor: theme.primary }]}>
             <View style={styles.timerInner}>
-              <Text style={styles.timerText}>{formatDuration(elapsed)}</Text>
-              <Text style={styles.timerLabel}>elapsed</Text>
+              <Text style={styles.timerText} numberOfLines={1} maxFontSizeMultiplier={TIMER_MAX_FONT_SCALE}>
+                {formatDuration(elapsed)}
+              </Text>
+              <Text style={styles.timerLabel} maxFontSizeMultiplier={TIMER_LABEL_MAX_FONT_SCALE}>
+                elapsed
+              </Text>
             </View>
           </View>
 
@@ -261,7 +274,7 @@ export default function WorkoutScreen() {
           <View style={styles.summaryCard}>
             <View style={styles.summaryRow}>
               <Text style={styles.summaryLabel}>Type</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
                 <Icon name={typeInfo?.icon ?? DEFAULT_WORKOUT_ICON} size={16} color={theme.accentText} />
                 <Text style={styles.summaryValue}>{summary.workoutType}</Text>
               </View>
@@ -368,6 +381,8 @@ const makeStyles = (C: ColorPalette, onPrimary: string) => StyleSheet.create({
     padding: SPACING.md,
     gap: SPACING.sm,
   },
+  // One column at the accessibility sizes, so type names don't break mid-word in half the width.
+  typeCardFull: { width: '100%' },
   typeCardPressed: { opacity: 0.75 },
   typeLabel: { fontSize: 15, color: C.text, ...FONT.semibold },
 
@@ -480,8 +495,11 @@ const makeStyles = (C: ColorPalette, onPrimary: string) => StyleSheet.create({
     marginBottom: SPACING.xl,
     overflow: 'hidden',
   },
+  // Wraps, so at the large text sizes the second item drops under the first instead of breaking words.
   summaryRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: SPACING.sm,
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: SPACING.md,
@@ -491,7 +509,7 @@ const makeStyles = (C: ColorPalette, onPrimary: string) => StyleSheet.create({
   summaryRowLast: { borderBottomWidth: 0 },
   summaryLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   summaryLabel: { fontSize: 14, color: C.textSecondary, ...FONT.regular },
-  summaryValue: { fontSize: 14, color: C.text, ...FONT.semibold },
+  summaryValue: { flexShrink: 1, fontSize: 14, color: C.text, ...FONT.semibold },
   hkBadge: {
     fontSize: 10,
     color: C.error,

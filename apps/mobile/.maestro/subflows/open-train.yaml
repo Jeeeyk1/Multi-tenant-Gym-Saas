@@ -3,12 +3,14 @@ appId: com.gymSaas.mobile
 ---
 - runFlow: dismiss-badge-popup.yaml
 # A tab tap can be swallowed while a system prompt or transition is closing, so try again.
+# Train keeps its scroll position, and at the largest text sizes Start workout can be above the fold: scroll up to it.
 - retry:
     maxRetries: 2
     commands:
       - tapOn: "Train"
-      - extendedWaitUntil:
-          visible: "Start workout"
+      - scrollUntilVisible:
+          element: "Start workout"
+          direction: UP
           timeout: 8000
 - scrollUntilVisible:
     element: "My workouts"

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { useStalledTransitionRetry } from '@gym-saas/ui';
 import { cn } from '@/lib/utils';
 
 type Phase = 'idle' | 'loading' | 'done';
@@ -32,6 +33,8 @@ export function NavigationProgress() {
   const searchParams = useSearchParams();
   const [phase, setPhase] = useState<Phase>('idle');
   const timer = useRef<ReturnType<typeof setTimeout>>();
+  // Link navigations are transitions too, and can stall the same way as the list filters.
+  useStalledTransitionRetry(phase === 'loading');
 
   useEffect(() => {
     // Capture phase: Next's Link cancels the click's default before it bubbles up to the document.

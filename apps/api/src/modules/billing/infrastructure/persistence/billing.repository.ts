@@ -347,14 +347,11 @@ export class BillingRepository {
     ]);
   }
 
-  async getRevenueStats() {
-    const startOfMonth = new Date();
-    startOfMonth.setDate(1);
-    startOfMonth.setHours(0, 0, 0, 0);
-
+  /** MRR, and invoices paid since `monthStart` (the start of this month, as the caller's calendar defines it). */
+  async getRevenueStats(monthStart: Date) {
     const [revenueThisMonth, activeSubs] = await Promise.all([
       this.prisma.invoice.aggregate({
-        where: { status: InvoiceStatus.PAID, paidAt: { gte: startOfMonth } },
+        where: { status: InvoiceStatus.PAID, paidAt: { gte: monthStart } },
         _sum: { amount: true },
       }),
       this.prisma.subscription.findMany({

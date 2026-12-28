@@ -1,5 +1,6 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity, Modal, TextInput, KeyboardAvoidingView, Platform, Pressable } from 'react-native';
+import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity, Modal, KeyboardAvoidingView, Platform, Pressable } from 'react-native';
+import { TextInput } from '../../../components/TextInput';
 import { Text } from '../../../components/Text';
 import { AVATAR_INITIALS_MAX_FONT_SCALE } from '../../../theme/typography';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -64,7 +65,7 @@ function CheckInRow({
         <Text maxFontSizeMultiplier={AVATAR_INITIALS_MAX_FONT_SCALE} style={[styles.avatarText, { color: COLORS.primary }]}>{getInitials(item.member.user.fullName)}</Text>
       </View>
       <View style={styles.rowInfo}>
-        <Text style={styles.rowName} numberOfLines={1}>{item.member.user.fullName}</Text>
+        <Text style={styles.rowName} numberOfLines={1} expandAtLargeText>{item.member.user.fullName}</Text>
         <Text style={styles.rowSub}>
           {[item.member.membershipNumber, `In at ${formatTime(item.checkedInAt)}`, formatElapsed(item.checkedInAt)].filter(Boolean).join(' · ')}
         </Text>
@@ -117,7 +118,7 @@ function MemberRow({
         <Text maxFontSizeMultiplier={AVATAR_INITIALS_MAX_FONT_SCALE} style={[styles.memberAvatarText, { color: COLORS.primary }]}>{getInitials(item.user.fullName)}</Text>
       </View>
       <View style={styles.memberInfo}>
-        <Text style={styles.memberName} numberOfLines={1}>{item.user.fullName}</Text>
+        <Text style={styles.memberName} numberOfLines={1} expandAtLargeText>{item.user.fullName}</Text>
         {item.membershipNumber ? <Text style={styles.memberSub}>{item.membershipNumber}</Text> : null}
       </View>
       <View style={[styles.statusDot, { backgroundColor: statusColor(item.status) }]} />
@@ -577,12 +578,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: SPACING.sm,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.md,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
-  modalTitle: { fontSize: 17, color: COLORS.text, ...FONT.semibold },
+  // Takes the width Close leaves, so it wraps instead of pushing Close off the sheet.
+  modalTitle: { flex: 1, fontSize: 17, color: COLORS.text, ...FONT.semibold },
 
   searchRow: {
     flexDirection: 'row',
@@ -599,7 +602,7 @@ const styles = StyleSheet.create({
   searchIcon: { marginLeft: 4 },
   searchInput: {
     flex: 1,
-    height: 44,
+    minHeight: 44,
     fontSize: 15,
     color: COLORS.text,
     ...FONT.regular,

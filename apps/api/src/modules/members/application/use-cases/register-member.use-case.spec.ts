@@ -47,6 +47,7 @@ describe('RegisterMemberUseCase', () => {
       id: 'gym-1',
       name: 'Test Gym',
       code: 'TESTGYM',
+      timezone: 'Asia/Manila',
       profile: { logoUrl: 'https://cdn.test/logo.png', primaryColor: '#FF5500' },
     });
     mockRepo.findPlanById.mockResolvedValue(plan as any);
@@ -76,7 +77,7 @@ describe('RegisterMemberUseCase', () => {
   });
 
   describe('with an explicit expiryDate (no plan)', () => {
-    beforeEach(() => jest.useFakeTimers({ now: new Date(2026, 11, 15, 10, 0) }));
+    beforeEach(() => jest.useFakeTimers({ now: new Date('2026-12-15T02:00:00Z') })); // 10:00 Manila
     afterEach(() => jest.useRealTimers());
 
     it.each(['2026-12-31', '2026-12-15'])('registers the member when it is today or later (%s)', async (expiryDate) => {
@@ -92,6 +93,25 @@ describe('RegisterMemberUseCase', () => {
       expect(mockRepo.registerMember).not.toHaveBeenCalled();
       expect(mockEmail.sendMemberInvite).not.toHaveBeenCalled();
     });
+
+    it("refuses yesterday in the gym's timezone, though it is still that date in UTC (server in UTC)", async () => {
+      jest.setSystemTime(new Date('2026-12-15T18:00:00Z')); // 02:00 Manila, Dec 16
+      await expect(
+        useCase.execute('gym-1', { email: 'new@test.com', fullName: 'New User', expiryDate: '2026-12-15' }, gymCaller),
+      ).rejects.toMatchObject({ code: 'INVALID_EXPIRY_DATE' });
+    });
+  });
+
+  it("counts a plan from today in the gym's timezone, not the server's", async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-15T23:30:00Z') }); // 07:30 Manila, Dec 16; still Dec 15 in UTC
+    try {
+      await useCase.execute('gym-1', { email: 'new@test.com', fullName: 'New User', planId: 'plan-1' }, gymCaller);
+      expect(mockRepo.registerMember).toHaveBeenCalledWith(
+        expect.objectContaining({ expiryDate: new Date('2027-01-15T00:00:00Z') }), // Dec 16 + 30 days
+      );
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('throws ConflictError when email is already taken', async () => {

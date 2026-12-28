@@ -10,6 +10,16 @@ appId: com.gymSaas.mobile
 - repeat:
     times: 4
     commands:
+      # At the largest text sizes the Health sheet's Don't Allow starts below its fold: scroll to it first.
+      - runFlow:
+          when:
+            visible: "Health Access"
+            notVisible: "Don.t Allow"
+          commands:
+            - scrollUntilVisible:
+                element: "Don.t Allow"
+                direction: DOWN
+                timeout: 10000
       - runFlow:
           when:
             visible: "Don.t Allow"

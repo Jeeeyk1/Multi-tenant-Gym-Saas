@@ -1,5 +1,8 @@
 export { cn } from '@gym-saas/ui/cn';
 
+/** The API refuses a longer list search (members and check-in history query DTOs). */
+export const SEARCH_MAX_LENGTH = 100;
+
 export function decodeJwt(token: string): Record<string, unknown> {
   const segment = token.split('.')[1];
   if (!segment) return {};

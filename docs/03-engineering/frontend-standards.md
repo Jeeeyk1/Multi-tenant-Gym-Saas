@@ -191,6 +191,10 @@ Lists with row actions are tables, not cards. Actions go in a ⋮ menu at the en
   traps those. Close with Cancel, Esc or the backdrop; no ✕. Something shown only once closes only with Done.
 - Web and admin: on/off settings use `Switch` from `@gym-saas/ui`. Mobile uses React Native's `Switch` with
   `theme.primary`.
+- A filter or search that navigates with `startTransition(() => router.replace(...))` also calls
+  `useStalledTransitionRetry(pending)` from `@gym-saas/ui`. The React inside Next.js 15.5 sometimes drops the
+  wake-up for a streamed navigation, and the transition never commits until another update happens (BUG-0216).
+  The web dashboard's `NavigationProgress` does the same for link clicks.
 
 **Status**
 - Use a Status column when every row has one, and an inline badge beside the name when it's an exception on a few

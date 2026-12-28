@@ -149,7 +149,7 @@ export default function AnnouncementsScreen() {
         {selected && (
           <View style={styles.modal}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle} numberOfLines={2}>{selected.title}</Text>
+              <Text style={styles.modalTitle} numberOfLines={2} expandAtLargeText>{selected.title}</Text>
               <TouchableOpacity
                 onPress={() => setSelected(null)}
                 style={styles.closeBtn}
@@ -215,7 +215,7 @@ function AnnouncementRow({ item, onPress }: { item: Announcement; onPress: (a: A
       <View style={styles.rowLeft}>
         {isUnread && <View style={styles.unreadDot} />}
         <View style={{ flex: 1 }}>
-          <Text style={[styles.rowTitle, isUnread && styles.rowTitleBold]} numberOfLines={1}>
+          <Text style={[styles.rowTitle, isUnread && styles.rowTitleBold]} numberOfLines={1} expandAtLargeText>
             {item.title}
           </Text>
           <Text style={styles.rowPreview} numberOfLines={2}>{item.content}</Text>

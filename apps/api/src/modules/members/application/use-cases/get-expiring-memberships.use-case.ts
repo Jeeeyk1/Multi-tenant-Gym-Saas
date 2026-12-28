@@ -28,7 +28,7 @@ export class GetExpiringMembershipsUseCase {
 
     const [expiringSoon, expired, soonest] = await Promise.all([
       this.repo.countActiveExpiringBetween(gymId, today, lastDay),
-      this.repo.countExpiredMembers(gymId),
+      this.repo.countExpiredMembers(gymId, today),
       this.repo.listActiveExpiringBetween(gymId, today, lastDay, SOONEST_LIMIT),
     ]);
 

@@ -73,13 +73,15 @@ export class MembershipExpiryWarningJob {
       }
     }
 
-    const notifiedUserIds = new Set(targets.map((t) => t.userId));
+    // One log per member, on their gym's date (a member of two gyms is logged once, under the first).
+    const notified = new Map<string, string>();
+    for (const t of targets) if (!notified.has(t.userId)) notified.set(t.userId, t.sentDate);
     await Promise.all(
-      [...notifiedUserIds].map((userId) =>
-        this.notificationsRepository.logNotification(userId, NOTIFICATION_TYPE),
+      [...notified].map(([userId, sentDate]) =>
+        this.notificationsRepository.logNotification(userId, NOTIFICATION_TYPE, sentDate),
       ),
     );
 
-    this.logger.log(`Membership expiry warnings sent to ${notifiedUserIds.size} users.`);
+    this.logger.log(`Membership expiry warnings sent to ${notified.size} users.`);
   }
 }

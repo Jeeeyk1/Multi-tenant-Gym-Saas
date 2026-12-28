@@ -13,11 +13,11 @@ import { Text } from '../Text';
 
 const DOCK_HEIGHT = 62;
 /**
- * Like iOS's own tab bar, labels stop growing at the accessibility text sizes (BUG-0130): the dock keeps its
- * height and the tab's VoiceOver label is unchanged. Long labels shrink slightly instead of being cut.
+ * Like iOS's own tab bar, labels don't grow with the text size (BUG-0130, BUG-0234): the dock keeps its height, the
+ * tab's VoiceOver label is unchanged, and the longest staff labels ("Check-ins", "Announce") only just fit their
+ * fifth of the dock at 11 pt. Labels don't auto-shrink.
  */
-const LABEL_MAX_FONT_SCALE = 1.4;
-const LABEL_MIN_FIT_SCALE = 0.8;
+const LABEL_MAX_FONT_SCALE = 1;
 
 /** Colours the dock draws with. Members get the gym's theme; staff pass their fixed palette. */
 export interface DockPalette {
@@ -162,15 +162,15 @@ function DockItem({
             <Animated.View entering={FadeIn} style={[styles.dot, { backgroundColor: badgeColor ?? palette.badge, borderColor: palette.surface }]} />
           ) : badge != null ? (
             <View style={[styles.badge, { backgroundColor: badgeColor ?? palette.badge, borderColor: palette.surface }]}>
-              <Text style={[styles.badgeText, { color: palette.background }]}>{badge}</Text>
+              <Text style={[styles.badgeText, { color: palette.background }]} maxFontSizeMultiplier={LABEL_MAX_FONT_SCALE}>
+                {badge}
+              </Text>
             </View>
           ) : null}
         </View>
         <Text
           numberOfLines={1}
           maxFontSizeMultiplier={LABEL_MAX_FONT_SCALE}
-          adjustsFontSizeToFit
-          minimumFontScale={LABEL_MIN_FIT_SCALE}
           style={[styles.label, focused && styles.labelFocused, { color: focused ? palette.label : palette.inactive }]}
         >
           {label}

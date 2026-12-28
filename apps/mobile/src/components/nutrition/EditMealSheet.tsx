@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
+import { TextInput } from '../TextInput';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '../../context/ThemeContext';
 import { useDeleteFoodLog, useUpdateFoodLog, type MealInput } from '../../hooks/nutrition';

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, FlatList, TextInput, StyleSheet, RefreshControl, TouchableOpacity, ScrollView, ActivityIndicator, Pressable, Keyboard } from 'react-native';
+import { View, FlatList, StyleSheet, RefreshControl, TouchableOpacity, ScrollView, ActivityIndicator, Pressable, Keyboard } from 'react-native';
+import { TextInput } from '../../../components/TextInput';
 import { Text } from '../../../components/Text';
 import { AVATAR_INITIALS_MAX_FONT_SCALE } from '../../../theme/typography';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -72,7 +73,7 @@ function MemberRow({ item, showDetails, onPress }: { item: MemberListItem; showD
         <Text maxFontSizeMultiplier={AVATAR_INITIALS_MAX_FONT_SCALE} style={[styles.avatarText, { color: COLORS.primary }]}>{getInitials(item.user.fullName)}</Text>
       </View>
       <View style={styles.rowInfo}>
-        <Text style={styles.memberName} numberOfLines={1}>
+        <Text style={styles.memberName} numberOfLines={1} expandAtLargeText>
           {item.user.fullName}
         </Text>
         {showDetails && (
@@ -287,9 +288,9 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.sm,
     paddingHorizontal: SPACING.md,
     gap: SPACING.sm,
-    height: 44,
+    minHeight: 44,
   },
-  searchInput: { flex: 1, fontSize: 14, color: COLORS.text, ...FONT.regular },
+  searchInput: { flex: 1, alignSelf: 'stretch', fontSize: 14, color: COLORS.text, ...FONT.regular },
 
   // Filter chips
   chipsScroll: { flexGrow: 0, marginBottom: SPACING.md },

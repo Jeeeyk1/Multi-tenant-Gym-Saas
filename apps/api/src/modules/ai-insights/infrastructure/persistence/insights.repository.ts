@@ -2,8 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { MemberStatus } from '../../../../common/enums';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
 import { literalLikeText } from '../../../../common/prisma/like-pattern';
+import { addDays, startOfLocalDayUtc } from '../../../../common/time/local-date';
 import { METRIC_ENTITIES, type MetricQuery } from '../../application/tools/metric.whitelist';
 import type { TrendQuery, TrendGranularity } from '../../application/tools/trend.whitelist';
+import { toGymLocalTime } from '../../domain/gym-local-time';
 
 interface MetricDelegate {
   count(args: { where: object }): Promise<number>;
@@ -83,81 +85,103 @@ export class InsightsRepository {
   // ── Trend tool ─────────────────────────────────────────────────────────────
 
   async runTrend(gymId: string, query: TrendQuery) {
-    const { entity, granularity, field, from, to } = query;
+    const { entity, granularity, field } = query;
 
     const rows =
       entity === 'checkins'
-        ? await this.checkinsTrend(gymId, granularity, from, to)
+        ? await this.checkinsTrend(gymId, query)
         : entity === 'members'
-          ? await this.membersTrend(gymId, granularity, from, to)
-          : await this.renewalsTrend(gymId, granularity, from, to, field === 'amount');
+          ? await this.membersTrend(gymId, query)
+          : await this.renewalsTrend(gymId, query, field === 'amount');
 
     return {
       granularity,
       entity,
       rows: rows.map((row) => ({
+        // A timestamp without zone (the gym's wall clock), which Prisma reads as UTC: its UTC date is the gym's.
         period: row.period instanceof Date ? row.period.toISOString().slice(0, 10) : String(row.period),
         value: Number(row.value),
       })),
     };
   }
 
-  private checkinsTrend(gymId: string, gran: TrendGranularity, from: Date, to: Date) {
-    const { trunc, interval } = granularityParts(gran);
+  /*
+   * Trend periods are the gym's days, weeks and months: timestamps are read at the gym's wall clock
+   * (`AT TIME ZONE` with gyms.timezone, a bound parameter) before truncating, and the series runs over those wall-clock
+   * periods, so it doesn't depend on the database session's zone. `date_trunc('week')` starts weeks on Monday.
+   */
+  private checkinsTrend(gymId: string, { granularity, from, to, timeZone }: TrendQuery) {
+    const { trunc, interval } = granularityParts(granularity);
     return this.prisma.$queryRaw<TrendRow[]>`
-      SELECT DATE_TRUNC(${trunc}, series) AS period, COALESCE(data.value, 0)::int AS value
-      FROM generate_series(${from}::timestamptz, ${to}::timestamptz, ${interval}::interval) AS series
+      SELECT series AS period, COALESCE(data.value, 0)::int AS value
+      FROM generate_series(
+        DATE_TRUNC(${trunc}, ${from}::timestamptz AT TIME ZONE ${timeZone}::text),
+        DATE_TRUNC(${trunc}, ${to}::timestamptz AT TIME ZONE ${timeZone}::text),
+        ${interval}::interval
+      ) AS series
       LEFT JOIN (
-        SELECT DATE_TRUNC(${trunc}, c.checked_in_at) AS bucket, COUNT(*)::int AS value
+        SELECT DATE_TRUNC(${trunc}, c.checked_in_at AT TIME ZONE ${timeZone}::text) AS bucket, COUNT(*)::int AS value
         FROM check_ins c
         WHERE c.gym_id = ${gymId}::uuid AND c.checked_in_at BETWEEN ${from} AND ${to}
         GROUP BY 1
-      ) AS data ON data.bucket = DATE_TRUNC(${trunc}, series)
+      ) AS data ON data.bucket = series
       ORDER BY series
     `;
   }
 
-  private membersTrend(gymId: string, gran: TrendGranularity, from: Date, to: Date) {
-    const { trunc, interval } = granularityParts(gran);
+  private membersTrend(gymId: string, { granularity, from, to, timeZone }: TrendQuery) {
+    const { trunc, interval } = granularityParts(granularity);
     return this.prisma.$queryRaw<TrendRow[]>`
-      SELECT DATE_TRUNC(${trunc}, series) AS period, COALESCE(data.value, 0)::int AS value
-      FROM generate_series(${from}::timestamptz, ${to}::timestamptz, ${interval}::interval) AS series
+      SELECT series AS period, COALESCE(data.value, 0)::int AS value
+      FROM generate_series(
+        DATE_TRUNC(${trunc}, ${from}::timestamptz AT TIME ZONE ${timeZone}::text),
+        DATE_TRUNC(${trunc}, ${to}::timestamptz AT TIME ZONE ${timeZone}::text),
+        ${interval}::interval
+      ) AS series
       LEFT JOIN (
-        SELECT DATE_TRUNC(${trunc}, gm.joined_at) AS bucket, COUNT(*)::int AS value
+        SELECT DATE_TRUNC(${trunc}, gm.joined_at AT TIME ZONE ${timeZone}::text) AS bucket, COUNT(*)::int AS value
         FROM gym_members gm
         WHERE gm.gym_id = ${gymId}::uuid AND gm.joined_at BETWEEN ${from} AND ${to}
         GROUP BY 1
-      ) AS data ON data.bucket = DATE_TRUNC(${trunc}, series)
+      ) AS data ON data.bucket = series
       ORDER BY series
     `;
   }
 
-  private renewalsTrend(gymId: string, gran: TrendGranularity, from: Date, to: Date, sumRevenue: boolean) {
-    const { trunc, interval } = granularityParts(gran);
+  private renewalsTrend(gymId: string, { granularity, from, to, timeZone }: TrendQuery, sumRevenue: boolean) {
+    const { trunc, interval } = granularityParts(granularity);
     if (sumRevenue) {
       return this.prisma.$queryRaw<TrendRow[]>`
-        SELECT DATE_TRUNC(${trunc}, series) AS period, COALESCE(data.value, 0)::float AS value
-        FROM generate_series(${from}::timestamptz, ${to}::timestamptz, ${interval}::interval) AS series
+        SELECT series AS period, COALESCE(data.value, 0)::float AS value
+        FROM generate_series(
+          DATE_TRUNC(${trunc}, ${from}::timestamptz AT TIME ZONE ${timeZone}::text),
+          DATE_TRUNC(${trunc}, ${to}::timestamptz AT TIME ZONE ${timeZone}::text),
+          ${interval}::interval
+        ) AS series
         LEFT JOIN (
-          SELECT DATE_TRUNC(${trunc}, mr.renewed_at) AS bucket, SUM(mr.amount_paid)::float AS value
+          SELECT DATE_TRUNC(${trunc}, mr.renewed_at AT TIME ZONE ${timeZone}::text) AS bucket, SUM(mr.amount_paid)::float AS value
           FROM membership_renewals mr
           JOIN gym_members gm ON gm.id = mr.member_id
           WHERE gm.gym_id = ${gymId}::uuid AND mr.renewed_at BETWEEN ${from} AND ${to}
           GROUP BY 1
-        ) AS data ON data.bucket = DATE_TRUNC(${trunc}, series)
+        ) AS data ON data.bucket = series
         ORDER BY series
       `;
     }
     return this.prisma.$queryRaw<TrendRow[]>`
-      SELECT DATE_TRUNC(${trunc}, series) AS period, COALESCE(data.value, 0)::int AS value
-      FROM generate_series(${from}::timestamptz, ${to}::timestamptz, ${interval}::interval) AS series
+      SELECT series AS period, COALESCE(data.value, 0)::int AS value
+      FROM generate_series(
+        DATE_TRUNC(${trunc}, ${from}::timestamptz AT TIME ZONE ${timeZone}::text),
+        DATE_TRUNC(${trunc}, ${to}::timestamptz AT TIME ZONE ${timeZone}::text),
+        ${interval}::interval
+      ) AS series
       LEFT JOIN (
-        SELECT DATE_TRUNC(${trunc}, mr.renewed_at) AS bucket, COUNT(*)::int AS value
+        SELECT DATE_TRUNC(${trunc}, mr.renewed_at AT TIME ZONE ${timeZone}::text) AS bucket, COUNT(*)::int AS value
         FROM membership_renewals mr
         JOIN gym_members gm ON gm.id = mr.member_id
         WHERE gm.gym_id = ${gymId}::uuid AND mr.renewed_at BETWEEN ${from} AND ${to}
         GROUP BY 1
-      ) AS data ON data.bucket = DATE_TRUNC(${trunc}, series)
+      ) AS data ON data.bucket = series
       ORDER BY series
     `;
   }
@@ -189,6 +213,7 @@ export class InsightsRepository {
         expiryDate: true,
         membershipPlanId: true,
         user: { select: { fullName: true } },
+        gym: { select: { timezone: true } },
       },
     });
     return row
@@ -198,35 +223,48 @@ export class InsightsRepository {
           membershipNumber: row.membershipNumber,
           status: row.status,
           expiryDate: row.expiryDate,
+          timezone: row.gym.timezone,
           hasPlan: row.membershipPlanId !== null,
         }
       : null;
   }
 
-  async getMemberCheckinStatus(gymId: string, memberId: string, dateStr?: string) {
+  /**
+   * Check-ins of one member on `date` (YYYY-MM-DD), a calendar day in the gym's `timeZone`, plus their latest
+   * check-in before that day. Times are the gym's wall clock (`GymLocalTime`), never UTC.
+   */
+  async getMemberCheckinStatus(gymId: string, memberId: string, date: string, timeZone: string) {
     const member = await this.prisma.gymMember.findFirst({
       where: { id: memberId, gymId },
       select: { id: true, user: { select: { fullName: true } } },
     });
     if (!member) return { found: false };
 
-    const day = dateStr ? new Date(dateStr) : new Date();
-    const gte = startOfDay(day);
-    const lte = endOfDay(day);
-
-    const checkins = await this.prisma.checkIn.findMany({
-      where: { memberId, gymId, checkedInAt: { gte, lte } },
-      orderBy: { checkedInAt: 'desc' },
-      select: { checkedInAt: true },
-    });
+    const dayStart = startOfLocalDayUtc(date, timeZone);
+    const [checkins, previous] = await Promise.all([
+      this.prisma.checkIn.findMany({
+        where: { memberId, gymId, checkedInAt: { gte: dayStart, lt: startOfLocalDayUtc(addDays(date, 1), timeZone) } },
+        orderBy: { checkedInAt: 'desc' },
+        select: { checkedInAt: true },
+      }),
+      this.prisma.checkIn.findFirst({
+        where: { memberId, gymId, checkedInAt: { lt: dayStart } },
+        orderBy: { checkedInAt: 'desc' },
+        select: { checkedInAt: true },
+      }),
+    ]);
 
     return {
       found: true,
       member: member.user.fullName,
-      date: gte.toISOString().slice(0, 10),
+      date,
+      timeZone,
       checkedIn: checkins.length > 0,
       count: checkins.length,
-      lastCheckInAt: checkins[0]?.checkedInAt ?? null,
+      /** The latest check-in on `date`, or null if none that day. */
+      lastCheckInOnDate: checkins[0] ? toGymLocalTime(checkins[0].checkedInAt, timeZone) : null,
+      /** The latest check-in before `date` (e.g. yesterday's), or null if they never checked in before it. */
+      previousCheckIn: previous ? toGymLocalTime(previous.checkedInAt, timeZone) : null,
     };
   }
 }
@@ -238,12 +276,4 @@ function granularityParts(gran: TrendGranularity): { trunc: string; interval: st
     month: { trunc: 'month', interval: '1 month' },
   };
   return map[gran];
-}
-
-function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-function endOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999);
 }

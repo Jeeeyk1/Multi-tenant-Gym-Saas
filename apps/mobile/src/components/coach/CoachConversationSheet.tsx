@@ -4,6 +4,7 @@ import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { useTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { Text } from '../Text';
+import { maxFontScaleFor } from '../../theme/typography';
 import { Button, Icon, PressableScale, Sheet } from '../ui';
 import type { CoachConversation } from '../../types';
 
@@ -78,6 +79,7 @@ export function CoachConversationSheet({ conversation, onClose, onRename, renami
             placeholderTextColor={C.textMuted}
             accessibilityLabel="Chat name"
             testID="coach-rename-input"
+            maxFontSizeMultiplier={maxFontScaleFor(INPUT_FONT_SIZE)}
             style={[styles.input, { color: C.text, backgroundColor: C.background, borderColor: C.border }]}
           />
           <Button
@@ -92,6 +94,8 @@ export function CoachConversationSheet({ conversation, onClose, onRename, renami
     </Sheet>
   );
 }
+
+const INPUT_FONT_SIZE = 15;
 
 const styles = StyleSheet.create({
   list: { gap: SPACING.sm },
@@ -109,7 +113,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: RADIUS.control,
     paddingHorizontal: SPACING.md,
-    fontSize: 15,
+    fontSize: INPUT_FONT_SIZE,
     ...FONT.regular,
   },
 });

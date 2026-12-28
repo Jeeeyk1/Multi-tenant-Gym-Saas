@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
 import { RADIUS, SPACING } from '../../constants/theme';
 import { formatWeight, type WeightUnit } from '../../lib/units';
+import { useIsLargeText } from '../../hooks/large-text';
 import { Text } from '../Text';
 
 /** The numbers shown after a workout and on a logged session. */
@@ -31,11 +32,13 @@ export function WorkoutStatTiles({ stats, unit }: { stats: WorkoutStats; unit: W
   const { theme } = useTheme();
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(theme), [theme]);
+  // One tile per row at the accessibility sizes, so labels like "Exercises" keep their words whole.
+  const largeText = useIsLargeText();
 
   return (
     <View style={styles.tiles}>
       {tilesFor(stats, unit).map((tile) => (
-        <View key={tile.label} style={styles.tile} accessible accessibilityLabel={`${tile.label}: ${tile.value}`}>
+        <View key={tile.label} style={[styles.tile, largeText && styles.tileFull]} accessible accessibilityLabel={`${tile.label}: ${tile.value}`}>
           <Text variant="metric" style={{ color: C.text }}>
             {tile.value}
           </Text>
@@ -63,5 +66,6 @@ function makeStyles(theme: GymTheme) {
       borderColor: C.border,
       backgroundColor: C.surface,
     },
+    tileFull: { flexBasis: '100%' },
   });
 }

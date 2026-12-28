@@ -51,18 +51,25 @@ export interface CreateGymClientInput {
 export class AdminRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  getPlatformStats() {
-    return this.prisma.$transaction([
+  /**
+   * [gyms, members, check-ins today, active gyms, users]. "Today" is each gym's own day (`gyms.timezone`): a
+   * check-in counts when it falls on the current date of the gym it was made at, whatever the server's zone.
+   */
+  async getPlatformStats(): Promise<[number, number, number, number, number]> {
+    const [gyms, members, today, activeGyms, users] = await this.prisma.$transaction([
       this.prisma.gym.count(),
       this.prisma.gymMember.count({ where: { status: { not: MemberStatus.DELETED } } }),
-      this.prisma.checkIn.count({
-        where: {
-          checkedInAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)) },
-        },
-      }),
+      this.prisma.$queryRaw<{ count: number }[]>`
+        SELECT COUNT(*)::int AS count
+        FROM check_ins c
+        JOIN gyms g ON g.id = c.gym_id
+        WHERE c.checked_in_at >= CASE WHEN g.timezone IN (SELECT name FROM pg_timezone_names)
+          THEN (date_trunc('day', now() AT TIME ZONE g.timezone) AT TIME ZONE g.timezone) END
+      `,
       this.prisma.gym.count({ where: { status: 'ACTIVE' } }),
       this.prisma.user.count({ where: LISTED_USER }),
     ]);
+    return [gyms, members, today[0]?.count ?? 0, activeGyms, users];
   }
 
   listGyms(page: number, limit: number, filters: { search?: string; status?: GymStatus } = {}) {

@@ -1,14 +1,16 @@
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Text } from '../Text';
 import { useTheme } from '../../context/ThemeContext';
 import { useEquipBadge } from '../../hooks/badges';
+import { useIsLargeText } from '../../hooks/large-text';
 import { Notice, PrimaryButton, TextButton } from '../onboarding/controls';
 import { formatApiError } from '../../lib/format-error';
 import type { CollectionBadge } from '../../types';
 import { BadgeMedal } from './BadgeMedal';
 import { CATEGORY_LABEL, RARITY_LABEL, TIER_LABEL, badgeRuleHint, progressLabel } from './badge-labels';
-import { Sheet } from '../ui';
+import { InfoRow, Sheet } from '../ui';
+import { type as typeStyles } from '../../theme/typography';
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -18,6 +20,7 @@ function formatDate(iso: string): string {
 export function BadgeDetailSheet({ badge, onClose }: { badge: CollectionBadge | null; onClose: () => void }) {
   const { theme } = useTheme();
   const C = theme.colors;
+  const largeText = useIsLargeText();
   const equip = useEquipBadge();
   const { reset } = equip;
   const badgeKey = badge?.key;
@@ -53,14 +56,13 @@ export function BadgeDetailSheet({ badge, onClose }: { badge: CollectionBadge | 
 
           {!earned && badge.progress && (
             <View style={{ gap: 6 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text variant="label" style={{ color: C.textSecondary }}>
-                  Your progress
-                </Text>
-                <Text variant="label" style={{ color: C.text, fontFamily: 'Inter_600SemiBold' }}>
-                  {progressLabel(badge.progress)}
-                </Text>
-              </View>
+              <InfoRow
+                label="Your progress"
+                value={progressLabel(badge.progress)}
+                style={styles.progressRow}
+                labelStyle={styles.progressLabel}
+                valueStyle={styles.progressValue}
+              />
               <View style={{ height: 8, borderRadius: 4, backgroundColor: C.border, overflow: 'hidden' }}>
                 <View
                   style={{
@@ -73,7 +75,8 @@ export function BadgeDetailSheet({ badge, onClose }: { badge: CollectionBadge | 
             </View>
           )}
 
-          <View style={{ flexDirection: 'row', gap: 10 }}>
+          {/* Side by side, or stacked at the accessibility sizes so each fact gets the full width. */}
+          <View style={{ flexDirection: largeText ? 'column' : 'row', gap: 10 }}>
             <Fact label={earned ? 'Earned' : 'Status'} value={earned ? formatDate(earned.awardedAt) : 'Not yet earned'} />
             <Fact
               label="Rarity"
@@ -112,8 +115,10 @@ export function BadgeDetailSheet({ badge, onClose }: { badge: CollectionBadge | 
 
 function Fact({ label, value }: { label: string; value: string }) {
   const { theme } = useTheme();
+  // Shares the row with the other fact; stacked at the accessibility sizes, so it sizes to its content.
+  const stacked = useIsLargeText();
   return (
-    <View style={{ flex: 1, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 12, padding: 10, gap: 2 }}>
+    <View style={{ flex: stacked ? 0 : 1, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 12, padding: 10, gap: 2 }}>
       <Text variant="caption" style={{ color: theme.colors.textMuted }}>
         {label}
       </Text>
@@ -123,3 +128,9 @@ function Fact({ label, value }: { label: string; value: string }) {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  progressRow: { paddingVertical: 0 },
+  progressLabel: typeStyles.label,
+  progressValue: { ...typeStyles.label, fontFamily: 'Inter_600SemiBold' },
+});

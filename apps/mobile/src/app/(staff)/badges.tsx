@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity, TextInput, Modal, Platform, ScrollView } from 'react-native';
+import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity, Modal, Platform, ScrollView } from 'react-native';
+import { TextInput } from '../../components/TextInput';
 import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '../../components/Text';
@@ -264,7 +265,8 @@ const styles = StyleSheet.create({
   },
   // 44pt tap target; pulled left so the arrow lines up with the content edge.
   backBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10, marginRight: -6 },
-  screenTitle: { fontSize: 22, color: COLORS.text, ...FONT.bold },
+  // Shrinks, so a long title wraps beside the back button instead of running off the screen.
+  screenTitle: { flexShrink: 1, fontSize: 22, color: COLORS.text, ...FONT.bold },
 
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   listContent: { padding: SPACING.lg },
@@ -318,16 +320,19 @@ const styles = StyleSheet.create({
   memberListScroll: { flexShrink: 1 },
   memberList: { gap: 2 },
   membersLoader: { paddingVertical: SPACING.md },
+  // Wraps, so at the large text sizes the membership number goes under a long name.
   memberRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    columnGap: SPACING.sm,
     paddingVertical: 12,
     paddingHorizontal: SPACING.sm,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
-  memberName: { fontSize: 14, color: COLORS.text, ...FONT.medium },
+  memberName: { flexShrink: 1, fontSize: 14, color: COLORS.text, ...FONT.medium },
   memberNo: { fontSize: 12, color: COLORS.textMuted, ...FONT.regular },
   noResults: { fontSize: 13, color: COLORS.textMuted, paddingVertical: SPACING.md, textAlign: 'center' },
   selectedMember: {

@@ -9,6 +9,7 @@ How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro
 exploratory testing by `qa-staff-mobile` (in the app, or against the API where noted), and **phone** means a
 manual check on a real device.
 
+The four flows passed again on `fix/mobile-rc-round@663cd1b5` (2026-12-28, `runs/2026-12-28-mobile-final-b.md`).
 Latest results are from `integ/beta-round@fb48ea3` (BUG-0098 and BUG-0099 re-test and the keyboard section on
 2026-12-22, `runs/2026-12-22-staff-mobile.md`) for the flow rows, SM-B02, SM-E03 and the keyboard section; the UX
 round section is from `ux/round-1@4185c1b` (2026-12-11 Run 2), and rows not re-tested keep their 2026-12-11 Run 1
@@ -118,6 +119,21 @@ round section is from `ux/round-1@4185c1b` (2026-12-11 Run 2), and rows not re-t
 | SM-K05 | Check-in sheet Search: sheet above the keyboard, scrolling closes it, a row's check-in button works with it open | explore | pass |
 | SM-K06 | Announcement composer: sheet above the keyboard for every field (also with Schedule for later); Publish and Cancel reachable by scrolling | explore | pass |
 | SM-K07 | Member detail Renew membership sheet: sheet above the keyboard (text and number pad); Confirm and Cancel reachable | explore | pass |
+
+## Text size (2026-12-24)
+
+Rows from `fix/mobile-rc-round@bef74f44` (2026-12-24, `runs/2026-12-24-mobile-recheck-b2.md`, not merged), except those
+marked "663cd1b5" (2026-12-28, final mobile check B, `runs/2026-12-28-mobile-final-b.md`, not merged).
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| SM-X01 | Tab headers at AX5 (Dashboard, Check-ins, Members, Announcements, More): titles whole and full size | explore | pass (twice) |
+| SM-X02 | Staff tab bar at AX5: every label whole, including the selected tab; full names in the hierarchy | explore | pass (BUG-0234 fixed; 663cd1b5, 2026-12-28, 3 of 3 relaunches; labels stay at the fixed 11 pt) |
+| SM-X03 | Dashboard stat tiles at AX5: labels whole, badge clear of the icon | explore | pass (BUG-0235 fixed; 663cd1b5, 2026-12-28, 3 of 3: four full-width tiles, "Total members" on one line, "7 days" clear of the icon) |
+| SM-X04 | Dashboard, Check-ins, Members and Announcements at the default size look as before (tiles two by two) | explore | pass (663cd1b5, 2026-12-28) |
+| SM-X05 | Members list at AX5: names and membership numbers readable | explore | fail (BUG-0238, 663cd1b5, 2026-12-28, twice: rows show only initials, status and expiry) |
+| SM-X06 | Check-ins empty state at AX5: text centred with side margins | explore | fail (BUG-0239, 663cd1b5, 2026-12-28, twice: the subtitle is left-aligned at the screen edge) |
+| SM-X07 | Leaderboard pending count badge at AX5 (Config tab selected) | explore | pass (663cd1b5, 2026-12-28, twice: "1" whole; QA submission inserted in the local DB and deleted) |
 
 ## Staff chat
 

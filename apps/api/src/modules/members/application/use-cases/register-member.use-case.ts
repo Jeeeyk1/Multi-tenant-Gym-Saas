@@ -6,7 +6,8 @@ import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
 import { MemberInviteLimits } from '../member-invite-limits';
-import { hasMembershipExpired } from '../../domain/membership-expiry';
+import { hasMembershipExpired, planExpiryDate } from '../../domain/membership-expiry';
+import { localDate } from '../../../../common/time/local-date';
 
 export interface RegisterMemberInput {
   email: string;
@@ -40,12 +41,13 @@ export class RegisterMemberUseCase {
       if (!plan) {
         throw new NotFoundError('Membership plan not found or inactive', 'PLAN_NOT_FOUND');
       }
-      expiryDate = addDays(new Date(), plan.durationDays);
+      // From today in the gym's timezone, as a renewal of a lapsed membership does.
+      expiryDate = planExpiryDate(localDate(new Date(), gym.timezone), plan.durationDays);
     } else if (input.expiryDate) {
       expiryDate = new Date(input.expiryDate);
       // A new member starts ACTIVE. With the expiry already passed they would show as active but be refused at
       // check-in (the same rule as reactivating), so the expiry must be today or later.
-      if (hasMembershipExpired(expiryDate)) {
+      if (hasMembershipExpired(expiryDate, gym.timezone)) {
         throw new ValidationError('Expiry date cannot be in the past', 'INVALID_EXPIRY_DATE');
       }
     } else {
@@ -87,10 +89,4 @@ export class RegisterMemberUseCase {
       emailSent,
     };
   }
-}
-
-function addDays(date: Date, days: number): Date {
-  const result = new Date(date);
-  result.setDate(result.getDate() + days);
-  return result;
 }

@@ -12,6 +12,7 @@ import { RetryButton } from '@/components/dashboard/retry-button';
 import { ListToolbar } from '@/components/tables/list-toolbar';
 import { pageFromParam, redirectPastLastPage } from '@/lib/pagination';
 import type { StaffCheckIn, CheckInsPage } from '@/types/api';
+import { SEARCH_MAX_LENGTH } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Check-ins' };
 
@@ -65,7 +66,8 @@ export default async function CheckInsPage({ searchParams }: Props) {
   if (!user.permissions.includes('checkins.manage')) redirectWithoutAccess('/dashboard/check-ins');
 
   const page = pageFromParam(params.page);
-  const search = params.search?.trim() ?? '';
+  // A longer search (e.g. a pasted URL) is cut to what the API accepts instead of failing the page.
+  const search = params.search?.trim().slice(0, SEARCH_MAX_LENGTH) ?? '';
   const days = RANGE_VALUES.includes(params.days ?? '') ? params.days! : '';
 
   const query = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });

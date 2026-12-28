@@ -23,6 +23,8 @@ tags: [workouts, smoke]
     timeout: 15000
 - tapOn: "Workout name"
 - inputText: "QA Push day"
+# Closes the keyboard, which at the largest text sizes would cover the rest of the builder.
+- pressKey: Enter
 - tapOn: "New workout"
 - tapOn:
     text: "Add (your first )?exercises?"

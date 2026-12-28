@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../../../common/errors';
 import { CheckInsRepository } from '../../infrastructure/persistence/check-ins.repository';
@@ -47,6 +48,8 @@ export class CheckInUseCase {
     if (!gym || gym.status !== 'ACTIVE') {
       throw new NotFoundError('Gym not found or inactive', 'GYM_NOT_FOUND');
     }
+    // A self scan proves the member is at the gym: the code they scanned must be this gym's check-in QR.
+    if (method === 'QR_SELF_SCAN') assertGymQrToken(input.qrCodeToken, gym.checkinQrToken);
 
     // Resolve member record
     const member = await this.resolveMember(gymId, method, input, caller);
@@ -124,5 +127,14 @@ export class CheckInUseCase {
         return this.repo.findMemberByUserId(caller.sub, gymId);
       }
     }
+  }
+}
+
+function assertGymQrToken(scanned: string | undefined, expected: string | null): void {
+  if (!scanned) throw new ForbiddenError('qrCodeToken is required for QR_SELF_SCAN', 'MISSING_QR_TOKEN');
+  const a = Buffer.from(scanned);
+  const b = Buffer.from(expected ?? '');
+  if (!expected || a.length !== b.length || !timingSafeEqual(a, b)) {
+    throw new ForbiddenError('This is not the check-in code for this gym', 'INVALID_QR_TOKEN');
   }
 }

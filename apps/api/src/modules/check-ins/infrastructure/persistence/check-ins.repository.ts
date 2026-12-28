@@ -26,6 +26,7 @@ export class CheckInsRepository {
         timezone: true,
         is247: true,
         autoCheckoutHours: true,
+        checkinQrToken: true,
         schedules: {
           select: { dayOfWeek: true, isClosed: true, openTime: true, closeTime: true },
         },

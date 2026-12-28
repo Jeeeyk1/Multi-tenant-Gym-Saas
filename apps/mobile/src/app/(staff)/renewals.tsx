@@ -27,7 +27,7 @@ function RenewalRow({ item }: { item: GymRenewal }) {
         <Text style={[styles.amount, { color: COLORS.primary }]}>{formatMoney(item.amountPaid)}</Text>
       </View>
       <View style={styles.rowMeta}>
-        <Text style={styles.metaText} numberOfLines={1}>
+        <Text style={styles.metaText} numberOfLines={1} expandAtLargeText>
           {item.member.membershipPlan?.name ?? 'No plan'}
           {item.paymentMethod ? ` · ${paymentMethodLabel(item.paymentMethod)}` : ''}
         </Text>

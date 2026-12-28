@@ -156,6 +156,17 @@ describe('LoginLockoutService', () => {
     await expect(service.run(LoginType.GYM, 'member@gym.com', '198.51.100.1', async () => 'ok')).resolves.toBe('ok');
   });
 
+  it('keeps an IPv6 client locked across addresses in the same /64', async () => {
+    const locked = keysFor('gym', 'member@gym.com', '2001:db8:abcd:12::/64');
+    mockRateLimiter.isBlocked.mockImplementation(async (key: string) => key === locked.ipLock);
+
+    const attempt = jest.fn(async () => 'ok');
+    await expect(service.run(LoginType.GYM, 'member@gym.com', '2001:db8:abcd:12:9999::7', attempt)).rejects.toMatchObject({
+      code: LOGIN_LOCKED,
+    });
+    expect(attempt).not.toHaveBeenCalled();
+  });
+
   it('rejects with 429 while the account is locked for every IP', async () => {
     const keys = keysFor('gym', 'member@gym.com');
     mockRateLimiter.isBlocked.mockImplementation(async (key: string) => key === keys.accountLock);

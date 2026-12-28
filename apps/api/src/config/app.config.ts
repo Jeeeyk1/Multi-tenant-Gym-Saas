@@ -19,4 +19,6 @@ export const appConfig = registerAs('app', () => ({
   internalProxySecret: process.env.INTERNAL_PROXY_SECRET || undefined,
   // Replies the public landing chat gives per UTC day across all visitors (429 after that).
   landingChatDailyBudget: parseInt(process.env.LANDING_CHAT_DAILY_BUDGET ?? '2000', 10),
+  // Sign-up requests accepted per UTC day across all visitors (429 after that). Each one sends an email.
+  signupRequestDailyCap: parseInt(process.env.SIGNUP_REQUEST_DAILY_CAP ?? '200', 10),
 }));

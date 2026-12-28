@@ -66,6 +66,8 @@ import { TokenAudience } from './common/enums';
         INTERNAL_PROXY_SECRET: Joi.string().min(32).allow('').optional(),
         // Public landing chat: replies per UTC day across all visitors.
         LANDING_CHAT_DAILY_BUDGET: Joi.number().integer().min(0).default(2000),
+        // Public sign-up form: requests per UTC day across all visitors.
+        SIGNUP_REQUEST_DAILY_CAP: Joi.number().integer().min(0).default(200),
         // The platform's business zone (an IANA name): admin console totals such as revenue this month use its
         // calendar. Gym figures use each gym's own timezone instead.
         PLATFORM_TIMEZONE: Joi.string().default(DEFAULT_TIME_ZONE).custom((value: string) => {

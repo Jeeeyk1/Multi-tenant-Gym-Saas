@@ -181,3 +181,10 @@ Renewal is staff-side, so it was simulated in the database.
   database.
 - **No AI cost:** the one in-app AI estimate per pass and the meal-suggestion call were refused before reaching the
   provider.
+
+## Correction (2026-12-29)
+
+BUG-0223 was withdrawn as not a bug. A runtime trace and timed screenshots (`docs/qa/runs/2026-12-28-bug-0223-visual.md`)
+show the toast "Your membership isn't active, so you can't post in chat right now." at the top for 3.4 s after every
+refused send, with the keyboard open or closed. Maestro's text check missed it because `tapOn` waits about 3.3 s for the
+screen to settle. So "chat send" above passes too: it is refused, with the toast, and nothing is saved.

@@ -67,3 +67,47 @@ Enter after the routine name).
   by staff; the text size is back to `large`.
 - No secret was printed. Passwords went only through `db/qa/with-fixture-env.sh` and `-e`, with the console output
   masked. No `.env` file, the seed, or Maestro's `commands.json`/`maestro.log` was read.
+
+## BUG-0237 re-check (2026-12-28)
+
+- **Build:** `fix/mobile-rc-round@663cd1b5` (fix in 30f4631b: the rest clock is capped at 1.1x and the ±15 labels at
+  1.3x, each on one line), worktree `mobile-fixes`, served by Metro on 9005; API on 9001
+- **Device:** iOS Simulator C (FitOps QA C), iPhone 17 Pro, iOS 26.4
+- **Run by:** qa-workouts agent
+- **Account:** dev fixture member, gym DEVGYM
+
+An earlier attempt was stopped. It left the simulator at AX5 and a workout open with 1 set logged. Before testing,
+the text size was reset to `large`, and the app's "Save the workout from earlier?" prompt was answered Discard. The
+AX5 runs relaunched the app with its state kept (no new sign-in), started an empty workout with Barbell Bench Press
+and logged 50 kg x 5. Credentials came from `db/qa/with-fixture-env.sh` and reached Maestro only as `-e` values, with
+the console output masked. Every Maestro command passed `--udid` and ran under a perl alarm time limit. Output went to
+the session scratchpad.
+
+### Checks
+
+| Check | Result |
+|-------|--------|
+| WK-R07: rest timer bar at AX5, run 1: the countdown whole inside the ring on one line | pass: "1:25", "0:50", "0:57", "0:12" |
+| WK-R07: −15 / +15 labels whole in their buttons | pass: "−15" and "+15" in full |
+| WK-R07: +15, −15 and Skip rest still work | pass: 0:50 → 0:57 after +15 → 0:12 after −15 twice (Maestro steps take seconds); Skip rest closes the bar |
+| WK-R07: the ring's screen-reader label (`maestro hierarchy`) | pass: "Rest, 1 minute 18 seconds left"; buttons "15 seconds less", "15 seconds more", "Skip rest" |
+| WK-R07: run 2, after a relaunch | pass: "1:10" → "1:18" → "0:32", labels whole, same hierarchy labels |
+| Rest timer bar at the default size | pass: looks as before (14 pt clock, full "Barbell Bench Press..." subtitle) |
+| workouts/01-create-routine (default size, needed by 02) | pass |
+| workouts/02-log-sets-and-finish (default size) | pass |
+| workouts/03-history (default size, cleans up 01's routine) | pass: "QA Push day" deleted; today's session from 02 in Recent sessions |
+
+### Bugs
+
+- **BUG-0237** (medium): fixed. Board updated to `status: fixed`, `fixedIn: fix/mobile-rc-round@663cd1b5`, with a
+  note and three screenshots.
+
+### Notes
+
+- At AX5 the exercise name under "Rest" still truncates to "Barbel..." with an ellipsis. It isn't cut mid-glyph,
+  and it wasn't in the bug's scope. Left as a note on BUG-0237, not filed.
+- Flow 02 needs flow 01's "QA Push day", which the last run's 03 deleted, so 01 and 03 ran around it. The scroll
+  "FAILED" lines in 02 and 03 are retries inside `subflows/open-train.yaml`, not failures.
+- The AX5 workouts were discarded and not saved. The only new session is flow 02's.
+- Clean-up: the text size is back to `large`; no workout is open; "QA Push day" was deleted by flow 03.
+- No secret was printed. No `.env` file, the seed, or Maestro's `commands.json`/`maestro.log` was read.

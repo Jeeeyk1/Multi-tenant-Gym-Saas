@@ -8,7 +8,7 @@ messages, unread counts, the community rules, reporting and blocking, gym isolat
 How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro/chat-community/`, **explore**
 means exploratory testing by `qa-chat-community`, and **phone** means a manual check on a real device.
 
-Rows marked "2026-12-24" are from `fix/mobile-rc-round@ae5524aa` (2026-12-24, final AX5 sweep pass on simulator B in `runs/2026-12-24-mobile-ax5-sweep-b.md`, not merged). Rows marked "88c03d0e" are from `fix/mobile-rc-round@88c03d0e` (2026-12-24, re-check of the last mobile fixes on simulator B in `runs/2026-12-24-mobile-recheck-b.md`, not merged). Rows marked "bef74f44" are from `fix/mobile-rc-round@bef74f44` (2026-12-24, second re-check of the last mobile fixes on simulator B in `runs/2026-12-24-mobile-recheck-b2.md`, not merged).
+Rows marked "2026-12-24" are from `fix/mobile-rc-round@ae5524aa` (2026-12-24, final AX5 sweep pass on simulator B in `runs/2026-12-24-mobile-ax5-sweep-b.md`, not merged). Rows marked "88c03d0e" are from `fix/mobile-rc-round@88c03d0e` (2026-12-24, re-check of the last mobile fixes on simulator B in `runs/2026-12-24-mobile-recheck-b.md`, not merged). Rows marked "bef74f44" are from `fix/mobile-rc-round@bef74f44` (2026-12-24, second re-check of the last mobile fixes on simulator B in `runs/2026-12-24-mobile-recheck-b2.md`, not merged). Rows marked "663cd1b5" are from `fix/mobile-rc-round@663cd1b5` (2026-12-28, final mobile check B on simulator 001BA59B in `runs/2026-12-28-mobile-final-b.md`, not merged).
 
 Latest results are from `qa/port-94@b0102bc` (2026-12-12, `runs/2026-12-12-port-94-retest.md`) for the flow rows
 and the live-chat rows re-tested there, including flows 05 and 06 ported from PR #94; the UX round section is from `ux/round-1@4185c1b` (Run 2 in
@@ -22,7 +22,7 @@ NEW-1 from the first port-94 run was filed as BUG-0134 (the socket's `join` righ
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| CC-M01 | Send a message in General; it shows at once and after a relaunch | flow 01 | pass (bef74f44, 2026-12-24) |
+| CC-M01 | Send a message in General; it shows at once and after a relaunch | flow 01 | pass (663cd1b5, 2026-12-28) |
 | CC-M02 | Empty or whitespace-only text can't be sent from the app | explore | pass (Send stays disabled) |
 | CC-M03 | The API refuses a whitespace-only message | explore | pass |
 | CC-M04 | A long message (several lines) sends and wraps | explore | pass |
@@ -110,7 +110,7 @@ NEW-1 from the first port-94 run was filed as BUG-0134 (the socket's `join` righ
 | CC-U05 | General, Browse channels and Announcements at AX5: words whole, composer reachable | explore | pass (ae5524aa, 2026-12-24) |
 | CC-U06 | Chat tab at the default size after the AX5 sweep looks as before | explore | pass (bef74f44, 2026-12-24: icons and chevrons as before) |
 | CC-U07 | Chat tab at AX5: tapping Announcements, General and Browse channels opens each | explore | pass (bef74f44, 2026-12-24) |
-| CC-U08 | Chat tab at AX5: the unread count badge on a channel row is readable | explore | fail (BUG-0236, bef74f44, 2026-12-24, twice: the 22 pt badge clips its number) |
+| CC-U08 | Chat tab at AX5: the unread count badge on a channel row is readable | explore | pass (BUG-0236 fixed; 663cd1b5, 2026-12-28, twice: "1" whole in General's badge after a trainer post, deleted afterwards; label "General, 29 members, 1 unread") |
 
 ## Can't test on the simulator
 

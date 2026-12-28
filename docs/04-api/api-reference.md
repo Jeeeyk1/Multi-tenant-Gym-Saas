@@ -381,6 +381,14 @@ A code is accepted once: the same code, or an older one, is refused after it was
 Errors: `401 MFA_CODE_INVALID`, `401 MFA_TOKEN_INVALID`, `409 MFA_SETUP_REQUIRED`, `422 MFA_CODE_REQUIRED`
 (send exactly one of `code` and `backupCode`), `429` while locked.
 
+##### POST /auth/admin/logout
+
+Signed-in system admins (admin token). No body. Response `204`.
+
+Ends the admin's session on the server: raises their `session_version`, so this token, and any other admin token
+issued at the same sign-in version (another browser), is refused (`401`) from the next request. The admin console
+calls it on sign-out before clearing its cookies. `401` without a valid admin token.
+
 ---
 
 ### Gyms

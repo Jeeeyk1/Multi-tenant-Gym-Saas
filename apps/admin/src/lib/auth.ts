@@ -254,8 +254,23 @@ export async function cancelAdminMfa(): Promise<void> {
   store.delete(MFA_COOKIE);
 }
 
+/**
+ * Ends the session on the API first (the token is refused from then on), then clears the cookies. The cookies are
+ * cleared even when the API can't be reached, so the browser is signed out either way.
+ */
 export async function adminLogout(): Promise<void> {
   const store = await cookies();
+  const token = store.get(ADMIN_COOKIE)?.value;
+  if (token) {
+    try {
+      await authClient.post('/v1/auth/admin/logout', undefined, {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 5000,
+      });
+    } catch {
+      // An expired or already-ended token answers 401: nothing left to end.
+    }
+  }
   store.delete(ADMIN_COOKIE);
   store.delete(MFA_COOKIE);
   store.delete(PENDING_COOKIE);

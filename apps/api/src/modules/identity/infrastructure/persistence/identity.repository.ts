@@ -493,6 +493,19 @@ export class IdentityRepository {
     return count === 1;
   }
 
+  /**
+   * Ends every admin token issued at `sessionVersion` (sign-out): raises session_version, which
+   * SystemAdminGuard compares on every request. Conditional on the version, so a repeated sign-out with
+   * the same token changes nothing. False when the version had already moved on.
+   */
+  async endAdminSessions(adminId: string, sessionVersion: number): Promise<boolean> {
+    const { count } = await this.prisma.systemAdmin.updateMany({
+      where: { id: adminId, sessionVersion },
+      data: { sessionVersion: { increment: 1 } },
+    });
+    return count === 1;
+  }
+
   countUnusedAdminBackupCodes(adminId: string): Promise<number> {
     return this.prisma.systemAdminBackupCode.count({ where: { systemAdminId: adminId, usedAt: null } });
   }

@@ -26,3 +26,12 @@ export class UploadLimits {
     }
   }
 }
+
+/**
+ * Multer limits for a route that takes one file. The non-file parts are bounded too (count and size), so a
+ * request can't make the server buffer many or large text fields. A few fields are allowed: clients and proxies
+ * may add their own.
+ */
+export function singleFileLimits(fileSize: number) {
+  return { fileSize, files: 1, fields: 10, fieldSize: 16 * 1024, parts: 12 };
+}

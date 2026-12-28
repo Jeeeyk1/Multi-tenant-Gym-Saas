@@ -15,6 +15,9 @@ import { AssistantAction, MemberStatus, Permission } from '../../../../common/en
 import { isAcceptableEmail } from '../../../../common/dto/email-shape';
 import { ISO_DATE_PATTERN } from '../../../../common/time/local-date';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
+import { ValidationError } from '../../../../common/errors';
+import { RegisterMemberDto } from '../../../members/presentation/dto/register-member.dto';
+import { RenewMembershipDto } from '../../../renewals/presentation/dto/renew-membership.dto';
 import type { LlmToolSchema } from '../../domain/llm.types';
 import { PENDING_ACTION_TTL_SECONDS, type PendingAction } from '../../domain/pending-action';
 import {
@@ -23,6 +26,7 @@ import {
   requireNumber,
   requireString,
   requireUuid,
+  validateWithDto,
   type ToolCall,
   type ToolContext,
 } from './tool-input';
@@ -49,6 +53,31 @@ export function isAssistantAction(name: string): name is AssistantAction {
 const hasAtMostTwoDecimals = (amount: number) => Math.abs(amount * 100 - Math.round(amount * 100)) < 1e-6;
 
 const peso = (amount: number) => `₱${amount.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** The register-member input, checked with the REST route's DTO. Undefined fields are left out. */
+function registerInput(input: Record<string, unknown>): RegisterMemberInput {
+  const dto = validateWithDto(RegisterMemberDto, withoutUndefined(input));
+  return { email: dto.email, fullName: dto.fullName, phone: dto.phone, planId: dto.planId, expiryDate: dto.expiryDate };
+}
+
+/** The renewal input, checked with the REST route's DTO. */
+function renewInput(input: Record<string, unknown>): RenewMembershipInput {
+  const dto = validateWithDto(RenewMembershipDto, withoutUndefined(input));
+  return { planId: dto.planId, amountPaid: dto.amountPaid, paymentMethod: dto.paymentMethod, notes: dto.notes };
+}
+
+const withoutUndefined = (input: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined));
+
+/** A confirmed action's stored input is checked again before it runs; a failure there is a 422, not a model error. */
+function storedInput<T>(check: () => T): T {
+  try {
+    return check();
+  } catch (err) {
+    if (err instanceof ToolInputError) throw new ValidationError('This action can no longer be run. Ask again.', 'INVALID_ACTION_INPUT');
+    throw err;
+  }
+}
 
 /**
  * The assistant's tools that change data. The model only proposes them: `propose` checks the
@@ -88,11 +117,12 @@ export class ActionTools {
     const { gymId, input } = pending;
     switch (pending.action) {
       case AssistantAction.REGISTER_MEMBER:
-        await this.registerMember.execute(gymId, input as unknown as RegisterMemberInput, caller);
+        await this.registerMember.execute(gymId, storedInput(() => registerInput(input)), caller);
         return;
       case AssistantAction.RENEW_MEMBERSHIP: {
-        const { memberId, ...renewal } = input as unknown as RenewMembershipInput & { memberId: string };
-        await this.renewMembership.execute(gymId, memberId, renewal, caller);
+        const { memberId, ...rest } = input;
+        const renewal = storedInput(() => renewInput(rest));
+        await this.renewMembership.execute(gymId, String(memberId), renewal, caller);
         return;
       }
       case AssistantAction.SUSPEND_MEMBER:
@@ -115,7 +145,7 @@ export class ActionTools {
         if (!planId && !expiryDate) throw new ToolInputError('Either plan_id or expiry_date is required');
         if (expiryDate && !ISO_DATE_PATTERN.test(expiryDate)) throw new ToolInputError('expiry_date must be YYYY-MM-DD');
         const terms = planId ? `on ${await this.planLabel(planId, gymId)}` : `until ${expiryDate}`;
-        const input: RegisterMemberInput = { email, fullName, phone: optionalString(raw.phone), planId, expiryDate };
+        const input: RegisterMemberInput = registerInput({ email, fullName, phone: optionalString(raw.phone), planId, expiryDate });
         return {
           input: { ...input },
           summary: `Invite ${fullName} (${email}) ${terms}. They'll get an invite email.`,
@@ -139,10 +169,7 @@ export class ActionTools {
         const paidPart = `${peso(amountPaid)} paid${paymentMethod ? ` by ${paymentMethod}` : ''}`;
         const input: RenewMembershipInput & { memberId: string } = {
           memberId: member.memberId,
-          planId,
-          amountPaid,
-          paymentMethod,
-          notes: optionalString(raw.notes),
+          ...renewInput({ planId, amountPaid, paymentMethod, notes: optionalString(raw.notes) }),
         };
         return {
           input: { ...input },

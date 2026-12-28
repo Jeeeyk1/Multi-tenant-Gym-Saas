@@ -1,4 +1,4 @@
-import { IsIn, IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 const VALID_METHODS = ['MANUAL_STAFF', 'QR_STAFF_SCAN', 'QR_SELF_SCAN', 'APP_SELF_CHECKIN'] as const;
 
@@ -13,5 +13,6 @@ export class CheckInDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(255)
   qrCodeToken?: string;
 }

@@ -89,6 +89,18 @@ describe('GlobalExceptionFilter', () => {
     );
   });
 
+  it('maps a value the column cannot read, such as a malformed id (P2023), to 400 INVALID_ID', () => {
+    const { host, status, json } = buildHost();
+    const err = new Prisma.PrismaClientKnownRequestError('Inconsistent column data: Error creating UUID', {
+      code: 'P2023',
+      clientVersion: 'test',
+    });
+    filter.catch(err, host);
+
+    expect(status).toHaveBeenCalledWith(400);
+    expect(json).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400, code: 'INVALID_ID' }));
+  });
+
   it("passes the code from an HttpException's body (the validation pipe's VALIDATION_FAILED)", () => {
     const { host, status, json } = buildHost();
     filter.catch(

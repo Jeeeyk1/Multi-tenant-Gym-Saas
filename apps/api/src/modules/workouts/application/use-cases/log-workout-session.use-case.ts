@@ -1,5 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../../common/errors';
+import { ConflictError, ForbiddenError, NotFoundError, TooManyRequestsError, ValidationError } from '../../../../common/errors';
+import { RateLimiterService } from '../../../../common/rate-limiter/rate-limiter.service';
+import { WORKOUTS_PER_DAY, WORKOUTS_PER_HOUR, workoutTimeProblem } from '../../domain/workout-limits';
 import { WorkoutsRepository, type ExerciseResultInput, type LoggedExerciseInput } from '../../infrastructure/persistence/workouts.repository';
 import { BadgesService } from '../../../badges/badges.service';
 import { LibraryExerciseLookup } from '../../../exercise-library/application/library-exercise-lookup';
@@ -40,6 +42,7 @@ export class LogWorkoutSessionUseCase {
     private readonly repo: WorkoutsRepository,
     private readonly badges: BadgesService,
     private readonly library: LibraryExerciseLookup,
+    private readonly rateLimiter: RateLimiterService,
   ) {}
 
   async execute(gymId: string, input: LogSessionInput, caller: AuthenticatedUser) {
@@ -58,10 +61,18 @@ export class LogWorkoutSessionUseCase {
     if (endedAt <= startedAt) {
       throw new ForbiddenError('End time must be after start time', 'INVALID_DURATION');
     }
+    const timeProblem = workoutTimeProblem(startedAt, endedAt, new Date());
+    if (timeProblem === 'WORKOUT_IN_FUTURE') throw new ValidationError('A workout cannot end in the future', timeProblem);
+    if (timeProblem === 'WORKOUT_TOO_OLD') {
+      throw new ValidationError('Workouts can be saved up to 30 days after they happened', timeProblem);
+    }
 
     if (input.routineId && !(await this.repo.findRoutine(input.routineId, member.id))) {
       throw new NotFoundError('Workout not found', 'ROUTINE_NOT_FOUND');
     }
+
+    // Counted after the retry check above, so an app resending the same workout never uses up the allowance.
+    await this.assertWithinLimit(member.id, gymId);
 
     const exercises = (input.exercises ?? []).filter((e) => e.sets.length > 0);
     for (const set of exercises.flatMap((e) => e.sets)) {
@@ -124,6 +135,17 @@ export class LogWorkoutSessionUseCase {
     void this.badges.checkAuto(member.id, gymId);
 
     return { ...session, progress: results.map(toProgress) };
+  }
+
+  private async assertWithinLimit(memberId: string, gymId: string): Promise<void> {
+    const [hour, day] = await Promise.all([
+      this.rateLimiter.hit(`workouts:log:hour:${memberId}`, WORKOUTS_PER_HOUR, 60 * 60),
+      this.rateLimiter.hit(`workouts:log:day:${memberId}`, WORKOUTS_PER_DAY, 24 * 60 * 60),
+    ]);
+    if (!hour || !day) {
+      this.logger.warn(`Workout save refused, limit reached: gym=${gymId} member=${memberId}`);
+      throw new TooManyRequestsError('Too many workouts saved. Try again later.', 'RATE_LIMITED');
+    }
   }
 
   private async withProgress<T extends { id: string }>(session: T) {

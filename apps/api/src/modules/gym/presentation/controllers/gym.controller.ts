@@ -29,6 +29,7 @@ import { UpdateGymSchedulesDto } from '../dto/update-gym-schedules.dto';
 import type { AuthenticatedUser, OrgAuthUser } from '../../../../common/types/auth.types';
 import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
+import { singleFileLimits } from '../../../../common/uploads/upload-limits';
 
 @Controller('gyms')
 export class GymController {
@@ -94,7 +95,7 @@ export class GymController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard)
   @UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: imageMimeFilter(LOGO_FORMATS) }),
+    FileInterceptor('file', { limits: singleFileLimits(5 * 1024 * 1024), fileFilter: imageMimeFilter(LOGO_FORMATS) }),
   )
   async uploadLogo(
     @Param('gymId') gymId: string,

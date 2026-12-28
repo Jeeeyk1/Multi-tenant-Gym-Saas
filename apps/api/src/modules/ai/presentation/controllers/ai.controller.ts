@@ -17,7 +17,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
-import { MemberAccessGuard } from '../../../../common/guards/member-access.guard';
+import { MemberSelfGuard } from '../../../../common/guards/member-self.guard';
 import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
 import { IdempotencyInterceptor } from '../../../../common/idempotency/idempotency.interceptor';
 import { ImageFilePipe, imageMimeFilter, PHOTO_FORMATS } from '../../../../common/uploads/image-file';
@@ -42,9 +42,11 @@ import { GenerateMealPlanDto } from '../dto/generate-meal-plan.dto';
 import { GenerateWorkoutPlanDto } from '../dto/generate-workout-plan.dto';
 import { SwapWorkoutExerciseDto } from '../dto/swap-workout-exercise.dto';
 import { ListFoodLogsQueryDto } from '../dto/list-food-logs-query.dto';
+import { ExerciseMediaQueryDto } from '../dto/exercise-media-query.dto';
+import { singleFileLimits } from '../../../../common/uploads/upload-limits';
 
 @Controller('gyms/:gymId/members/:memberId')
-@UseGuards(JwtAuthGuard, MemberAccessGuard)
+@UseGuards(JwtAuthGuard, MemberSelfGuard)
 export class AiController {
   constructor(
     private readonly workoutSuggestionUseCase: WorkoutSuggestionUseCase,
@@ -79,9 +81,8 @@ export class AiController {
   }
 
   @Get('ai/exercise-media')
-  getExerciseMedia(@Query('name') name: string) {
-    if (!name?.trim()) throw new BadRequestException('name query param is required');
-    return this.getExerciseMediaUseCase.execute(name.trim());
+  getExerciseMedia(@Query() query: ExerciseMediaQueryDto) {
+    return this.getExerciseMediaUseCase.execute(query.name);
   }
 
   @Post('ai/exercise-instructions')
@@ -138,7 +139,7 @@ export class AiController {
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(
     FileInterceptor('photo', {
-      limits: { fileSize: 10 * 1024 * 1024 },
+      limits: singleFileLimits(10 * 1024 * 1024),
       fileFilter: imageMimeFilter(PHOTO_FORMATS),
     }),
   )

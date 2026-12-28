@@ -53,6 +53,8 @@ import { DeleteMyAccountDto } from '../dto/delete-my-account.dto';
 import { ExpiringMembersQueryDto } from '../dto/expiring-members-query.dto';
 import { RenewalsDueQueryDto } from '../dto/renewals-due-query.dto';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
+import { UuidParamPipe } from '../../../../common/pipes/uuid-param.pipe';
+import { singleFileLimits } from '../../../../common/uploads/upload-limits';
 
 @Controller('gyms/:gymId/members')
 @UseGuards(JwtAuthGuard)
@@ -116,7 +118,7 @@ export class MembersController {
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(
     FileInterceptor('file', {
-      limits: { fileSize: MAX_IMPORT_FILE_BYTES },
+      limits: singleFileLimits(MAX_IMPORT_FILE_BYTES),
       fileFilter: (_req, file, cb) => {
         const ok = /\.(xlsx|csv)$/i.test(file.originalname);
         cb(ok ? null : new BadRequestException('Upload an .xlsx or .csv file'), ok);
@@ -305,7 +307,7 @@ export class MembersController {
   @Get(':memberId')
   getOne(
     @Param('gymId') gymId: string,
-    @Param('memberId') memberId: string,
+    @Param('memberId', UuidParamPipe) memberId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.getMemberUseCase.execute(gymId, memberId, user);
@@ -318,7 +320,7 @@ export class MembersController {
   @Get(':memberId/qr')
   getQr(
     @Param('gymId') gymId: string,
-    @Param('memberId') memberId: string,
+    @Param('memberId', UuidParamPipe) memberId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.getMemberQrUseCase.execute(gymId, memberId, user);
@@ -332,7 +334,7 @@ export class MembersController {
   @HttpCode(HttpStatus.OK)
   suspend(
     @Param('gymId') gymId: string,
-    @Param('memberId') memberId: string,
+    @Param('memberId', UuidParamPipe) memberId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.suspendMemberUseCase.execute(gymId, memberId, user);
@@ -346,7 +348,7 @@ export class MembersController {
   @HttpCode(HttpStatus.OK)
   reactivate(
     @Param('gymId') gymId: string,
-    @Param('memberId') memberId: string,
+    @Param('memberId', UuidParamPipe) memberId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.reactivateMemberUseCase.execute(gymId, memberId, user);
@@ -354,16 +356,15 @@ export class MembersController {
 
   /**
    * DELETE /gyms/:gymId/members/:memberId
-   * Permanently remove a member. Deletes their check-ins and renewals, then the
-   * gym_member record. If the user has no remaining memberships or staff records
-   * their user account is also deleted, freeing the email for reuse.
-   * Requires members.delete permission.
+   * Remove a member, the way a member deletes their own account: personal, health and chat data go, renewals and
+   * check-ins stay without a name, and the login is anonymised when nothing else uses it (freeing the email).
+   * Their sessions at this gym end. Requires members.delete permission.
    */
   @Delete(':memberId')
   @HttpCode(HttpStatus.OK)
   remove(
     @Param('gymId') gymId: string,
-    @Param('memberId') memberId: string,
+    @Param('memberId', UuidParamPipe) memberId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.removeMemberUseCase.execute(gymId, memberId, user);
@@ -376,7 +377,7 @@ export class MembersController {
   @Get(':memberId/profile')
   getMemberProfile(
     @Param('gymId') gymId: string,
-    @Param('memberId') memberId: string,
+    @Param('memberId', UuidParamPipe) memberId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.getMemberProfileUseCase.execute(gymId, memberId, user);
@@ -390,7 +391,7 @@ export class MembersController {
   @HttpCode(HttpStatus.OK)
   upsertMemberProfile(
     @Param('gymId') gymId: string,
-    @Param('memberId') memberId: string,
+    @Param('memberId', UuidParamPipe) memberId: string,
     @Body() dto: UpsertMyProfileDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
@@ -405,7 +406,7 @@ export class MembersController {
   @HttpCode(HttpStatus.CREATED)
   logWeight(
     @Param('gymId') gymId: string,
-    @Param('memberId') memberId: string,
+    @Param('memberId', UuidParamPipe) memberId: string,
     @Body() dto: LogWeightDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
@@ -419,7 +420,7 @@ export class MembersController {
   @Get(':memberId/weight-logs')
   listWeightLogs(
     @Param('gymId') gymId: string,
-    @Param('memberId') memberId: string,
+    @Param('memberId', UuidParamPipe) memberId: string,
     @Query() query: LimitQueryDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {

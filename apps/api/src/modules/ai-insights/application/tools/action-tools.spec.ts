@@ -141,6 +141,22 @@ describe('ActionTools', () => {
       );
     });
 
+    it('checks the input with the same DTOs as the REST routes (lengths, phone, notes)', async () => {
+      const invite = { email: 'a@b.co', plan_id: P1 };
+      await expect(
+        tools().propose(call(AssistantAction.REGISTER_MEMBER, { ...invite, full_name: 'A'.repeat(101) }), ctx),
+      ).rejects.toThrow(ToolInputError);
+      await expect(
+        tools().propose(call(AssistantAction.REGISTER_MEMBER, { ...invite, full_name: 'Ann', phone: 'not a phone' }), ctx),
+      ).rejects.toThrow(ToolInputError);
+      await expect(
+        tools().propose(call(AssistantAction.RENEW_MEMBERSHIP, { member_id: M1, amount_paid: 500, notes: 'x'.repeat(501) }), ctx),
+      ).rejects.toThrow(ToolInputError);
+      await expect(
+        tools().propose(call(AssistantAction.RENEW_MEMBERSHIP, { member_id: M1, amount_paid: 500, payment_method: 'x'.repeat(51) }), ctx),
+      ).rejects.toThrow(ToolInputError);
+    });
+
     it("refuses an action the caller isn't allowed to do, before looking anything up", async () => {
       const noSuspend: ToolContext = { ...ctx, caller: { ...caller, permissions: ['insights.query'] } };
       await expect(tools().propose(call(AssistantAction.SUSPEND_MEMBER, { member_id: M1 }), noSuspend)).rejects.toMatchObject({
@@ -165,6 +181,14 @@ describe('ActionTools', () => {
         caller,
       );
       expect(renewMembership.execute).toHaveBeenCalledWith('gym-1', M1, { planId: P1, amountPaid: 500 }, caller);
+    });
+
+    it('checks a stored input again before running it', async () => {
+      const input = { email: 'jane@example.com', fullName: 'J'.repeat(101), planId: P1 };
+      await expect(tools().run({ ...base, action: AssistantAction.REGISTER_MEMBER, input }, caller)).rejects.toMatchObject({
+        code: 'INVALID_ACTION_INPUT',
+      });
+      expect(registerMember.execute).not.toHaveBeenCalled();
     });
 
     it('runs suspend and reactivate', async () => {

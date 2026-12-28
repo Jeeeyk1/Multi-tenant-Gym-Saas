@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { RateLimiterService } from '../../common/rate-limiter/rate-limiter.service';
 import { WorkoutsRepository } from './infrastructure/persistence/workouts.repository';
 import { LogWorkoutSessionUseCase } from './application/use-cases/log-workout-session.use-case';
 import { ListWorkoutSessionsUseCase } from './application/use-cases/list-workout-sessions.use-case';
@@ -31,6 +32,7 @@ import { ExerciseLibraryModule } from '../exercise-library/exercise-library.modu
     ListWorkoutRoutinesUseCase,
     SaveWorkoutRoutineUseCase,
     DeleteWorkoutRoutineUseCase,
+    RateLimiterService,
   ],
 })
 export class WorkoutsModule {}

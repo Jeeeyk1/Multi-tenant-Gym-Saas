@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Text } from '../Text';
 import { useTheme } from '../../context/ThemeContext';
@@ -30,6 +31,7 @@ export function WeightCard({
   const { theme } = useTheme();
   const C = theme.colors;
   const largeText = useIsLargeText();
+  const insets = useSafeAreaInsets();
   const logsQ = useWeightLogs();
   const weighIn = useWeighIn();
   const [open, setOpen] = useState(false);
@@ -126,11 +128,19 @@ export function WeightCard({
       ) : null}
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
-        <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {/* The transparent modal covers the status bar too: the top padding keeps a tall sheet below it. */}
+        <KeyboardAvoidingView
+          style={[styles.backdrop, { paddingTop: insets.top + SPACING.lg }]}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} accessibilityLabel="Close" />
           {/* Scrolls when the large text sizes and the keyboard leave less room than it needs, so Save stays reachable. */}
           <View style={[styles.sheet, { backgroundColor: C.background }]}>
-            <ScrollView contentContainerStyle={styles.sheetContent} keyboardShouldPersistTaps="handled" bounces={false}>
+            <ScrollView
+              contentContainerStyle={[styles.sheetContent, { paddingBottom: insets.bottom + SPACING.lg }]}
+              keyboardShouldPersistTaps="handled"
+              bounces={false}
+            >
               <Text variant="h2" style={{ color: C.text }}>
                 Weigh-in
               </Text>
@@ -165,5 +175,5 @@ const styles = StyleSheet.create({
   fieldRow: { flexDirection: 'row' },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
   sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '100%' },
-  sheetContent: { padding: 20, paddingBottom: 36, gap: 12 },
+  sheetContent: { padding: 20, gap: 12 },
 });

@@ -108,3 +108,93 @@ doesn't have the fix. Its status is unchanged.
   `large`, and the app is signed in as the fixture member.
 - No secret was printed. Passwords went only through `db/qa/with-fixture-env.sh` and `-e`, with the console output
   masked. No `.env` file, the seed, or Maestro's `commands.json` or `maestro.log` was read.
+
+## Run 2: BUG-0246 re-test
+
+- **Build:** `fix/app-session-end@b2c3c52f` (has the BUG-0246 fix `56195937`). Metro on 9005 served the
+  `session-end` worktree. API on 9001. The `db/qa` wrappers ran from the develop checkout.
+- **Device:** iPhone 17 Pro simulator "FitOps UX", iOS 26.4 (UDID 001BA59B…), dark appearance
+- **Who:** `qa-staff-mobile` agent, 2026-12-28 from 21:40 local time
+
+### Setup
+
+- Credentials came only from `db/qa/with-fixture-env.sh` and reached Maestro as `-e` values. Every Maestro command
+  passed `--udid` and ran under a time limit. Ad-hoc flows, the setup script and output were kept in the session
+  scratchpad.
+- Data, all removed afterwards: the owner created the plan "QA Extended Quarterly Premium Access Plan" (Custom,
+  90 days, ₱4,200) and registered "QA Renewal Member" (`qa+b246@example.com`); staff renewed them on that plan,
+  paid GCash, through the API. The owner deleted the member through the API, which removed the renewal, and the
+  plan was deleted in the local database, because the API has no plan delete.
+
+| Check | Result |
+|-------|--------|
+| AX5, staff Renewals: the plan and payment line wraps in full ("QA Extended Quarterly Premium Access Plan · GCash") | pass, 2 of 2 (a relaunch before each) |
+| Default size: the same line stays on one line, cut off at the end, as before | pass, before and after the AX5 passes |
+
+### Bugs
+
+| Id | Severity | Result |
+|----|----------|--------|
+| BUG-0246 | low | fixed (`fixedIn: fix/app-session-end@56195937`, with a note) |
+
+### Notes
+
+- **Clean-up:** no `qa+` accounts, "QA" plans or orphaned renewals are left. The text size is back to `large`, and
+  the app is signed in as the fixture staff account.
+- No secret was printed. No `.env` file, the seed, or Maestro's `commands.json` or `maestro.log` was read.
+
+## Run 3: sign-out re-check after the push and per-account clean-up change
+
+- **Build:** `fix/app-session-end@9b8b9b09` (has `58d7be60`: sign-out sends the push token with the logout call,
+  401s and socket refusals with no stored session no longer end the session, the timer-only workout is dropped when
+  nobody is signed in, and the query cache is cleared). Metro on 9005 served the `session-end` worktree. The API on
+  9001 ran develop, so the server-side push clean-up and the logout `pushToken` (`d2c23f18`) weren't live; they're
+  covered by integration tests. The `db/qa` wrappers ran from the develop checkout.
+- **Device:** iPhone 17 Pro simulator "FitOps UX", iOS 26.4 (UDID 001BA59B…), dark appearance, default text size
+- **Who:** `qa-auth-onboarding` agent, 2026-12-28 from 21:55 local time
+
+### Setup
+
+- Credentials came only from `db/qa/with-fixture-env.sh` and `db/qa/throwaway-member.ts`, and reached Maestro as
+  `-e` values. The console output was masked. Every Maestro command passed `--udid` and ran under a time limit.
+  Ad-hoc flows and output were kept in the session scratchpad.
+- Checks 1 and 2 used a new throwaway member for each pass. In check 2, staff suspended and reactivated the member
+  through the API, from a Maestro `runScript` that never logged a token. Check 3 used the fixture member.
+- Data: six throwaway members (two for check 1, two for check 2, one for auth-onboarding, and one run of check 2
+  that stopped at a flow parse error before signing in). All were removed. No fixture data was changed.
+
+### Checks (twice each)
+
+| Check | Result |
+|-------|--------|
+| Manual sign-out from Me with chat live (a General thread open until "Online", then the channel list): the gym code screen shows no "Your session has ended" during a 30 s wait | pass, 2 of 2 |
+| The same after a second sign-out (the throwaway member, with the Chat tab open) | pass, 2 of 2 |
+| Signing in again as a different account from that screen (fixture member, then the throwaway member, then the fixture member again): Me shows only that account ("QA Throwaway" with no "Dev Member", and the other way round) | pass, 2 of 2 |
+| Suspended on Home, then pull to refresh: "Join your gym" with "Your session has ended. Sign in again." | pass, 2 of 2 |
+| Reactivated, then signed in again: Home without the notice; a normal sign-out afterwards shows no notice | pass, 2 of 2 |
+| Timer-only workout (Train > Start workout > Timer only > Cardio), Train shows "Workout in progress, Cardio", then sign out and sign in again as the same member without clearing app data: no "Workout in progress" on Home or Train, and Start workout is offered | pass, 2 of 2 |
+| The "Still working out?" idle notification is cancelled on sign-out | not tested (a scheduled local notification can't be listed from outside the app on the simulator, and it fires only 25 minutes after the start; in the code, sign-out runs `clearTimers`, which cancels it) |
+| Push token removed on sign-out (the logout `pushToken`) and the server-side clean-up | not tested (push isn't testable on the simulator, and the API on 9001 doesn't have the change; covered by integration tests) |
+
+### Regression (default size)
+
+| Flow | Result |
+|------|--------|
+| auth-onboarding/01–07 (worktree flows, through `throwaway-member.ts`) | pass, 7 of 7 |
+| chat-community/01-send-message | pass, 2 of 2 |
+
+### Bugs
+
+None new. No bug's status changed.
+
+### Notes
+
+- **Flow fixes (ad-hoc flows only):** the channel row's label is "General, 28 members", the sheet option is
+  "Timer only. Cardio, yoga and other timed sessions" and Train's card is "Workout in progress, Cardio, tap to
+  resume", so the selectors need a regex. After a sign-in with `clearKeychain`, Timer only shows the iOS Health
+  Access sheet ("Don’t Allow", then "OK"). A flow that starts a timer has to handle it.
+- **Debug toast:** as in earlier runs, a tab tap after sign-in sometimes needed one retry.
+- **Clean-up:** no `qa+` accounts are left, and chat-community/01 removed its message. Two "QA flow in a channel"
+  messages from 2026-12-23 are still in the database. They came from another session and weren't touched. The text
+  size is `large`, and the app is signed in as the fixture member.
+- No secret was printed. No `.env` file, the seed, or Maestro's `commands.json` or `maestro.log` was read.

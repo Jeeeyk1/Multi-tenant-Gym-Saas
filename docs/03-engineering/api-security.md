@@ -184,6 +184,7 @@ Adding a public route means adding it to this table in the same PR.
   the first value of a client-supplied `X-Forwarded-For`.
 - **Internal callers.** The web and admin servers call the API server-side for visitors (sign-in,
   refresh). They send `X-FitOps-Client-IP: <visitor IP>` and `X-FitOps-Internal: <INTERNAL_PROXY_SECRET>`.
+  The visitor IP comes from `CF-Connecting-IP` only (`visitorIp` in `packages/utils`), never `X-Forwarded-For`.
   The API uses `X-FitOps-Client-IP` only when `X-FitOps-Internal` matches the secret (constant-time
   compare) and the value is a valid IP; otherwise the rules above apply. `INTERNAL_PROXY_SECRET` is
   optional (at least 32 characters); when unset both headers are ignored.

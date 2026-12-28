@@ -196,8 +196,9 @@ Every provider gets a separate project or key per environment, with the narrowes
   refresh token they hold.
 - Server-side calls from web and admin go to the API over the internal network (`API_URL`). With
   `INTERNAL_PROXY_SECRET` set (same value in the api, web and admin environments) they send
-  `X-FitOps-Internal: <secret>` and `X-FitOps-Client-IP: <visitor IP>` (from `cf-connecting-ip`, else the first
-  `X-Forwarded-For` hop), so the API's per-IP limits see the visitor, not the web server.
+  `X-FitOps-Internal: <secret>` and `X-FitOps-Client-IP: <visitor IP>` (from `cf-connecting-ip` only, never
+  `X-Forwarded-For`, which a visitor can set), so the API's per-IP limits see the visitor, not the web server.
+  Without `cf-connecting-ip` no visitor IP is sent and the API counts the address it sees.
 - The admin console's route handlers (`/api/admin/**`) accept writes only when `Origin` matches the console
   (`ADMIN_URL`, or the request's host when unset), require a JSON `Content-Type` for bodies, and only pass
   UUID-shaped ids on to the API.

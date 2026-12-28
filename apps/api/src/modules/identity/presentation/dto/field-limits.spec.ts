@@ -85,6 +85,18 @@ describe('identity DTO length limits', () => {
     });
   });
 
+  describe('login passwords', () => {
+    it.each([
+      ['GymLoginDto', GymLoginDto, { gymCode: 'IRON', email: 'a@gym.test' }],
+      ['OrgLoginDto', OrgLoginDto, { orgSlug: 'iron', email: 'a@gym.test' }],
+      ['AdminLoginDto', AdminLoginDto, { email: 'a@gym.test' }],
+    ] as const)('%s takes up to 1024 characters, with no strength rules', (_name, Dto, body) => {
+      expect(failing(Dto, { ...body, password: 'x' })).toEqual([]);
+      expect(failing(Dto, { ...body, password: 'p'.repeat(1024) })).toEqual([]);
+      expect(failing(Dto, { ...body, password: 'p'.repeat(1025) })).toEqual(['password']);
+    });
+  });
+
   describe('ResolveCodeDto', () => {
     it('takes a gym code or an organization slug, up to 100 characters', () => {
       expect(failing(ResolveCodeDto, { code: 'IRONGYM2K9PX' })).toEqual([]);

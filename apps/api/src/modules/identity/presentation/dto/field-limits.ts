@@ -7,6 +7,11 @@
  * - Organization slugs are at most 100 characters (CreateOrganizationDto). The login-page lookup takes either.
  */
 export const TOKEN_MAX_LENGTH = 128;
+/**
+ * Longest password a sign-in form accepts. Only a size cap, so oversized input never reaches bcrypt; the password
+ * rules (length, bytes, common passwords) apply where a password is set, not at sign-in.
+ */
+export const LOGIN_PASSWORD_MAX_LENGTH = 1024;
 export const GYM_CODE_MAX_LENGTH = 12;
 export const ORG_SLUG_MAX_LENGTH = 100;
 export const LOGIN_CODE_MAX_LENGTH = Math.max(GYM_CODE_MAX_LENGTH, ORG_SLUG_MAX_LENGTH);

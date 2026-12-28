@@ -1,5 +1,6 @@
 import {
   IsBoolean,
+  IsEnum,
   IsInt,
   IsNotEmpty,
   IsNumber,
@@ -16,8 +17,8 @@ import {
   MAX_PLAN_PRICE,
   PLAN_DESCRIPTION_MAX_LENGTH,
   PLAN_NAME_MAX_LENGTH,
-  PLAN_TYPE_MAX_LENGTH,
 } from '../../domain/plan-limits';
+import { PlanType } from '../../../../common/enums';
 
 export class UpdatePlanDto {
   @IsOptional()
@@ -26,11 +27,10 @@ export class UpdatePlanDto {
   @MaxLength(PLAN_NAME_MAX_LENGTH)
   name?: string;
 
+  // Any other type would fail the table's check constraint as a 500.
   @IsOptional()
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(PLAN_TYPE_MAX_LENGTH)
-  type?: string;
+  @IsEnum(PlanType)
+  type?: PlanType;
 
   @IsOptional()
   @IsString()

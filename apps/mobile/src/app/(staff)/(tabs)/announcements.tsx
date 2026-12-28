@@ -699,7 +699,7 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.xxl,
     gap: SPACING.sm,
   },
-  emptyText: { fontSize: 14, color: COLORS.textSecondary, ...FONT.regular, marginTop: 4 },
+  emptyText: { fontSize: 14, color: COLORS.textSecondary, ...FONT.regular, marginTop: 4, textAlign: 'center' },
   emptyAction: { marginTop: SPACING.xs },
   emptyActionText: { fontSize: 14, color: COLORS.primary, ...FONT.medium },
 

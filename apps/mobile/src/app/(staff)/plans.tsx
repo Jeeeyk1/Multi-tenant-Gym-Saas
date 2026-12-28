@@ -125,7 +125,8 @@ const styles = StyleSheet.create({
   cardTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   planName: { flexGrow: 1, flexShrink: 1, fontSize: 16, color: COLORS.text, ...FONT.semibold },
   price: { fontSize: 16, ...FONT.bold },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  // Wraps, so at the large text sizes the duration and Inactive drop under the type pill instead of running off the card.
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.sm },
   typePill: {
     backgroundColor: STAFF_SURFACE_RAISED,
     borderWidth: 1,
@@ -139,8 +140,15 @@ const styles = StyleSheet.create({
   inactiveTag: { fontSize: 11, color: COLORS.textMuted, ...FONT.medium },
   description: { fontSize: 13, color: COLORS.textSecondary, ...FONT.regular },
 
-  emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 80, gap: SPACING.sm },
-  emptyTitle: { fontSize: 16, color: COLORS.textSecondary, ...FONT.semibold, marginTop: 8 },
+  emptyState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 80,
+    paddingHorizontal: SPACING.lg,
+    gap: SPACING.sm,
+  },
+  emptyTitle: { fontSize: 16, color: COLORS.textSecondary, ...FONT.semibold, marginTop: 8, textAlign: 'center' },
 });
 
 export default withStaffPermission(Permission.PLANS_VIEW, 'Membership plans', StaffPlansScreen);

@@ -3,6 +3,7 @@ import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, Touchabl
 import { TextInput } from '../../../components/TextInput';
 import { Text } from '../../../components/Text';
 import { AVATAR_INITIALS_MAX_FONT_SCALE } from '../../../theme/typography';
+import { useIsLargeText } from '../../../hooks/large-text';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { AppLoader } from '../../../components/AppLoader';
 import { StaffHeader } from '../../../components/StaffHeader';
@@ -59,6 +60,29 @@ function CheckInRow({
   onCheckOut: (id: string) => void;
   checkingOut: boolean;
 }) {
+  // At the accessibility sizes Out goes under the text, so the membership number gets the row's width.
+  const largeText = useIsLargeText();
+  const outButton = (
+    <TouchableOpacity
+      style={[styles.outBtn, largeText && styles.outBtnStacked]}
+      onPress={() => onCheckOut(item.id)}
+      disabled={checkingOut}
+      activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel="Out"
+      accessibilityHint={`Checks out ${item.member.user.fullName}`}
+      accessibilityState={{ disabled: checkingOut, busy: checkingOut }}
+    >
+      {checkingOut ? (
+        <ActivityIndicator size="small" color={COLORS.textMuted} />
+      ) : (
+        <>
+          <Icon name="log-out-outline" size={16} color={COLORS.textSecondary} />
+          <Text style={styles.outBtnText}>Out</Text>
+        </>
+      )}
+    </TouchableOpacity>
+  );
   return (
     <View style={styles.row}>
       <View style={styles.avatar}>
@@ -69,26 +93,9 @@ function CheckInRow({
         <Text style={styles.rowSub}>
           {[item.member.membershipNumber, `In at ${formatTime(item.checkedInAt)}`, formatElapsed(item.checkedInAt)].filter(Boolean).join(' · ')}
         </Text>
+        {largeText && outButton}
       </View>
-      <TouchableOpacity
-        style={styles.outBtn}
-        onPress={() => onCheckOut(item.id)}
-        disabled={checkingOut}
-        activeOpacity={0.7}
-        accessibilityRole="button"
-        accessibilityLabel="Out"
-        accessibilityHint={`Checks out ${item.member.user.fullName}`}
-        accessibilityState={{ disabled: checkingOut, busy: checkingOut }}
-      >
-        {checkingOut ? (
-          <ActivityIndicator size="small" color={COLORS.textMuted} />
-        ) : (
-          <>
-            <Icon name="log-out-outline" size={16} color={COLORS.textSecondary} />
-            <Text style={styles.outBtnText}>Out</Text>
-          </>
-        )}
-      </TouchableOpacity>
+      {!largeText && outButton}
     </View>
   );
 }
@@ -521,7 +528,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarText: { fontSize: 14, color: COLORS.primary, ...FONT.semibold },
-  rowInfo: { flex: 1 },
+  rowInfo: { flex: 1, minWidth: 0 },
   rowName: { fontSize: 15, color: COLORS.text, ...FONT.medium },
   rowSub: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
   outBtn: {
@@ -537,6 +544,7 @@ const styles = StyleSheet.create({
     minWidth: 52,
     justifyContent: 'center',
   },
+  outBtnStacked: { alignSelf: 'flex-start', marginTop: SPACING.sm },
   outBtnText: { fontSize: 12, color: COLORS.textSecondary, ...FONT.medium },
 
   // Empty state
@@ -545,10 +553,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingTop: 80,
+    paddingHorizontal: SPACING.lg,
     gap: SPACING.sm,
   },
-  emptyTitle: { fontSize: 16, color: COLORS.textSecondary, ...FONT.semibold, marginTop: 8 },
-  emptySub: { fontSize: 13, color: COLORS.textMuted, ...FONT.regular },
+  emptyTitle: { fontSize: 16, color: COLORS.textSecondary, ...FONT.semibold, marginTop: 8, textAlign: 'center' },
+  emptySub: { fontSize: 13, color: COLORS.textMuted, ...FONT.regular, textAlign: 'center' },
 
   // Modal
   modalWrap: { flex: 1, justifyContent: 'flex-end' },
@@ -654,8 +663,8 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
 
-  modalEmpty: { paddingVertical: SPACING.xl, alignItems: 'center' },
-  modalEmptyText: { fontSize: 14, color: COLORS.textMuted, ...FONT.regular },
+  modalEmpty: { paddingVertical: SPACING.xl, paddingHorizontal: SPACING.lg, alignItems: 'center' },
+  modalEmptyText: { fontSize: 14, color: COLORS.textMuted, ...FONT.regular, textAlign: 'center' },
 
   // Modal tabs
   modalTabs: {

@@ -11,7 +11,7 @@ COLORS:
 - Muted text: #888888
 
 TYPOGRAPHY:
-- Font: Inter (import from Google Fonts)
+- Font: Inter (self-hosted with `next/font/local` from `@fontsource-variable/inter`; never fetched from Google Fonts at build time)
 - Headings: font-weight 700, letter-spacing -0.03em
 - Body: font-weight 400, line-height 1.6
 - Labels/caps: font-weight 600, letter-spacing 0.1em, uppercase

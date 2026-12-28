@@ -427,7 +427,7 @@ const styles = StyleSheet.create({
   traceText: { fontSize: 13, ...FONT.regular },
 
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.xl, gap: SPACING.sm },
-  emptyTitle: { fontSize: 20, color: COLORS.text, ...FONT.semibold, marginTop: SPACING.sm },
+  emptyTitle: { fontSize: 20, color: COLORS.text, ...FONT.semibold, marginTop: SPACING.sm, textAlign: 'center' },
   emptySub: { fontSize: 14, color: COLORS.textMuted, ...FONT.regular, textAlign: 'center' },
   suggestions: { marginTop: SPACING.lg, gap: SPACING.sm, width: '100%' },
   suggestion: {

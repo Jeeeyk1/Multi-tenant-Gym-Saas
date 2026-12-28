@@ -140,8 +140,15 @@ const styles = StyleSheet.create({
   inactiveTag: { fontSize: 11, color: COLORS.textMuted, ...FONT.medium },
   description: { fontSize: 13, color: COLORS.textSecondary, ...FONT.regular },
 
-  emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 80, gap: SPACING.sm },
-  emptyTitle: { fontSize: 16, color: COLORS.textSecondary, ...FONT.semibold, marginTop: 8 },
+  emptyState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 80,
+    paddingHorizontal: SPACING.lg,
+    gap: SPACING.sm,
+  },
+  emptyTitle: { fontSize: 16, color: COLORS.textSecondary, ...FONT.semibold, marginTop: 8, textAlign: 'center' },
 });
 
 export default withStaffPermission(Permission.PLANS_VIEW, 'Membership plans', StaffPlansScreen);

@@ -553,10 +553,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingTop: 80,
+    paddingHorizontal: SPACING.lg,
     gap: SPACING.sm,
   },
-  emptyTitle: { fontSize: 16, color: COLORS.textSecondary, ...FONT.semibold, marginTop: 8 },
-  emptySub: { fontSize: 13, color: COLORS.textMuted, ...FONT.regular },
+  emptyTitle: { fontSize: 16, color: COLORS.textSecondary, ...FONT.semibold, marginTop: 8, textAlign: 'center' },
+  emptySub: { fontSize: 13, color: COLORS.textMuted, ...FONT.regular, textAlign: 'center' },
 
   // Modal
   modalWrap: { flex: 1, justifyContent: 'flex-end' },
@@ -662,8 +663,8 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
 
-  modalEmpty: { paddingVertical: SPACING.xl, alignItems: 'center' },
-  modalEmptyText: { fontSize: 14, color: COLORS.textMuted, ...FONT.regular },
+  modalEmpty: { paddingVertical: SPACING.xl, paddingHorizontal: SPACING.lg, alignItems: 'center' },
+  modalEmptyText: { fontSize: 14, color: COLORS.textMuted, ...FONT.regular, textAlign: 'center' },
 
   // Modal tabs
   modalTabs: {

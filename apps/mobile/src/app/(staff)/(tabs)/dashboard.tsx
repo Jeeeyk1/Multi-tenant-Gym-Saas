@@ -521,5 +521,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACING.sm,
   },
-  emptyText: { fontSize: 14, color: COLORS.textSecondary, ...FONT.regular },
+  emptyText: { fontSize: 14, color: COLORS.textSecondary, ...FONT.regular, textAlign: 'center' },
 });

@@ -362,5 +362,5 @@ const styles = StyleSheet.create({
 
   // Empty
   empty: { alignItems: 'center', paddingTop: SPACING.xxl, gap: SPACING.sm },
-  emptyText: { fontSize: 14, color: COLORS.textSecondary, ...FONT.regular, marginTop: 4 },
+  emptyText: { fontSize: 14, color: COLORS.textSecondary, ...FONT.regular, marginTop: 4, textAlign: 'center' },
 });

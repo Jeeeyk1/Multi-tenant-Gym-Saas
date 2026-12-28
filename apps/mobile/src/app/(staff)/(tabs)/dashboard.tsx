@@ -114,6 +114,9 @@ function ActiveRow({
       onPress={() => onCheckOut(item.id)}
       disabled={checkingOut}
       activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={`Check out ${item.member.user.fullName}`}
+      accessibilityState={{ disabled: checkingOut, busy: checkingOut }}
     >
       {checkingOut ? (
         <ActivityIndicator size="small" color={COLORS.textMuted} />

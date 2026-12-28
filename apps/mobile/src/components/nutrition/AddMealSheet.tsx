@@ -14,6 +14,7 @@ import { toNumber } from '../../lib/units';
 import { AiThinking } from './AiThinking';
 import { MealEstimateCard, type MealNumbers } from './MealEstimateCard';
 import { NutritionSheet } from './NutritionSheet';
+import { MembershipReadOnlyNote } from '../membership/MembershipReadOnlyNote';
 import { Icon, type IconName } from '../ui';
 import { useIsLargeText } from '../../hooks/large-text';
 
@@ -465,6 +466,7 @@ export function AddMealSheet({
       onBack={step !== 'menu' && step !== 'thinking' ? () => setStep('menu') : undefined}
       closable={step !== 'thinking'}
     >
+      <MembershipReadOnlyNote what="Logging meals is" testID="membership-read-only-note-log-meal" style={styles.readOnlyNote} />
       {body}
     </NutritionSheet>
   );
@@ -472,6 +474,7 @@ export function AddMealSheet({
 
 const styles = StyleSheet.create({
   gap: { gap: 12 },
+  readOnlyNote: { marginBottom: 12 },
   tiles: { flexDirection: 'row', gap: 10 },
   tilesStacked: { flexDirection: 'column' },
   tile: { flex: 1, borderWidth: 1, borderRadius: 16, padding: 12, alignItems: 'center', gap: 6 },

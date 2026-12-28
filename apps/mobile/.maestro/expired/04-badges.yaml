@@ -1,0 +1,20 @@
+# Badges shows the read-only note above the equipped slots.
+# Data: an expired member (see config.yaml).
+appId: com.gymSaas.mobile
+name: 04-badges
+tags: [expired]
+---
+- runFlow: ../subflows/sign-in.yaml
+- runFlow: ../subflows/dismiss-badge-popup.yaml
+- tapOn: "Me"
+- scrollUntilVisible:
+    element: ".*See all badges"
+    direction: DOWN
+    visibilityPercentage: 10
+    timeout: 25000
+- tapOn: ".*See all badges"
+- extendedWaitUntil:
+    visible:
+      id: "membership-read-only-note-badges"
+    timeout: 15000
+- assertVisible: "Your membership has expired\\. Equipping badges is paused.*"

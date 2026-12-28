@@ -4,6 +4,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Text } from '../../../components/Text';
 import { Button, EmptyState, Icon, ScreenHeader, Skeleton, useToast } from '../../../components/ui';
 import { memberCountLabel } from '../../../components/chat/channel-labels';
+import { MembershipReadOnlyNote } from '../../../components/membership/MembershipReadOnlyNote';
 import { useTheme } from '../../../context/ThemeContext';
 import { useCancelJoinRequest, useChannels, useJoinChannel } from '../../../hooks/channels';
 import { ChannelErrorCode, JoinRequestStatus } from '../../../constants/enums';
@@ -149,6 +150,7 @@ export default function BrowseChannelsScreen() {
         }
         showsVerticalScrollIndicator={false}
       >
+        <MembershipReadOnlyNote what="Joining channels is" testID="membership-read-only-note-browse-channels" />
         {notJoined.length === 0 ? (
           <EmptyState
             icon="chatbubbles-outline"

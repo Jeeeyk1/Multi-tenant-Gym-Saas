@@ -12,6 +12,7 @@ import { formatApiError } from '../../lib/format-error';
 import { useIsLargeText } from '../../hooks/large-text';
 import type { CollectionBadge } from '../../types';
 import { Icon, ScreenHeader } from '../../components/ui';
+import { MembershipReadOnlyNote } from '../../components/membership/MembershipReadOnlyNote';
 
 const SLOT_MEDAL_SIZE = 46;
 
@@ -95,6 +96,7 @@ export default function BadgesScreen() {
           contentContainerStyle={styles.content}
           refreshControl={<RefreshControl refreshing={collectionQ.isRefetching} onRefresh={() => collectionQ.refetch()} tintColor={theme.accentText} />}
         >
+          <MembershipReadOnlyNote what="Equipping badges is" testID="membership-read-only-note-badges" />
           <Text variant="label" style={{ color: C.textSecondary }}>
             EQUIPPED · ONE PER CATEGORY
           </Text>

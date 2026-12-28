@@ -14,6 +14,7 @@ import { EquippedBadgesSheet } from '../badges/EquippedBadgesSheet';
 import { Icon, ScreenHeader, useToast } from '../ui';
 import { MessageActionsSheet } from './MessageActionsSheet';
 import { CommunityRulesSheet } from './CommunityRulesSheet';
+import { MembershipReadOnlyNote } from '../membership/MembershipReadOnlyNote';
 import { ChannelErrorCode, ChatSafetyErrorCode, MembershipAccessErrorCode, type ReportReason } from '../../constants/enums';
 import { formatApiError } from '../../lib/format-error';
 import { chatSendErrorMessage } from '../../lib/chat-send-errors';
@@ -604,6 +605,9 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
         keyboardShouldPersistTaps="handled"
         onEndReached={() => void loadOlder()}
         onEndReachedThreshold={0.3}
+        // In the inverted list the header sits just above the message box, and it scrolls away with the history, so
+        // at the large text sizes it doesn't take room from the messages for good.
+        ListHeaderComponent={<MembershipReadOnlyNote what="Posting in chat is" testID="membership-read-only-note-chat" />}
         ListFooterComponent={
           loadingOlder ? <ActivityIndicator style={styles.olderLoader} color={C.textMuted} accessibilityLabel="Loading older messages" /> : null
         }

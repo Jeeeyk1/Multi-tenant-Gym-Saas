@@ -13,6 +13,7 @@ import type { FitnessPlan, WeighInResult } from '../../types';
 import { SPACING } from '../../constants/theme';
 import { Icon } from '../ui';
 import { useIsLargeText } from '../../hooks/large-text';
+import { MembershipReadOnlyNote } from '../membership/MembershipReadOnlyNote';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -133,6 +134,7 @@ export function WeightCard({
               <Text variant="h2" style={{ color: C.text }}>
                 Weigh-in
               </Text>
+              <MembershipReadOnlyNote what="Logging your weight is" testID="membership-read-only-note-weigh-in" />
               <Text variant="caption" style={{ color: C.textSecondary }}>
                 Same time of day each week gives the clearest trend — mornings are best.
               </Text>

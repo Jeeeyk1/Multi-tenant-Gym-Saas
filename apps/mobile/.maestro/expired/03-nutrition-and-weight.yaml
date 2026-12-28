@@ -1,0 +1,52 @@
+# Log a meal (its menu and Quick add), the Nutrition day and the weigh-in sheet show the read-only note. Nothing is
+# logged.
+# Data: an expired member who has a plan (see config.yaml).
+appId: com.gymSaas.mobile
+name: 03-nutrition-and-weight
+tags: [expired]
+---
+- runFlow: ../subflows/sign-in.yaml
+- tapOn: "Home"
+# Home's Log a meal opens Nutrition with the add sheet already up.
+- scrollUntilVisible:
+    element: "Log a meal"
+    direction: DOWN
+    visibilityPercentage: 10
+    timeout: 25000
+- tapOn: "Log a meal"
+- extendedWaitUntil:
+    visible:
+      id: "membership-read-only-note-log-meal"
+    timeout: 10000
+- assertVisible: "Your membership has expired\\. Logging meals is paused.*"
+- tapOn: "Quick add.*"
+- extendedWaitUntil:
+    visible: "Meal name"
+    timeout: 5000
+- assertVisible:
+    id: "membership-read-only-note-log-meal"
+# The close button and the backdrop are both labelled Close; either closes the sheet.
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible:
+      id: "membership-read-only-note-nutrition"
+    timeout: 10000
+- tapOn: "Back"
+
+# Weigh-in: the button reads "Log weight", or "Time for your weekly weigh-in" when one is due.
+- scrollUntilVisible:
+    element: "Log weight|Time for your weekly weigh-in"
+    direction: DOWN
+    visibilityPercentage: 10
+    timeout: 25000
+- tapOn: "Log weight|Time for your weekly weigh-in"
+- extendedWaitUntil:
+    visible:
+      id: "membership-read-only-note-weigh-in"
+    timeout: 10000
+- assertVisible: "Your membership has expired\\. Logging your weight is paused.*"
+- scrollUntilVisible:
+    element: "Cancel"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Cancel"

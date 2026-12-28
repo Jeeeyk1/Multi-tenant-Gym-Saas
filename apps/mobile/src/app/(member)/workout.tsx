@@ -13,6 +13,7 @@ import { healthKitService } from '../../services/healthkit.service';
 import { SPACING, RADIUS, FONT, SHADOW_1, type ColorPalette } from '../../constants/theme';
 import { onAccent } from '../../theme/accent';
 import { WORKOUT_TYPES, DEFAULT_WORKOUT_ICON } from '../../constants/workout-types';
+import { MembershipReadOnlyNote } from '../../components/membership/MembershipReadOnlyNote';
 import type { WorkoutType } from '../../types';
 
 /**
@@ -141,6 +142,11 @@ export default function WorkoutScreen() {
         <ScreenHeader title="Start workout" onBack={() => router.back()} />
 
         <ScrollView contentContainerStyle={styles.selectContent} showsVerticalScrollIndicator={false}>
+          <MembershipReadOnlyNote
+            what="Logging workouts is"
+            testID="membership-read-only-note-timer-workout"
+            style={styles.readOnlyNote}
+          />
           <Text style={styles.selectHeading}>What are you training today?</Text>
           <Text style={styles.selectSub}>Choose a type to begin your session</Text>
 
@@ -369,6 +375,7 @@ const makeStyles = (C: ColorPalette, onPrimary: string) => StyleSheet.create({
 
   // SELECT
   selectContent: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.xxl, paddingTop: SPACING.sm },
+  readOnlyNote: { marginBottom: SPACING.md },
   selectHeading: { fontSize: 24, color: C.text, ...FONT.bold, marginBottom: SPACING.xs },
   selectSub: { fontSize: 14, color: C.textSecondary, ...FONT.regular, marginBottom: SPACING.xl },
   typeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },

@@ -110,6 +110,10 @@ enabling Metro to resolve `workspace:*` packages like `@gym-saas/contracts`.
   (`(member)/blocked-users`) lists them with Unblock. A member who hasn't accepted the community rules sees them
   (`CommunityRulesSheet`) when they first press send; accepting sends the message. Staff chat keeps delete on
   long-press for moderation; the reports queue is on the web.
+- Expired membership (read-only, `docs/00-product/core-flows.md` §13): screens where the member adds or changes
+  things show `components/membership/MembershipReadOnlyNote` first in their scrolling content (in the chat thread,
+  just above the message box), each with its own `membership-read-only-note-<screen>` testID. Buttons stay enabled;
+  the API's refusal is the final word.
 - Account: Profile → Delete account (`(member)/delete-account`) asks for the password, deletes the member side and
   signs out. Sign-in has "Forgot password?" (`(auth)/forgot-password`), which emails a link to the web reset page.
 - Staff work the same way: `src/app/(staff)/_layout.tsx` is a stack (sign-in and staff-only checks), the five staff

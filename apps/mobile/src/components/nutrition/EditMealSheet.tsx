@@ -9,6 +9,7 @@ import { toNumber } from '../../lib/units';
 import { Button } from '../ui';
 import { NumberField, Notice, PrimaryButton } from '../onboarding/controls';
 import { NutritionSheet } from './NutritionSheet';
+import { MembershipReadOnlyNote } from '../membership/MembershipReadOnlyNote';
 import type { FoodLog } from '../../types';
 
 const DESCRIPTION_MAX_LENGTH = 500;
@@ -25,6 +26,7 @@ interface EditMealSheetProps {
 export function EditMealSheet({ log, onClose, onDone }: EditMealSheetProps) {
   return (
     <NutritionSheet visible={log !== null} title="Edit meal" onClose={onClose}>
+      <MembershipReadOnlyNote what="Changing meals is" testID="membership-read-only-note-edit-meal" style={styles.readOnlyNote} />
       {/* Keyed so each meal opens with its own values. */}
       {log ? <EditMealForm key={log.id} log={log} onClose={onClose} onDone={onDone} /> : null}
     </NutritionSheet>
@@ -161,6 +163,7 @@ function EditMealForm({ log, onClose, onDone }: { log: FoodLog } & Omit<EditMeal
 
 const styles = StyleSheet.create({
   gap: { gap: 12 },
+  readOnlyNote: { marginBottom: 12 },
   row: { flexDirection: 'row', gap: 10 },
   input: { borderWidth: 1.5, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, minHeight: 64, textAlignVertical: 'top' },
   delete: { alignSelf: 'center', marginTop: 4 },

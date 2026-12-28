@@ -1,9 +1,10 @@
 import type { AddressInfo } from 'node:net';
 import { randomBytes } from 'node:crypto';
+import * as bcrypt from 'bcrypt';
 import { io, type Socket } from 'socket.io-client';
 import { MemberStatus } from '../../src/common/enums';
 import { createTestApp, TestApp } from './support/test-app';
-import { buildWorld, PASSWORD, World, type GymWorld } from './support/world';
+import { buildWorld, PASSWORD, uniqueEmail, World, type GymWorld } from './support/world';
 import { api, gymLogin, type Session } from './support/http';
 
 /**
@@ -97,6 +98,61 @@ describe('Removal and deactivation end the session', () => {
     expect(res.status).toBe(401);
     expect(JSON.stringify(res.body)).toContain('SESSION_ENDED');
     await expectRefused(member, a, a.member2.memberId);
+  });
+
+  it('removes a member who posted in chat: 200, personal data anonymised, sessions ended, records kept', async () => {
+    const { a } = world;
+    const email = uniqueEmail('chatty');
+    const user = await t.prisma.user.create({
+      data: { email, passwordHash: await bcrypt.hash(PASSWORD, 4), fullName: 'Chatty Member', phone: '+639171234567', emailVerifiedAt: new Date() },
+    });
+    const membership = await t.prisma.gymMember.create({
+      data: {
+        gymId: a.gymId,
+        userId: user.id,
+        membershipPlanId: a.planId,
+        membershipNumber: `INT-${world.tag}-CHATTY`.toUpperCase(),
+        status: MemberStatus.ACTIVE,
+        qrCodeToken: randomBytes(32).toString('hex'),
+        expiryDate: new Date(Date.now() + 30 * 86_400_000),
+        privacy: { create: {} },
+      },
+    });
+    await t.prisma.conversationMember.create({ data: { conversationId: a.generalConversationId, userId: user.id, role: 'MEMBER' } });
+    const message = await t.prisma.message.create({
+      data: { conversationId: a.generalConversationId, senderId: user.id, content: 'my private words' },
+    });
+    await t.prisma.messageReport.create({
+      data: { gymId: a.gymId, messageId: a.messageId, reporterUserId: user.id, reason: 'OTHER', note: 'my report note' },
+    });
+    await t.prisma.userBlock.create({ data: { blockerUserId: user.id, blockedUserId: a.member1.userId } });
+    await t.prisma.memberDeloadWeek.create({ data: { gymId: a.gymId, memberId: membership.id, weekStart: new Date('2026-12-21') } });
+    await t.prisma.checkIn.create({ data: { gymId: a.gymId, memberId: membership.id, method: 'MANUAL_STAFF' } });
+
+    const member = await gymLogin(t.app, a.gymCode, email);
+    const owner = await gymLogin(t.app, a.gymCode, a.owner.email);
+    const removed = await api(t.app).delete(`/gyms/${a.gymId}/members/${membership.id}`, owner.accessToken);
+    expect(removed.status).toBe(200);
+    expect(removed.body).toEqual({ userDeleted: true });
+
+    const login = await t.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    expect(login).toMatchObject({ fullName: 'Deleted member', phone: null, passwordHash: null, isActive: false });
+    expect(login.email).not.toBe(email);
+    expect(await t.prisma.message.findUniqueOrThrow({ where: { id: message.id } })).toMatchObject({ content: null, isDeleted: true });
+    expect((await t.prisma.messageReport.findFirstOrThrow({ where: { reporterUserId: user.id } })).note).toBeNull();
+    expect(await t.prisma.userBlock.count({ where: { blockerUserId: user.id } })).toBe(0);
+    expect(await t.prisma.memberDeloadWeek.count({ where: { memberId: membership.id } })).toBe(0);
+    // The gym's records stay, on a placeholder, and the member drops out of the list.
+    const row = await t.prisma.gymMember.findUniqueOrThrow({ where: { id: membership.id } });
+    expect(row.status).toBe(MemberStatus.DELETED);
+    expect(row.userId).not.toBe(user.id);
+    expect(await t.prisma.checkIn.count({ where: { memberId: membership.id } })).toBe(1);
+
+    const res = await api(t.app).get(`/gyms/${a.gymId}/channels`, member.accessToken);
+    expect(res.status).toBe(401);
+    expect((await api(t.app).post('/auth/refresh', { refreshToken: member.refreshToken })).status).toBe(401);
+    // A second remove of the same member is refused, not a 500.
+    expect((await api(t.app).delete(`/gyms/${a.gymId}/members/${membership.id}`, owner.accessToken)).status).toBe(409);
   });
 
   it('refuses a suspended member, and lets them back in after reactivation', async () => {

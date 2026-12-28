@@ -6,6 +6,8 @@ import { assertGymAccess, assertPermission } from '../../../../common/auth/autho
 import { MemberStatus, Permission, SessionEndReason } from '../../../../common/enums';
 import { SessionRevocationService } from '../../../identity/application/services/session-revocation.service';
 
+const SUSPENDABLE = [MemberStatus.ACTIVE, MemberStatus.EXPIRED];
+
 @Injectable()
 export class SuspendMemberUseCase {
   constructor(
@@ -30,7 +32,9 @@ export class SuspendMemberUseCase {
       throw new ConflictError('Member is already suspended', 'ALREADY_SUSPENDED');
     }
 
-    const result = await this.repo.updateStatus(memberId, MemberStatus.SUSPENDED);
+    // Conditional, so a deletion or another status change that lands in between is never overwritten.
+    const result = await this.repo.updateStatusIf(memberId, gymId, MemberStatus.SUSPENDED, SUSPENDABLE);
+    if (!result) throw new ConflictError('The member changed in the meantime. Reload and try again.', 'MEMBER_STATUS_CHANGED');
     // Staff who are also this member sign in again and keep their staff access, without the member role.
     await this.sessions.endGymSessions(member.user.id, gymId, SessionEndReason.MEMBER_SUSPENDED);
     return result;

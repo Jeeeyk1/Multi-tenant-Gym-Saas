@@ -6,7 +6,7 @@ import { SessionEndReason } from '../../../../common/enums';
 
 const mockRepo = {
   findMemberById: jest.fn(),
-  updateStatus: jest.fn(),
+  updateStatusIf: jest.fn(),
 } as unknown as jest.Mocked<MembersRepository>;
 const mockSessions = { endGymSessions: jest.fn().mockResolvedValue(undefined) } as unknown as SessionRevocationService;
 
@@ -28,12 +28,12 @@ describe('SuspendMemberUseCase', () => {
     jest.clearAllMocks();
     useCase = new SuspendMemberUseCase(mockRepo, mockSessions);
     mockRepo.findMemberById.mockResolvedValue(activeMember as any);
-    mockRepo.updateStatus.mockResolvedValue({ id: 'member-1', status: 'SUSPENDED' } as any);
+    mockRepo.updateStatusIf.mockResolvedValue({ id: 'member-1', status: 'SUSPENDED' } as any);
   });
 
   it('suspends an active member', async () => {
     await useCase.execute('gym-1', 'member-1', gymCaller);
-    expect(mockRepo.updateStatus).toHaveBeenCalledWith('member-1', 'SUSPENDED');
+    expect(mockRepo.updateStatusIf).toHaveBeenCalledWith('member-1', 'gym-1', 'SUSPENDED', ['ACTIVE', 'EXPIRED']);
   });
 
   it("ends the member's sessions at this gym (refresh tokens and chat sockets)", async () => {
@@ -77,6 +77,11 @@ describe('SuspendMemberUseCase', () => {
   it('refuses a member who deleted their account', async () => {
     mockRepo.findMemberById.mockResolvedValue({ ...activeMember, status: 'DELETED' } as never);
     await expect(useCase.execute('gym-1', 'member-1', gymCaller)).rejects.toMatchObject({ code: 'MEMBER_DELETED' });
-    expect(mockRepo.updateStatus).not.toHaveBeenCalled();
+    expect(mockRepo.updateStatusIf).not.toHaveBeenCalled();
+  });
+
+  it('answers 409 when the status changed between the check and the update', async () => {
+    mockRepo.updateStatusIf.mockResolvedValue(null);
+    await expect(useCase.execute('gym-1', 'member-1', gymCaller)).rejects.toMatchObject({ code: 'MEMBER_STATUS_CHANGED' });
   });
 });

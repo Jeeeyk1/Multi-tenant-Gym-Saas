@@ -336,6 +336,9 @@ export default function MemberDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const { can } = useAuth();
+  // At the accessibility sizes the Status card's pairs go one per row, so dates wrap at spaces, not mid-month.
+  const largeText = useIsLargeText();
+  const infoCellStyle = [styles.infoCell, largeText && styles.infoCellStacked];
   // Trainers see a member's name and status only; the API leaves everything else out.
   const seesDetails = can(Permission.MEMBERS_DETAILS);
   const memberQ = useStaffMember(id);
@@ -487,24 +490,24 @@ export default function MemberDetailScreen() {
           <View style={styles.divider} />
 
           <View style={styles.infoGrid}>
-            <View style={styles.infoCell}>
+            <View style={infoCellStyle}>
               <Text style={styles.infoLabel}>Expiry</Text>
               <Text style={[styles.infoValue, expired && member.status !== 'SUSPENDED' && styles.infoValueExpired]}>
                 {formatDate(member.expiryDate)}
               </Text>
             </View>
-            <View style={styles.infoCell}>
+            <View style={infoCellStyle}>
               <Text style={styles.infoLabel}>Joined</Text>
               <Text style={styles.infoValue}>{formatDate(member.joinedAt)}</Text>
             </View>
-            <View style={styles.infoCell}>
+            <View style={infoCellStyle}>
               <Text style={styles.infoLabel}>Plan</Text>
               <Text style={styles.infoValue} numberOfLines={2} expandAtLargeText>
                 {member.membershipPlan?.name ?? 'None'}
               </Text>
             </View>
             {member.membershipPlan && (
-              <View style={styles.infoCell}>
+              <View style={infoCellStyle}>
                 <Text style={styles.infoLabel}>Duration</Text>
                 <Text style={styles.infoValue}>{member.membershipPlan.durationDays} days</Text>
               </View>
@@ -714,6 +717,7 @@ const styles = StyleSheet.create({
     marginTop: SPACING.xs,
   },
   infoCell: { minWidth: '44%', flex: 1 },
+  infoCellStacked: { minWidth: '100%' },
   infoLabel: { fontSize: 11, color: COLORS.textMuted, ...FONT.regular, marginBottom: 3 },
   infoValue: { fontSize: 14, color: COLORS.text, ...FONT.medium },
   infoValueExpired: { color: COLORS.expired },

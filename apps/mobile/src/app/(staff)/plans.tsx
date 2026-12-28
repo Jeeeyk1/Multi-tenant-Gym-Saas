@@ -13,6 +13,8 @@ import { Permission } from '../../constants/enums';
 import { Icon } from '../../components/ui';
 import { useIsLargeText } from '../../hooks/large-text';
 
+const WEB_DASHBOARD_HINT = 'Plans are created and edited on the web dashboard.';
+
 function formatDuration(days: number): string {
   if (days % 365 === 0) return `${days / 365} year${days / 365 > 1 ? 's' : ''}`;
   if (days % 30 === 0) return `${days / 30} month${days / 30 > 1 ? 's' : ''}`;
@@ -76,13 +78,13 @@ function StaffPlansScreen() {
             <RefreshControl refreshing={plansQ.isRefetching} onRefresh={() => plansQ.refetch()} tintColor={COLORS.primary} />
           }
           renderItem={({ item }) => <PlanCard item={item} />}
-          ListHeaderComponent={
-            <Text style={styles.hint}>Plans are created and edited on the web dashboard.</Text>
-          }
+          // With nothing listed the hint is the empty state's subtitle: the empty list has no padding to sit in.
+          ListHeaderComponent={plans.length > 0 ? <Text style={styles.hint}>{WEB_DASHBOARD_HINT}</Text> : null}
           ListEmptyComponent={
             <View style={styles.emptyState}>
               <Icon name="pricetags-outline" size={48} color={COLORS.border} />
               <Text style={styles.emptyTitle}>No plans yet</Text>
+              <Text style={styles.emptySub}>{WEB_DASHBOARD_HINT}</Text>
             </View>
           }
         />
@@ -152,6 +154,7 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   emptyTitle: { fontSize: 16, color: COLORS.textSecondary, ...FONT.semibold, marginTop: 8, textAlign: 'center' },
+  emptySub: { fontSize: 13, color: COLORS.textMuted, ...FONT.regular, textAlign: 'center' },
 });
 
 export default withStaffPermission(Permission.PLANS_VIEW, 'Membership plans', StaffPlansScreen);

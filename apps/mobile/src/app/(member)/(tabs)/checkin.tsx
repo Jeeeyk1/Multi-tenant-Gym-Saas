@@ -247,7 +247,7 @@ function RecentVisits({ checkIns }: { checkIns: CheckIn[] }) {
           const minutes = Math.round((new Date(v.checkedOutAt!).getTime() - start.getTime()) / 60000);
           return (
             <View key={v.id} style={[styles.visit, i > 0 && { borderTopWidth: 1, borderTopColor: C.border }]}>
-              <View>
+              <View style={styles.shrink}>
                 <Text variant="label" style={{ color: C.text }}>
                   {start.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
                 </Text>
@@ -299,5 +299,6 @@ const styles = StyleSheet.create({
   hint: { textAlign: 'center' },
   recent: { marginTop: SPACING.xl, gap: SPACING.sm },
   list: { borderWidth: 1, borderRadius: RADIUS.xl, overflow: 'hidden' },
-  visit: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: SPACING.md, paddingVertical: 12 },
+  // Wraps, so at the large text sizes the second item drops under the first instead of breaking words.
+  visit: { flexDirection: 'row', flexWrap: 'wrap', columnGap: SPACING.sm, justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: SPACING.md, paddingVertical: 12 },
 });

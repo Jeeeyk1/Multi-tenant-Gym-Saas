@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { TextInput } from '../../components/TextInput';
 import { Text } from '../../components/Text';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
@@ -19,7 +20,7 @@ import { FONT, RADIUS, SPACING } from '../../constants/theme';
 import { enumLabel } from '../../lib/enum-label';
 import { parseWeight } from '../../lib/units';
 import { PR_LIMITS } from '../../constants/workout-limits';
-import { Icon, ScreenHeader } from '../../components/ui';
+import { Icon, ModalHeader, ScreenHeader } from '../../components/ui';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -59,20 +60,6 @@ function SubmitPrModal({
     () =>
       StyleSheet.create({
         modalRoot: { flex: 1, backgroundColor: C.background },
-        modalHeader: {
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: SPACING.md,
-          paddingTop: Platform.OS === 'ios' ? SPACING.lg : SPACING.md,
-          paddingBottom: SPACING.md,
-          borderBottomWidth: 1,
-          borderBottomColor: C.border,
-        },
-        modalHeaderBtn: { minWidth: 64, paddingVertical: 4 },
-        modalTitle: { fontSize: 17, ...FONT.semibold, color: C.text },
-        modalCancel: { fontSize: 16, color: C.textSecondary },
-        modalSave: { fontSize: 16, ...FONT.semibold, textAlign: 'right' },
         modalContent: { padding: SPACING.md, gap: SPACING.xs, paddingBottom: SPACING.xxl },
 
         errorBanner: { backgroundColor: C.errorBg, borderRadius: RADIUS.xl, padding: SPACING.md, marginBottom: SPACING.sm },
@@ -233,17 +220,14 @@ function SubmitPrModal({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         {/* Header */}
-        <View style={styles.modalHeader}>
-          <Pressable onPress={busy ? undefined : onClose} style={styles.modalHeaderBtn}>
-            <Text style={[styles.modalCancel, busy && { opacity: 0.4 }]}>Cancel</Text>
-          </Pressable>
-          <Text style={styles.modalTitle}>Submit PR</Text>
-          <Pressable onPress={busy ? undefined : handleSubmit} style={[styles.modalHeaderBtn, busy && { opacity: 0.5 }]}>
-            <Text style={[styles.modalSave, { color: theme.accentText }]}>
-              {step === 'uploading' ? 'Uploading…' : step === 'submitting' ? 'Sending…' : 'Submit'}
-            </Text>
-          </Pressable>
-        </View>
+        <ModalHeader
+          title="Submit PR"
+          onCancel={onClose}
+          cancelDisabled={busy}
+          actionLabel={step === 'uploading' ? 'Uploading…' : step === 'submitting' ? 'Sending…' : 'Submit'}
+          onAction={handleSubmit}
+          busy={busy}
+        />
 
         <ScrollView
           style={{ flex: 1 }}
@@ -369,6 +353,10 @@ function SubmitPrModal({
 
 // ─── Main screen ──────────────────────────────────────────────────────────────
 
+/** The floating Submit a PR button. */
+const FAB_SIZE = 56;
+const FAB_BOTTOM = SPACING.xl;
+
 export default function LeaderboardScreen() {
   const { theme } = useTheme();
   const C = theme.colors;
@@ -433,7 +421,8 @@ export default function LeaderboardScreen() {
           padding: SPACING.md,
           gap: SPACING.sm,
         },
-        cardTitleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.xs },
+        // Wraps, so at the large text sizes the second item drops under the first instead of breaking words.
+        cardTitleRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: SPACING.sm, justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.xs },
         cardTitle: { fontSize: 16, ...FONT.semibold, color: C.text },
         cardSubTitle: { fontSize: 11, color: C.textMuted },
 
@@ -454,6 +443,7 @@ export default function LeaderboardScreen() {
         rankLifted: { fontSize: 11, color: C.textMuted },
 
         myPrsSection: { padding: SPACING.md, gap: SPACING.sm },
+        // Wraps, so at the large text sizes the second item drops under the first instead of breaking words.
         prCard: {
           backgroundColor: C.surface,
           borderRadius: RADIUS.xl,
@@ -461,10 +451,12 @@ export default function LeaderboardScreen() {
           borderColor: C.border,
           padding: SPACING.md,
           flexDirection: 'row',
+          flexWrap: 'wrap',
+          columnGap: SPACING.sm,
           justifyContent: 'space-between',
           alignItems: 'center',
         },
-        prCardLeft: { flex: 1 },
+        prCardLeft: { flexGrow: 1, flexShrink: 1 },
         prExerciseName: { fontSize: 15, ...FONT.semibold, color: C.text, marginBottom: 2 },
         prLifted: { fontSize: 13, color: C.textSecondary },
         prDate: { fontSize: 11, color: C.textMuted, marginTop: 2 },
@@ -490,10 +482,10 @@ export default function LeaderboardScreen() {
         fab: {
           position: 'absolute',
           right: SPACING.lg,
-          bottom: SPACING.xl,
-          width: 56,
-          height: 56,
-          borderRadius: 28,
+          bottom: FAB_BOTTOM,
+          width: FAB_SIZE,
+          height: FAB_SIZE,
+          borderRadius: FAB_SIZE / 2,
           alignItems: 'center',
           justifyContent: 'center',
         },
@@ -522,6 +514,8 @@ export default function LeaderboardScreen() {
       <ScreenHeader title="Leaderboard" onBack={() => router.back()} />
       <ScrollView
         style={{ flex: 1 }}
+        // Room under the last card, so the + button never covers text (it wraps to more lines at the large sizes).
+        contentContainerStyle={{ paddingBottom: FAB_BOTTOM + FAB_SIZE + SPACING.md }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.accentText} />}
       >
         <View style={styles.header}>
@@ -595,7 +589,7 @@ export default function LeaderboardScreen() {
                             )}
                           </View>
                           <View style={styles.rankNameWrap}>
-                            <Text style={styles.rankName} numberOfLines={1}>
+                            <Text style={styles.rankName} numberOfLines={1} expandAtLargeText>
                               {entry.member.user.fullName}
                             </Text>
                             <BadgeStack

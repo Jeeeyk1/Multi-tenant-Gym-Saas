@@ -74,7 +74,8 @@ function makeStyles(theme: GymTheme) {
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
     chip: {
       minWidth: 56,
-      height: 44,
+      minHeight: 44,
+      paddingVertical: SPACING.xs,
       paddingHorizontal: SPACING.md,
       borderRadius: RADIUS.pill,
       borderWidth: 1,

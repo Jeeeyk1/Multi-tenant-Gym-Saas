@@ -277,7 +277,8 @@ function makeStyles(theme: GymTheme) {
     },
     tab: {
       flex: 1,
-      height: 40,
+      minHeight: 40,
+      paddingVertical: SPACING.xs,
       borderRadius: RADIUS.lg,
       borderWidth: 1,
       borderColor: 'transparent',

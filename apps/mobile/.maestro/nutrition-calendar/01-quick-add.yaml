@@ -23,7 +23,8 @@ tags: [nutrition-calendar, smoke]
 - extendedWaitUntil:
     visible: "QA quick add, .*protein 30 grams, 500 calories"
     timeout: 10000
-- assertVisible: "Today: 500 of [0-9]+ calories eaten"
+# The target has a thousands separator ("2,310").
+- assertVisible: "Today: 500 of [0-9,]+ calories eaten"
 - takeScreenshot: nutrition-01-logged
 # Clean up: delete the meal so the next run starts from an empty day.
 - tapOn: "QA quick add, .*"

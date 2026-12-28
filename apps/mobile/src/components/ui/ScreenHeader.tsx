@@ -35,11 +35,11 @@ export function ScreenHeader({ title, subtitle, onBack, right }: ScreenHeaderPro
   const stacked = largeText && Boolean(onBack || right);
   const titles = (
     <View style={stacked ? undefined : styles.titles}>
-      <Text variant={onBack ? 'h2' : 'h1'} style={{ color: C.text }} accessibilityRole="header" numberOfLines={2}>
+      <Text variant={onBack ? 'h2' : 'h1'} style={{ color: C.text }} accessibilityRole="header" numberOfLines={2} expandAtLargeText>
         {title}
       </Text>
       {subtitle ? (
-        <Text variant="caption" style={{ color: C.textMuted }} numberOfLines={1}>
+        <Text variant="caption" style={{ color: C.textMuted }} numberOfLines={1} expandAtLargeText>
           {subtitle}
         </Text>
       ) : null}

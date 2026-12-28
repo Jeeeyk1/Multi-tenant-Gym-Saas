@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Logo, Wordmark } from '../../components/Logo';
 import { authService } from '../../services/auth.service';
 import { gymCodeErrorMessage } from '../../lib/auth-errors';
+import { useScrollFieldIntoView } from '../../hooks/use-scroll-field-into-view';
 import { ResolvedCodeType } from '../../constants/enums';
 import { useTheme } from '../../context/ThemeContext';
 import { COLORS, SPACING, RADIUS, FONT, DEFAULT_ACCENT } from '../../constants/theme';
@@ -16,6 +17,9 @@ export default function EntryScreen() {
   const router = useRouter();
   const { theme, setGymTheme } = useTheme();
   const insets = useSafeAreaInsets();
+  const { scrollRef, onScroll, scrollEventThrottle, scrollFieldIntoView } = useScrollFieldIntoView();
+  // The code field, its error and Continue, scrolled into view together so Continue stays above the keyboard.
+  const codeGroupRef = useRef<View>(null);
   const [code, setCode] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +78,9 @@ export default function EntryScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
+        ref={scrollRef}
+        onScroll={onScroll}
+        scrollEventThrottle={scrollEventThrottle}
         // The same inset at both ends keeps the centred form where it was; scrolled, it clears the status bar.
         contentContainerStyle={[styles.inner, { paddingTop: insets.top, paddingBottom: insets.top + SPACING.xxl }]}
         keyboardShouldPersistTaps="handled"
@@ -101,37 +108,40 @@ export default function EntryScreen() {
             Enter your gym code. Ask your gym staff if you don't have it yet.
           </Text>
 
-          <TextInput
-            style={[styles.input, error ? styles.inputError : null]}
-            placeholder="e.g. DEVGYM"
-            placeholderTextColor={COLORS.textMuted}
-            value={code}
-            onChangeText={(t) => {
-              setCode(t.toUpperCase());
-              setError(null);
-            }}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            returnKeyType="go"
-            onSubmitEditing={handleContinue}
-          />
+          <View ref={codeGroupRef} style={styles.codeGroup}>
+            <TextInput
+              style={[styles.input, error ? styles.inputError : null]}
+              placeholder="e.g. DEVGYM"
+              placeholderTextColor={COLORS.textMuted}
+              value={code}
+              onChangeText={(t) => {
+                setCode(t.toUpperCase());
+                setError(null);
+              }}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              returnKeyType="go"
+              onSubmitEditing={handleContinue}
+              onFocus={() => scrollFieldIntoView(codeGroupRef.current)}
+            />
 
-          {error && <Text style={styles.errorText}>{error}</Text>}
+            {error && <Text style={styles.errorText}>{error}</Text>}
 
-          <TouchableOpacity
-            style={[styles.buttonWrap, (isLoading || !code.trim()) && styles.buttonDisabled]}
-            onPress={handleContinue}
-            disabled={isLoading || !code.trim()}
-            activeOpacity={0.85}
-          >
-            <View style={[styles.button, { backgroundColor: theme.primary }]}>
-              {isLoading ? (
-                <ActivityIndicator color={theme.onPrimary} size="small" />
-              ) : (
-                <Text style={[styles.buttonText, { color: theme.onPrimary }]}>Continue</Text>
-              )}
-            </View>
-          </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.buttonWrap, (isLoading || !code.trim()) && styles.buttonDisabled]}
+              onPress={handleContinue}
+              disabled={isLoading || !code.trim()}
+              activeOpacity={0.85}
+            >
+              <View style={[styles.button, { backgroundColor: theme.primary }]}>
+                {isLoading ? (
+                  <ActivityIndicator color={theme.onPrimary} size="small" />
+                ) : (
+                  <Text style={[styles.buttonText, { color: theme.onPrimary }]}>Continue</Text>
+                )}
+              </View>
+            </TouchableOpacity>
+          </View>
         </Animated.View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -163,6 +173,8 @@ const styles = StyleSheet.create({
   formSection: {
     gap: SPACING.md,
   },
+  // Same spacing as the form, so grouping the field with Continue doesn't move anything.
+  codeGroup: { gap: SPACING.md },
   heading: {
     color: COLORS.text,
     marginBottom: 2,

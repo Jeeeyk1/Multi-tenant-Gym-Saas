@@ -23,7 +23,7 @@ function PlanCard({ item }: { item: MembershipPlan }) {
   return (
     <View style={[styles.card, inactive && styles.cardInactive]}>
       <View style={styles.cardTop}>
-        <Text style={styles.planName} numberOfLines={1}>{item.name}</Text>
+        <Text style={styles.planName} numberOfLines={1} expandAtLargeText>{item.name}</Text>
         <Text style={[styles.price, { color: COLORS.primary }]}>{formatMoney(item.price)}</Text>
       </View>
       <View style={styles.metaRow}>
@@ -103,7 +103,8 @@ const styles = StyleSheet.create({
   },
   // 44pt tap target; pulled left so the arrow lines up with the content edge.
   backBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10, marginRight: -6 },
-  screenTitle: { fontSize: 22, color: COLORS.text, ...FONT.bold },
+  // Shrinks, so a long title wraps beside the back button instead of running off the screen.
+  screenTitle: { flexShrink: 1, fontSize: 22, color: COLORS.text, ...FONT.bold },
 
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   listContent: { padding: SPACING.lg },
@@ -120,8 +121,9 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   cardInactive: { opacity: 0.6 },
-  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
-  planName: { flex: 1, fontSize: 16, color: COLORS.text, ...FONT.semibold },
+  // Wraps, so at the large text sizes the second item drops under the first instead of breaking words.
+  cardTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  planName: { flexGrow: 1, flexShrink: 1, fontSize: 16, color: COLORS.text, ...FONT.semibold },
   price: { fontSize: 16, ...FONT.bold },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   typePill: {

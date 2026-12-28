@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { TextInput } from '../TextInput';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
 import { Text } from '../Text';
@@ -302,14 +303,14 @@ export function AddMealSheet({
                     key={log.id}
                     onPress={() => pickRecent(log)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Log ${log.description} again, ${log.calories} calories`}
+                    accessibilityLabel={`Log ${log.description} again, ${log.calories === null ? 'calories not logged' : `${log.calories.toLocaleString()} calories`}`}
                     style={({ pressed }) => [styles.chip, { borderColor: C.border, backgroundColor: C.surface }, pressed && { opacity: 0.8 }]}
                   >
-                    <Text variant="label" style={{ color: C.text }} numberOfLines={1}>
+                    <Text variant="label" style={{ color: C.text }} numberOfLines={1} expandAtLargeText>
                       {log.description}
                     </Text>
                     <Text variant="caption" style={{ color: C.textMuted }}>
-                      {log.calories} kcal
+                      {log.calories?.toLocaleString() ?? '—'} kcal
                     </Text>
                   </Pressable>
                 ))}

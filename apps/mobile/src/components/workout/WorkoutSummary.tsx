@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
 import { OverloadResult } from '../../constants/enums';
@@ -36,6 +37,7 @@ export function WorkoutSummary({ stats, unit, state, progress = [] }: WorkoutSum
   const { theme } = useTheme();
   const C = theme.colors;
   const styles = useMemo(() => makeStyles(theme), [theme]);
+  const insets = useSafeAreaInsets();
 
   const improved = progress.filter((p) => p.result === OverloadResult.IMPROVED);
   const baselines = progress.filter((p) => p.result === OverloadResult.BASELINE);
@@ -43,8 +45,14 @@ export function WorkoutSummary({ stats, unit, state, progress = [] }: WorkoutSum
   const heading =
     state.status === 'saved' ? 'Workout saved' : state.status === 'saving' ? 'Saving your workout' : 'Not saved yet';
 
+  // Centred while it fits; scrolls when it doesn't (the large text sizes, a long progress list), so the actions at
+  // the end stay reachable. Equal top and bottom padding keeps the centring as it was.
   return (
-    <View style={styles.wrap}>
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={[styles.wrap, { paddingVertical: insets.bottom + SPACING.sm }]}
+      showsVerticalScrollIndicator={false}
+    >
       <View style={styles.hero}>
         {state.status === 'saving' ? (
           <View style={[styles.badge, { backgroundColor: theme.primaryMuted }]}>
@@ -85,7 +93,7 @@ export function WorkoutSummary({ stats, unit, state, progress = [] }: WorkoutSum
         <Animated.View entering={FadeInDown.delay(200).springify().damping(18)} style={styles.progress}>
           {improved.map((p) => (
             <View key={p.exerciseId} style={styles.progressRow}>
-              <Text style={styles.progressName} numberOfLines={1}>
+              <Text style={styles.progressName} numberOfLines={1} expandAtLargeText>
                 {p.exerciseName}
               </Text>
               <ProgressNote progress={p} unit={unit} />
@@ -113,14 +121,15 @@ export function WorkoutSummary({ stats, unit, state, progress = [] }: WorkoutSum
           </>
         ) : null}
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 function makeStyles(theme: GymTheme) {
   const C = theme.colors;
   return StyleSheet.create({
-    wrap: { flex: 1, paddingHorizontal: SPACING.md, justifyContent: 'center', gap: SPACING.xl },
+    scroll: { flex: 1 },
+    wrap: { flexGrow: 1, paddingHorizontal: SPACING.md, justifyContent: 'center', gap: SPACING.xl },
     hero: { alignItems: 'center', gap: SPACING.sm },
     badge: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', marginBottom: SPACING.sm },
     message: { color: C.textSecondary, textAlign: 'center', marginTop: SPACING.xs },

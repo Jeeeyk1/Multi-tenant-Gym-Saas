@@ -38,8 +38,11 @@ export function MembershipCard({ member }: MembershipCardProps) {
       padding: SPACING.lg,
       marginBottom: SPACING.lg,
     },
+    // Wraps, so at the large text sizes the second item drops under the first instead of breaking words.
     header: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
+      columnGap: SPACING.sm,
       justifyContent: 'space-between',
       alignItems: 'flex-start',
       marginBottom: SPACING.md,
@@ -59,14 +62,18 @@ export function MembershipCard({ member }: MembershipCardProps) {
     statusText: { fontSize: 11, ...FONT.semibold },
     memberName: { fontSize: 20, color: C.text, ...FONT.bold, marginBottom: 2 },
     memberNumber: { fontSize: 12, ...FONT.regular, marginBottom: SPACING.lg },
+    // Wraps, so at the large text sizes the second item drops under the first instead of breaking words.
     footer: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
+      columnGap: SPACING.sm,
       justifyContent: 'space-between',
       alignItems: 'flex-end',
       borderTopWidth: 1,
       paddingTop: SPACING.md,
     },
     value: { fontSize: 15, color: C.text, ...FONT.semibold },
+    shrink: { flexShrink: 1 },
   }), [C]);
 
   const accent = theme.primary;
@@ -79,7 +86,7 @@ export function MembershipCard({ member }: MembershipCardProps) {
       style={[s.card, { borderColor: accent + '33' }]}
     >
       <View style={s.header}>
-        <View>
+        <View style={s.shrink}>
           <Text style={[s.label, { color: theme.accentText }]}>Plan</Text>
           <Text style={s.planName}>{member.plan?.name ?? '—'}</Text>
         </View>
@@ -92,7 +99,7 @@ export function MembershipCard({ member }: MembershipCardProps) {
       <Text style={[s.memberNumber, { color: theme.accentText }]}>{member.membershipNumber}</Text>
 
       <View style={[s.footer, { borderTopColor: accent + '26' }]}>
-        <View>
+        <View style={s.shrink}>
           <Text style={[s.label, { color: theme.accentText }]}>Expires</Text>
           <Text style={s.value}>
             {new Date(member.expiryDate).toLocaleDateString('en-US', {

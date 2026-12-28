@@ -7,7 +7,9 @@ How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro
 **explore** means exploratory testing by `qa-nutrition-calendar`, and **phone** means a manual check on a real
 device.
 
-Latest results are from `ux/round-1@4185c1b` (2026-12-11, UX round, Run 1 in `runs/2026-12-11-nutrition-calendar.md`, not merged) where marked "2026-12-11 UX round"; before that, `fix/qa-round-3@d154133` (2026-12-11, regression pass in `runs/2026-12-11-regression.md`, not merged) where marked "2026-12-11 regression"; otherwise `fix/qa-round-2@31c422c` (app code `e9e1911`; re-test on 2026-12-10, Run 2 in
+Rows marked "2026-12-24" are from `fix/mobile-rc-round@ae5524aa` (2026-12-24, final AX5 sweep pass on simulator B in `runs/2026-12-24-mobile-ax5-sweep-b.md`, not merged). Rows marked "88c03d0e" are from `fix/mobile-rc-round@88c03d0e` (2026-12-24, re-check of the last mobile fixes on simulator B in `runs/2026-12-24-mobile-recheck-b.md`, not merged). Rows marked "bef74f44" are from `fix/mobile-rc-round@bef74f44` (2026-12-24, second re-check of the last mobile fixes on simulator B in `runs/2026-12-24-mobile-recheck-b2.md`, not merged).
+
+Rows marked "2026-12-23" are from `fix/mobile-rc-round@f79abed6` (NC-T02 and NC-T03: `@5f35b385`, Run 2) (2026-12-23, mobile fixes re-test in `runs/2026-12-23-mobile-fixes-nutrition-me.md`, not merged). Otherwise, latest results are from `ux/round-1@4185c1b` (2026-12-11, UX round, Run 1 in `runs/2026-12-11-nutrition-calendar.md`, not merged) where marked "2026-12-11 UX round"; before that, `fix/qa-round-3@d154133` (2026-12-11, regression pass in `runs/2026-12-11-regression.md`, not merged) where marked "2026-12-11 regression"; otherwise `fix/qa-round-2@31c422c` (app code `e9e1911`; re-test on 2026-12-10, Run 2 in
 `runs/2026-12-10-nutrition-calendar-retest.md`), `fix/qa-round-2@29a44c3` (Run 1 of the same file) or `develop@77e9f94` (re-test on 2026-12-09, Run 1 in
 `runs/2026-12-09-nutrition-calendar-retest.md`) where noted; other rows are from `test/qa-nutrition-calendar@b54e600`
 (Run 2 in `runs/2026-12-08-nutrition-calendar.md`).
@@ -16,7 +18,7 @@ Latest results are from `ux/round-1@4185c1b` (2026-12-11, UX round, Run 1 in `ru
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| NC-L01 | Quick add (name, calories, protein) logs a meal; today's total updates | flow 01 | pass (4185c1b, 2026-12-11 UX round) |
+| NC-L01 | Quick add (name, calories, protein) logs a meal; today's total updates | flow 01 | pass (bef74f44, 2026-12-24; scenario `clean` not run, today was empty) |
 | NC-L02 | Quick add edge cases: calories only, 0, large numbers, decimals, empty name | explore | pass (BUG-0018, BUG-0019 fixed; re-tested on 77e9f94; calories only re-checked on e9e1911) |
 | NC-L03 | Text estimate: normal, vague and non-food descriptions | explore | pass (normal, non-food); vague not tested (AI budget) |
 | NC-L04 | Photo estimate from the library; the photo is kept on the meal | explore | pass (BUG-0026 fixed; end to end on 77e9f94; the local upload is intermittent) |
@@ -32,6 +34,7 @@ Latest results are from `ux/round-1@4185c1b` (2026-12-11, UX round, Run 1 in `ru
 | NC-L14 | Quick add Carbs and Fat: decimals and a comma ("12,5"), two decimals rounded to one, a lone ".", over 9,999.9 g shows the limit and disables Log it, 9,999.9 saves; inputs labelled | explore | pass (e9e1911) |
 | NC-L15 | Quick add copy matches what's required (a name and calories) | explore | fail (BUG-0044, e9e1911) |
 | NC-L16 | Today card macro bars are clearly visible on the dark card (Nutrition and Home) | explore | fail (BUG-0045, e9e1911: Carbs uses the gym's near-black secondary colour) |
+| NC-L17 | Meal rows and Eat it again chips show thousands separators (10,000 and 2,310 kcal, after an edit) | explore | pass (BUG-0186 fixed; f79abed6, 2026-12-23) |
 
 ## Editing and backdating
 
@@ -51,7 +54,8 @@ Latest results are from `ux/round-1@4185c1b` (2026-12-11, UX round, Run 1 in `ru
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
 | NC-T01 | kcal left: no meals, on target, over target | explore | pass (77e9f94) |
-| NC-T02 | Members can change their daily targets (spec §2) | explore | finding: only by choosing a pace, no own numbers (known gap) |
+| NC-T02 | Members can change their daily targets (spec §2) | explore | pass (BUG-0185 fixed; 5f35b385, 2026-12-23: by choosing a pace in Nutrition's Change targets; own numbers still not offered, a product decision) |
+| NC-T03 | Change targets sheet: "Calculating your targets…", current pace selected, pace change updates the line, toast "Targets updated · N kcal a day", today's card updates; no link on earlier days; recalculated after a profile weight edit | explore | pass (5f35b385, 2026-12-23, twice; the loading text was too brief to see) |
 
 ## Progress calendar
 
@@ -72,4 +76,10 @@ Latest results are from `ux/round-1@4185c1b` (2026-12-11, UX round, Run 1 in `ru
 | NC-U02 | Calendar Nutrition tab legend (On target, Almost, Off target, Logged without a target) matches the cells; an on-target day is marked; dark and light | explore | pass (4185c1b, 2026-12-11 UX round: 2,300 of 2,310 kcal and 150 g protein → on target) |
 | NC-U03 | Calendar opened with a date from Home's week card outlines that day | explore | pass (4185c1b, 2026-12-11 UX round) |
 | NC-U04 | Nutrition, Log a meal and Quick add at XXL text (after a relaunch) | explore | pass (4185c1b, 2026-12-11 UX round; "Describe it" wraps to two lines) |
+| NC-U05 | Nutrition, Log a meal and Quick add at AX5 (after a relaunch): words whole, Log it reachable | explore | pass (ae5524aa, 2026-12-24) |
+| NC-U06 | Change targets sheet at AX5: pace names whole, Goal date / Per week / Daily readable, Save targets reachable | explore | pass (BUG-0211 fixed, bef74f44, 2026-12-24, twice: "Balanced" whole with Recommended on its own line under it; stats stacked and readable; Close saves nothing) |
+| NC-U07 | Progress calendar at AX5: Nutrition and Workouts tabs, grid and legend | explore | pass (ae5524aa, 2026-12-24; day sheet not tested) |
+| NC-U08 | Weigh-in sheet at AX5: text, field, Save and Cancel on screen | explore | pass (ae5524aa, 2026-12-24) |
+| NC-U09 | Nutrition at the default size after the AX5 sweep looks as before | explore | pass (bef74f44, 2026-12-24, after the auto-fit removal) |
+| NC-U10 | Change targets sheet at the default size: three stats across on each card, Recommended beside Balanced; Close saves nothing | explore | pass (bef74f44, 2026-12-24) |
 

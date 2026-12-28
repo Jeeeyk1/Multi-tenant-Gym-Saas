@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity, Image, TextInput, Switch, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity, Image, Switch, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { TextInput } from '../../components/TextInput';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
 import { AppLoader } from '../../components/AppLoader';
@@ -19,6 +20,9 @@ import { enumLabel } from '../../lib/enum-label';
 import { Icon } from '../../components/ui';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
+
+/** The pending count fits its 20 pt badge up to this scale. */
+const PENDING_BADGE_MAX_FONT_SCALE = 1.3;
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', {
@@ -66,7 +70,7 @@ function SubmissionCard({
       {/* Content */}
       <View style={styles.cardBody}>
         {/* Member + exercise */}
-        <Text style={styles.cardName} numberOfLines={1}>
+        <Text style={styles.cardName} numberOfLines={1} expandAtLargeText>
           {item.member.user.fullName}
         </Text>
         <Text style={styles.cardExercise}>{item.exercise.name}</Text>
@@ -323,7 +327,9 @@ export default function StaffLeaderboardScreen() {
           <Text style={styles.screenTitle}>Leaderboard</Text>
           {pending.length > 0 && activeTab !== 'pending' && (
             <View style={styles.badge}>
-              <Text style={styles.badgeText}>{pending.length}</Text>
+              <Text style={styles.badgeText} maxFontSizeMultiplier={PENDING_BADGE_MAX_FONT_SCALE}>
+                {pending.length}
+              </Text>
             </View>
           )}
         </View>
@@ -490,7 +496,8 @@ const styles = StyleSheet.create({
   // 44pt tap target; pulled left so the arrow lines up with the content edge.
   backBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10, marginRight: -6 },
   headerTitle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  screenTitle: { fontSize: 22, color: COLORS.text, ...FONT.bold },
+  // Shrinks, so a long title wraps beside the back button instead of running off the screen.
+  screenTitle: { flexShrink: 1, fontSize: 22, color: COLORS.text, ...FONT.bold },
   badge: {
     backgroundColor: COLORS.error,
     borderRadius: RADIUS.pill,

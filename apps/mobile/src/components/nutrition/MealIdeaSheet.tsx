@@ -87,7 +87,11 @@ export function MealIdeaSheet({
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       const after = remaining.kcal - meal.calories;
-      onLogged(after < 0 ? `Meal logged · ${Math.abs(after)} kcal over today` : `Meal logged · ${after} kcal left today`);
+      onLogged(
+        after < 0
+          ? `Meal logged · ${Math.abs(after).toLocaleString()} kcal over today`
+          : `Meal logged · ${after.toLocaleString()} kcal left today`,
+      );
       close();
     } catch (err) {
       // Keep the idea on screen so retrying doesn't cost another suggestion.

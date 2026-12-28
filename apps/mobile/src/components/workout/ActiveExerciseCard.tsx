@@ -15,6 +15,8 @@ import { ghostValues, setRowMode, type ActiveExercise, type SetPatch } from './a
 import type { LastSets } from '../../types';
 
 const CLIP_HEIGHT = 150;
+/** Column labels sit in fixed-width columns ("Set" in 32 pt), so they stop growing at 1.6x, where they still fit. */
+const COLUMN_LABEL_FIT = { numberOfLines: 1, maxFontSizeMultiplier: 1.6 } as const;
 
 interface ActiveExerciseCardProps {
   exercise: ActiveExercise;
@@ -64,7 +66,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({
           <Text style={styles.name} accessibilityRole="header">
             {library.name}
           </Text>
-          <Text variant="caption" style={{ color: C.textMuted }} numberOfLines={1}>
+          <Text variant="caption" style={{ color: C.textMuted }} numberOfLines={1} expandAtLargeText>
             {meta}
           </Text>
           {lastTime ? (
@@ -94,12 +96,18 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({
       ) : null}
 
       <View style={styles.columns} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-        <Text style={[styles.columnLabel, { width: SET_COLUMNS.number }]}>Set</Text>
-        <Text style={[styles.columnLabel, styles.flex]}>Last</Text>
+        <Text {...COLUMN_LABEL_FIT} style={[styles.columnLabel, { width: SET_COLUMNS.number }]}>
+          Set
+        </Text>
+        <Text {...COLUMN_LABEL_FIT} style={[styles.columnLabel, styles.flex]}>
+          Last
+        </Text>
         {exercise.usesWeight ? (
-          <Text style={[styles.columnLabel, styles.centered, { width: SET_COLUMNS.input }]}>{unit}</Text>
+          <Text {...COLUMN_LABEL_FIT} style={[styles.columnLabel, styles.centered, { width: SET_COLUMNS.input }]}>
+            {unit}
+          </Text>
         ) : null}
-        <Text style={[styles.columnLabel, styles.centered, { width: SET_COLUMNS.input }]}>
+        <Text {...COLUMN_LABEL_FIT} style={[styles.columnLabel, styles.centered, { width: SET_COLUMNS.input }]}>
           {exercise.mode === 'time' ? 'Sec' : 'Reps'}
         </Text>
         <View style={{ width: SET_COLUMNS.tick }} />
@@ -170,10 +178,11 @@ function makeStyles(theme: GymTheme) {
       alignItems: 'center',
       justifyContent: 'center',
       gap: SPACING.xs,
-      height: 44,
+      minHeight: 44,
+      paddingVertical: SPACING.xs,
       borderRadius: RADIUS.lg,
       backgroundColor: theme.primaryMuted,
     },
-    addSetText: { fontSize: 14, color: C.text, ...FONT.semibold },
+    addSetText: { flexShrink: 1, fontSize: 14, color: C.text, ...FONT.semibold, textAlign: 'center' },
   });
 }

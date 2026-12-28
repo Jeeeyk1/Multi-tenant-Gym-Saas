@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { FONT, RADIUS, SPACING } from '../../constants/theme';
+import { useIsLargeText } from '../../hooks/large-text';
 import { Text } from '../Text';
 import { Icon, type IconName } from './Icon';
 import { PressableScale } from './PressableScale';
@@ -35,6 +36,9 @@ type ListRowProps = Omit<PressableProps, 'style' | 'children'> & {
 export function ListRow({ icon, title, subtitle, trailing, chevron = true, card = false, style, ...pressable }: ListRowProps) {
   const { theme } = useTheme();
   const C = theme.colors;
+  // At the accessibility sizes one line holds a word or two, so titles and subtitles wrap in full and `trailing`
+  // moves under them, leaving the text the full width.
+  const largeText = useIsLargeText();
   return (
     <PressableScale
       accessibilityRole="button"
@@ -43,16 +47,17 @@ export function ListRow({ icon, title, subtitle, trailing, chevron = true, card 
     >
       <IconTile icon={icon} />
       <View style={styles.body}>
-        <Text style={[styles.title, { color: C.text }]} numberOfLines={1}>
+        <Text style={[styles.title, { color: C.text }]} numberOfLines={1} expandAtLargeText>
           {title}
         </Text>
         {subtitle ? (
-          <Text variant="caption" style={{ color: C.textSecondary }} numberOfLines={2}>
+          <Text variant="caption" style={{ color: C.textSecondary }} numberOfLines={2} expandAtLargeText>
             {subtitle}
           </Text>
         ) : null}
+        {largeText && trailing ? <View style={styles.trailingStacked}>{trailing}</View> : null}
       </View>
-      {trailing}
+      {largeText ? null : trailing}
       {chevron ? <Icon name="chevron-forward" size={20} color={C.textMuted} /> : null}
     </PressableScale>
   );
@@ -70,5 +75,6 @@ const styles = StyleSheet.create({
   },
   card: { borderRadius: RADIUS.xl, borderWidth: 1 },
   body: { flex: 1, minWidth: 0, gap: 2 },
+  trailingStacked: { alignSelf: 'flex-start', marginTop: SPACING.xs },
   title: { fontSize: 15, ...FONT.semibold },
 });

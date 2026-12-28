@@ -12,19 +12,20 @@ appId: com.gymSaas.mobile
 - extendedWaitUntil:
     visible: "Join your gym"
     timeout: 30000
+# The keyboard's own keys move through the form, so nothing has to be tapped after the screens scroll for the
+# keyboard (at the largest text sizes "Welcome back" and Sign in can be off screen): the code's "go" continues,
+# Email's "next" focuses Password, and Password's "go" signs in.
 - tapOn: "e.g. DEVGYM"
 - inputText: ${GYM_CODE}
-- tapOn: "Continue"
+- pressKey: Enter
 - extendedWaitUntil:
     visible: "Welcome back"
     timeout: 15000
 - tapOn: "your@email.com"
 - inputText: ${EMAIL}
-- tapOn: "••••••••"
+- pressKey: Enter
 - inputText: ${PASSWORD}
-# hideKeyboard is unreliable on iOS; tapping plain text dismisses it.
-- tapOn: "Welcome back"
-- tapOn: "Sign in"
+- pressKey: Enter
 # iOS offers to save the password after signing in; it hides the app from Maestro until dismissed.
 - extendedWaitUntil:
     visible: "Not Now|Home"

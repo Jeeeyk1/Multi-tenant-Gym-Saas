@@ -79,7 +79,7 @@ export default function CoachChatsScreen() {
     >
       <Icon name="chatbubble-ellipses-outline" size={20} color={theme.accentText} />
       <View style={styles.rowText}>
-        <Text style={styles.title} numberOfLines={1}>
+        <Text style={styles.title} numberOfLines={1} expandAtLargeText>
           {item.title}
         </Text>
         <Text variant="caption" style={{ color: C.textMuted }}>

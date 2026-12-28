@@ -59,7 +59,7 @@ export function StaffHeader({
             >
               <Icon name="arrow-back" size={24} color={COLORS.text} />
             </TouchableOpacity>
-            <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+            <Text style={styles.title} numberOfLines={1} expandAtLargeText>
               {title}
             </Text>
           </View>
@@ -68,8 +68,8 @@ export function StaffHeader({
             {greeting ? (
               <Text style={[styles.greeting, { color: COLORS.primary }]}>{greeting}</Text>
             ) : null}
-            {/* Shrinks rather than wrapping mid-word ("Announcement" / "s") at large text sizes. */}
-            <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+            {/* At the accessibility sizes the header stacks, so the title has the full width and wraps between words. */}
+            <Text style={styles.title} numberOfLines={1} expandAtLargeText>
               {title}
             </Text>
             {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}

@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Text } from '../Text';
 import { useTheme } from '../../context/ThemeContext';
 import { useWeighIn, useWeightLogs } from '../../hooks/fitness-plan';
 import { NumberField, Notice, PrimaryButton, TextButton } from '../onboarding/controls';
-import { formatWeight, kgToLb, parseWeight, toNumber } from '../../lib/units';
+import { formatWeight, parseWeight, toNumber } from '../../lib/units';
 import { formatApiError } from '../../lib/format-error';
-import { BODY_LIMITS } from '../../constants/body-limits';
+import { weightRangeError } from '../../lib/body-limit-errors';
 import { FitnessDirection } from '../../constants/enums';
 import type { FitnessPlan, WeighInResult } from '../../types';
 import { SPACING } from '../../constants/theme';
@@ -62,11 +62,7 @@ export function WeightCard({
         ? `Goal ${show(target)} ${unit} · reached`
         : `Goal ${show(target)} ${unit} · ${show(Math.abs(current - target))} ${unit} to go`;
   const typedKg = parseWeight(value, unit);
-  const [minKg, maxKg] = BODY_LIMITS.weightKg;
-  const rangeError =
-    typedKg !== null && (typedKg < minKg || typedKg > maxKg)
-      ? `Enter a weight between ${limitLabel(minKg, unit, 'up')} and ${limitLabel(maxKg, unit, 'down')} ${unit}.`
-      : null;
+  const rangeError = weightRangeError(typedKg, unit);
 
   async function save() {
     const kg = typedKg;
@@ -131,20 +127,23 @@ export function WeightCard({
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} accessibilityLabel="Close" />
+          {/* Scrolls when the large text sizes and the keyboard leave less room than it needs, so Save stays reachable. */}
           <View style={[styles.sheet, { backgroundColor: C.background }]}>
-            <Text variant="h2" style={{ color: C.text }}>
-              Weigh-in
-            </Text>
-            <Text variant="caption" style={{ color: C.textSecondary }}>
-              Same time of day each week gives the clearest trend — mornings are best.
-            </Text>
-            {/* A row, because NumberField is flex: 1 for side-by-side fields and collapses in this sheet's column. */}
-            <View style={styles.fieldRow}>
-              <NumberField label="Today's weight" value={value} onChange={setValue} suffix={unit} decimal error={rangeError} />
-            </View>
-            {error && <Notice tone="error">{error}</Notice>}
-            <PrimaryButton label="Save" onPress={save} disabled={typedKg === null || rangeError !== null} loading={weighIn.isPending} />
-            <TextButton label="Cancel" onPress={() => setOpen(false)} />
+            <ScrollView contentContainerStyle={styles.sheetContent} keyboardShouldPersistTaps="handled" bounces={false}>
+              <Text variant="h2" style={{ color: C.text }}>
+                Weigh-in
+              </Text>
+              <Text variant="caption" style={{ color: C.textSecondary }}>
+                Same time of day each week gives the clearest trend — mornings are best.
+              </Text>
+              {/* A row, because NumberField is flex: 1 for side-by-side fields and collapses in this sheet's column. */}
+              <View style={styles.fieldRow}>
+                <NumberField label="Today's weight" value={value} onChange={setValue} suffix={unit} decimal error={rangeError} />
+              </View>
+              {error && <Notice tone="error">{error}</Notice>}
+              <PrimaryButton label="Save" onPress={save} disabled={typedKg === null || rangeError !== null} loading={weighIn.isPending} />
+              <TextButton label="Cancel" onPress={() => setOpen(false)} />
+            </ScrollView>
           </View>
         </KeyboardAvoidingView>
       </Modal>
@@ -153,12 +152,6 @@ export function WeightCard({
 }
 
 /** A limit in the member's unit, rounded inward to lb's 1 decimal so typing the number shown is accepted. */
-function limitLabel(kg: number, unit: 'kg' | 'lb', round: 'up' | 'down'): string {
-  if (unit === 'kg') return formatWeight(kg, unit);
-  const tenths = kgToLb(kg) * 10;
-  return String((round === 'up' ? Math.ceil(tenths) : Math.floor(tenths)) / 10);
-}
-
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 16, paddingVertical: SPACING.sm, gap: SPACING.sm, marginBottom: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
@@ -169,5 +162,6 @@ const styles = StyleSheet.create({
   dueDot: { width: 8, height: 8, borderRadius: 4 },
   fieldRow: { flexDirection: 'row' },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
-  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 36, gap: 12 },
+  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '100%' },
+  sheetContent: { padding: 20, paddingBottom: 36, gap: 12 },
 });

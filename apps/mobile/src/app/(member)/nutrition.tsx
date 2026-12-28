@@ -12,6 +12,7 @@ import { Notice, TextButton } from '../../components/onboarding/controls';
 import { AddMealSheet } from '../../components/nutrition/AddMealSheet';
 import { MealIdeaSheet } from '../../components/nutrition/MealIdeaSheet';
 import { EditMealSheet } from '../../components/nutrition/EditMealSheet';
+import { ChangeTargetsSheet } from '../../components/nutrition/ChangeTargetsSheet';
 import { FOOD_LOG_EDIT_WINDOW_DAYS } from '../../constants/nutrition-limits';
 import type { FoodLog } from '../../types';
 import { formatApiError } from '../../lib/format-error';
@@ -88,7 +89,7 @@ export default function NutritionScreen() {
   const inlineLabel = shownLabel === 'Yesterday' ? 'yesterday' : shownLabel;
 
   const logsQ = useFoodLogs(shownDate);
-  const [sheet, setSheet] = useState<'add' | 'idea' | null>(params.add ? 'add' : null);
+  const [sheet, setSheet] = useState<'add' | 'idea' | 'targets' | null>(params.add ? 'add' : null);
   const [editing, setEditing] = useState<FoodLog | null>(null);
   const toast = useToast();
   const remaining = dailyQ.data?.remaining ?? null;
@@ -166,6 +167,8 @@ export default function NutritionScreen() {
             <TodayCard
               data={dailyQ.data}
               title={shownDate && todayDate ? dayLabel(shownDate, todayDate) : 'Today'}
+              // Earlier days keep the targets of the plan active then, so only today's can be changed.
+              action={isToday ? <TextButton label="Change targets" onPress={() => setSheet('targets')} /> : undefined}
             />
           ) : dailyQ.data && hasPlan === false ? (
             <SetupPlanCard
@@ -261,7 +264,9 @@ export default function NutritionScreen() {
                 const time = new Date(log.loggedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
                 const protein = log.proteinG !== null ? Math.round(Number(log.proteinG)) : null;
                 const calories =
-                  log.calories === null ? 'calories not logged' : `${log.calories} ${log.calories === 1 ? 'calorie' : 'calories'}`;
+                  log.calories === null
+                    ? 'calories not logged'
+                    : `${log.calories.toLocaleString()} ${log.calories === 1 ? 'calorie' : 'calories'}`;
                 return (
                   <Pressable
                     key={log.id}
@@ -281,7 +286,7 @@ export default function NutritionScreen() {
                     ]}
                   >
                     <View style={{ flex: 1, gap: 2 }}>
-                      <Text variant="bodyMed" style={{ color: C.text }} numberOfLines={2}>
+                      <Text variant="bodyMed" style={{ color: C.text }} numberOfLines={2} expandAtLargeText>
                         {log.description}
                       </Text>
                       <Text variant="caption" style={{ color: C.textMuted }}>
@@ -290,7 +295,7 @@ export default function NutritionScreen() {
                       </Text>
                     </View>
                     <Text variant="bodyMed" style={{ color: C.text }}>
-                      {log.calories ?? '—'} kcal
+                      {log.calories?.toLocaleString() ?? '—'} kcal
                     </Text>
                     {canEdit && <Icon name="chevron-forward" size={16} color={C.textMuted} />}
                   </Pressable>
@@ -328,6 +333,7 @@ export default function NutritionScreen() {
         onClose={() => setSheet(null)}
         onLogged={toast.show}
       />
+      <ChangeTargetsSheet visible={sheet === 'targets'} onClose={() => setSheet(null)} onSaved={toast.show} />
       <EditMealSheet log={editing} onClose={() => setEditing(null)} onDone={toast.show} />
       {remaining && (
         <MealIdeaSheet

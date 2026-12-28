@@ -71,7 +71,7 @@ export default function BrowseChannelsScreen() {
     return (
       <View key={channel.id} style={styles.card} testID={`browse-channel-row-${channel.id}`}>
         <View style={styles.cardHeader}>
-          <Text style={styles.name} numberOfLines={1}>
+          <Text style={styles.name} numberOfLines={1} expandAtLargeText>
             {channel.name}
           </Text>
           <Text style={styles.meta}>{memberCountLabel(channel.memberCount)}</Text>
@@ -193,8 +193,9 @@ function makeStyles(C: ColorPalette) {
       padding: SPACING.md,
       gap: SPACING.sm,
     },
-    cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
-    name: { flex: 1, color: C.text, fontSize: 15, ...FONT.semibold },
+    // Wraps, so at the large text sizes the second item drops under the first instead of breaking words.
+    cardHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+    name: { flexGrow: 1, flexShrink: 1, color: C.text, fontSize: 15, ...FONT.semibold },
     description: { color: C.textSecondary, fontSize: 13, lineHeight: 19 },
     meta: { color: C.textMuted, fontSize: 12 },
     noteRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },

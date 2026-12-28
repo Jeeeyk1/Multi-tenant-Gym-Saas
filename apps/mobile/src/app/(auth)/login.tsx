@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { View, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView, type TextInput as RNTextInput } from 'react-native';
+import { TextInput } from '../../components/TextInput';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -10,6 +11,7 @@ import { Logo, PoweredByFitOps } from '../../components/Logo';
 import { GymLogo } from '../../components/GymLogo';
 import { Icon } from '../../components/ui';
 import { signInErrorMessage } from '../../lib/auth-errors';
+import { useScrollFieldIntoView } from '../../hooks/use-scroll-field-into-view';
 import { COLORS, SPACING, RADIUS, FONT } from '../../constants/theme';
 
 const GYM_LOGO_HEIGHT = 64;
@@ -17,6 +19,10 @@ const GYM_LOGO_HEIGHT = 64;
 export default function LoginScreen() {
   const router = useRouter();
   const { signIn } = useAuth();
+  const { scrollRef, onScroll, scrollEventThrottle, scrollFieldIntoView } = useScrollFieldIntoView();
+  const emailFieldRef = useRef<View>(null);
+  const passwordFieldRef = useRef<View>(null);
+  const passwordRef = useRef<RNTextInput>(null);
   const { theme } = useTheme();
   // Sign-in screens are always dark, so the link colour is checked against the dark background, not the member's mode.
   const linkColor = readableAccent(theme.primary, [COLORS.background]);
@@ -69,6 +75,9 @@ export default function LoginScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
+        ref={scrollRef}
+        onScroll={onScroll}
+        scrollEventThrottle={scrollEventThrottle}
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -98,7 +107,7 @@ export default function LoginScreen() {
         )}
 
         <View style={styles.form}>
-          <View style={styles.field}>
+          <View ref={emailFieldRef} style={styles.field}>
             <Text style={styles.label}>Email</Text>
             <TextInput
               style={styles.input}
@@ -110,13 +119,18 @@ export default function LoginScreen() {
               autoCapitalize="none"
               autoCorrect={false}
               returnKeyType="next"
+              // "next" moves to Password with the keyboard still open.
+              submitBehavior="submit"
+              onSubmitEditing={() => passwordRef.current?.focus()}
+              onFocus={() => scrollFieldIntoView(emailFieldRef.current)}
             />
           </View>
 
-          <View style={styles.field}>
+          <View ref={passwordFieldRef} style={styles.field}>
             <Text style={styles.label}>Password</Text>
             <View style={styles.passwordRow}>
               <TextInput
+                ref={passwordRef}
                 style={[styles.input, { flex: 1 }]}
                 placeholder="••••••••"
                 placeholderTextColor={COLORS.textMuted}
@@ -125,6 +139,7 @@ export default function LoginScreen() {
                 secureTextEntry={!showPassword}
                 returnKeyType="go"
                 onSubmitEditing={handleLogin}
+                onFocus={() => scrollFieldIntoView(passwordFieldRef.current)}
               />
               <TouchableOpacity
                 style={styles.showHide}

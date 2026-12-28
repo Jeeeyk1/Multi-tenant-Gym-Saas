@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Modal, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { Text } from '../Text';
 import { useTheme } from '../../context/ThemeContext';
@@ -23,6 +24,7 @@ const MAX_MARK_SEEN = 50;
 export function NewBadgeCelebration() {
   const { theme } = useTheme();
   const C = theme.colors;
+  const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
   const badgesQ = useMyBadges();
   const markSeen = useMarkBadgesSeen();
@@ -89,54 +91,66 @@ export function NewBadgeCelebration() {
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={close}>
-      <View style={styles.backdrop}>
+      <View style={[styles.backdrop, { paddingTop: insets.top + BACKDROP_PADDING, paddingBottom: insets.bottom + BACKDROP_PADDING }]}>
+        {/* Never taller than the screen; at the large text sizes the content scrolls so Equip and Later stay reachable. */}
         <View style={[styles.card, { backgroundColor: C.background }]} accessibilityViewIsModal>
-          <Text variant="label" style={{ color: theme.accentText }}>
-            {view.rarity ? `New ${RARITY_LABEL[view.rarity].toLowerCase()} badge` : 'New badge'}
-          </Text>
-          <Animated.View style={{ opacity, transform: [{ scale }, { rotate }] }}>
-            <BadgeMedal category={view.category} tier={view.tier} color={view.color} icon={view.icon} size={120} rarity={view.rarity} />
-          </Animated.View>
-          <View style={{ alignItems: 'center', gap: 4 }}>
-            <Text variant="h2" style={{ color: C.text, textAlign: 'center' }}>
-              {view.name}
+          <ScrollView contentContainerStyle={styles.cardContent} bounces={false}>
+            <Text variant="label" style={{ color: theme.accentText }}>
+              {view.rarity ? `New ${RARITY_LABEL[view.rarity].toLowerCase()} badge` : 'New badge'}
             </Text>
-            <Text variant="caption" style={{ color: C.textMuted }}>
-              {[CATEGORY_LABEL[view.category], view.tier && TIER_LABEL[view.tier]].filter(Boolean).join(' · ')}
-            </Text>
-            {view.description ? (
-              <Text variant="body" style={{ color: C.textSecondary, textAlign: 'center', marginTop: 4 }}>
-                {view.description}
+            <Animated.View style={{ opacity, transform: [{ scale }, { rotate }] }}>
+              <BadgeMedal category={view.category} tier={view.tier} color={view.color} icon={view.icon} size={120} rarity={view.rarity} />
+            </Animated.View>
+            <View style={{ alignItems: 'center', gap: 4 }}>
+              <Text variant="h2" style={{ color: C.text, textAlign: 'center' }}>
+                {view.name}
               </Text>
-            ) : null}
-            {more > 0 && (
-              <Text variant="caption" style={{ color: C.textSecondary, marginTop: 4 }}>
-                +{more} more in your collection
+              <Text variant="caption" style={{ color: C.textMuted }}>
+                {[CATEGORY_LABEL[view.category], view.tier && TIER_LABEL[view.tier]].filter(Boolean).join(' · ')}
               </Text>
-            )}
-          </View>
-          {equip.error && <Notice tone="error">{formatApiError(equip.error, 'Could not equip this badge.')}</Notice>}
-          <View style={styles.actions}>
-            {!badge.isEquipped && (
-              <>
-                <PrimaryButton label="Equip" onPress={equipAndClose} loading={equip.isPending} />
-                {slotHolder && (
-                  <Text variant="caption" style={{ color: C.textMuted, textAlign: 'center' }}>
-                    Replaces {memberBadgeView(slotHolder).name} in {CATEGORY_LABEL[view.category]}
-                  </Text>
-                )}
-              </>
-            )}
-            <TextButton label={badge.isEquipped ? 'Nice' : 'Later'} onPress={close} disabled={equip.isPending} />
-          </View>
+              {view.description ? (
+                <Text variant="body" style={{ color: C.textSecondary, textAlign: 'center', marginTop: 4 }}>
+                  {view.description}
+                </Text>
+              ) : null}
+              {more > 0 && (
+                <Text variant="caption" style={{ color: C.textSecondary, marginTop: 4 }}>
+                  +{more} more in your collection
+                </Text>
+              )}
+            </View>
+            {equip.error && <Notice tone="error">{formatApiError(equip.error, 'Could not equip this badge.')}</Notice>}
+            <View style={styles.actions}>
+              {!badge.isEquipped && (
+                <>
+                  <PrimaryButton label="Equip" onPress={equipAndClose} loading={equip.isPending} />
+                  {slotHolder && (
+                    <Text variant="caption" style={{ color: C.textMuted, textAlign: 'center' }}>
+                      Replaces {memberBadgeView(slotHolder).name} in {CATEGORY_LABEL[view.category]}
+                    </Text>
+                  )}
+                </>
+              )}
+              <TextButton label={badge.isEquipped ? 'Nice' : 'Later'} onPress={close} disabled={equip.isPending} />
+            </View>
+          </ScrollView>
         </View>
       </View>
     </Modal>
   );
 }
 
+const BACKDROP_PADDING = 24;
+
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.6)', padding: 24 },
-  card: { width: '100%', maxWidth: 360, borderRadius: 24, padding: 24, alignItems: 'center', gap: 18 },
+  backdrop: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    paddingHorizontal: BACKDROP_PADDING,
+  },
+  card: { width: '100%', maxWidth: 360, maxHeight: '100%', borderRadius: 24, overflow: 'hidden' },
+  cardContent: { padding: 24, alignItems: 'center', gap: 18 },
   actions: { alignSelf: 'stretch', gap: 8 },
 });

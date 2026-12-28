@@ -13,9 +13,11 @@ appId: com.gymSaas.mobile
       - extendedWaitUntil:
           visible: "Edit workout"
           timeout: 15000
+      # Centred: at the largest text sizes the button can stop half under the Save workout bar, where a tap misses.
       - scrollUntilVisible:
           element: "Delete workout"
           direction: DOWN
+          centerElement: true
       - tapOn: "Delete workout"
       - tapOn: "Delete"
       - runFlow: open-train.yaml

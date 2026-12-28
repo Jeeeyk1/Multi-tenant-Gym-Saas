@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
-import { View, StyleSheet, ScrollView, Pressable, ActivityIndicator, TextInput, Modal, KeyboardAvoidingView, Platform, type ViewStyle } from 'react-native';
+import { View, StyleSheet, ScrollView, Pressable, ActivityIndicator, Modal, KeyboardAvoidingView, Platform, type ViewStyle } from 'react-native';
+import { TextInput } from '../../components/TextInput';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
 import { Animated } from 'react-native';
@@ -1768,11 +1769,14 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: SPACING.sm,
     padding: SPACING.lg,
     borderBottomWidth: 1,
     borderBottomColor: C.border,
   },
+  // Takes the width Close leaves, so a long title wraps instead of pushing Close off the screen.
   modalTitle: {
+    flex: 1,
     fontSize: 18,
     ...FONT.bold,
     color: C.text,
@@ -2419,8 +2423,10 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     gap: SPACING.sm,
     marginTop: SPACING.xs,
   },
+  // Wraps, so at the large text sizes the value moves under the label instead of breaking mid-word beside it.
   reviewRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: SPACING.sm,
     paddingVertical: 4,
@@ -2431,7 +2437,8 @@ const makeStyles = (C: ColorPalette, onAccent: string) => StyleSheet.create({
     ...FONT.regular,
   },
   reviewValue: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
     textAlign: 'right',
     fontSize: 14,
     ...FONT.semibold,

@@ -3,6 +3,7 @@ import { View, ScrollView, Pressable, StyleSheet, RefreshControl, ActivityIndica
 import { Text } from '../../../components/Text';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../../context/ThemeContext';
+import { useIsLargeText } from '../../../hooks/large-text';
 import { AppLoader } from '../../../components/AppLoader';
 import { useWorkoutSessions, useWorkoutSummary } from '../../../hooks/workouts';
 import { StartWorkoutSheet } from '../../../components/workout/StartWorkoutSheet';
@@ -27,6 +28,7 @@ function groupByDay(sessions: WorkoutSession[]): { label: string; items: Workout
 }
 
 export default function WorkoutHistoryScreen() {
+  const largeText = useIsLargeText();
   const [startOpen, setStartOpen] = useState(false);
   const router = useRouter();
   const { theme } = useTheme();
@@ -54,6 +56,10 @@ export default function WorkoutHistoryScreen() {
         summaryNum: { fontSize: 22, ...FONT.bold },
         summaryLabel: { fontSize: 11, color: C.textMuted, ...FONT.regular, marginTop: 2 },
         summaryDivider: { width: 1, backgroundColor: C.border, marginVertical: SPACING.sm },
+        // At the accessibility sizes the three numbers stack, so labels like "Sessions" keep their words whole.
+        summaryStripStacked: { flexDirection: 'column' },
+        summaryItemStacked: { flex: 0 },
+        summaryDividerStacked: { height: 1, backgroundColor: C.border, marginHorizontal: SPACING.md },
 
         // Groups
         group: { marginBottom: SPACING.lg },
@@ -159,23 +165,24 @@ export default function WorkoutHistoryScreen() {
         ) : (
           <>
             {summary && summary.totalSessions > 0 ? (
-              <View style={styles.summaryStrip}>
-                <View style={styles.summaryItem}>
-                  <Text style={[styles.summaryNum, { color: theme.accentText }]}>{summary.totalSessions}</Text>
-                  <Text style={styles.summaryLabel}>Sessions</Text>
-                </View>
-                <View style={styles.summaryDivider} />
-                <View style={styles.summaryItem}>
-                  <Text style={[styles.summaryNum, { color: theme.accentText }]}>{summary.totalMinutes}</Text>
-                  <Text style={styles.summaryLabel}>Total min</Text>
-                </View>
-                <View style={styles.summaryDivider} />
-                <View style={styles.summaryItem}>
-                  <Text style={[styles.summaryNum, { color: theme.accentText }]}>
-                    {Math.round(summary.totalMinutes / summary.totalSessions)}
-                  </Text>
-                  <Text style={styles.summaryLabel}>Avg min</Text>
-                </View>
+              <View style={[styles.summaryStrip, largeText && styles.summaryStripStacked]}>
+                {[
+                  { label: 'Sessions', spoken: 'Sessions', value: summary.totalSessions },
+                  { label: 'Total min', spoken: 'Total minutes', value: summary.totalMinutes },
+                  {
+                    label: 'Avg min',
+                    spoken: 'Average minutes',
+                    value: Math.round(summary.totalMinutes / summary.totalSessions),
+                  },
+                ].map((item, i) => (
+                  <React.Fragment key={item.label}>
+                    {i > 0 ? <View style={largeText ? styles.summaryDividerStacked : styles.summaryDivider} /> : null}
+                    <View style={[styles.summaryItem, largeText && styles.summaryItemStacked]} accessible accessibilityLabel={`${item.spoken}: ${item.value}`}>
+                      <Text style={[styles.summaryNum, { color: theme.accentText }]}>{item.value}</Text>
+                      <Text style={styles.summaryLabel}>{item.label}</Text>
+                    </View>
+                  </React.Fragment>
+                ))}
               </View>
             ) : null}
 

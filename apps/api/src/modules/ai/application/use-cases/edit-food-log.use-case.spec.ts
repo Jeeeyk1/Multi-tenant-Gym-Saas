@@ -22,18 +22,22 @@ const mockStorage = {
 const PHOTO = 'https://res.cloudinary.com/demo/image/upload/v1/members/member-1/food-logs/a.jpg';
 
 const NOW = new Date('2026-12-01T03:00:00Z');
+/** The photo clean-up runs after remove() returns; this lets it finish. */
+const flushBackground = () => new Promise((resolve) => setImmediate(resolve));
 
 describe('EditFoodLogUseCase', () => {
   const useCase = new EditFoodLogUseCase(mockRepo, mockBadges, mockStorage);
 
   beforeEach(() => {
     jest.resetAllMocks();
-    jest.useFakeTimers().setSystemTime(NOW);
+    // setImmediate stays real so flushBackground can wait for the photo clean-up.
+    jest.useFakeTimers({ doNotFake: ['setImmediate'] }).setSystemTime(NOW);
     mockRepo.findMemberGymTimezone.mockResolvedValue('Asia/Manila');
     mockRepo.updateFoodLog.mockResolvedValue({ id: 'log-1' } as never);
     mockRepo.deleteFoodLog.mockResolvedValue(true);
     mockRepo.isFoodPhotoInUse.mockResolvedValue(false);
     mockStorage.deleteImageByUrl.mockResolvedValue(true);
+    jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
   });
@@ -65,9 +69,23 @@ describe('EditFoodLogUseCase', () => {
     mockRepo.findFoodLog.mockResolvedValue({ id: 'log-1', loggedAt: NOW, photoUrl: PHOTO } as never);
 
     await useCase.remove('member-1', 'gym-1', 'log-1', 'user-1');
+    await flushBackground();
 
     expect(mockRepo.isFoodPhotoInUse).toHaveBeenCalledWith('member-1', PHOTO);
     expect(mockStorage.deleteImageByUrl).toHaveBeenCalledWith(PHOTO, ['members/member-1/food-logs']);
+    expect(Logger.prototype.log).toHaveBeenCalledWith('Meal photo clean-up started: log=log-1 gym=gym-1 member=member-1');
+    expect(Logger.prototype.log).toHaveBeenCalledWith('Meal photo clean-up finished: log=log-1 gym=gym-1 member=member-1');
+  });
+
+  it('answers before the photo is deleted, so a slow storage call cannot time the request out', async () => {
+    mockRepo.findFoodLog.mockResolvedValue({ id: 'log-1', loggedAt: NOW, photoUrl: PHOTO } as never);
+    mockStorage.deleteImageByUrl.mockReturnValue(new Promise(() => undefined));
+
+    await expect(useCase.remove('member-1', 'gym-1', 'log-1', 'user-1')).resolves.toBeUndefined();
+    await flushBackground();
+
+    expect(mockRepo.deleteFoodLog).toHaveBeenCalledWith('log-1', 'member-1');
+    expect(mockStorage.deleteImageByUrl).toHaveBeenCalled();
   });
 
   it('keeps the photo while another meal still uses it', async () => {
@@ -75,6 +93,7 @@ describe('EditFoodLogUseCase', () => {
     mockRepo.isFoodPhotoInUse.mockResolvedValue(true);
 
     await useCase.remove('member-1', 'gym-1', 'log-1', 'user-1');
+    await flushBackground();
 
     expect(mockStorage.deleteImageByUrl).not.toHaveBeenCalled();
   });
@@ -84,6 +103,7 @@ describe('EditFoodLogUseCase', () => {
     mockStorage.deleteImageByUrl.mockRejectedValue(new Error('cloudinary down'));
 
     await expect(useCase.remove('member-1', 'gym-1', 'log-1', 'user-1')).resolves.toBeUndefined();
+    await flushBackground();
 
     expect(Logger.prototype.error).toHaveBeenCalledWith(
       'Meal photo not deleted: log=log-1 gym=gym-1 member=member-1',

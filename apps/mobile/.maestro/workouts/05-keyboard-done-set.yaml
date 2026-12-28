@@ -1,0 +1,93 @@
+# Log sets with the keyboard bar only (Next, Done set, + and −), never the tick buttons, then check what was saved.
+# Each Done set must tick the set being edited (BUG-0187). Saves one session; independent of 01–03.
+appId: com.gymSaas.mobile
+name: 05-keyboard-done-set
+tags: [workouts]
+---
+- runFlow: ../subflows/sign-in.yaml
+- runFlow: ../subflows/open-train.yaml
+- scrollUntilVisible:
+    element: "Start workout"
+    direction: UP
+- tapOn: "Start workout"
+- extendedWaitUntil:
+    visible: "Empty workout.*"
+    timeout: 5000
+- tapOn: "Empty workout.*"
+- runFlow: ../subflows/dismiss-system-prompts.yaml
+- extendedWaitUntil:
+    visible: "Add your first exercise"
+    timeout: 15000
+- tapOn: "Add your first exercise"
+- tapOn: "Search exercises"
+- inputText: "barbell bench"
+- extendedWaitUntil:
+    visible: "Barbell Bench Press - Medium Grip, .*"
+    timeout: 15000
+- tapOn: "Barbell Bench Press - Medium Grip, .*"
+- tapOn: "Add 1 exercise"
+- extendedWaitUntil:
+    visible: "Set 3 reps"
+    timeout: 5000
+# Set 1: 50 kg, Next, 5 reps, Done set. Maestro can't read a tick's checked state on iOS, so the header count and
+# the saved session are the checks.
+- tapOn: "Set 1 weight in kilograms"
+- inputText: "50"
+- assertVisible: "Next"
+- tapOn: "Next"
+- inputText: "5"
+- tapOn: "Done set"
+- extendedWaitUntil:
+    visible: "Rest, .* left"
+    timeout: 5000
+- assertVisible: "1 set"
+- tapOn: "Skip rest"
+# Set 2: kg left empty, so it takes the greyed-out 50 from Set 1.
+- tapOn: "Set 2 reps"
+- inputText: "6"
+- tapOn: "Done set"
+- assertVisible: "2 sets"
+- tapOn: "Skip rest"
+# Set 3: 0 reps can't be ticked; the bar stays up on reps.
+- tapOn: "Set 3 reps"
+- inputText: "0"
+- tapOn: "Done set"
+- assertVisible: "Done set"
+- assertVisible: "2 sets"
+# + twice on the reps bar: 0 → 2. Then − once on the weight bar: 50 → 47.5. Each changes only its own field.
+- tapOn: "Increase"
+- tapOn: "Increase"
+- tapOn: "Set 3 weight in kilograms"
+- assertVisible: "Next"
+- tapOn: "Decrease"
+- tapOn: "Next"
+- tapOn: "Done set"
+- assertVisible: "3 sets"
+- tapOn: "Skip rest"
+# Every set is ticked, so Finish saves without asking.
+- tapOn: "Finish workout"
+- extendedWaitUntil:
+    visible: "Done"
+    timeout: 20000
+- assertNotVisible: "Finish workout?"
+- tapOn: "Done"
+- runFlow: ../subflows/open-train.yaml
+- scrollUntilVisible:
+    element: "View all"
+    direction: DOWN
+    centerElement: true
+- tapOn: "View all"
+- extendedWaitUntil:
+    visible: "Workout history"
+    timeout: 15000
+- tapOn:
+    text: ".*, [0-9]+ minutes?"
+    index: 0
+- extendedWaitUntil:
+    visible: ".*Bench Press.*"
+    timeout: 15000
+# Rows read "Set N: <kg> kg × <reps>".
+- assertVisible: "Set 1: 50 kg × 5"
+- assertVisible: "Set 2: 50 kg × 6"
+- assertVisible: "Set 3: 47.5 kg × 2"
+- takeScreenshot: workouts-05-session-detail

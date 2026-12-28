@@ -8,6 +8,7 @@ import { AppLoader } from '../../../components/AppLoader';
 import { Button, Icon, ListRow, PressableScale, Skeleton, StatusBarFill } from '../../../components/ui';
 import { RoutineCard } from '../../../components/workout/RoutineCard';
 import { DeloadWeekCard } from '../../../components/workout/DeloadWeekCard';
+import { useIsLargeText } from '../../../hooks/large-text';
 import { StartWorkoutSheet } from '../../../components/workout/StartWorkoutSheet';
 import { useStartWorkout } from '../../../components/workout/useStartWorkout';
 import { useActiveWorkoutSummary } from '../../../context/ActiveWorkoutContext';
@@ -39,6 +40,7 @@ export default function TrainScreen() {
   const router = useRouter();
   // Tab screens hide the header, so keep content clear of the notch / status bar.
   const insets = useSafeAreaInsets();
+  const largeText = useIsLargeText();
   const { theme } = useTheme();
   const C = theme.colors;
   const { activeSession } = useWorkout();
@@ -122,11 +124,17 @@ export default function TrainScreen() {
       alignItems: 'center',
       gap: 4,
     },
+    // In the stacked column, flex: 1 would size the tiles from a zero basis instead of their content.
+    statCardStacked: { flex: 0 },
     statNum: { fontSize: 22, ...FONT.bold },
     statLabel: { fontSize: 11, color: C.textMuted, ...FONT.regular, textAlign: 'center' },
     startCardWrap: { marginBottom: SPACING.xl },
     startCard: { borderRadius: RADIUS.xl, padding: SPACING.lg },
-    startCardContent: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    startCardContent: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.md },
+    // Takes the room left by the icon, so the title wraps instead of pushing the icon off the card.
+    startText: { flex: 1 },
+    // At the accessibility sizes side-by-side items stack, so labels wrap at word boundaries and values stay on screen.
+    stacked: { flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start' },
     startEyebrow: {
       fontSize: 12,
       color: theme.onPrimary,
@@ -142,10 +150,13 @@ export default function TrainScreen() {
       alignItems: 'center',
       justifyContent: 'center',
     },
+    // Wraps, so at the accessibility sizes the link drops under the title instead of running off the screen.
     sectionHeader: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       justifyContent: 'space-between',
       alignItems: 'center',
+      columnGap: SPACING.sm,
       marginBottom: SPACING.sm,
     },
     sectionTitle: {
@@ -266,10 +277,10 @@ export default function TrainScreen() {
           </PressableScale>
         ) : null}
 
-        <View style={s.statsRow}>
+        <View style={[s.statsRow, largeText && s.stacked]}>
           {stats.map((stat) => (
-            <View key={stat.label} style={s.statCard} accessible accessibilityLabel={stat.spoken}>
-              <Text style={[s.statNum, { color: theme.accentText }]} numberOfLines={1} adjustsFontSizeToFit>
+            <View key={stat.label} style={[s.statCard, largeText && s.statCardStacked]} accessible accessibilityLabel={stat.spoken}>
+              <Text style={[s.statNum, { color: theme.accentText }]} numberOfLines={1}>
                 {stat.value}
               </Text>
               <Text style={s.statLabel}>{stat.label}</Text>
@@ -287,7 +298,7 @@ export default function TrainScreen() {
           >
             <View style={[s.startCard, { backgroundColor: theme.primary }]}>
               <View style={s.startCardContent}>
-                <View>
+                <View style={s.startText}>
                   <Text style={s.startEyebrow}>Ready to train?</Text>
                   <Text style={s.startTitle}>Start workout</Text>
                 </View>
@@ -411,15 +422,23 @@ export default function TrainScreen() {
               <Text style={s.sectionTitle}>All time</Text>
             </View>
             <View style={s.allTimeCard}>
-              <View style={s.allTimeRow}>
+              <View style={[s.allTimeRow, largeText && s.stacked]} accessible accessibilityLabel={`Total sessions: ${summary.totalSessions}`}>
                 <Text style={s.allTimeLabel}>Total sessions</Text>
                 <Text style={s.allTimeValue}>{summary.totalSessions}</Text>
               </View>
-              <View style={[s.allTimeRow, s.allTimeRowBorder]}>
+              <View
+                style={[s.allTimeRow, s.allTimeRowBorder, largeText && s.stacked]}
+                accessible
+                accessibilityLabel={`Total minutes: ${summary.totalMinutes}`}
+              >
                 <Text style={s.allTimeLabel}>Total minutes</Text>
                 <Text style={s.allTimeValue}>{summary.totalMinutes}</Text>
               </View>
-              <View style={[s.allTimeRow, s.allTimeRowBorder, { borderBottomWidth: 0 }]}>
+              <View
+                style={[s.allTimeRow, s.allTimeRowBorder, { borderBottomWidth: 0 }, largeText && s.stacked]}
+                accessible
+                accessibilityLabel={`Most trained: ${summary.mostTrainedType ?? 'none yet'}`}
+              >
                 <Text style={s.allTimeLabel}>Most trained</Text>
                 <Text style={s.allTimeValue}>{summary.mostTrainedType ?? '—'}</Text>
               </View>

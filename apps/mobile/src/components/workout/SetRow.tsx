@@ -4,10 +4,11 @@ import {
   Keyboard,
   Platform,
   StyleSheet,
-  TextInput,
   View,
   type AccessibilityActionEvent,
+  type TextInput as RNTextInput,
 } from 'react-native';
+import { TextInput } from '../TextInput';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { useTheme, type GymTheme } from '../../context/ThemeContext';
@@ -25,6 +26,10 @@ const WEIGHT_STEP: Record<WeightUnit, number> = { kg: 2.5, lb: 5 };
 const REPS_STEP = 1;
 const SECONDS_STEP = 5;
 const DELETE_ACTION_WIDTH = 80;
+/** The kg and reps fields have a fixed column width, so their numbers grow less than other text to stay readable. */
+const SET_INPUT_MAX_FONT_SCALE = 1.3;
+/** Two digits of the 15 pt set number fit the 32 pt column up to this scale (24 pt); a fixed size, not auto-fit. */
+const SET_NUMBER_MAX_FONT_SCALE = 1.6;
 
 type Field = 'weight' | 'amount';
 
@@ -75,12 +80,12 @@ export const SetRow = memo(function SetRow({
   const C = theme.colors;
   const styles = stylesFor(theme);
   const ghost: SetPatch = { reps: ghostReps, durationSeconds: ghostDurationSeconds, weightKg: ghostWeightKg };
-  const amountRef = useRef<TextInput>(null);
+  const amountRef = useRef<RNTextInput>(null);
   // The text being typed, so "62." survives until it's a full number.
   const [editing, setEditing] = useState<{ field: Field; text: string } | null>(null);
   const [focused, setFocused] = useState<Field | null>(null);
 
-  const accessoryId = `set-${set.key}`;
+  const accessoryId = (field: Field) => `set-${set.key}-${field}`;
   const amountKey = mode === 'time' ? 'durationSeconds' : 'reps';
   const amountMax = mode === 'time' ? WORKOUT_LIMITS.maxDurationSeconds : WORKOUT_LIMITS.maxReps;
   const amountStep = mode === 'time' ? SECONDS_STEP : REPS_STEP;
@@ -133,15 +138,15 @@ export const SetRow = memo(function SetRow({
     else complete();
   };
 
-  // ± on the keyboard bar nudges whichever field is focused, starting from the greyed-out value.
-  const step = (direction: 1 | -1) => {
+  // ± on the keyboard bar nudges its field, starting from the greyed-out value.
+  const step = (field: Field, direction: 1 | -1) => {
     haptic.tap();
-    if (focused === 'weight') {
+    if (field === 'weight') {
       const currentKg = set.weightKg ?? ghost.weightKg ?? 0;
       const current = Number(formatWeight(currentKg, unit));
       const next = Math.max(0, current + direction * WEIGHT_STEP[unit]);
       changeWeight(String(Math.round(next * 100) / 100));
-    } else if (focused === 'amount') {
+    } else {
       const current = set[amountKey] ?? ghost[amountKey] ?? 0;
       changeAmount(String(Math.max(0, current + direction * amountStep)));
     }
@@ -151,6 +156,21 @@ export const SetRow = memo(function SetRow({
     if (e.nativeEvent.actionName === 'remove') onRemove(exerciseKey, set.key);
   };
 
+  // One bar per input, rendered right after it. Fabric attaches a bar only to the first input in the window with
+  // its nativeID, and a recycled input keeps the bar it last had, so a bar shared by both inputs left the reps field
+  // showing another set's bar, whose Done set ticked that set (BUG-0187).
+  const keyboardBar = (field: Field) =>
+    Platform.OS === 'ios' ? (
+      <SetKeyboardBar
+        nativeID={accessoryId(field)}
+        submitLabel={field === 'weight' ? 'Next' : 'Done set'}
+        onStep={(direction) => step(field, direction)}
+        onSubmit={() => advance(field)}
+        styles={styles}
+        theme={theme}
+      />
+    ) : null;
+
   const inputProps = (field: Field) => ({
     onFocus: () => setFocused(field),
     onBlur: () => {
@@ -158,9 +178,10 @@ export const SetRow = memo(function SetRow({
       setEditing(null);
       onEditEnd(exerciseKey, set.key);
     },
-    inputAccessoryViewID: Platform.OS === 'ios' ? accessoryId : undefined,
+    inputAccessoryViewID: Platform.OS === 'ios' ? accessoryId(field) : undefined,
     selectTextOnFocus: true,
     placeholderTextColor: C.textMuted,
+    maxFontSizeMultiplier: SET_INPUT_MAX_FONT_SCALE,
   });
 
   return (
@@ -186,10 +207,23 @@ export const SetRow = memo(function SetRow({
           accessibilityActions={[{ name: 'remove', label: 'Remove set' }]}
           onAccessibilityAction={handleAction}
         >
-          <Text style={[styles.setNumberText, set.done && { color: theme.accentText }]}>{index + 1}</Text>
+          <Text
+            style={[styles.setNumberText, set.done && { color: theme.accentText }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={SET_NUMBER_MAX_FONT_SCALE}
+          >
+            {index + 1}
+          </Text>
         </View>
 
-        <Text style={styles.last} numberOfLines={1} importantForAccessibility="no" accessibilityElementsHidden>
+        <Text
+          style={styles.last}
+          numberOfLines={1}
+          // Like the kg and reps fields, the last-time value grows less, so "45 × 8" fits its column.
+          maxFontSizeMultiplier={SET_INPUT_MAX_FONT_SCALE}
+          importantForAccessibility="no"
+          accessibilityElementsHidden
+        >
           {formatLoggedSet(lastTime, unit)}
         </Text>
 
@@ -209,6 +243,7 @@ export const SetRow = memo(function SetRow({
             {...inputProps('weight')}
           />
         ) : null}
+        {usesWeight ? keyboardBar('weight') : null}
 
         <TextInput
           ref={amountRef}
@@ -224,6 +259,7 @@ export const SetRow = memo(function SetRow({
           maxLength={5}
           {...inputProps('amount')}
         />
+        {keyboardBar('amount')}
 
         <PressableScale
           onPress={toggleDone}
@@ -245,31 +281,43 @@ export const SetRow = memo(function SetRow({
         </PressableScale>
       </View>
 
-      {Platform.OS === 'ios' ? (
-        <InputAccessoryView nativeID={accessoryId}>
-          <View style={styles.accessory}>
-            <PressableScale onPress={() => step(-1)} style={styles.accessoryStep} accessibilityRole="button" accessibilityLabel="Decrease">
-              <Icon name="remove" size={24} color={C.text} />
-            </PressableScale>
-            <PressableScale onPress={() => step(1)} style={styles.accessoryStep} accessibilityRole="button" accessibilityLabel="Increase">
-              <Icon name="add" size={24} color={C.text} />
-            </PressableScale>
-            <View style={styles.flex} />
-            <PressableScale
-              onPress={() => advance(focused ?? 'amount')}
-              style={[styles.accessoryNext, { backgroundColor: theme.primary }]}
-              accessibilityRole="button"
-            >
-              <Text style={[styles.accessoryNextText, { color: theme.onPrimary }]}>
-                {focused === 'weight' ? 'Next' : 'Done set'}
-              </Text>
-            </PressableScale>
-          </View>
-        </InputAccessoryView>
-      ) : null}
     </ReanimatedSwipeable>
   );
 });
+
+interface SetKeyboardBarProps {
+  nativeID: string;
+  submitLabel: string;
+  onStep: (direction: 1 | -1) => void;
+  onSubmit: () => void;
+  styles: ReturnType<typeof makeStyles>;
+  theme: GymTheme;
+}
+
+/** The bar above the number pad for one input: ± and Next (weight) or Done set (reps or seconds). */
+function SetKeyboardBar({ nativeID, submitLabel, onStep, onSubmit, styles, theme }: SetKeyboardBarProps) {
+  const C = theme.colors;
+  return (
+    <InputAccessoryView nativeID={nativeID}>
+      <View style={styles.accessory}>
+        <PressableScale onPress={() => onStep(-1)} style={styles.accessoryStep} accessibilityRole="button" accessibilityLabel="Decrease">
+          <Icon name="remove" size={24} color={C.text} />
+        </PressableScale>
+        <PressableScale onPress={() => onStep(1)} style={styles.accessoryStep} accessibilityRole="button" accessibilityLabel="Increase">
+          <Icon name="add" size={24} color={C.text} />
+        </PressableScale>
+        <View style={styles.flex} />
+        <PressableScale
+          onPress={onSubmit}
+          style={[styles.accessoryNext, { backgroundColor: theme.primary }]}
+          accessibilityRole="button"
+        >
+          <Text style={[styles.accessoryNextText, { color: theme.onPrimary }]}>{submitLabel}</Text>
+        </PressableScale>
+      </View>
+    </InputAccessoryView>
+  );
+}
 
 /** Column widths shared with the card's header row so the labels line up with the inputs. */
 export const SET_COLUMNS = { number: 32, input: 68, tick: 44 } as const;
@@ -298,7 +346,8 @@ function makeStyles(theme: GymTheme) {
       borderRadius: RADIUS.lg,
       backgroundColor: C.surface,
     },
-    setNumber: { width: SET_COLUMNS.number, height: 44, alignItems: 'center', justifyContent: 'center' },
+    // minHeight, so a set number at the large text sizes isn't clipped top and bottom.
+    setNumber: { width: SET_COLUMNS.number, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     setNumberText: { fontSize: 15, color: C.textSecondary, ...FONT.bold, fontVariant: ['tabular-nums'] },
     last: { flex: 1, fontSize: 13, color: C.textMuted, ...FONT.medium, fontVariant: ['tabular-nums'] },
     input: {
@@ -341,13 +390,19 @@ function makeStyles(theme: GymTheme) {
     },
     accessoryStep: {
       width: 52,
-      height: 40,
+      minHeight: 40,
       borderRadius: RADIUS.control,
       backgroundColor: C.background,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    accessoryNext: { height: 40, paddingHorizontal: SPACING.md, borderRadius: RADIUS.control, justifyContent: 'center' },
+    accessoryNext: {
+      minHeight: 40,
+      paddingHorizontal: SPACING.md,
+      paddingVertical: SPACING.xs,
+      borderRadius: RADIUS.control,
+      justifyContent: 'center',
+    },
     accessoryNextText: { fontSize: 15, ...FONT.semibold },
   });
 }

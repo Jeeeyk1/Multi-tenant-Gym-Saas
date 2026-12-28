@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { View, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView } from 'react-native';
+import React, { useState, useRef } from 'react';
+import { View, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView, type TextInput as RNTextInput } from 'react-native';
+import { useScrollFieldIntoView } from '../../hooks/use-scroll-field-into-view';
 import { TextInput } from '../../components/TextInput';
 import { Text } from '../../components/Text';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -18,6 +19,10 @@ export default function ActivateScreen() {
   // Sign-in screens are always dark, so the link colour is checked against the dark background, not the member's mode.
   const linkColor = readableAccent(theme.primary, [COLORS.background]);
   const { token } = useLocalSearchParams<{ token: string }>();
+  const { scrollRef, onScroll, scrollEventThrottle, scrollFieldIntoView } = useScrollFieldIntoView();
+  const passwordFieldRef = useRef<View>(null);
+  const confirmFieldRef = useRef<View>(null);
+  const confirmRef = useRef<RNTextInput>(null);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -88,6 +93,9 @@ export default function ActivateScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
+        ref={scrollRef}
+        onScroll={onScroll}
+        scrollEventThrottle={scrollEventThrottle}
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -102,7 +110,7 @@ export default function ActivateScreen() {
         )}
 
         <View style={styles.form}>
-          <View style={styles.field}>
+          <View ref={passwordFieldRef} style={styles.field}>
             <Text style={styles.label}>New password</Text>
             <TextInput
               style={styles.input}
@@ -112,12 +120,17 @@ export default function ActivateScreen() {
               onChangeText={(t) => { setPassword(t); setError(null); }}
               secureTextEntry
               returnKeyType="next"
+              // "next" moves to Confirm password with the keyboard still open.
+              submitBehavior="submit"
+              onSubmitEditing={() => confirmRef.current?.focus()}
+              onFocus={() => scrollFieldIntoView(passwordFieldRef.current)}
             />
           </View>
 
-          <View style={styles.field}>
+          <View ref={confirmFieldRef} style={styles.field}>
             <Text style={styles.label}>Confirm password</Text>
             <TextInput
+              ref={confirmRef}
               style={styles.input}
               placeholder="Repeat your password"
               placeholderTextColor={COLORS.textMuted}
@@ -126,6 +139,7 @@ export default function ActivateScreen() {
               secureTextEntry
               returnKeyType="go"
               onSubmitEditing={handleActivate}
+              onFocus={() => scrollFieldIntoView(confirmFieldRef.current)}
             />
           </View>
 

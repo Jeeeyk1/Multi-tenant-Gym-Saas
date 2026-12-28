@@ -98,5 +98,6 @@ tags: [overload-badges]
     timeout: 15000
 - assertVisible: "Momentum"
 - takeScreenshot: overload-01-badge-popup
-- tapOn: "Later"
+# Scrolls to Later first: at the largest text sizes the popup's buttons start below the fold.
+- runFlow: ../subflows/dismiss-badge-popup.yaml
 - assertNotVisible: "New .*badge"

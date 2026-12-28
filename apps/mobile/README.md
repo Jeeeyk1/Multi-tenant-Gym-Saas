@@ -77,6 +77,9 @@ enabling Metro to resolve `workspace:*` packages like `@gym-saas/contracts`.
   30 days before (`FOOD_LOG_EDIT_WINDOW_DAYS` in `constants/nutrition-limits.ts`, mirroring the API for the UI only);
   older days are read-only. `AddMealSheet` and `EditMealSheet` share `NutritionSheet`, and every meal change
   refreshes the day logs and daily totals through the existing query keys.
+- Daily targets: "Change targets" on today's card opens `ChangeTargetsSheet`, the onboarding pace choice again
+  (`GET …/fitness-plan/options`, `POST …/fitness-plan`). The API recalculates from the current fitness profile and
+  saves a new plan; earlier days keep the plan that was active then.
 - Progress calendar: `(member)/calendar` (`?tab=nutrition|workouts`), opened from Train and the nutrition
   screen's top bar. Tapping a nutrition day opens `(member)/nutrition?date=YYYY-MM-DD`; a workout day opens a sheet
   of that day's sessions. Calendar dates are gym-timezone strings handled by `lib/calendar-dates.ts`, never through
@@ -114,6 +117,11 @@ enabling Metro to resolve `workspace:*` packages like `@gym-saas/contracts`.
   leaderboard, insights, renewals, plans, badges, chat) are stack screens, e.g. `/(staff)/(tabs)/members` and `/(staff)/member/[id]`.
 
 ## UI kit and motion
+
+Text size: all text goes through `components/Text` and every field through `components/TextInput` (never React
+Native's own), which apply one rule from `theme/typography.ts` (`maxFontScaleFor`). Text grows with the system size up
+to 34 pt, and always at least 1.6x, so at iOS's largest sizes (up to 3.57x) words still fit their column instead of
+breaking mid-word. At the accessibility sizes (`useIsLargeText()`), layouts stack instead of sitting side by side.
 
 Shared building blocks live in `src/components/ui` (import from `components/ui`):
 

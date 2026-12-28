@@ -142,3 +142,86 @@ Notes:
 The note shows once, at the top, with the right text on all 12 screens, is one screen-reader element, and is gone for
 an active member. The API still refuses every write and reading still works. One AX5 layout bug in the weigh-in sheet
 (BUG-0267) comes from the change; BUG-0266 is older.
+
+## Re-test 2026-12-29
+
+- **Build:** `feat/expired-read-only-note` @ e97cd214 (fixes for BUG-0266 and BUG-0267, the refetch of the member's
+  status after a membership refusal, and the chat wording of the note).
+- **Device:** iOS Simulator, iPhone 17 Pro, iOS 26.4 (QA simulator, UDID 85FFD9D4…), dark appearance.
+- **API:** this branch's API on port 9051, `TZ=UTC`, database `gym_saas_expired` (no API changes since Run 1).
+- **Who:** QA agent, following the qa-checkin-home and qa-workouts rules, 2026-12-29 (Manila).
+- **Flows:** the git-ignored copy in `.qa-output/note-flows/` was refreshed from `apps/mobile/.maestro` and its ports
+  changed again. Ad-hoc flows left over from Run 1 inside `expired/` were moved out so the suite runs only the
+  committed flows. Every Maestro command passed `--udid` and ran under a watchdog that kills the run's process group
+  (the plain `perl alarm` didn't stop a hung Maestro once). Credentials came from `db/qa/with-fixture-env.sh`;
+  console output was filtered.
+- **Membership state:** set in `gym_members` of `gym_saas_expired` only, as in Run 1.
+
+### Setup
+
+| Check | Result |
+|-------|--------|
+| The app talks to the 9051 API: an in-app sign-in adds a `refresh_tokens` row in `gym_saas_expired` (17:48:09Z, the sign-in started 17:47:44Z) | pass |
+| The app is connected to Metro 9055 (listed in its inspector `/json/list`) | pass |
+| Metro 9055 serves this branch's code | **fail (setup):** its bundle had none of the fixes since Run 1 (no safe-area inset in `WeightCard.tsx`, no "You can still read the chat."); touching a changed file didn't help, so its file watcher wasn't picking up changes. The first weigh-in check on 9055 still showed the old overlap |
+| Work-around: a second Metro on port 9056, started from this worktree with `--clear`, serves a bundle with all the fixes; the flows used `RCT_jsLocation: localhost:9056` | pass. Stopped at the end; the app was relaunched on 9055 |
+
+### 1. BUG-0267: weigh-in sheet at AX5, expired
+
+| Check | Result |
+|-------|--------|
+| "Weigh-in" sits below the status bar, with a gap under the clock (on the stale 9055 bundle it was at y=20, over the clock) | pass |
+| The note reads in full | pass |
+| The content scrolls inside the sheet; Save and Cancel reachable at the bottom; Cancel closes it | pass |
+| Text size set back to the default (`large`) | done |
+
+### 2. BUG-0266: timer-only workout, End
+
+| Check | Result |
+|-------|--------|
+| Expired, Timer only → Strength → End workout: "Not saved yet", "Your membership has expired. Renew it at your gym to continue. (Ref: …)", warning icon; no "Workout complete!", no "Try saving again", no connection copy; no `workout_sessions` row | pass |
+| Same with Cardio | pass (2 of 2) |
+| ACTIVE, Timer only → Strength → End workout: "Workout complete!" and "Your session has been saved."; one new `workout_sessions` row; no note on the picker | pass |
+
+### 3. The note after a mid-session expiry
+
+The member was ACTIVE with the app open (Train shown, no note); the membership was then set EXPIRED in the database
+and the write was tried at once (well inside the 60 s cache of `members/me`, with no relaunch).
+
+| Check | Result |
+|-------|--------|
+| Quick add: the Log a meal menu and Quick add show no note before the write | pass |
+| Log it is refused inline ("Your membership has expired. Renew it at your gym to continue."); no `member_food_logs` row | pass |
+| The note appears at the top of Quick add within 5 s of the refusal, then on Nutrition and on Train (each within 5 s) | pass |
+| Chat: General open, no note; send "QA freshness chat" → refused (no `messages` row) → the chat note appears above the message box within 5 s | pass |
+| Browse channels and Train show their notes right after | pass |
+
+### 4. The note's wording
+
+| Screen | Result |
+|--------|--------|
+| Chat thread: "…Posting in chat is paused until you renew it at your gym. You can still read the chat." | pass |
+| Browse channels: "…Joining channels is paused until you renew it at your gym. You can still read the chat." | pass |
+| Train, Quick add / Log a meal and the weigh-in sheet keep "You can still see everything you logged." (seen on screen; in the code only chat and Browse channels pass other text) | pass |
+
+### 5. Flows
+
+| Suite | Result |
+|-------|--------|
+| `expired/` 01 to 04, member EXPIRED | pass (4 of 4) |
+| `workouts/` 01 to 05, member ACTIVE | pass (5 of 5). The first run stopped at 02: the "Getting Started" badge popup (a 5th session, from this re-test's timer workouts) covered Train. A second run failed in 4 s before any step, after a hung run had been stopped. Both counted as flakes; the third run passed |
+| `checkin-home/` 01 to 04, member ACTIVE | pass (4 of 4) |
+
+### Test data and clean-up
+
+- Sessions saved while ACTIVE (one timer-only Strength, plus the workouts flows' sessions) stay in history, as the
+  flows intend. The member earned the "Getting Started" badge.
+- Nothing was written while expired (checked: sessions, meals, messages).
+- No QA routine or QA meal left; no open check-in.
+- **Member:** ACTIVE, expiry 2027-12-23, presence hidden. Simulator text size: default.
+
+### Bugs
+
+- **BUG-0266:** re-tested, pass (noted on the board; status left for the person who launched the run).
+- **BUG-0267:** re-tested, pass (same).
+- No new bugs. The stale Metro on 9055 is an environment problem, not an app bug.

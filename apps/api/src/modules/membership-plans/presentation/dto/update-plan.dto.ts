@@ -10,6 +10,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import {
@@ -20,15 +21,21 @@ import {
 } from '../../domain/plan-limits';
 import { PlanType } from '../../../../common/enums';
 
+/**
+ * Validated whenever the field is sent, null included: these columns are NOT NULL, so `@IsOptional` (which lets null
+ * through) would reach the database as a 500. Leaving a field out still leaves it unchanged.
+ */
+const whenSent = (_: object, value: unknown) => value !== undefined;
+
 export class UpdatePlanDto {
-  @IsOptional()
+  @ValidateIf(whenSent)
   @IsString()
   @IsNotEmpty()
   @MaxLength(PLAN_NAME_MAX_LENGTH)
   name?: string;
 
   // Any other type would fail the table's check constraint as a 500.
-  @IsOptional()
+  @ValidateIf(whenSent)
   @IsEnum(PlanType)
   type?: PlanType;
 
@@ -37,21 +44,21 @@ export class UpdatePlanDto {
   @MaxLength(PLAN_DESCRIPTION_MAX_LENGTH)
   description?: string;
 
-  @IsOptional()
+  @ValidateIf(whenSent)
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @IsPositive()
   @Max(MAX_PLAN_PRICE)
   price?: number;
 
-  @IsOptional()
+  @ValidateIf(whenSent)
   @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(MAX_PLAN_DURATION_DAYS)
   durationDays?: number;
 
-  @IsOptional()
+  @ValidateIf(whenSent)
   @IsBoolean()
   isActive?: boolean;
 }

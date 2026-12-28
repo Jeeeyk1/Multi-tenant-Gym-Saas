@@ -49,4 +49,14 @@ describe('plan DTO limits', () => {
   it('requires a type on create', () => {
     expect(errors(CreatePlanDto, { name: valid.name, price: valid.price, durationDays: valid.durationDays })).toEqual(['type']);
   });
+
+  // These columns are NOT NULL: a null used to pass @IsOptional and fail in the database as a 500.
+  it.each(['name', 'type', 'price', 'durationDays', 'isActive'])('refuses a null %s on update', (field) => {
+    expect(errors(UpdatePlanDto, { [field]: null })).toEqual([field]);
+  });
+
+  it('leaves out fields that are not sent, and lets an update clear the description', () => {
+    expect(errors(UpdatePlanDto, {})).toEqual([]);
+    expect(errors(UpdatePlanDto, { description: null })).toEqual([]);
+  });
 });

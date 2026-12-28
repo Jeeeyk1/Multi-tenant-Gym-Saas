@@ -9,7 +9,8 @@ How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro
 exploratory testing by `qa-staff-mobile` (in the app, or against the API where noted), and **phone** means a
 manual check on a real device.
 
-The four flows passed again on `fix/mobile-rc-round@663cd1b5` (2026-12-28, `runs/2026-12-28-mobile-final-b.md`).
+The four flows passed again on `fix/staff-ax5@ca506d5c` (2026-12-28, `runs/2026-12-28-staff-ax5.md`), which also
+re-tested the text-size section and added the session-end section.
 Latest results are from `integ/beta-round@fb48ea3` (BUG-0098 and BUG-0099 re-test and the keyboard section on
 2026-12-22, `runs/2026-12-22-staff-mobile.md`) for the flow rows, SM-B02, SM-E03 and the keyboard section; the UX
 round section is from `ux/round-1@4185c1b` (2026-12-11 Run 2), and rows not re-tested keep their 2026-12-11 Run 1
@@ -123,7 +124,8 @@ round section is from `ux/round-1@4185c1b` (2026-12-11 Run 2), and rows not re-t
 ## Text size (2026-12-24)
 
 Rows from `fix/mobile-rc-round@bef74f44` (2026-12-24, `runs/2026-12-24-mobile-recheck-b2.md`, not merged), except those
-marked "663cd1b5" (2026-12-28, final mobile check B, `runs/2026-12-28-mobile-final-b.md`, not merged).
+marked "663cd1b5" (2026-12-28, final mobile check B, `runs/2026-12-28-mobile-final-b.md`) and "ca506d5c"
+(`fix/staff-ax5`, 2026-12-28, `runs/2026-12-28-staff-ax5.md`, not merged).
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
@@ -131,9 +133,17 @@ marked "663cd1b5" (2026-12-28, final mobile check B, `runs/2026-12-28-mobile-fin
 | SM-X02 | Staff tab bar at AX5: every label whole, including the selected tab; full names in the hierarchy | explore | pass (BUG-0234 fixed; 663cd1b5, 2026-12-28, 3 of 3 relaunches; labels stay at the fixed 11 pt) |
 | SM-X03 | Dashboard stat tiles at AX5: labels whole, badge clear of the icon | explore | pass (BUG-0235 fixed; 663cd1b5, 2026-12-28, 3 of 3: four full-width tiles, "Total members" on one line, "7 days" clear of the icon) |
 | SM-X04 | Dashboard, Check-ins, Members and Announcements at the default size look as before (tiles two by two) | explore | pass (663cd1b5, 2026-12-28) |
-| SM-X05 | Members list at AX5: names and membership numbers readable | explore | fail (BUG-0238, 663cd1b5, 2026-12-28, twice: rows show only initials, status and expiry) |
-| SM-X06 | Check-ins empty state at AX5: text centred with side margins | explore | fail (BUG-0239, 663cd1b5, 2026-12-28, twice: the subtitle is left-aligned at the screen edge) |
+| SM-X05 | Members list at AX5: names and membership numbers readable | explore | pass (BUG-0238 fixed; ca506d5c, twice: name and number wrap at word boundaries, pill and expiry underneath; trainer: pill only) |
+| SM-X06 | Check-ins empty state at AX5: text centred with side margins | explore | pass (BUG-0239 fixed; ca506d5c, twice) |
 | SM-X07 | Leaderboard pending count badge at AX5 (Config tab selected) | explore | pass (663cd1b5, 2026-12-28, twice: "1" whole; QA submission inserted in the local DB and deleted) |
+| SM-X08 | Check-ins and dashboard Currently active at AX5: full name and number, Out under them and works, initials in the circle; dashboard Out named "Check out <name>" | explore | pass (ca506d5c, twice) |
+| SM-X09 | Member detail renewal history at AX5: "renewed by" and the date under the amount | explore | pass (ca506d5c, twice) |
+| SM-X10 | Member detail Status card at AX5: dates wrap at word boundaries | explore | fail (BUG-0243, ca506d5c, twice: 'Novemb / er', 'Decemb / er') |
+| SM-X11 | Plans at AX5: an inactive plan's meta row wraps inside the card | explore | pass (ca506d5c, twice) |
+| SM-X12 | Plans and Renewals at AX5: long names wrap at word boundaries beside the price | explore | fail (BUG-0242, ca506d5c: 'Quarterl / y Plan', 'Alexandr / ia') |
+| SM-X13 | Empty states at AX5, centred with side margins: check-in search, Members filter, Renewals, Plans, Badges, leaderboard queue, Announcements, dashboard card | explore | pass (ca506d5c, twice for most; the hint above an empty Plans or Badges list has no margin at any size, BUG-0244) |
+| SM-X14 | Insights empty state at AX5 fits or scrolls under the header | explore | fail (BUG-0241, ca506d5c, 3 of 3: overflows over the header and Back; the plan notice overlaps the suggestions) |
+| SM-X15 | The SM-X08 to SM-X13 screens at the default size look as before (pill, expiry and Out on the right, renewal rows two columns, empty-state text on one line) | explore | pass (ca506d5c) |
 
 ## Staff chat
 
@@ -143,3 +153,16 @@ marked "663cd1b5" (2026-12-28, final mobile check B, `runs/2026-12-28-mobile-fin
 | SM-H02 | Channel chips readable | explore | pass |
 | SM-H03 | Deleting a message as a moderator | explore | not tested (time) |
 | SM-H04 | Chat over the socket with the seeded General id: join, send, delete | explore (socket) | pass (BUG-0094) |
+
+## Session end (2026-12-28)
+
+From `fix/staff-ax5@ca506d5c` with the API on develop including PR #122 (`runs/2026-12-28-staff-ax5.md`). Throwaway
+members only, through `db/qa/throwaway-member.ts`; staff and the owner act through the API.
+
+| Id | Check | How | Last result |
+|----|-------|-----|-------------|
+| SM-S01 | API ends a suspended or removed member's session at once (401 SESSION_ENDED, refresh refused) | explore (API) | pass |
+| SM-S02 | Member app on Home or Chat signs out on the next action after a suspension or removal | explore | fail (BUG-0240, 2 of 2: stays signed in, Chat says "Check your connection") |
+| SM-S03 | Member app signs out on relaunch after a suspension or removal; no "Could not load profile", no channels | explore | pass (4 of 4 relaunches) |
+| SM-S04 | A reactivated member signs in again | explore | pass (2 of 2) |
+| SM-S05 | Staff can suspend and reactivate; removing a member is the owner's | explore (API) | pass (staff DELETE 403 PERMISSION_DENIED) |

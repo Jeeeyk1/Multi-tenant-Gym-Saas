@@ -227,17 +227,21 @@ Errors:
 ---
 
 #### POST /auth/logout
-Revoke the refresh token.
+Revoke the refresh token and close the person's chat sockets at that gym. `pushToken` (optional, 1–512 characters)
+is the device's push token: it is deleted if it belongs to the refresh token's user, so a signed-out phone gets no
+more pushes. Idempotent: an unknown or already revoked refresh token is not an error.
+
+**Public — no auth required** (the refresh token identifies the session).
 
 Request:
 ```json
-{ "refreshToken": "<token>" }
+{ "refreshToken": "<token>", "pushToken": "ExponentPushToken[...]" }
 ```
 
-Response `200`:
-```json
-{ "ok": true }
-```
+Response `204` (no body).
+
+Ending a person's access at a gym (suspension, removal, staff deactivation or losing the last role) also deletes
+their push tokens registered at that gym, and any older token registered without a gym.
 
 ---
 

@@ -6,7 +6,8 @@ import { SessionEndReason } from '../../../../common/enums';
 /**
  * Ends a person's sessions at a gym when their access there is taken away (staff deactivated or
  * left without roles, membership suspended or removed, account deleted): their refresh tokens for
- * that gym are revoked and their open chat sockets for that gym are closed (on every API instance,
+ * that gym are revoked, their push tokens there are deleted (so a signed-out phone gets no more of
+ * the gym's pushes), and their open chat sockets for that gym are closed (on every API instance,
  * through the Redis adapter). The access token they hold expires within 15 minutes; the next
  * refresh fails or, if they still have other access here, signs them in again with less.
  */
@@ -22,10 +23,12 @@ export class SessionRevocationService {
   /** Best effort after the change is committed: a failure is logged, never thrown. */
   async endGymSessions(userId: string, gymId: string, reason: SessionEndReason): Promise<void> {
     try {
-      const revoked = await this.repo.revokeGymRefreshTokens(userId, gymId);
-      this.logger.log(`sessions ended gym=${gymId} user=${userId} reason=${reason} refreshTokens=${revoked}`);
+      const { refreshTokens, deviceTokens } = await this.repo.revokeGymSessionTokens(userId, gymId);
+      this.logger.log(
+        `sessions ended gym=${gymId} user=${userId} reason=${reason} refreshTokens=${refreshTokens} deviceTokens=${deviceTokens}`,
+      );
     } catch (err) {
-      this.logger.error(`refresh tokens not revoked gym=${gymId} user=${userId}`, err instanceof Error ? err.stack : String(err));
+      this.logger.error(`session tokens not revoked gym=${gymId} user=${userId}`, err instanceof Error ? err.stack : String(err));
     }
     try {
       await this.chatSessions.disconnectUser(gymId, userId);

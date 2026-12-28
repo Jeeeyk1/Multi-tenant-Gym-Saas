@@ -5,7 +5,7 @@ import type { IdentityRepository } from '../../infrastructure/persistence/identi
 import type { ChatSessionsService } from '../../../chat/application/chat-sessions.service';
 
 const mockRepo = {
-  revokeGymRefreshTokens: jest.fn(),
+  revokeGymSessionTokens: jest.fn(),
   revokeAllGymRefreshTokens: jest.fn(),
   findActiveStaffUserIdsWithRole: jest.fn(),
 };
@@ -21,21 +21,22 @@ describe('SessionRevocationService', () => {
     jest.clearAllMocks();
     jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-    mockRepo.revokeGymRefreshTokens.mockResolvedValue(2);
+    mockRepo.revokeGymSessionTokens.mockResolvedValue({ refreshTokens: 2, deviceTokens: 1 });
     mockChat.disconnectUser.mockResolvedValue(undefined);
   });
 
-  it("revokes the user's refresh tokens for the gym and closes their chat sockets there", async () => {
+  it("revokes the user's refresh and push tokens for the gym and closes their chat sockets there", async () => {
     await service.endGymSessions('user-1', 'gym-1', SessionEndReason.STAFF_DEACTIVATED);
-    expect(mockRepo.revokeGymRefreshTokens).toHaveBeenCalledWith('user-1', 'gym-1');
+    expect(mockRepo.revokeGymSessionTokens).toHaveBeenCalledWith('user-1', 'gym-1');
     expect(mockChat.disconnectUser).toHaveBeenCalledWith('gym-1', 'user-1');
+    expect(Logger.prototype.log).toHaveBeenCalledWith(expect.stringContaining('refreshTokens=2 deviceTokens=1'));
   });
 
   it('still closes sockets when revoking tokens fails, and never throws', async () => {
-    mockRepo.revokeGymRefreshTokens.mockRejectedValue(new Error('db down'));
+    mockRepo.revokeGymSessionTokens.mockRejectedValue(new Error('db down'));
     await expect(service.endGymSessions('user-1', 'gym-1', SessionEndReason.MEMBER_SUSPENDED)).resolves.toBeUndefined();
     expect(mockChat.disconnectUser).toHaveBeenCalled();
-    expect(Logger.prototype.error).toHaveBeenCalledWith(expect.stringContaining('refresh tokens not revoked'), expect.any(String));
+    expect(Logger.prototype.error).toHaveBeenCalledWith(expect.stringContaining('session tokens not revoked'), expect.any(String));
   });
 
   it('logs and swallows a socket failure', async () => {
@@ -60,7 +61,7 @@ describe('SessionRevocationService', () => {
   it('closes chat sockets without revoking tokens (sign-out, role change)', () => {
     service.disconnectChat('gym-1', 'user-1', SessionEndReason.SIGNED_OUT);
     expect(mockChat.disconnectUser).toHaveBeenCalledWith('gym-1', 'user-1');
-    expect(mockRepo.revokeGymRefreshTokens).not.toHaveBeenCalled();
+    expect(mockRepo.revokeGymSessionTokens).not.toHaveBeenCalled();
 
     service.disconnectChatEverywhere('user-1', SessionEndReason.SESSIONS_REVOKED);
     expect(mockChat.disconnectUserEverywhere).toHaveBeenCalledWith('user-1');

@@ -7,6 +7,7 @@ const mockRepo = {
   hashToken: jest.fn().mockReturnValue('hashed'),
   findRefreshToken: jest.fn(),
   revokeRefreshToken: jest.fn().mockResolvedValue(undefined),
+  deleteUserDeviceToken: jest.fn().mockResolvedValue(1),
 } as unknown as jest.Mocked<IdentityRepository>;
 
 const mockSessions = { disconnectChat: jest.fn() } as unknown as jest.Mocked<SessionRevocationService>;
@@ -56,5 +57,29 @@ describe('LogoutUseCase', () => {
     mockRepo.findRefreshToken.mockResolvedValue(null);
     await expect(useCase.execute('nonexistent')).resolves.toBeUndefined();
     expect(mockSessions.disconnectChat).not.toHaveBeenCalled();
+  });
+
+  it("deletes the device's push token for the refresh token's user", async () => {
+    mockRepo.findRefreshToken.mockResolvedValue(stored() as never);
+
+    await useCase.execute('raw-token', 'ExponentPushToken[abc]');
+    expect(mockRepo.deleteUserDeviceToken).toHaveBeenCalledWith('user-1', 'ExponentPushToken[abc]');
+  });
+
+  it('still deletes the push token when the refresh token was already revoked (a retried sign-out)', async () => {
+    mockRepo.findRefreshToken.mockResolvedValue(stored({ isRevoked: true }) as never);
+
+    await useCase.execute('raw-token', 'ExponentPushToken[abc]');
+    expect(mockRepo.deleteUserDeviceToken).toHaveBeenCalledWith('user-1', 'ExponentPushToken[abc]');
+    expect(mockSessions.disconnectChat).not.toHaveBeenCalled();
+  });
+
+  it('deletes no push token for an unknown refresh token, or when none is sent', async () => {
+    mockRepo.findRefreshToken.mockResolvedValue(null);
+    await useCase.execute('nonexistent', 'ExponentPushToken[abc]');
+
+    mockRepo.findRefreshToken.mockResolvedValue(stored() as never);
+    await useCase.execute('raw-token');
+    expect(mockRepo.deleteUserDeviceToken).not.toHaveBeenCalled();
   });
 });

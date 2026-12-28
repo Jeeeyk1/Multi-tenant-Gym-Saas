@@ -28,6 +28,7 @@ import { ResolveCodeDto } from '../dto/resolve-code.dto';
 import { OrgLoginDto } from '../dto/org-login.dto';
 import { GymLoginDto } from '../dto/gym-login.dto';
 import { RefreshTokenDto } from '../dto/refresh-token.dto';
+import { LogoutDto } from '../dto/logout.dto';
 import { ActivateAccountDto } from '../dto/activate-account.dto';
 import { AdminLoginDto } from '../dto/admin-login.dto';
 import { RequestPasswordResetDto } from '../dto/request-password-reset.dto';
@@ -98,12 +99,12 @@ export class AuthController {
 
   /**
    * POST /auth/logout
-   * Revokes the refresh token. Idempotent.
+   * Revokes the refresh token, and deletes the device's push token when one is sent. Idempotent.
    */
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async logoutUser(@Body() dto: RefreshTokenDto) {
-    await this.logout.execute(dto.refreshToken);
+  async logoutUser(@Body() dto: LogoutDto) {
+    await this.logout.execute(dto.refreshToken, dto.pushToken);
   }
 
   /**

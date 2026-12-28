@@ -209,12 +209,25 @@ export class IdentityRepository {
     return count;
   }
 
-  /** The user's active refresh tokens for one gym (gym sign-ins carry the gym id). Returns how many. */
-  async revokeGymRefreshTokens(userId: string, gymId: string): Promise<number> {
-    const { count } = await this.prisma.refreshToken.updateMany({
-      where: { userId, isRevoked: false, deviceInfo: { path: ['gymId'], equals: gymId } },
-      data: { isRevoked: true },
-    });
+  /**
+   * Ends what keeps the user's sessions at one gym alive, in one transaction: their active refresh tokens for the gym
+   * (gym sign-ins carry the gym id) and their push tokens there. A push token with no gym (registered before 0072)
+   * gets every gym's pushes, like the send queries treat it, so it goes too; the app registers again at sign-in.
+   */
+  async revokeGymSessionTokens(userId: string, gymId: string): Promise<{ refreshTokens: number; deviceTokens: number }> {
+    const [refresh, devices] = await this.prisma.$transaction([
+      this.prisma.refreshToken.updateMany({
+        where: { userId, isRevoked: false, deviceInfo: { path: ['gymId'], equals: gymId } },
+        data: { isRevoked: true },
+      }),
+      this.prisma.deviceToken.deleteMany({ where: { userId, OR: [{ gymId }, { gymId: null }] } }),
+    ]);
+    return { refreshTokens: refresh.count, deviceTokens: devices.count };
+  }
+
+  /** Deletes the push token only if it belongs to `userId`. Returns how many rows went (0 or 1). */
+  async deleteUserDeviceToken(userId: string, token: string): Promise<number> {
+    const { count } = await this.prisma.deviceToken.deleteMany({ where: { token, userId } });
     return count;
   }
 

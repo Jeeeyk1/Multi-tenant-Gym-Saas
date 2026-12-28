@@ -8,7 +8,7 @@ import {
   setSubscriptionInactiveHandler,
   type SessionUser,
 } from '../services/api';
-import { registerPushToken, unregisterPushToken } from '../services/push.service';
+import { forgetPushRegistration, getRegisteredPushToken, registerPushToken } from '../services/push.service';
 import { useTheme } from './ThemeContext';
 import { gymService } from '../services/gym.service';
 import { DARK_COLORS } from '../constants/theme';
@@ -102,20 +102,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const [sessionEnded, setSessionEnded] = useState(false);
 
-  /** Forgets the session on this device. The state goes first and storage is best effort, so sign-in always shows. */
+  /**
+   * Forgets the session on this device. The state goes first and storage is best effort, so sign-in always shows.
+   * Nothing cached for this account (query data, the push registration) carries over to the next one.
+   */
   const clearLocalSession = useCallback(async () => {
     sessionGymRef.current = null;
     setUser(null);
     setGymInfo(null);
     setSubscriptionLocked(false);
-    await Promise.allSettled([clearTokens(), clearPreferredView(), themeRef.current.clearGymTheme()]);
+    queryClient.clear();
+    await Promise.allSettled([
+      clearTokens(),
+      clearPreferredView(),
+      forgetPushRegistration(),
+      themeRef.current.clearGymTheme(),
+    ]);
   }, []);
 
   const signOut = useCallback(async () => {
     setSessionEnded(false);
-    // Before logout clears the tokens: the request needs the session. Neither throws.
-    await unregisterPushToken();
-    await authService.logout();
+    // Sent with logout, which deletes it on the API, so this phone gets no more pushes. Neither call throws.
+    const pushToken = await getRegisteredPushToken();
+    await authService.logout(pushToken);
     await clearLocalSession();
   }, [clearLocalSession]);
 
@@ -184,8 +193,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signIn = async (gymCode: string, email: string, password: string) => {
     const res = await authService.login(gymCode, email, password);
-    // Nothing cached from the last account (or one whose session ended) may show for this one.
-    queryClient.clear();
     setSessionEnded(false);
     const payload = decodeJwt(res.accessToken);
     applyPayload(payload, res.user);

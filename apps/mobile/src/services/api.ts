@@ -114,10 +114,13 @@ export async function storeTokens(accessToken: string, refreshToken: string) {
   await SecureStore.setItemAsync(KEYS.refreshToken, refreshToken);
 }
 
+/** Tries every key even if one fails, so a failure can't leave the refresh token behind; then throws the first error. */
 export async function clearTokens() {
-  await SecureStore.deleteItemAsync(KEYS.accessToken);
-  await SecureStore.deleteItemAsync(KEYS.refreshToken);
-  await SecureStore.deleteItemAsync(KEYS.sessionUser);
+  const results = await Promise.allSettled(
+    [KEYS.accessToken, KEYS.refreshToken, KEYS.sessionUser].map((key) => SecureStore.deleteItemAsync(key)),
+  );
+  const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+  if (failed) throw failed.reason;
 }
 
 export async function storeSessionUser(user: SessionUser) {
@@ -148,11 +151,23 @@ export function setSubscriptionInactiveHandler(handler: () => void) {
   subscriptionInactiveHandler = handler;
 }
 
+/** True when a token is stored, or the keychain can't be read (then the session is treated as live). */
+async function hasStoredSession(): Promise<boolean> {
+  try {
+    return (await getAccessToken()) !== null || (await getRefreshToken()) !== null;
+  } catch {
+    return true;
+  }
+}
+
 /**
  * The session is over (refresh refused, or the API said SESSION_ENDED): clear the tokens and let AuthContext send the
  * person to sign-in. The handler runs even if the keychain fails, so the app never stays signed in without a session.
+ * With no session stored (signed out already, e.g. a refetch or socket reconnect after sign-out), there is nothing to
+ * end: the handler isn't called, so sign-in doesn't say "Your session has ended".
  */
 export async function endExpiredSession(): Promise<void> {
+  if (!(await hasStoredSession())) return;
   try {
     await clearTokens();
   } finally {

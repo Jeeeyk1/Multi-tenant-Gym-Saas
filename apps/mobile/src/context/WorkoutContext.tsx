@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
+import { useAuth } from './AuthContext';
 
 const STORE_KEY = 'activeWorkoutSession';
 const IDLE_WARN_MINUTES = 25;
@@ -43,9 +44,20 @@ export function WorkoutProvider({ children }: { children: React.ReactNode }) {
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoStopRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const endSessionRef = useRef<(() => void) | null>(null);
+  const { isLoading: authLoading, isAuthenticated } = useAuth();
 
-  // Restore persisted session on mount (app was killed mid-session)
+  // The timer belongs to whoever is signed in. With nobody signed in (signed out, or the session ended) it's dropped
+  // with its idle notification, so the next person never inherits it; once someone is, a stored one is restored
+  // (the app was killed mid-session).
   useEffect(() => {
+    if (authLoading) return;
+    if (!isAuthenticated) {
+      clearTimers();
+      setActiveSession(null);
+      setShowIdlePrompt(false);
+      SecureStore.deleteItemAsync(STORE_KEY).catch(() => {});
+      return;
+    }
     SecureStore.getItemAsync(STORE_KEY).then((raw) => {
       if (!raw) return;
       try {
@@ -62,7 +74,7 @@ export function WorkoutProvider({ children }: { children: React.ReactNode }) {
         SecureStore.deleteItemAsync(STORE_KEY);
       }
     });
-  }, []);
+  }, [authLoading, isAuthenticated]);
 
   function clearTimers() {
     if (idleTimerRef.current) clearTimeout(idleTimerRef.current);

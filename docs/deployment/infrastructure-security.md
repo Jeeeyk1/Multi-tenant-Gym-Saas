@@ -174,7 +174,8 @@ Every provider gets a separate project or key per environment, with the narrowes
     `'unsafe-inline'` for scripts. `next dev` adds `'unsafe-eval'` (React Refresh), never a production build.
   - `style-src 'self' 'unsafe-inline'`: React `style` attributes and `next/image` cannot carry a nonce.
   - `img-src 'self' data: blob: https://res.cloudinary.com` (logos and photos; data: for the MFA QR code,
-    blob: for the logo preview). `font-src 'self' data:` (`next/font` serves Google Fonts from the app).
+    blob: for the logo preview). `font-src 'self' data:` (fonts are self-hosted: `next/font/local` serves the
+    `@fontsource-variable` files from the app, and no build fetches Google Fonts).
   - `connect-src 'self'` plus, on web, the origin of `NEXT_PUBLIC_API_URL` and its `ws(s)://` equivalent
     (Socket.IO); plus the Sentry ingest origin when `NEXT_PUBLIC_SENTRY_DSN` is set, which also adds a
     `report-uri` to Sentry's CSP endpoint. Admin's browser code only calls its own route handlers.

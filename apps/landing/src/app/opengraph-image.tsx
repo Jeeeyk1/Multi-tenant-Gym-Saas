@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 
 export const alt = 'FitOps · Gym management software. Keep your members. Lose the logbook.';
@@ -10,23 +12,18 @@ const VOLT = '#CCFF00';
 const SIGNAL = '#3B82F6';
 const SKY = '#93C5FD';
 
-// The renderer needs TTF; null falls back to the default font.
-async function loadManrope(weight: 500 | 800): Promise<ArrayBuffer | null> {
-  try {
-    const css = await (await fetch(`https://fonts.googleapis.com/css2?family=Manrope:wght@${weight}`)).text();
-    const url = css.match(/src: url\((.+?)\) format\('(?:opentype|truetype)'\)/)?.[1];
-    if (!url) return null;
-    return await (await fetch(url)).arrayBuffer();
-  } catch {
-    return null;
-  }
+// The renderer reads TTF, OTF or WOFF (not WOFF2), so the image uses the static Manrope files from
+// @fontsource/manrope rather than the variable font the page loads. The image is prerendered at build
+// time with cwd = apps/landing, where pnpm links the package. A missing file fails the build.
+function loadManrope(weight: 500 | 800): Promise<Buffer> {
+  return readFile(join(process.cwd(), `node_modules/@fontsource/manrope/files/manrope-latin-${weight}-normal.woff`));
 }
 
 export default async function OpenGraphImage() {
   const [medium, extraBold] = await Promise.all([loadManrope(500), loadManrope(800)]);
   const fonts = [
-    ...(medium ? [{ name: 'Manrope', data: medium, weight: 500 as const }] : []),
-    ...(extraBold ? [{ name: 'Manrope', data: extraBold, weight: 800 as const }] : []),
+    { name: 'Manrope', data: medium, weight: 500 as const },
+    { name: 'Manrope', data: extraBold, weight: 800 as const },
   ];
 
   return new ImageResponse(

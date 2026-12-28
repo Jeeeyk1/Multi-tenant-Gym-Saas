@@ -17,6 +17,7 @@ import { LoginLockoutService } from './application/services/login-lockout.servic
 import { AdminMfaChallengeService } from './application/services/admin-mfa-challenge.service';
 import { SetupAdminMfaUseCase } from './application/use-cases/setup-admin-mfa.use-case';
 import { EnableAdminMfaUseCase } from './application/use-cases/enable-admin-mfa.use-case';
+import { AdminLogoutUseCase } from './application/use-cases/admin-logout.use-case';
 import { VerifyAdminMfaUseCase } from './application/use-cases/verify-admin-mfa.use-case';
 import { MfaSecretCipher } from './infrastructure/mfa/mfa-secret-cipher';
 import { TotpAdapter } from './infrastructure/mfa/totp.adapter';
@@ -47,6 +48,7 @@ import { ChatModule } from '../chat/chat.module';
     SetupAdminMfaUseCase,
     EnableAdminMfaUseCase,
     VerifyAdminMfaUseCase,
+    AdminLogoutUseCase,
     SessionRevocationService,
   ],
   // The throttle guard (and what it needs) is shared with other modules' public auth routes, e.g. staff invitations.

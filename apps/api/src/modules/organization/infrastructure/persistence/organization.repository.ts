@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
 import { UserTokenType } from '../../../../common/enums';
 import { inviteExpiresAt } from '../../../../common/auth/invite-expiry';
@@ -36,14 +37,17 @@ export class OrganizationRepository {
 
   /**
    * Creates an organization, its owner user account, org membership, and invite token
-   * in a single transaction. The caller emails the token; it never goes into a response.
+   * in a single transaction (with `audit`, when given). The caller emails the token; it never goes into a response.
    */
-  async createWithOwner(input: {
-    name: string;
-    slug: string;
-    ownerEmail: string;
-    ownerFullName: string;
-  }): Promise<{ organizationId: string; inviteToken: string }> {
+  async createWithOwner(
+    input: {
+      name: string;
+      slug: string;
+      ownerEmail: string;
+      ownerFullName: string;
+    },
+    audit?: (tx: Prisma.TransactionClient, organizationId: string) => Promise<void>,
+  ): Promise<{ organizationId: string; inviteToken: string }> {
     const inviteToken = issueOneTimeToken();
     const expiresAt = inviteExpiresAt();
 
@@ -81,6 +85,7 @@ export class OrganizationRepository {
         },
       });
 
+      await audit?.(tx, org.id);
       return { organizationId: org.id, userId: user.id };
     });
 

@@ -6,21 +6,26 @@ import {
   HttpStatus,
   Param,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { SystemAdminGuard } from '../../../admin/presentation/guards/system-admin.guard';
 import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
 import { CreateOrganizationUseCase } from '../../application/use-cases/create-organization.use-case';
 import { GetOrganizationUseCase } from '../../application/use-cases/get-organization.use-case';
 import { CreateOrganizationDto } from '../dto/create-organization.dto';
-import type { AuthenticatedUser } from '../../../../common/types/auth.types';
+import type { AuthenticatedUser, SystemAdminAuthUser } from '../../../../common/types/auth.types';
+import { ClientIpService } from '../../../../common/rate-limiter/client-ip.service';
+import { adminActorFrom } from '../../../admin-audit/application/admin-actor';
 
 @Controller('organizations')
 export class OrganizationController {
   constructor(
     private readonly createOrganization: CreateOrganizationUseCase,
     private readonly getOrganization: GetOrganizationUseCase,
+    private readonly clientIp: ClientIpService,
   ) {}
 
   /**
@@ -31,8 +36,8 @@ export class OrganizationController {
   @Post()
   @UseGuards(SystemAdminGuard)
   @HttpCode(HttpStatus.CREATED)
-  create(@Body() dto: CreateOrganizationDto) {
-    return this.createOrganization.execute(dto);
+  create(@Body() dto: CreateOrganizationDto, @Req() req: Request & { admin: SystemAdminAuthUser }) {
+    return this.createOrganization.execute(dto, adminActorFrom(req, this.clientIp));
   }
 
   /**

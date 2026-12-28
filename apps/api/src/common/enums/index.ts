@@ -61,3 +61,4 @@ export { ChatLimitErrorCode } from './chat-limit-error-code.enum';
 export { RenewalDueRange } from './renewal-due-range.enum';
 export { AdminErrorCode } from './admin-error-code.enum';
 export { PlanType } from './plan-type.enum';
+export { AdminAuditAction, AdminAuditTargetType } from './admin-audit.enum';

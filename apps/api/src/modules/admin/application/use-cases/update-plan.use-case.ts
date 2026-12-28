@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { AdminErrorCode } from '../../../../common/enums';
+import { AdminAuditAction, AdminAuditTargetType, AdminErrorCode } from '../../../../common/enums';
 import { NotFoundError } from '../../../../common/errors';
 import { AdminRepository } from '../../infrastructure/persistence/admin.repository';
+import { AdminAuditService } from '../../../admin-audit/application/services/admin-audit.service';
+import type { AdminActor } from '../../../admin-audit/application/admin-actor';
+import { planAuditFields } from '../plan-audit-fields';
 
 export interface UpdatePlanInput {
   name?: string;
@@ -17,10 +20,22 @@ export interface UpdatePlanInput {
 
 @Injectable()
 export class UpdatePlanUseCase {
-  constructor(private readonly repo: AdminRepository) {}
+  constructor(
+    private readonly repo: AdminRepository,
+    private readonly audit: AdminAuditService,
+  ) {}
 
-  async execute(id: string, input: UpdatePlanInput) {
-    if (!(await this.repo.findPlan(id))) throw new NotFoundError('Plan not found', AdminErrorCode.PLAN_NOT_FOUND);
-    return this.repo.updatePlan(id, input);
+  async execute(id: string, input: UpdatePlanInput, actor: AdminActor) {
+    const before = await this.repo.findPlan(id);
+    if (!before) throw new NotFoundError('Plan not found', AdminErrorCode.PLAN_NOT_FOUND);
+    const updated = await this.repo.updatePlan(id, input);
+    await this.audit.recordAfter(actor, {
+      action: AdminAuditAction.PLAN_UPDATED,
+      targetType: AdminAuditTargetType.SAAS_PLAN,
+      targetId: id,
+      before: planAuditFields(before),
+      after: { ...planAuditFields(updated), changedFields: Object.keys(input).sort() },
+    });
+    return updated;
   }
 }

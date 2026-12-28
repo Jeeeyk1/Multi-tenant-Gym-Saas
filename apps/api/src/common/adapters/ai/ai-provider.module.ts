@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { AI_PROVIDER_PORT } from './ai-provider.port';
 import { GroqProvider, type ReasoningEffort } from './groq.provider';
 import { AnthropicProvider } from './anthropic.provider';
+import { aiClientOptions } from './ai-client-options';
 
 @Module({
   providers: [
@@ -15,16 +16,17 @@ import { AnthropicProvider } from './anthropic.provider';
         // which is the correct behaviour when AI_API_KEY is not configured.
         const apiKey = config.get<string>('AI_API_KEY', '');
         const model = config.get<string>('AI_MODEL');
+        // AI_BASE_URL defaults per provider in the config schema (app.module.ts).
+        const baseURL = config.getOrThrow<string>('AI_BASE_URL');
+        const options = aiClientOptions(config);
 
         if (provider === 'anthropic') {
-          const baseURL = config.get<string>('AI_BASE_URL', 'https://api.anthropic.com');
-          return new AnthropicProvider(apiKey, model, baseURL);
+          return new AnthropicProvider(apiKey, baseURL, options, model);
         }
 
         // Default: Groq (OpenAI-compatible)
-        const baseURL = config.get<string>('AI_BASE_URL', 'https://api.groq.com/openai/v1');
         const reasoningEffort = config.get<ReasoningEffort>('AI_REASONING_EFFORT', 'low');
-        return new GroqProvider(apiKey, baseURL, model, reasoningEffort);
+        return new GroqProvider(apiKey, baseURL, options, model, reasoningEffort);
       },
     },
   ],

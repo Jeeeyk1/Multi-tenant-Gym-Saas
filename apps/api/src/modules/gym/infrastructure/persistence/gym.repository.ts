@@ -21,17 +21,14 @@ const DEFAULT_SCHEDULES = [0, 1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({
 export class GymRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findByCode(code: string) {
+  /** What the branded login page shows for a gym code: name and branding only. */
+  findBrandingByCode(code: string) {
     return this.prisma.gym.findUnique({
       where: { code: code.toUpperCase() },
       select: {
-        id: true,
         name: true,
         code: true,
-        status: true,
-        timezone: true,
-        city: true,
-        country: true,
+        profile: { select: { logoUrl: true, primaryColor: true, secondaryColor: true } },
       },
     });
   }

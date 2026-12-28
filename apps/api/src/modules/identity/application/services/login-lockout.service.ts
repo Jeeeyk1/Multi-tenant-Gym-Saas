@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { TooManyRequestsError } from '../../../../common/errors';
 import { LoginType } from '../../../../common/enums';
 import { RateLimiterService } from '../../../../common/rate-limiter/rate-limiter.service';
+import { ipRateLimitSubject } from '../../../../common/rate-limiter/ip-subject';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
 import { InvalidMfaCodeError } from '../../domain/errors/invalid-mfa-code.error';
 
@@ -64,7 +65,8 @@ export class LoginLockoutService {
     const id = emailHash(email);
     const accountLimit = type === LoginType.ADMIN ? ADMIN_ACCOUNT_FAILURE_LIMIT : ACCOUNT_FAILURE_LIMIT;
     const account = `login-lockout:${type}:${id}`;
-    const fromIp = `${account}:ip:${clientIp}`;
+    // An IPv6 client counts by its /64, so rotating addresses inside one network doesn't reset the count.
+    const fromIp = `${account}:ip:${ipRateLimitSubject(clientIp)}`;
     const keys = {
       attempts: `login-rate:${type}:${id}`,
       ipFailures: `${fromIp}:failures`,

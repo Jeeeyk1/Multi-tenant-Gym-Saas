@@ -6,8 +6,10 @@ import { MarkInvoicePaidUseCase } from './application/use-cases/mark-invoice-pai
 import { RejectPaymentUseCase } from './application/use-cases/reject-payment.use-case';
 import { ExtendTrialUseCase } from './application/use-cases/extend-trial.use-case';
 import { BillingController } from './presentation/controllers/billing.controller';
+import { AdminAuditModule } from '../admin-audit/admin-audit.module';
 
 @Module({
+  imports: [AdminAuditModule],
   controllers: [BillingController],
   providers: [
     BillingRepository,

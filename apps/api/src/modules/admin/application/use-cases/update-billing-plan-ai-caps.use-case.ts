@@ -1,7 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { NotFoundError } from '../../../../common/errors';
-import { AdminErrorCode } from '../../../../common/enums';
+import { AdminAuditAction, AdminAuditTargetType, AdminErrorCode } from '../../../../common/enums';
 import { AdminRepository } from '../../infrastructure/persistence/admin.repository';
+import { AdminAuditService } from '../../../admin-audit/application/services/admin-audit.service';
+import type { AdminActor } from '../../../admin-audit/application/admin-actor';
 
 const MICROS_PER_USD = 1_000_000;
 
@@ -10,9 +12,12 @@ const MICROS_PER_USD = 1_000_000;
 export class UpdateBillingPlanAiCapsUseCase {
   private readonly logger = new Logger(UpdateBillingPlanAiCapsUseCase.name);
 
-  constructor(private readonly repo: AdminRepository) {}
+  constructor(
+    private readonly repo: AdminRepository,
+    private readonly audit: AdminAuditService,
+  ) {}
 
-  async execute(planId: string, input: { assistantAiCapUsd: number; memberAiCapUsd: number }, adminId: string) {
+  async execute(planId: string, input: { assistantAiCapUsd: number; memberAiCapUsd: number }, actor: AdminActor) {
     const plan = await this.repo.findBillingPlan(planId);
     if (!plan) throw new NotFoundError('Billing plan not found', AdminErrorCode.PLAN_NOT_FOUND);
 
@@ -23,8 +28,21 @@ export class UpdateBillingPlanAiCapsUseCase {
     this.logger.log(
       `billing plan AI caps changed plan=${planId} tier=${updated.tier} ` +
         `assistantMicros=${plan.assistantAiCapUsdMicros}->${updated.assistantAiCapUsdMicros} ` +
-        `memberMicros=${plan.memberAiCapUsdMicros}->${updated.memberAiCapUsdMicros} by=${adminId}`,
+        `memberMicros=${plan.memberAiCapUsdMicros}->${updated.memberAiCapUsdMicros} by=${actor.adminId}`,
     );
+    await this.audit.recordAfter(actor, {
+      action: AdminAuditAction.BILLING_PLAN_AI_CAPS_CHANGED,
+      targetType: AdminAuditTargetType.BILLING_PLAN,
+      targetId: planId,
+      before: {
+        assistantAiCapUsdMicros: plan.assistantAiCapUsdMicros,
+        memberAiCapUsdMicros: plan.memberAiCapUsdMicros,
+      },
+      after: {
+        assistantAiCapUsdMicros: updated.assistantAiCapUsdMicros,
+        memberAiCapUsdMicros: updated.memberAiCapUsdMicros,
+      },
+    });
     return updated;
   }
 }

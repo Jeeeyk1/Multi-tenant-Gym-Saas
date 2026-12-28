@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { LeadsRepository } from '../../infrastructure/persistence/leads.repository';
-import { AdminErrorCode, SignupRequestStatus } from '../../../../common/enums';
+import { AdminAuditAction, AdminAuditTargetType, AdminErrorCode, SignupRequestStatus } from '../../../../common/enums';
+import { AdminAuditService } from '../../../admin-audit/application/services/admin-audit.service';
+import type { AdminActor } from '../../../admin-audit/application/admin-actor';
 import { ConflictError, NotFoundError } from '../../../../common/errors';
 
 /**
@@ -10,9 +12,12 @@ import { ConflictError, NotFoundError } from '../../../../common/errors';
  */
 @Injectable()
 export class ConvertSignupRequestUseCase {
-  constructor(private readonly repo: LeadsRepository) {}
+  constructor(
+    private readonly repo: LeadsRepository,
+    private readonly audit: AdminAuditService,
+  ) {}
 
-  async execute(id: string, gymId: string) {
+  async execute(id: string, gymId: string, actor: AdminActor) {
     const request = await this.repo.findById(id);
     if (!request) throw new NotFoundError('Signup request not found', 'SIGNUP_REQUEST_NOT_FOUND');
     if (request.status === SignupRequestStatus.CONVERTED) {
@@ -20,6 +25,14 @@ export class ConvertSignupRequestUseCase {
     }
     if (!(await this.repo.findGym(gymId))) throw new NotFoundError('Gym not found', AdminErrorCode.GYM_NOT_FOUND);
 
-    return this.repo.markConverted(id, gymId);
+    const converted = await this.repo.markConverted(id, gymId);
+    await this.audit.recordAfter(actor, {
+      action: AdminAuditAction.SIGNUP_REQUEST_CONVERTED,
+      targetType: AdminAuditTargetType.SIGNUP_REQUEST,
+      targetId: id,
+      before: { status: request.status },
+      after: { status: SignupRequestStatus.CONVERTED, gymId },
+    });
+    return converted;
   }
 }

@@ -5,6 +5,7 @@ import {
   HttpStatus,
   Post,
   Req,
+  UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { ClientIpService } from '../../../../common/rate-limiter/client-ip.service';
@@ -24,6 +25,9 @@ import { ResetPasswordUseCase } from '../../application/use-cases/reset-password
 import { SetupAdminMfaUseCase } from '../../application/use-cases/setup-admin-mfa.use-case';
 import { EnableAdminMfaUseCase } from '../../application/use-cases/enable-admin-mfa.use-case';
 import { VerifyAdminMfaUseCase } from '../../application/use-cases/verify-admin-mfa.use-case';
+import { AdminLogoutUseCase } from '../../application/use-cases/admin-logout.use-case';
+import { SystemAdminGuard } from '../../../admin/presentation/guards/system-admin.guard';
+import type { SystemAdminAuthUser } from '../../../../common/types/auth.types';
 import { ResolveCodeDto } from '../dto/resolve-code.dto';
 import { OrgLoginDto } from '../dto/org-login.dto';
 import { GymLoginDto } from '../dto/gym-login.dto';
@@ -50,6 +54,7 @@ export class AuthController {
     private readonly setupAdminMfa: SetupAdminMfaUseCase,
     private readonly enableAdminMfa: EnableAdminMfaUseCase,
     private readonly verifyAdminMfa: VerifyAdminMfaUseCase,
+    private readonly adminLogout: AdminLogoutUseCase,
     private readonly clientIp: ClientIpService,
   ) {}
 
@@ -166,6 +171,17 @@ export class AuthController {
       { code: dto.code, backupCode: dto.backupCode },
       this.clientIp.resolve(req),
     );
+  }
+
+  /**
+   * POST /auth/admin/logout
+   * Signed-in system admins. Ends the admin's session on the server: the token is refused from the next request.
+   */
+  @Post('admin/logout')
+  @UseGuards(SystemAdminGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async adminLogoutEndpoint(@Req() req: Request & { admin: SystemAdminAuthUser }): Promise<void> {
+    await this.adminLogout.execute(req.admin);
   }
 
   /**

@@ -3,8 +3,10 @@ import { OrganizationController } from './presentation/controllers/organization.
 import { CreateOrganizationUseCase } from './application/use-cases/create-organization.use-case';
 import { GetOrganizationUseCase } from './application/use-cases/get-organization.use-case';
 import { OrganizationRepository } from './infrastructure/persistence/organization.repository';
+import { AdminAuditModule } from '../admin-audit/admin-audit.module';
 
 @Module({
+  imports: [AdminAuditModule],
   controllers: [OrganizationController],
   providers: [
     OrganizationRepository,

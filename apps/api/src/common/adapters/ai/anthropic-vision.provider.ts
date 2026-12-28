@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { AiResponse } from './ai-provider.port';
 import type { VisionProviderPort } from './vision-provider.port';
 import { downloadImage } from './image-download';
+import type { AiClientOptions } from './ai-client-options';
 
 type SupportedMediaType = 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp';
 const SUPPORTED: SupportedMediaType[] = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
@@ -24,8 +25,9 @@ export class AnthropicVisionProvider implements VisionProviderPort {
   private readonly client: Anthropic;
   private readonly model: string;
 
-  constructor(apiKey: string, model = 'claude-haiku-4-5') {
-    this.client = new Anthropic({ apiKey });
+  constructor(apiKey: string, baseURL: string, options: AiClientOptions, model = 'claude-haiku-4-5') {
+    // Timeout and no SDK retries on every call (see aiClientOptions).
+    this.client = new Anthropic({ apiKey, baseURL, timeout: options.timeout, maxRetries: options.maxRetries });
     this.model = model;
   }
 

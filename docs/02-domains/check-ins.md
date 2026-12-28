@@ -101,7 +101,9 @@ existing check_in where checked_out_at IS NULL
 Check-in flow
 QR Self Scan (primary)
 Member scans gym QR
-System resolves gym via QR token
+System resolves gym via QR token: the request sends the scanned token as `qrCodeToken`, and it must equal the gym's
+`checkin_qr_token` (compared in constant time). No token: `403 MISSING_QR_TOKEN`; any other token, or a gym without
+one: `403 INVALID_QR_TOKEN`
 System finds member record
 Validation:
 

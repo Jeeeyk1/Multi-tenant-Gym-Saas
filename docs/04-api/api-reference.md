@@ -89,6 +89,8 @@ All errors follow this shape:
 
 `code` is the machine-readable error identifier — use it in frontend error handling, not `message`.
 
+A path id that is not a UUID answers `400 INVALID_ID`.
+
 Some errors also carry `details`, structured data for the client to write its own copy from (only present when set).
 For example the member AI limit errors send `"details": { "resetsAt": "2026-12-31T16:00:00.000Z" }`, which the app
 formats as a local date.
@@ -871,6 +873,8 @@ Response `200`:
 ```json
 { "id": "...", "status": "SUSPENDED" }
 ```
+Errors: `409 ALREADY_SUSPENDED`, `409 MEMBER_DELETED`, `409 MEMBER_STATUS_CHANGED` (the status changed while the
+request ran; reload and try again).
 
 ---
 
@@ -884,7 +888,19 @@ Response `200`:
 { "id": "...", "status": "ACTIVE" }
 ```
 Errors: `409 ALREADY_ACTIVE`, `409 MEMBERSHIP_EXPIRED` (the expiry date has passed; renew instead, which also
-makes the member active), `409 MEMBER_DELETED`.
+makes the member active), `409 MEMBER_DELETED`, `409 MEMBER_STATUS_CHANGED` (the status changed while the request
+ran).
+
+---
+
+#### DELETE /gyms/:gymId/members/:id
+Remove a member. **Requires `members.delete` permission.** Handled like a member deleting their own account
+(`POST …/members/me/delete-account`, below): personal, health, progress and chat data are deleted, renewals and
+check-ins stay without a name, and the login is anonymised when the person has no other role. Their sessions at this
+gym end straight away, and their photos are removed from storage after the response.
+
+Response `200`: `{ "userDeleted": true }` (`false` when the login stays). Errors: `404 MEMBER_NOT_FOUND`,
+`409 MEMBER_DELETED` (already deleted or removed).
 
 ---
 
@@ -1034,6 +1050,9 @@ Weight history, newest first. The member themself, or staff with `members.view`.
 #### GET /gyms/:gymId/members/:memberId/ai/usage
 Member AI used and left this calendar month (gym timezone).
 
+The member AI and nutrition routes (`…/ai/*`, `…/ai/coach/*` and `…/food-logs`) are **member-only**
+(`MemberSelfGuard`): staff and organisation tokens get `403 MEMBER_ACCESS_DENIED`.
+
 Response `200`:
 ```json
 {
@@ -1119,7 +1138,7 @@ the 30 days before (`422 FOOD_LOG_DATE_OUT_OF_RANGE`, also for future dates).
 #### PATCH /gyms/:gymId/members/:memberId/food-logs/:logId · DELETE …/food-logs/:logId
 Edit (any of `description`, `calories`, `proteinG`, `carbsG`, `fatG`) or delete (`204`) a meal. Only meals eaten today
 or in the 30 days before can change (`422 FOOD_LOG_TOO_OLD`); the day a meal belongs to can't be changed.
-`404 FOOD_LOG_NOT_FOUND` for another member's meal or one already deleted. Same access rules as the other member
+`404 FOOD_LOG_NOT_FOUND` for another member's meal or one already deleted. Member-only, like the other member AI
 routes. `description` is trimmed and can't be blank; omit it to leave it unchanged. Meals are listed by `loggedAt`,
 then by entry order (meals added to the same earlier day share midday).
 
@@ -1151,7 +1170,9 @@ Request:
 
 `method` values: `MANUAL_STAFF` | `QR_STAFF_SCAN` | `QR_SELF_SCAN` | `APP_SELF_CHECKIN`
 
-For `QR_STAFF_SCAN` and `QR_SELF_SCAN`, send `qrCodeToken` instead of `memberId`.
+For `QR_STAFF_SCAN` and `QR_SELF_SCAN`, send `qrCodeToken` instead of `memberId`: the member's QR token for a staff
+scan, the gym's check-in QR token for a self scan. A self scan with no token answers `403 MISSING_QR_TOKEN`, and one
+with a token that is not this gym's `403 INVALID_QR_TOKEN`.
 
 Response `201`:
 ```json
@@ -1258,7 +1279,10 @@ Each set has `reps` (1–1000) **or** `durationSeconds` (1–36000), and optiona
 `clientSessionId` (optional UUID) makes the save safe to retry: the app picks it when the workout starts, and a
 second save with the same id returns the session already saved (no duplicate, badges not re-counted). `exerciseId` is an `exercise_library` id;
 `routineId` (optional) must be one of the caller's routines.
-Errors: `422 INVALID_SET`, `422 UNKNOWN_EXERCISE`, `404 ROUTINE_NOT_FOUND`, `403 INVALID_DURATION`.
+Errors: `422 INVALID_SET`, `422 UNKNOWN_EXERCISE`, `404 ROUTINE_NOT_FOUND`, `403 INVALID_DURATION`,
+`422 WORKOUT_IN_FUTURE` (ends more than a few minutes after now), `422 WORKOUT_TOO_OLD` (started more than 30 days
+ago), `429 RATE_LIMITED` (more than 10 workouts an hour or 30 a day; a retried save with the same `clientSessionId`
+doesn't count). `workoutType` is at most 50 characters, `notes` 2000, `caloriesBurned` 1–10000.
 Response `201`: the session (`id`, `workoutType`, times, `durationMinutes`, `routineId`, …) plus `progress`: one
 entry per exercise, `{ exerciseId, result, kind, previousValue, currentValue }`, comparing it with the member's
 previous session of that exercise (progressive overload):
@@ -2037,7 +2061,7 @@ organizations) uses the month in `PLATFORM_TIMEZONE` (default `Asia/Manila`), no
 
 #### GET /gyms/:gymId/members/:memberId/ai/exercise-media?name=…
 Muscle-map media for one exercise, looked up by name in the exercise library (case and surrounding spaces
-ignored). Members and staff.
+ignored). Member-only. `name` is required, at most 100 characters.
 ```json
 {
   "muscleGroup": "middle_back",

@@ -154,6 +154,18 @@ The account is anonymised rather than removed, so the gym's records still add up
 - Wrong password: `403 INVALID_PASSWORD` (not 401, so the apps don't treat it as an expired session). 5 attempts per
   15 minutes. Each deletion is logged with the gym, member and whether the login was deleted.
 
+## Removing a member (staff)
+`DELETE /gyms/:gymId/members/:memberId` (`members.delete`) does the same as a member deleting their account, above:
+the same data is deleted or kept without a name, the login is anonymised when the person has no other role, and photos
+are removed after the response. Their sessions at this gym always end, also when they are staff here (staff sign in
+again and keep their staff access). A member already deleted or removed answers `409 MEMBER_DELETED`.
+
+Deleting an account or removing a member also clears the person's own notes on chat reports here (all of them when
+the login goes), their blocks in both directions (when the login goes) and their deload weeks.
+
+Suspend and reactivate change the status only while it is still one they apply to, in the same statement as the
+update, so a request racing an account deletion or another status change answers `409 MEMBER_STATUS_CHANGED`.
+
 ---
 
 ## Automated status transitions

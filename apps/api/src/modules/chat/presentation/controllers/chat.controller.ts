@@ -22,6 +22,8 @@ import { SendMessageDto } from '../dto/send-message.dto';
 import { ReactToMessageDto } from '../dto/react-to-message.dto';
 import { ListMessagesQueryDto } from '../dto/list-messages-query.dto';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
+import { RequireActiveMembership } from '../../../members/application/require-active-membership.decorator';
+import { Permission } from '../../../../common/enums';
 
 @Controller('gyms/:gymId/conversations/:conversationId')
 @UseGuards(JwtAuthGuard)
@@ -58,6 +60,7 @@ export class ChatController {
    * Send a text message. Members must have ACTIVE membership.
    */
   @Post('messages')
+  @RequireActiveMembership()
   @HttpCode(HttpStatus.CREATED)
   sendMessage(
     @Param('gymId') gymId: string,
@@ -79,6 +82,7 @@ export class ChatController {
    * Soft-delete a message. Only the sender or staff with chat.manage may delete.
    */
   @Delete('messages/:msgId')
+  @RequireActiveMembership({ staffPermission: Permission.CHAT_MANAGE })
   @HttpCode(HttpStatus.OK)
   deleteMessage(
     @Param('gymId') gymId: string,
@@ -95,6 +99,7 @@ export class ChatController {
    * Toggle an emoji reaction. Calling again with the same emoji removes it.
    */
   @Post('messages/:msgId/react')
+  @RequireActiveMembership()
   @HttpCode(HttpStatus.OK)
   reactToMessage(
     @Param('gymId') gymId: string,

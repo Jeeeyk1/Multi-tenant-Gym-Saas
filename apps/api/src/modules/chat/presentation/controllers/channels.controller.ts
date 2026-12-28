@@ -16,6 +16,7 @@ import { DecideJoinRequestUseCase } from '../../application/use-cases/channels/d
 import { CreateChannelDto } from '../dto/create-channel.dto';
 import { UpdateChannelDto } from '../dto/update-channel.dto';
 import { ListJoinRequestsQueryDto } from '../dto/list-join-requests-query.dto';
+import { RequireActiveMembership } from '../../../members/application/require-active-membership.decorator';
 
 /**
  * Community channels. Everyone is in General; members browse and join the rest (some need staff approval).
@@ -112,6 +113,7 @@ export class ChannelsController {
 
   /** POST /gyms/:gymId/channels/:channelId/join — joins an open channel, or asks to join one that needs approval. */
   @Post(':channelId/join')
+  @RequireActiveMembership()
   @HttpCode(HttpStatus.OK)
   join(@Param('gymId') gymId: string, @Param('channelId', ParseUUIDPipe) channelId: string, @CurrentUser() user: AuthenticatedUser) {
     return this.joinChannel.execute(gymId, channelId, this.asGymUser(user));

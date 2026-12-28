@@ -367,6 +367,12 @@ route:
 - that answers 2xx for an id it doesn't find in the caller's gym (an empty list, a no-op), list it in
   `SCOPED_LOOKUPS` with the reason.
 
+**The expired-membership sweep** (`expired-membership.int-spec.ts`) calls every non-GET `/gyms/:gymId/...` route as
+an expired member (stored `EXPIRED`, and `ACTIVE` past its date at 03:00 Manila) and expects
+`403 MEMBERSHIP_NOT_ACTIVE` or a staff-only refusal. `MEMBER_WRITES` is the exact list of refused routes. A new write
+route fails it until it has `@RequireActiveMembership()` (add it to `MEMBER_WRITES`) or is listed in
+`EXPIRED_ALLOWED` (or `STAFF_ONLY_AFTER_VALIDATION`) with the reason.
+
 ## End-to-end tests
 
 See [e2e-testing.md](./e2e-testing.md): the Maestro flows for the member app and the QA agents that run them, and

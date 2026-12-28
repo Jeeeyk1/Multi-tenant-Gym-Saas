@@ -11,6 +11,7 @@ import { SaveFitnessPlanDto } from '../dto/save-fitness-plan.dto';
 import { DailyNutritionQueryDto } from '../dto/daily-nutrition-query.dto';
 import { RecordWeighInDto } from '../dto/record-weigh-in.dto';
 import { RecordWeighInUseCase } from '../../application/use-cases/record-weigh-in.use-case';
+import { RequireActiveMembership } from '../../../members/application/require-active-membership.decorator';
 
 /**
  * A member's calorie/macro targets. Member-only: the plan is derived from health
@@ -42,6 +43,7 @@ export class FitnessPlanController {
 
   /** POST .../fitness-plan — save the plan for a pace as the active plan. */
   @Post()
+  @RequireActiveMembership()
   @HttpCode(HttpStatus.CREATED)
   save(
     @Param('gymId') gymId: string,
@@ -56,6 +58,7 @@ export class FitnessPlanController {
    * weight has moved 2 kg or more since it was made.
    */
   @Post('weigh-ins')
+  @RequireActiveMembership()
   @HttpCode(HttpStatus.CREATED)
   recordWeighIn(
     @Param('gymId') gymId: string,

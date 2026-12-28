@@ -32,6 +32,8 @@ import { UpdateLeaderboardConfigDto } from '../dto/update-leaderboard-config.dto
 import { SubmitPrDto } from '../dto/submit-pr.dto';
 import { RejectSubmissionDto } from '../dto/reject-submission.dto';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
+import { RequireActiveMembership } from '../../../members/application/require-active-membership.decorator';
+import { Permission } from '../../../../common/enums';
 
 @Controller('gyms/:gymId')
 @UseGuards(JwtAuthGuard)
@@ -91,6 +93,7 @@ export class LeaderboardController {
 
   /** POST /gyms/:gymId/leaderboard/photos — proof photo for a PR (leaderboard.submit.self, leaderboard.submit or leaderboard.review). */
   @Post('leaderboard/photos')
+  @RequireActiveMembership({ staffPermission: Permission.LEADERBOARD_REVIEW })
   @HttpCode(HttpStatus.CREATED)
   @UseInterceptors(
     FileInterceptor('photo', {
@@ -113,6 +116,7 @@ export class LeaderboardController {
    * `memberId` a staff submission for a member (leaderboard.review, approved at once).
    */
   @Post('leaderboard/submissions')
+  @RequireActiveMembership({ staffPermission: Permission.LEADERBOARD_REVIEW })
   @HttpCode(HttpStatus.CREATED)
   submitPr(
     @Param('gymId') gymId: string,

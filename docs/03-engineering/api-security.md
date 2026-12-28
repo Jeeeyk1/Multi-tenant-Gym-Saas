@@ -53,6 +53,12 @@ and roles in `docs/01-architecture/auth-and-rbac.md`.
   `SubscriptionStatusGuard`: gym tokens for the token's gym, organisation tokens on routes with
   `:gymId` for the gym in the URL. Routes marked `@AllowInactiveSubscription` (billing) stay open, and so
   do organisation routes without a gym.
+- **Expired memberships are read-only:** member write routes and chat socket events carry
+  `@RequireActiveMembership()`, and `ActiveMembershipGuard` answers `403 MEMBERSHIP_NOT_ACTIVE` unless the caller's
+  own membership at the gym is ACTIVE now (`effectiveMemberStatus`, so before the expiry job too). It runs after
+  `JwtAuthGuard` (handler-level) and fails closed without a user. A new member write route needs the decorator;
+  `expired-membership.int-spec.ts` sweeps every gym write route and fails for one that is neither refused nor on
+  its allowed list.
 - Suspending a gym (admin) revokes every refresh token issued for it and closes all its chat sockets.
 - Deactivating staff, removing a staff member's last role, suspending or removing a member, and a
   member deleting their account revoke that person's refresh tokens for that gym
@@ -262,7 +268,8 @@ Adding a public route means adding it to this table in the same PR.
   because query strings end up in proxy logs. The gateway reads it from there only.
 - Socket event payloads go through the same validation as REST bodies (DTOs, whitelist), and the
   subscription lock applies to socket events (global guards don't run for gateways, so the chat
-  gateway applies `SubscriptionStatusGuard` itself).
+  gateway applies `SubscriptionStatusGuard` itself). `message.send`, `message.react` and `message.delete` also
+  carry `@RequireActiveMembership()`, as their REST routes do.
 
 ---
 
@@ -273,6 +280,8 @@ Copy into the PR description for any new or changed route.
 - [ ] Guards declared; if public, added to the public routes table with a limit
 - [ ] Tenant comes from the token; every secondary id is looked up with `gymId`
 - [ ] Permission checked with `assertPermission` (or the self check for member routes)
+- [ ] A member write (logs, posts, changes the member's activity) has `@RequireActiveMembership()`, or is on the
+      expired sweep's allowed list with the reason (`expired-membership.int-spec.ts`)
 - [ ] DTO with max lengths, array sizes and enums; socket handlers validated too
 - [ ] Response mapped; no tokens, hashes or other gyms' data
 - [ ] Rate limit for anything expensive or unauthenticated

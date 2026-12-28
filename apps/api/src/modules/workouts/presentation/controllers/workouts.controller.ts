@@ -12,6 +12,7 @@ import { LogWorkoutSessionDto } from '../dto/log-workout-session.dto';
 import { LastSetsQueryDto } from '../dto/last-sets-query.dto';
 import { CalendarMonthQueryDto } from '../../../../common/dto/calendar-month-query.dto';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
+import { RequireActiveMembership } from '../../../members/application/require-active-membership.decorator';
 
 @Controller('gyms/:gymId/workout-sessions')
 @UseGuards(JwtAuthGuard)
@@ -27,6 +28,7 @@ export class WorkoutsController {
 
   /** POST /gyms/:gymId/workout-sessions — member saves a completed session, with its sets when logged */
   @Post()
+  @RequireActiveMembership()
   @HttpCode(HttpStatus.CREATED)
   async log(
     @Param('gymId') gymId: string,

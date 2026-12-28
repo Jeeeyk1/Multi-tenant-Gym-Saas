@@ -5,6 +5,7 @@ import { assertGymAccess, assertPermission } from '../../../../common/auth/autho
 import { Permission, RenewalDueRange } from '../../../../common/enums';
 import { localDate } from '../../../../common/time/local-date';
 import { dueWindows } from '../../domain/renewals-due';
+import { effectiveMemberStatus, expiryCalendarDate } from '../../domain/membership-expiry';
 
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 100;
@@ -30,7 +31,8 @@ export class ListRenewalsDueUseCase {
     const range = query.range ?? RenewalDueRange.ALL;
     const page = Math.max(1, query.page ?? 1);
     const limit = Math.min(MAX_LIMIT, Math.max(1, query.limit ?? DEFAULT_LIMIT));
-    const today = localDate(now, await this.repo.getGymTimezone(gymId));
+    const timeZone = await this.repo.getGymTimezone(gymId);
+    const today = localDate(now, timeZone);
     const windows = dueWindows(range, today);
 
     const [rows, total] = await Promise.all([
@@ -43,7 +45,9 @@ export class ListRenewalsDueUseCase {
       today,
       data: rows.map(({ checkIns, expiryDate, ...member }) => ({
         ...member,
-        expiryDate: expiryDate.toISOString().slice(0, 10),
+        // An ACTIVE row past its expiry date is EXPIRED now, before the expiry job writes it (BUG-0200).
+        status: effectiveMemberStatus({ status: member.status, expiryDate }, timeZone, now),
+        expiryDate: expiryCalendarDate(expiryDate),
         lastCheckInAt: checkIns[0]?.checkedInAt ?? null,
       })),
       meta: { total, page, limit, totalPages: Math.ceil(total / limit) },

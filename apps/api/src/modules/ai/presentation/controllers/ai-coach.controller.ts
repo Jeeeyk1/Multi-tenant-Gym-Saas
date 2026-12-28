@@ -10,6 +10,7 @@ import {
   RenameCoachConversationUseCase,
 } from '../../application/use-cases/coach/coach-conversations.use-cases';
 import { CoachPageQueryDto, RenameCoachConversationDto, SendCoachMessageDto } from '../dto/coach-chat.dto';
+import { RequireActiveMembership } from '../../../members/application/require-active-membership.decorator';
 
 /**
  * The member's AI coach chat. Self only: staff and org tokens can't read or write a member's chats
@@ -34,6 +35,7 @@ export class AiCoachController {
 
   /** POST .../ai/coach/messages — send a message; starts a chat when `conversationId` is left out. */
   @Post('messages')
+  @RequireActiveMembership()
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(IdempotencyInterceptor)
   send(@Param('gymId') gymId: string, @Param('memberId') memberId: string, @Body() dto: SendCoachMessageDto) {
@@ -52,6 +54,7 @@ export class AiCoachController {
   }
 
   @Patch('conversations/:conversationId')
+  @RequireActiveMembership()
   rename(
     @Param('gymId') gymId: string,
     @Param('memberId') memberId: string,
@@ -62,6 +65,7 @@ export class AiCoachController {
   }
 
   @Delete('conversations/:conversationId')
+  @RequireActiveMembership()
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(
     @Param('gymId') gymId: string,

@@ -607,7 +607,9 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
         onEndReachedThreshold={0.3}
         // In the inverted list the header sits just above the message box, and it scrolls away with the history, so
         // at the large text sizes it doesn't take room from the messages for good.
-        ListHeaderComponent={<MembershipReadOnlyNote what="Posting in chat is" testID="membership-read-only-note-chat" />}
+        ListHeaderComponent={
+          <MembershipReadOnlyNote what="Posting in chat is" still="You can still read the chat." testID="membership-read-only-note-chat" />
+        }
         ListFooterComponent={
           loadingOlder ? <ActivityIndicator style={styles.olderLoader} color={C.textMuted} accessibilityLabel="Loading older messages" /> : null
         }

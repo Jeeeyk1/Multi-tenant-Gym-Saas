@@ -150,7 +150,11 @@ export default function BrowseChannelsScreen() {
         }
         showsVerticalScrollIndicator={false}
       >
-        <MembershipReadOnlyNote what="Joining channels is" testID="membership-read-only-note-browse-channels" />
+        <MembershipReadOnlyNote
+          what="Joining channels is"
+          still="You can still read the chat."
+          testID="membership-read-only-note-browse-channels"
+        />
         {notJoined.length === 0 ? (
           <EmptyState
             icon="chatbubbles-outline"

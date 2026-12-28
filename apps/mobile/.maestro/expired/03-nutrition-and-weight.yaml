@@ -25,8 +25,11 @@ tags: [expired]
     timeout: 5000
 - assertVisible:
     id: "membership-read-only-note-log-meal"
-# The close button and the backdrop are both labelled Close; either closes the sheet.
-- tapOn: "Close"
+# The backdrop and the X button are both labelled Close. The backdrop is listed first and covers the whole screen, so
+# a tap on it lands on the sheet's centre and does nothing; tap the X (the second match).
+- tapOn:
+    text: "Close"
+    index: 1
 - extendedWaitUntil:
     visible:
       id: "membership-read-only-note-nutrition"

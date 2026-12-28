@@ -6,12 +6,16 @@ tags: [expired]
 ---
 - runFlow: ../subflows/sign-in.yaml
 - runFlow: ../subflows/dismiss-badge-popup.yaml
-- tapOn: "Me"
-- scrollUntilVisible:
-    element: ".*See all badges"
-    direction: DOWN
-    visibilityPercentage: 10
-    timeout: 25000
+# A tab tap right after sign-in can be swallowed while the sign-in transition settles, so try again.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Me"
+      - scrollUntilVisible:
+          element: ".*See all badges"
+          direction: DOWN
+          visibilityPercentage: 10
+          timeout: 10000
 - tapOn: ".*See all badges"
 - extendedWaitUntil:
     visible:

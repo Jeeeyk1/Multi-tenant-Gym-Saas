@@ -28,14 +28,16 @@ export class UpdatePlanUseCase {
   async execute(id: string, input: UpdatePlanInput, actor: AdminActor) {
     const before = await this.repo.findPlan(id);
     if (!before) throw new NotFoundError('Plan not found', AdminErrorCode.PLAN_NOT_FOUND);
-    const updated = await this.repo.updatePlan(id, input);
-    await this.audit.recordAfter(actor, {
-      action: AdminAuditAction.PLAN_UPDATED,
-      targetType: AdminAuditTargetType.SAAS_PLAN,
-      targetId: id,
-      before: planAuditFields(before),
-      after: { ...planAuditFields(updated), changedFields: Object.keys(input).sort() },
-    });
-    return updated;
+    return this.repo.updatePlan(
+      id,
+      input,
+      this.audit.inTransaction(actor, (updated) => ({
+        action: AdminAuditAction.PLAN_UPDATED,
+        targetType: AdminAuditTargetType.SAAS_PLAN,
+        targetId: id,
+        before: planAuditFields(before),
+        after: { ...planAuditFields(updated), changedFields: Object.keys(input).sort() },
+      })),
+    );
   }
 }

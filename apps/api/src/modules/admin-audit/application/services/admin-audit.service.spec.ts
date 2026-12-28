@@ -1,4 +1,3 @@
-import { Logger } from '@nestjs/common';
 import { AdminAuditService } from './admin-audit.service';
 import type { AdminAuditRepository } from '../../infrastructure/persistence/admin-audit.repository';
 import { requestContext } from '../../../../common/context/request-context';
@@ -51,12 +50,15 @@ describe('AdminAuditService', () => {
     await expect(service.record(actor, entry, {} as never)).rejects.toThrow('db down');
   });
 
-  it('logs, rather than throws, a failed write after a change that already committed', async () => {
-    const errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-    repo.insert.mockRejectedValue(new Error('db down'));
+  it('builds the entry from the change result when given a function', async () => {
+    const tx = { marker: 'tx' } as never;
+    const hook = service.inTransaction<{ id: string }>(actor, (created) => ({ ...entry, targetId: created.id }));
+    await hook(tx, { id: 'gym-9' });
+    expect(repo.insert).toHaveBeenCalledWith(expect.objectContaining({ targetId: 'gym-9' }), tx);
+  });
 
-    await expect(service.recordAfter(actor, entry)).resolves.toBeUndefined();
-    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('action=GYM_STATUS_CHANGED target=GYM:gym-1 admin=admin-1'));
-    errorSpy.mockRestore();
+  it('stores a null IP subject as null', async () => {
+    await service.record({ adminId: 'admin-1', ipSubject: null }, entry);
+    expect(repo.insert).toHaveBeenCalledWith(expect.objectContaining({ ipSubject: null }), undefined);
   });
 });

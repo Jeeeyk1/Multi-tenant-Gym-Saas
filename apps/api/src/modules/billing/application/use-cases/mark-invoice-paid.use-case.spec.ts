@@ -5,10 +5,13 @@ import { InvoiceStatus } from '../../../../common/enums';
 import type { AdminAuditService } from '../../../admin-audit/application/services/admin-audit.service';
 import type { AdminActor } from '../../../admin-audit/application/admin-actor';
 
+const record = jest.fn().mockResolvedValue(undefined);
+/** Like the real service: the hook writes the entry (built from the change's result when it is a function). */
 const audit = {
-  record: jest.fn().mockResolvedValue(undefined),
-  recordAfter: jest.fn().mockResolvedValue(undefined),
-  inTransaction: jest.fn((_actor: unknown, entry: unknown) => Object.assign(jest.fn().mockResolvedValue(undefined), { entry })),
+  record,
+  inTransaction: jest.fn((actor: unknown, entry: unknown) => (tx: unknown, result: unknown) =>
+    record(actor, typeof entry === 'function' ? entry(result) : entry, tx),
+  ),
 } as unknown as jest.Mocked<AdminAuditService>;
 const actor: AdminActor = { adminId: 'admin-1', ipSubject: '203.0.113.7' };
 

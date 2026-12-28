@@ -1,4 +1,5 @@
 import { AccessTokenService } from '../../src/common/auth/access-token.service';
+import { AdminAuditRepository } from '../../src/modules/admin-audit/infrastructure/persistence/admin-audit.repository';
 import { createTestApp, TestApp } from './support/test-app';
 import { uniqueEmail, uniqueTag } from './support/world';
 import { api } from './support/http';
@@ -79,6 +80,41 @@ describe('Admin audit trail and sign-out', () => {
     const rows = await t.prisma.adminAuditLog.findMany({ where: { targetId: id }, orderBy: { createdAt: 'asc' } });
     expect(rows.map((r) => r.action)).toEqual(['PLAN_CREATED', 'PLAN_UPDATED', 'PLAN_DELETED']);
     expect(rows[1]).toMatchObject({ before: expect.objectContaining({ priceMonthly: '999' }), after: expect.objectContaining({ priceMonthly: '1299', changedFields: ['priceMonthly'] }) });
+  });
+
+  describe('when the audit entry cannot be written, the change rolls back', () => {
+    afterEach(() => jest.restoreAllMocks());
+    const failNextAuditInsert = () =>
+      jest.spyOn(t.app.get(AdminAuditRepository), 'insert').mockRejectedValueOnce(new Error('audit insert failed'));
+
+    it('gym status', async () => {
+      const { gymId } = await newGym();
+      failNextAuditInsert();
+      expect((await api(t.app).patch(`/admin/gyms/${gymId}/status`, { status: 'SUSPENDED' }, admin)).status).toBe(500);
+      expect((await t.prisma.gym.findUniqueOrThrow({ where: { id: gymId } })).status).toBe('ACTIVE');
+      expect(await t.prisma.adminAuditLog.count({ where: { targetId: gymId, action: 'GYM_STATUS_CHANGED' } })).toBe(0);
+    });
+
+    it('landing plan create', async () => {
+      const name = `Rollback Plan ${uniqueTag()}`;
+      failNextAuditInsert();
+      expect((await api(t.app).post('/admin/plans', { name, priceMonthly: 999, features: [] }, admin)).status).toBe(500);
+      expect(await t.prisma.saasPlan.count({ where: { name } })).toBe(0);
+    });
+
+    it('gym create', async () => {
+      const gymCode = `RB${uniqueTag().toUpperCase()}`;
+      failNextAuditInsert();
+      const body = { gymName: 'Rollback Gym', gymCode, ownerEmail: uniqueEmail('owner'), ownerFullName: 'Olga Owner', planId: billingPlanId, trialDays: 14 };
+      expect((await api(t.app).post('/admin/gyms', body, admin)).status).toBe(500);
+      expect(await t.prisma.gym.count({ where: { code: gymCode } })).toBe(0);
+    });
+  });
+
+  it('records a null IP subject when the client address is not an IP', async () => {
+    const { gymId } = await newGym('not-an-ip-'.repeat(10));
+    const row = await t.prisma.adminAuditLog.findFirstOrThrow({ where: { targetId: gymId, action: 'GYM_CREATED' } });
+    expect(row.ipSubject).toBeNull();
   });
 
   it('refuses to update, delete or truncate an entry', async () => {

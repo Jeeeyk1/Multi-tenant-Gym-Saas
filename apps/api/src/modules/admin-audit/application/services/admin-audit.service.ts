@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { requestContext } from '../../../../common/context/request-context';
 import type { AdminAuditAction, AdminAuditTargetType } from '../../../../common/enums';
@@ -19,23 +19,20 @@ export interface AdminAuditEntry {
   after?: AdminAuditDetails;
 }
 
-/** Runs inside a repository's transaction, so the change and its audit entry commit together. */
-export type AuditInTransaction = (tx: Prisma.TransactionClient) => Promise<void>;
+/**
+ * Runs inside a repository's transaction, after the change and with its result, so the change and its audit
+ * entry commit together. The repository calls it only when it actually changed something.
+ */
+export type AuditInTransaction<T = void> = (tx: Prisma.TransactionClient, result: T) => Promise<void>;
 
 /**
- * Writes the admin audit trail (admin_audit_log, migration 0079). Called from every admin use case that
- * changes something, after its checks pass.
- *
- * - `record(actor, entry, tx)` inside the change's transaction: if the entry can't be written, the change
- *   rolls back.
- * - `recordAfter(actor, entry)` after a change made in a single statement: the change has already
- *   committed, so a failed entry is logged (with the same fields) rather than turned into an error that
- *   would make the admin retry a change that went through.
+ * Writes the admin audit trail (admin_audit_log, migration 0079). Every admin use case that changes something
+ * passes an `inTransaction(...)` hook (or calls `record(actor, entry, tx)`) to the repository method that makes
+ * the change, which runs it in the change's own transaction: if the entry can't be written, the change rolls
+ * back. There is no way to make an admin change without its entry.
  */
 @Injectable()
 export class AdminAuditService {
-  private readonly logger = new Logger(AdminAuditService.name);
-
   constructor(private readonly repo: AdminAuditRepository) {}
 
   async record(actor: AdminActor, entry: AdminAuditEntry, tx?: Prisma.TransactionClient): Promise<void> {
@@ -54,20 +51,12 @@ export class AdminAuditService {
     );
   }
 
-  /** An `AuditInTransaction` hook for a repository method that runs its own transaction. */
-  inTransaction(actor: AdminActor, entry: AdminAuditEntry): AuditInTransaction {
-    return (tx) => this.record(actor, entry, tx);
-  }
-
-  async recordAfter(actor: AdminActor, entry: AdminAuditEntry): Promise<void> {
-    try {
-      await this.record(actor, entry);
-    } catch (err) {
-      this.logger.error(
-        `admin audit entry not written action=${entry.action} target=${entry.targetType}:${entry.targetId ?? '-'} ` +
-          `admin=${actor.adminId}: ${err instanceof Error ? err.message : String(err)}`,
-      );
-    }
+  /**
+   * A hook for a repository method that runs the change in a transaction. `entry` is the entry, or builds it
+   * from the change's result (for ids or values only known after the write).
+   */
+  inTransaction<T = void>(actor: AdminActor, entry: AdminAuditEntry | ((result: T) => AdminAuditEntry)): AuditInTransaction<T> {
+    return (tx, result) => this.record(actor, typeof entry === 'function' ? entry(result) : entry, tx);
   }
 }
 

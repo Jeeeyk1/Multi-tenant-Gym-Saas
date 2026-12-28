@@ -24,15 +24,18 @@ export class UpdateSignupRequestStatusUseCase {
       throw new ConflictError('This signup request was already converted', 'SIGNUP_REQUEST_ALREADY_CONVERTED');
     }
 
-    const updated = await this.repo.updateStatus(id, status, notes);
     // Notes are free text about a person, so the entry only says whether they changed.
-    await this.audit.recordAfter(actor, {
-      action: AdminAuditAction.SIGNUP_REQUEST_STATUS_CHANGED,
-      targetType: AdminAuditTargetType.SIGNUP_REQUEST,
-      targetId: id,
-      before: { status: request.status },
-      after: { status, notesChanged: notes !== undefined },
-    });
-    return updated;
+    return this.repo.updateStatus(
+      id,
+      status,
+      notes,
+      this.audit.inTransaction(actor, {
+        action: AdminAuditAction.SIGNUP_REQUEST_STATUS_CHANGED,
+        targetType: AdminAuditTargetType.SIGNUP_REQUEST,
+        targetId: id,
+        before: { status: request.status },
+        after: { status, notesChanged: notes !== undefined },
+      }),
+    );
   }
 }

@@ -17,12 +17,14 @@ export class DeletePlanUseCase {
   async execute(id: string, actor: AdminActor): Promise<void> {
     const before = await this.repo.findPlan(id);
     if (!before) throw new NotFoundError('Plan not found', AdminErrorCode.PLAN_NOT_FOUND);
-    await this.repo.deletePlan(id);
-    await this.audit.recordAfter(actor, {
-      action: AdminAuditAction.PLAN_DELETED,
-      targetType: AdminAuditTargetType.SAAS_PLAN,
-      targetId: id,
-      before: planAuditFields(before),
-    });
+    await this.repo.deletePlan(
+      id,
+      this.audit.inTransaction(actor, {
+        action: AdminAuditAction.PLAN_DELETED,
+        targetType: AdminAuditTargetType.SAAS_PLAN,
+        targetId: id,
+        before: planAuditFields(before),
+      }),
+    );
   }
 }

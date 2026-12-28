@@ -25,14 +25,16 @@ export class ConvertSignupRequestUseCase {
     }
     if (!(await this.repo.findGym(gymId))) throw new NotFoundError('Gym not found', AdminErrorCode.GYM_NOT_FOUND);
 
-    const converted = await this.repo.markConverted(id, gymId);
-    await this.audit.recordAfter(actor, {
-      action: AdminAuditAction.SIGNUP_REQUEST_CONVERTED,
-      targetType: AdminAuditTargetType.SIGNUP_REQUEST,
-      targetId: id,
-      before: { status: request.status },
-      after: { status: SignupRequestStatus.CONVERTED, gymId },
-    });
-    return converted;
+    return this.repo.markConverted(
+      id,
+      gymId,
+      this.audit.inTransaction(actor, {
+        action: AdminAuditAction.SIGNUP_REQUEST_CONVERTED,
+        targetType: AdminAuditTargetType.SIGNUP_REQUEST,
+        targetId: id,
+        before: { status: request.status },
+        after: { status: SignupRequestStatus.CONVERTED, gymId },
+      }),
+    );
   }
 }

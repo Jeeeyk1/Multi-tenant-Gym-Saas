@@ -25,13 +25,14 @@ export class CreatePlanUseCase {
   ) {}
 
   async execute(input: CreatePlanInput, actor: AdminActor) {
-    const plan = await this.repo.createPlan(input);
-    await this.audit.recordAfter(actor, {
-      action: AdminAuditAction.PLAN_CREATED,
-      targetType: AdminAuditTargetType.SAAS_PLAN,
-      targetId: plan.id,
-      after: planAuditFields(plan),
-    });
-    return plan;
+    return this.repo.createPlan(
+      input,
+      this.audit.inTransaction(actor, (plan) => ({
+        action: AdminAuditAction.PLAN_CREATED,
+        targetType: AdminAuditTargetType.SAAS_PLAN,
+        targetId: plan.id,
+        after: planAuditFields(plan),
+      })),
+    );
   }
 }

@@ -3,11 +3,21 @@ import type { AdminRepository } from '../../infrastructure/persistence/admin.rep
 import type { AdminAuditService } from '../../../admin-audit/application/services/admin-audit.service';
 import type { AdminActor } from '../../../admin-audit/application/admin-actor';
 
+const record = jest.fn().mockResolvedValue(undefined);
+/** Like the real service: the hook writes the entry (built from the change's result when it is a function). */
 const audit = {
-  record: jest.fn().mockResolvedValue(undefined),
-  recordAfter: jest.fn().mockResolvedValue(undefined),
-  inTransaction: jest.fn((_actor: unknown, entry: unknown) => Object.assign(jest.fn().mockResolvedValue(undefined), { entry })),
+  record,
+  inTransaction: jest.fn((actor: unknown, entry: unknown) => (tx: unknown, result: unknown) =>
+    record(actor, typeof entry === 'function' ? entry(result) : entry, tx),
+  ),
 } as unknown as jest.Mocked<AdminAuditService>;
+const TX = { tx: true };
+/** Runs the audit hook the use case gave the repository method (its last argument), as its transaction would. */
+const runAuditHook = async (method: unknown) => {
+  const mock = method as jest.Mock;
+  const args = mock.mock.calls[0];
+  await args[args.length - 1](TX, await mock.mock.results[0].value);
+};
 const actor: AdminActor = { adminId: 'admin-1', ipSubject: '203.0.113.7' };
 
 const plan = { id: 'plan-1', name: 'Starter', priceMonthly: '999.00', priceYearly: null, memberLimit: 100, isPopular: false, isActive: true, sortOrder: 1 };
@@ -24,14 +34,15 @@ describe('UpdatePlanUseCase', () => {
 
   it('updates a plan that exists', async () => {
     await expect(useCase.execute('plan-1', { name: 'Growth' }, actor)).resolves.toEqual({ ...plan, name: 'Growth' });
-    expect(repo.updatePlan).toHaveBeenCalledWith('plan-1', { name: 'Growth' });
-    expect(audit.recordAfter).toHaveBeenCalledWith(actor, {
+    expect(repo.updatePlan).toHaveBeenCalledWith('plan-1', { name: 'Growth' }, expect.any(Function));
+    await runAuditHook(repo.updatePlan);
+    expect(record).toHaveBeenCalledWith(actor, {
       action: 'PLAN_UPDATED',
       targetType: 'SAAS_PLAN',
       targetId: 'plan-1',
       before: expect.objectContaining({ name: 'Starter' }),
       after: expect.objectContaining({ name: 'Growth', changedFields: ['name'] }),
-    });
+    }, TX);
   });
 
   it('answers 404 PLAN_NOT_FOUND for an unknown plan and writes nothing', async () => {
@@ -39,6 +50,6 @@ describe('UpdatePlanUseCase', () => {
 
     await expect(useCase.execute('missing', { name: 'Growth' }, actor)).rejects.toMatchObject({ statusCode: 404, code: 'PLAN_NOT_FOUND' });
     expect(repo.updatePlan).not.toHaveBeenCalled();
-    expect(audit.recordAfter).not.toHaveBeenCalled();
+    expect(audit.inTransaction).not.toHaveBeenCalled();
   });
 });

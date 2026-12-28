@@ -22,18 +22,21 @@ export class RejectPaymentUseCase {
     if (invoice.status !== InvoiceStatus.AWAITING_VERIFICATION) {
       throw new ConflictError('Invoice is not awaiting verification', 'INVOICE_NOT_AWAITING');
     }
-    const rejected = await this.repo.rejectPayment(invoiceId, reason);
+    // The reason is free text shown to the owner, so the audit entry records only the status change.
+    const rejected = await this.repo.rejectPayment(
+      invoiceId,
+      reason,
+      this.audit.inTransaction(actor, {
+        action: AdminAuditAction.INVOICE_REJECTED,
+        targetType: AdminAuditTargetType.INVOICE,
+        targetId: invoiceId,
+        before: { status: InvoiceStatus.AWAITING_VERIFICATION },
+        after: { status: InvoiceStatus.OPEN, organizationId: invoice.organizationId },
+      }),
+    );
     // Verified (or rejected) by someone else between the check and the update.
     if (!rejected) throw new ConflictError('Invoice is not awaiting verification', 'INVOICE_NOT_AWAITING');
     this.logger.log(`payment rejected invoice=${invoiceId} org=${invoice.organizationId} by=${actor.adminId}`);
-    // The reason is free text shown to the owner, so the audit entry records only the status change.
-    await this.audit.recordAfter(actor, {
-      action: AdminAuditAction.INVOICE_REJECTED,
-      targetType: AdminAuditTargetType.INVOICE,
-      targetId: invoiceId,
-      before: { status: InvoiceStatus.AWAITING_VERIFICATION },
-      after: { status: rejected.status, organizationId: invoice.organizationId },
-    });
     return rejected;
   }
 }

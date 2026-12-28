@@ -24,15 +24,18 @@ export class UpdateGymStatusUseCase {
     const current = await this.repo.findGymStatus(gymId);
     if (!current) throw new NotFoundError('Gym not found', AdminErrorCode.GYM_NOT_FOUND);
 
-    const gym = await this.repo.updateGymStatus(gymId, status);
+    const gym = await this.repo.updateGymStatus(
+      gymId,
+      status,
+      this.audit.inTransaction(actor, {
+        action: AdminAuditAction.GYM_STATUS_CHANGED,
+        targetType: AdminAuditTargetType.GYM,
+        targetId: gymId,
+        before: { status: current.status },
+        after: { status },
+      }),
+    );
     this.logger.log(`gym status changed gym=${gymId} status=${status} by=${actor.adminId}`);
-    await this.audit.recordAfter(actor, {
-      action: AdminAuditAction.GYM_STATUS_CHANGED,
-      targetType: AdminAuditTargetType.GYM,
-      targetId: gymId,
-      before: { status: current.status },
-      after: { status },
-    });
     if (status === GymStatus.SUSPENDED) {
       await this.sessions.endAllGymSessions(gymId, SessionEndReason.GYM_SUSPENDED);
     }

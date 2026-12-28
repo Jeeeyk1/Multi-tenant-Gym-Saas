@@ -265,12 +265,15 @@ Adding a public route means adding it to this table in the same PR.
   gym create and status, trial extend, owner invite resend, sign-up request status and convert, landing
   plan create, update and delete, billing plan AI caps, invoice verify and reject, and organization
   create. An entry holds the admin id (from the token), an `AdminAuditAction`, the target type and id,
-  `before` and `after` JSON, the client's IP subject (IPv4 or IPv6 /64) and the request id.
+  `before` and `after` JSON, the client's IP subject (IPv4 or IPv6 /64; null when the address isn't a valid IP)
+  and the request id.
   - `before`/`after` hold ids, statuses, dates and amounts only, never secrets, tokens, names, emails or
     free-text notes and reasons.
-  - Write it with `AdminAuditService` from the use case: `record(actor, entry, tx)` or `inTransaction(...)`
-    inside the change's transaction where there is one (a failed entry rolls the change back), and
-    `recordAfter(...)` after a single-statement change (a failed entry is logged with the same fields).
+  - Every entry is written in the same transaction as its change, so there is no admin change without its
+    entry: if the entry can't be written, the change rolls back. The use case passes
+    `AdminAuditService.inTransaction(actor, entry)` (the entry, or a function building it from the change's
+    result) to the repository method, which runs it in its transaction after the write, only when something
+    changed.
   - The table is append-only: a trigger refuses UPDATE, DELETE and TRUNCATE, and no route edits or
     deletes entries. `GET /admin/audit-log?page&limit&targetType&targetId` lists them, newest first
     (`SystemAdminGuard`).

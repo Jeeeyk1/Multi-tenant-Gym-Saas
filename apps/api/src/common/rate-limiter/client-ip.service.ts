@@ -8,6 +8,8 @@ import type { Request } from 'express';
 export const INTERNAL_CLIENT_IP_HEADER = 'x-fitops-client-ip';
 /** Shared secret (INTERNAL_PROXY_SECRET) that proves the request comes from our web or admin server. */
 export const INTERNAL_PROXY_SECRET_HEADER = 'x-fitops-internal';
+/** What `resolve` answers when the request's address isn't a valid IP. */
+export const UNKNOWN_CLIENT_IP = 'unknown';
 
 /**
  * The one place that decides a request's client IP for rate limiting.
@@ -40,7 +42,10 @@ export class ClientIpService {
       const value = headerValue(req, 'cf-connecting-ip');
       if (isIP(value)) return value;
     }
-    return req.ip ?? req.socket?.remoteAddress ?? 'unknown';
+    // Express derives req.ip from the proxy hop it trusts; still accept only a real IP, so a malformed value never
+    // reaches rate-limit keys, logs or the audit trail.
+    const direct = req.ip ?? req.socket?.remoteAddress;
+    return direct && isIP(direct) ? direct : UNKNOWN_CLIENT_IP;
   }
 
   /** The visitor IP our own server forwarded, or null when the request isn't from it. */

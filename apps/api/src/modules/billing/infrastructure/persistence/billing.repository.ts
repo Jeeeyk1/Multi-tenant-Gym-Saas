@@ -74,13 +74,20 @@ export class BillingRepository {
     return count === 1 ? { id: invoiceId, status: InvoiceStatus.AWAITING_VERIFICATION } : null;
   }
 
-  /** Back to OPEN only while it is still awaiting verification (a verify may have won the race). Null otherwise. */
-  async rejectPayment(invoiceId: string, reason: string) {
-    const { count } = await this.prisma.invoice.updateMany({
-      where: { id: invoiceId, status: InvoiceStatus.AWAITING_VERIFICATION },
-      data: { status: InvoiceStatus.OPEN, rejectionReason: reason, paymentSubmittedAt: null },
+  /**
+   * Back to OPEN only while it is still awaiting verification (a verify may have won the race). Null otherwise.
+   * `audit` runs in the same transaction, only when the invoice changed.
+   */
+  async rejectPayment(invoiceId: string, reason: string, audit?: AuditInTransaction) {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.invoice.updateMany({
+        where: { id: invoiceId, status: InvoiceStatus.AWAITING_VERIFICATION },
+        data: { status: InvoiceStatus.OPEN, rejectionReason: reason, paymentSubmittedAt: null },
+      });
+      if (count !== 1) return null;
+      await audit?.(tx);
+      return { id: invoiceId, status: InvoiceStatus.OPEN };
     });
-    return count === 1 ? { id: invoiceId, status: InvoiceStatus.OPEN } : null;
   }
 
   /**

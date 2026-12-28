@@ -9,7 +9,7 @@ export interface AdminAuditRow {
   targetId: string | null;
   before: Prisma.InputJsonValue | undefined;
   after: Prisma.InputJsonValue | undefined;
-  ipSubject: string;
+  ipSubject: string | null;
   requestId: string | null;
 }
 

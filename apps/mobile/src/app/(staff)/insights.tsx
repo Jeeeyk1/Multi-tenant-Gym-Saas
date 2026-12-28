@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, StyleSheet, FlatList, ScrollView, TouchableOpacity, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
 import { TextInput } from '../../components/TextInput';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
@@ -369,7 +369,7 @@ function EmptyState({
 }) {
   const suggestions = canAskRevenue ? [SUGGESTIONS[0], REVENUE_SUGGESTION, ...SUGGESTIONS.slice(1, 3)] : SUGGESTIONS;
   return (
-    <View style={styles.empty}>
+    <ScrollView style={styles.emptyScroll} contentContainerStyle={styles.empty} keyboardShouldPersistTaps="handled">
       <Icon name="sparkles-outline" size={48} color={primary} />
       <Text style={styles.emptyTitle}>Ask your gym anything</Text>
       <Text style={styles.emptySub}>
@@ -383,7 +383,7 @@ function EmptyState({
           </TouchableOpacity>
         ))}
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -426,7 +426,9 @@ const styles = StyleSheet.create({
   traceRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   traceText: { fontSize: 13, ...FONT.regular },
 
-  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.xl, gap: SPACING.sm },
+  emptyScroll: { flex: 1 },
+  // Centred while it fits; at the largest text sizes it scrolls from the top, between the header and the composer.
+  empty: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.xl, gap: SPACING.sm },
   emptyTitle: { fontSize: 20, color: COLORS.text, ...FONT.semibold, marginTop: SPACING.sm, textAlign: 'center' },
   emptySub: { fontSize: 14, color: COLORS.textMuted, ...FONT.regular, textAlign: 'center' },
   suggestions: { marginTop: SPACING.lg, gap: SPACING.sm, width: '100%' },

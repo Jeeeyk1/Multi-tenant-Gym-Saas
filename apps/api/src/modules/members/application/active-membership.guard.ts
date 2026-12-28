@@ -4,9 +4,10 @@ import type { Request } from 'express';
 import { PrismaService } from '../../../common/prisma/prisma.service';
 import { ForbiddenError, UnauthorizedError } from '../../../common/errors';
 import { hasPermission } from '../../../common/auth/authorization';
-import { MEMBER_ROLE, MemberStatus, MembershipAccessErrorCode, type Permission } from '../../../common/enums';
-import type { AuthenticatedUser, GymAuthUser } from '../../../common/types/auth.types';
+import { MemberStatus, MembershipAccessErrorCode, type Permission } from '../../../common/enums';
+import type { AuthenticatedUser } from '../../../common/types/auth.types';
 import { effectiveMemberStatus } from '../domain/membership-expiry';
+import { isMemberOnlyToken } from '../../../common/auth/member-session';
 
 export const REQUIRE_ACTIVE_MEMBERSHIP = 'requireActiveMembership';
 
@@ -19,8 +20,6 @@ export interface RequireActiveMembershipOptions {
 }
 
 /** A token with only the MEMBER role: a member, not staff who also train here. */
-const isMemberOnly = (caller: GymAuthUser) => caller.roles.length > 0 && caller.roles.every((role) => role === MEMBER_ROLE);
-
 /**
  * Enforces @RequireActiveMembership() (core-flows §13: an expired membership is read-only). Runs after the
  * controller's JwtAuthGuard over HTTP and after SocketSessionGuard on chat socket events.
@@ -64,7 +63,7 @@ export class ActiveMembershipGuard implements CanActivate {
 
     if (memberId && member?.userId !== user.sub) return true;
     if (!member) {
-      if (isMemberOnly(user)) throw notActive(null);
+      if (isMemberOnlyToken(user)) throw notActive(null);
       return true;
     }
 

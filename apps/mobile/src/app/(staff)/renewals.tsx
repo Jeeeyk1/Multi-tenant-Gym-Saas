@@ -11,6 +11,7 @@ import { formatMoney, paymentMethodLabel } from '../../lib/money';
 import { withStaffPermission } from '../../components/StaffPermissionGate';
 import { Permission } from '../../constants/enums';
 import { Icon } from '../../components/ui';
+import { useIsLargeText } from '../../hooks/large-text';
 
 
 function formatDate(iso: string): string {
@@ -18,14 +19,15 @@ function formatDate(iso: string): string {
 }
 
 function RenewalRow({ item }: { item: GymRenewal }) {
+  const largeText = useIsLargeText();
   return (
     <View style={styles.row}>
-      <View style={styles.rowTop}>
+      <View style={[styles.rowTop, largeText && styles.rowTopStacked]}>
         <Text style={styles.name} numberOfLines={1} expandAtLargeText>{item.member.user.fullName}</Text>
         <Text style={[styles.amount, { color: COLORS.primary }]}>{formatMoney(item.amountPaid)}</Text>
       </View>
       <View style={styles.rowMeta}>
-        <Text style={styles.metaText} numberOfLines={1}>
+        <Text style={styles.metaText} numberOfLines={1} expandAtLargeText>
           {item.member.membershipPlan?.name ?? 'No plan'}
           {item.paymentMethod ? ` · ${paymentMethodLabel(item.paymentMethod)}` : ''}
         </Text>
@@ -95,8 +97,9 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     gap: 6,
   },
-  // Wraps, so at the large text sizes the second item drops under the first instead of breaking words.
   rowTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  // A wrapping row shrank a long name beside the amount instead of wrapping the amount, so long words broke.
+  rowTopStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: SPACING.xs },
   name: { flexGrow: 1, flexShrink: 1, fontSize: 15, color: COLORS.text, ...FONT.semibold },
   amount: { fontSize: 15, ...FONT.bold },
   // Wraps, so at the large text sizes the second item drops under the first instead of breaking words.

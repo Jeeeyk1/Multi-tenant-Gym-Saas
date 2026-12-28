@@ -5,6 +5,4 @@ export const MAX_PLAN_PRICE = 10_000_000;
 export const MAX_PLAN_DURATION_DAYS = 3660;
 
 export const PLAN_NAME_MAX_LENGTH = 100;
-/** membership_plans.type is varchar(50). */
-export const PLAN_TYPE_MAX_LENGTH = 50;
 export const PLAN_DESCRIPTION_MAX_LENGTH = 2000;

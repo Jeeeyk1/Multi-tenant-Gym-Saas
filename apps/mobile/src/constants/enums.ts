@@ -223,6 +223,12 @@ export enum ValidationErrorCode {
   VALIDATION_FAILED = 'VALIDATION_FAILED',
 }
 
+// A refused session (apps/api/src/common/enums/session-error-code.enum.ts)
+export enum AuthSessionErrorCode {
+  /** 401: the member was suspended or removed, or the staff account ended. Refresh is refused too: sign out. */
+  SESSION_ENDED = 'SESSION_ENDED',
+}
+
 // Error codes the app raises itself (src/services/api.ts), not the API
 export enum ClientErrorCode {
   /** The server didn't answer in time. Retryable, like being offline, but told apart from a failed connection. */

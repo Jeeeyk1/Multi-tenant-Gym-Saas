@@ -5,7 +5,6 @@ import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 import { router } from 'expo-router';
 import { memberService } from './member.service';
-import { getAccessToken } from './api';
 import { REST_TIMER_TYPE, isWorkoutScreenFocused, notifyRestTimerTap } from '../lib/rest-timer-notification';
 
 Notifications.setNotificationHandler({
@@ -105,21 +104,17 @@ interface PushRegistration {
   token: string;
 }
 
-/**
- * Removes this device's push token from the member's account, so a signed-out phone gets no more pushes.
- * Call before the session tokens are cleared. Best effort: any failure (including a 404 from an API without
- * the endpoint) is ignored, since sign-out must always finish.
- */
-export async function unregisterPushToken(): Promise<void> {
+/** The push token this device registered, sent with sign-out so the API deletes it. Null when none or unreadable. */
+export async function getRegisteredPushToken(): Promise<string | null> {
   try {
     const raw = await SecureStore.getItemAsync(PUSH_REGISTRATION_KEY);
-    if (!raw) return;
-    await SecureStore.deleteItemAsync(PUSH_REGISTRATION_KEY);
-    // Without a session (already signed out) the call can't be authorised; don't start a refresh for it.
-    if (!(await getAccessToken())) return;
-    const { gymId, token } = JSON.parse(raw) as PushRegistration;
-    await memberService.unregisterDeviceToken(gymId, token);
+    return raw ? (JSON.parse(raw) as PushRegistration).token : null;
   } catch {
-    // Best effort.
+    return null;
   }
+}
+
+/** Forgets the registration when the session ends; the next sign-in registers again. Never throws. */
+export async function forgetPushRegistration(): Promise<void> {
+  await SecureStore.deleteItemAsync(PUSH_REGISTRATION_KEY).catch(() => {});
 }

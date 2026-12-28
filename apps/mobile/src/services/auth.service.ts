@@ -1,6 +1,9 @@
 import { api, storeTokens, storeSessionUser, clearTokens, getRefreshToken, silentRefresh } from './api';
 import type { ResolveCodeResponse, LoginResponse } from '../types';
 
+/** Sign-out waits on the logout call, so it gets a short deadline. */
+const LOGOUT_TIMEOUT_MS = 5_000;
+
 export const authService = {
   resolveCode: (code: string) =>
     api.post<ResolveCodeResponse>('/auth/resolve-code', { code }, { authenticated: false }),
@@ -22,13 +25,26 @@ export const authService = {
    */
   refresh: (): Promise<boolean> => silentRefresh(),
 
-  logout: async (): Promise<void> => {
-    const refreshToken = await getRefreshToken();
+  /**
+   * Revokes the refresh token on the API, and deletes this device's push token when there is one, then clears the
+   * stored session. Never throws: signing out finishes offline, after the session already ended (no token to send),
+   * or when the API refuses. The route needs only the refresh token, so it's sent unauthenticated and an expired
+   * access token can't start a refresh mid-sign-out.
+   */
+  logout: async (pushToken: string | null): Promise<void> => {
     try {
-      await api.post('/auth/logout', { refreshToken });
-    } finally {
-      await clearTokens();
+      const refreshToken = await getRefreshToken();
+      if (refreshToken) {
+        await api.post(
+          '/auth/logout',
+          pushToken ? { refreshToken, pushToken } : { refreshToken },
+          { authenticated: false, timeoutMs: LOGOUT_TIMEOUT_MS },
+        );
+      }
+    } catch {
+      // Best effort: the token expires on its own.
     }
+    await clearTokens().catch(() => {});
   },
 
   activate: (token: string, password: string) =>

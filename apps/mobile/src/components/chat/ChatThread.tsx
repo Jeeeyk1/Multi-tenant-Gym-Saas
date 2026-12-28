@@ -7,7 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { AppLoader } from '../AppLoader';
 import { chatService } from '../../services/chat.service';
-import { connectChatSocket, isSessionError, type ChatConnection } from '../../services/chat-socket';
+import { connectChatSocket, isSessionEnded, isSessionError, type ChatConnection } from '../../services/chat-socket';
 import { useEquippedBadgesMap } from '../../hooks/badges';
 import { BadgeStack } from '../badges/BadgeStack';
 import { EquippedBadgesSheet } from '../badges/EquippedBadgesSheet';
@@ -378,7 +378,7 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
         if (err) {
           toast.show("Your message wasn't sent: no answer from the server. Try again.", { tone: 'error' });
         } else if (connection.handleAckError(ack?.error)) {
-          toast.show('Reconnecting to chat. Send your message again in a moment.', { tone: 'info' });
+          if (!isSessionEnded(ack?.error)) toast.show('Reconnecting to chat. Send your message again in a moment.', { tone: 'info' });
         } else if (ack?.error === ChatSafetyErrorCode.COMMUNITY_RULES_NOT_ACCEPTED) {
           setRules((prev) => (prev ? { ...prev, accepted: false } : prev));
           toast.show('Accept the community rules to post.', { tone: 'info' });
@@ -474,10 +474,15 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
       { conversationId, messageId: msg.id },
       (ack: { ok?: boolean; error?: string }) => {
         if (!ack?.error) return;
-        if (connection.handleAckError(ack.error)) toast.show('Reconnecting to chat. Try again in a moment.', { tone: 'info' });
-        else if (ack.error === ChatSafetyErrorCode.MESSAGE_NOT_FOUND) toast.show('That message was already removed.', { tone: 'info' });
-        else if (ack.error === ChannelErrorCode.CHANNEL_ARCHIVED) toast.show('This channel was archived.', { tone: 'info' });
-        else toast.show('Could not delete the message. Try again.', { tone: 'error' });
+        if (connection.handleAckError(ack.error)) {
+          if (!isSessionEnded(ack.error)) toast.show('Reconnecting to chat. Try again in a moment.', { tone: 'info' });
+        } else if (ack.error === ChatSafetyErrorCode.MESSAGE_NOT_FOUND) {
+          toast.show('That message was already removed.', { tone: 'info' });
+        } else if (ack.error === ChannelErrorCode.CHANNEL_ARCHIVED) {
+          toast.show('This channel was archived.', { tone: 'info' });
+        } else {
+          toast.show('Could not delete the message. Try again.', { tone: 'error' });
+        }
       },
     );
   };

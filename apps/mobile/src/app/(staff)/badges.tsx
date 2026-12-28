@@ -20,6 +20,7 @@ import { Icon } from '../../components/ui';
 /** Matches listed in the award sheet; typing narrows them down. */
 const AWARD_RESULTS_LIMIT = 8;
 const SEARCH_DEBOUNCE_MS = 300;
+const WEB_DASHBOARD_HINT = 'Badge types are created on the web dashboard.';
 // Android's modal window resizes for the keyboard on its own.
 const LIFT_FOR_KEYBOARD = Platform.OS === 'ios';
 
@@ -215,9 +216,8 @@ function StaffBadgesScreen() {
           refreshControl={
             <RefreshControl refreshing={badgesQ.isRefetching} onRefresh={() => badgesQ.refetch()} tintColor={COLORS.primary} />
           }
-          ListHeaderComponent={
-            <Text style={styles.hint}>Badge types are created on the web dashboard.</Text>
-          }
+          // With nothing listed the hint is the empty state's subtitle: the empty list has no padding to sit in.
+          ListHeaderComponent={badges.length > 0 ? <Text style={styles.hint}>{WEB_DASHBOARD_HINT}</Text> : null}
           renderItem={({ item }) => (
             <TouchableOpacity
               style={styles.badgeCard}
@@ -241,6 +241,7 @@ function StaffBadgesScreen() {
             <View style={styles.emptyState}>
               <Icon name="ribbon-outline" size={48} color={COLORS.border} />
               <Text style={styles.emptyTitle}>No custom badges yet</Text>
+              <Text style={styles.emptySub}>{WEB_DASHBOARD_HINT}</Text>
             </View>
           }
         />
@@ -297,6 +298,7 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   emptyTitle: { fontSize: 16, color: COLORS.textSecondary, ...FONT.semibold, marginTop: 8, textAlign: 'center' },
+  emptySub: { fontSize: 13, color: COLORS.textMuted, ...FONT.regular, textAlign: 'center' },
 
   // Modal
   modalWrap: { flex: 1, justifyContent: 'flex-end' },

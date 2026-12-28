@@ -90,5 +90,42 @@ describe('Push device tokens', () => {
     expect((await unregister(mine, tokens.m1AtA)).status).toBe(204);
     expect(await t.prisma.deviceToken.count({ where: { token: mine } })).toBe(0);
   });
-});
 
+  it("deletes the device's push token on POST /auth/logout, and never someone else's", async () => {
+    const mine = pushToken();
+    const theirs = pushToken();
+    await register(world.a.gymId, mine, tokens.m1AtA);
+    await register(world.a.gymId, theirs, tokens.m2AtA);
+    const session = await gymLogin(t.app, world.a.gymCode, world.a.member1.email);
+    const logout = (pushToken: string) =>
+      api(t.app).post('/auth/logout', { refreshToken: session.refreshToken, pushToken });
+
+    expect((await logout(theirs)).status).toBe(204);
+    expect(await t.prisma.deviceToken.count({ where: { token: theirs } })).toBe(1);
+
+    // The refresh token is revoked now; a retried sign-out still removes the caller's own token.
+    expect((await logout(mine)).status).toBe(204);
+    expect(await t.prisma.deviceToken.count({ where: { token: mine } })).toBe(0);
+  });
+
+  // Last: member1 stays suspended at gym A.
+  it("deletes a suspended member's push tokens at that gym (and older tokens without one), not at their other gym", async () => {
+    const atA = pushToken();
+    const atB = pushToken();
+    const legacy = pushToken();
+    await register(world.a.gymId, atA, tokens.m1AtA);
+    await register(world.b.gymId, atB, tokens.m1AtB);
+    await t.prisma.deviceToken.create({ data: { userId: world.a.member1.userId, token: legacy, platform: 'ios' } });
+    const owner = await gymLogin(t.app, world.a.gymCode, world.a.owner.email);
+
+    const res = await api(t.app).patch(`/gyms/${world.a.gymId}/members/${world.a.member1.memberId}/suspend`, {}, owner.accessToken);
+    expect(res.status).toBe(200);
+
+    const left = await t.prisma.deviceToken.findMany({ where: { userId: world.a.member1.userId }, select: { token: true, gymId: true } });
+    const leftTokens = left.map((d) => d.token);
+    expect(leftTokens).toContain(atB);
+    expect(leftTokens).not.toContain(atA);
+    expect(leftTokens).not.toContain(legacy);
+    expect(left.every((d) => d.gymId === world.b.gymId)).toBe(true);
+  });
+});

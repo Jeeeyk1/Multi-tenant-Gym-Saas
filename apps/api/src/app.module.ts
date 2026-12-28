@@ -59,7 +59,8 @@ import { TokenAudience } from './common/enums';
           .valid('development', 'production', 'test')
           .default('development'),
         PORT: Joi.number().default(9001),
-        CORS_ORIGINS: Joi.string().optional(),
+        // Browser origins (comma-separated). Required in production: the localhost default is for development only.
+        CORS_ORIGINS: Joi.string().when('NODE_ENV', { is: 'production', then: Joi.required(), otherwise: Joi.optional() }),
         TRUST_CF_CONNECTING_IP: Joi.boolean().default(false),
         // Shared with the web and admin servers so their X-FitOps-Client-IP header is trusted.
         // Optional; at least 32 characters (openssl rand -base64 48). Empty means unset.
@@ -95,7 +96,16 @@ import { TokenAudience } from './common/enums';
         AI_PROVIDER: Joi.string().valid('groq', 'anthropic').default('groq'),
         AI_API_KEY: Joi.string().optional(),
         AI_MODEL: Joi.string().optional(),
-        AI_BASE_URL: Joi.string().uri().optional(),
+        // Provider API base URL. Defaults to the chosen provider's public API.
+        AI_BASE_URL: Joi.string().uri().when('AI_PROVIDER', {
+          is: 'anthropic',
+          then: Joi.string().default('https://api.anthropic.com'),
+          otherwise: Joi.string().default('https://api.groq.com/openai/v1'),
+        }),
+        // Longest any AI call may take (ms). AI SDK clients never retry on their own.
+        AI_TIMEOUT_MS: Joi.number().integer().min(1000).max(600_000).default(60_000),
+        // Anthropic API base URL for meal photos and the admin assistant.
+        ANTHROPIC_BASE_URL: Joi.string().uri().default('https://api.anthropic.com'),
         AI_REASONING_EFFORT: Joi.string().valid('low', 'medium', 'high').default('low'),
         // Vision AI — "Log a Meal" photo analysis runs on Claude (Anthropic).
         // Reuses ANTHROPIC_API_KEY; model overridable without a code change.
@@ -108,7 +118,17 @@ import { TokenAudience } from './common/enums';
         EMAIL_FROM: Joi.string().default('noreply@gym.noetecha.com'),
         // Members must accept the community rules before posting. Off until apps that show the rules ship.
         COMMUNITY_RULES_ENFORCED: Joi.boolean().default(false),
-        WEB_URL: Joi.string().uri().default('http://localhost:9002'),
+        // Links in emails. Required in production, so an email never links to localhost.
+        WEB_URL: Joi.string().uri().when('NODE_ENV', {
+          is: 'production',
+          then: Joi.required(),
+          otherwise: Joi.string().default('http://localhost:9002'),
+        }),
+        LANDING_URL: Joi.string().uri().when('NODE_ENV', {
+          is: 'production',
+          then: Joi.required(),
+          otherwise: Joi.string().default('http://localhost:9004'),
+        }),
         // Public folder of the muscle-map clips, e.g. https://<bucket>.r2.dev/v1. Unset → no clip URLs.
         MUSCLE_CLIPS_BASE_URL: Joi.string().uri().optional(),
         // Public folder of the exercise photos, e.g. https://<bucket>.r2.dev/exercises/v1. Unset → no photo URLs.

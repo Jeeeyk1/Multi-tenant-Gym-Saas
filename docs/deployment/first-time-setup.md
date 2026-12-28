@@ -171,8 +171,9 @@ nano .env       # or your preferred editor
 | `JWT_ADMIN_EXPIRES_IN` | `1h` (default) |
 | `MFA_ENCRYPTION_KEY` | Encrypts admin authenticator secrets. Generate: `openssl rand -base64 32` (exactly 32 bytes). Back it up with the database backups: if it is lost, every admin has to set up their authenticator again |
 | `MFA_ISSUER` | Optional. The name the authenticator app shows (default `VerSolutions`) |
-| `WEB_URL` | `https://your-domain.com` |
-| `LANDING_URL` | `https://your-landing-domain.com` |
+| `CORS_ORIGINS` | Required in production. The web, admin and landing origins, comma-separated, e.g. `https://your-domain.com,https://admin.your-domain.com,https://your-landing-domain.com`. The API doesn't start without it |
+| `WEB_URL` | Required in production: `https://your-domain.com` (links in emails) |
+| `LANDING_URL` | Required in production: `https://your-landing-domain.com` |
 | `EMAIL_FROM` | `noreply@your-domain.com` |
 | `RESEND_API_KEY` | From resend.com dashboard |
 | `CLOUDINARY_CLOUD_NAME` | From Cloudinary dashboard |
@@ -182,6 +183,9 @@ nano .env       # or your preferred editor
 | `ANTHROPIC_INSIGHTS_MODEL` | `claude-haiku-4-5` |
 | `AI_PROVIDER` | `groq` (member-facing AI features) |
 | `AI_API_KEY` | From groq.com or anthropic.com |
+| `AI_TIMEOUT_MS` | Optional, default `60000`. Longest any AI call may take; AI clients never retry on their own |
+| `AI_BASE_URL`, `ANTHROPIC_BASE_URL` | Optional. Provider API base URLs; default to the providers' public APIs |
+| `SIGNUP_REQUEST_DAILY_CAP` | Optional, default `200`. Landing sign-up requests accepted per UTC day across all visitors |
 | `NEXT_PUBLIC_API_URL` | `https://your-domain.com/api/v1` |
 
 **Generate all secrets in one pass:**

@@ -187,9 +187,14 @@ Adding a public route means adding it to this table in the same PR.
   The API uses `X-FitOps-Client-IP` only when `X-FitOps-Internal` matches the secret (constant-time
   compare) and the value is a valid IP; otherwise the rules above apply. `INTERNAL_PROXY_SECRET` is
   optional (at least 32 characters); when unset both headers are ignored.
+- Per-IP limits count an IPv6 client by its /64 network (`ipRateLimitSubject`), because one customer usually
+  holds a whole /64: the auth throttle, the per-IP sign-in lockout, the sign-up form and the landing chat.
 - Auth routes (`@AuthThrottle()`): 10 attempts per minute per IP and route, plus the per-account
-  limits above. `/auth/refresh` and `/auth/resolve-code` allow 30 per minute, because real clients
-  call them on every app start. The bucket is keyed by the route handler (controller and method), not
+  limits above. `/auth/refresh`, `/auth/resolve-code` and `GET /gyms/:code` allow 30 per minute, because real
+  clients call them on every app start.
+- `POST /auth/forgot-password`: besides the route throttle, at most 3 reset emails per email address per hour
+  (counted on a hash of the normalised email, for every address whether or not it has an account). Over the
+  limit the route answers the same `204` and sends nothing, so it reveals nothing about the account. The bucket is keyed by the route handler (controller and method), not
   the request path, and Express matches paths exactly (`case sensitive routing` and `strict routing`
   in `configure-app.ts`), so another spelling of a path never gets a fresh bucket.
 - Expensive routes (AI, uploads, bulk import, insights): a limit per user (`caller.sub`), plus the
@@ -202,6 +207,12 @@ Adding a public route means adding it to this table in the same PR.
 - Public landing chat: per IP (an IPv6 /64 counts as one address, `ipRateLimitSubject`), plus a daily
   budget across all visitors (`LANDING_CHAT_DAILY_BUDGET`, default 2000 replies, then 429). Each reply's
   token use is logged with a short hash of the visitor, not the address.
+- Public sign-up form (`POST /public/signup-requests`): 5 an hour per IP, plus a daily cap across all
+  visitors (`SIGNUP_REQUEST_DAILY_CAP`, default 200, then 429 `SIGNUP_DAILY_CAP_REACHED`), because each
+  request emails the team.
+- AI calls: every provider client (text, vision, staff assistant) has a timeout (`AI_TIMEOUT_MS`, default
+  60 s; a feature may set a shorter one) and never retries on its own (`maxRetries: 0`). A retry would be
+  billed again without the cost caps counting it; the app offers the person a retry instead.
 - Routes that reveal whether an email has an account are limited per gym: registering a member
   (100 an hour), the spreadsheet preview (20 an hour) and the spreadsheet import (5 an hour). Preview and
   import only name people already in this gym; a row that fails for any other reason gets the same generic

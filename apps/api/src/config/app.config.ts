@@ -4,9 +4,9 @@ export const appConfig = registerAs('app', () => ({
   nodeEnv: process.env.NODE_ENV ?? 'development',
   port: parseInt(process.env.PORT ?? '9001', 10),
   apiPrefix: process.env.API_PREFIX ?? 'api',
-  // Allowed browser origins for CORS (HTTP + WebSocket). Set CORS_ORIGINS in
-  // production to the real frontend domains (web/admin/landing), comma-separated.
-  // Defaults to the local dev ports when unset.
+  // Allowed browser origins for CORS (HTTP + WebSocket): the real frontend domains (web/admin/landing),
+  // comma-separated. Required in production (the config schema refuses to start without it); the local
+  // dev ports are the default only outside production.
   corsOrigins: (process.env.CORS_ORIGINS ?? 'http://localhost:9002,http://localhost:9003,http://localhost:9004')
     .split(',')
     .map((origin) => origin.trim())

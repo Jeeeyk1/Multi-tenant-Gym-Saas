@@ -394,20 +394,21 @@ calls it on sign-out before clearing its cookies. `401` without a valid admin to
 ### Gyms
 
 #### GET /gyms/:code
-Resolve a gym by its short code (e.g. `DEVGYM`).
+Resolve a gym by its short code (e.g. `DEVGYM`) for the branded login page.
 
-**Public — no auth required.**
+**Public — no auth required.** Throttled per IP (30 a minute, `429` over it), like `POST /auth/resolve-code`.
 
-Response `200`:
+Response `200`: the name and branding only, never the gym's id, status, timezone or location.
 ```json
 {
-  "id": "<gymId>",
   "name": "Dev Gym",
   "code": "DEVGYM",
-  "timezone": "Asia/Manila",
-  "is247": true
+  "logoUrl": null,
+  "primaryColor": "#000000",
+  "secondaryColor": "#ffffff"
 }
 ```
+`404 GYM_NOT_FOUND` for an unknown code.
 
 ---
 

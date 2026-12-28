@@ -11,6 +11,7 @@ import { formatMoney } from '../../lib/money';
 import { withStaffPermission } from '../../components/StaffPermissionGate';
 import { Permission } from '../../constants/enums';
 import { Icon } from '../../components/ui';
+import { useIsLargeText } from '../../hooks/large-text';
 
 function formatDuration(days: number): string {
   if (days % 365 === 0) return `${days / 365} year${days / 365 > 1 ? 's' : ''}`;
@@ -20,9 +21,10 @@ function formatDuration(days: number): string {
 
 function PlanCard({ item }: { item: MembershipPlan }) {
   const inactive = item.isActive === false;
+  const largeText = useIsLargeText();
   return (
     <View style={[styles.card, inactive && styles.cardInactive]}>
-      <View style={styles.cardTop}>
+      <View style={[styles.cardTop, largeText && styles.cardTopStacked]}>
         <Text style={styles.planName} numberOfLines={1} expandAtLargeText>{item.name}</Text>
         <Text style={[styles.price, { color: COLORS.primary }]}>{formatMoney(item.price)}</Text>
       </View>
@@ -121,8 +123,9 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   cardInactive: { opacity: 0.6 },
-  // Wraps, so at the large text sizes the second item drops under the first instead of breaking words.
   cardTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  // A wrapping row shrank a long name beside the price instead of wrapping the price, so long words broke.
+  cardTopStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: SPACING.xs },
   planName: { flexGrow: 1, flexShrink: 1, fontSize: 16, color: COLORS.text, ...FONT.semibold },
   price: { fontSize: 16, ...FONT.bold },
   // Wraps, so at the large text sizes the duration and Inactive drop under the type pill instead of running off the card.

@@ -21,6 +21,7 @@ import { enumLabel } from '../../lib/enum-label';
 import { parseWeight } from '../../lib/units';
 import { PR_LIMITS } from '../../constants/workout-limits';
 import { Icon, ModalHeader, ScreenHeader } from '../../components/ui';
+import { MembershipReadOnlyNote } from '../../components/membership/MembershipReadOnlyNote';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -61,6 +62,7 @@ function SubmitPrModal({
       StyleSheet.create({
         modalRoot: { flex: 1, backgroundColor: C.background },
         modalContent: { padding: SPACING.md, gap: SPACING.xs, paddingBottom: SPACING.xxl },
+        readOnlyNote: { marginBottom: SPACING.sm },
 
         errorBanner: { backgroundColor: C.errorBg, borderRadius: RADIUS.xl, padding: SPACING.md, marginBottom: SPACING.sm },
         errorBannerText: { color: C.error, fontSize: 13 },
@@ -234,6 +236,7 @@ function SubmitPrModal({
           contentContainerStyle={styles.modalContent}
           keyboardShouldPersistTaps="handled"
         >
+          <MembershipReadOnlyNote what="Submitting PRs is" testID="membership-read-only-note-submit-pr" style={styles.readOnlyNote} />
           {error && (
             <View style={styles.errorBanner}>
               <Text style={styles.errorBannerText}>{error}</Text>

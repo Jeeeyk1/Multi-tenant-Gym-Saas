@@ -13,6 +13,7 @@ import { AddMealSheet } from '../../components/nutrition/AddMealSheet';
 import { MealIdeaSheet } from '../../components/nutrition/MealIdeaSheet';
 import { EditMealSheet } from '../../components/nutrition/EditMealSheet';
 import { ChangeTargetsSheet } from '../../components/nutrition/ChangeTargetsSheet';
+import { MembershipReadOnlyNote } from '../../components/membership/MembershipReadOnlyNote';
 import { FOOD_LOG_EDIT_WINDOW_DAYS } from '../../constants/nutrition-limits';
 import type { FoodLog } from '../../types';
 import { formatApiError } from '../../lib/format-error';
@@ -156,6 +157,8 @@ export default function NutritionScreen() {
           keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.accentText} />}
         >
+          <MembershipReadOnlyNote what="Logging meals is" testID="membership-read-only-note-nutrition" style={styles.readOnlyNote} />
+
           {dailyQ.isError && !dailyQ.data && (
             <View style={styles.gap}>
               <Notice tone="error">{formatApiError(dailyQ.error, 'Could not load this day.')}</Notice>
@@ -352,6 +355,7 @@ const styles = StyleSheet.create({
   headerAction: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   dateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, paddingBottom: 8 },
   content: { padding: 16, paddingBottom: 40 },
+  readOnlyNote: { marginBottom: 16 },
   card: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 12, marginBottom: 16 },
   gap: { gap: 8 },
   actions: { flexDirection: 'row', gap: 10, marginBottom: 16 },

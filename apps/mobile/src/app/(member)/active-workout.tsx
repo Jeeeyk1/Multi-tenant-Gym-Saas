@@ -31,6 +31,7 @@ import { OverloadCelebration, type Celebration } from '../../components/workout/
 import { RoutineDragHandle } from '../../components/workout/RoutineExerciseRow';
 import { SortableList, useSortableScroll } from '../../components/workout/SortableList';
 import { WorkoutSummary } from '../../components/workout/WorkoutSummary';
+import { MembershipReadOnlyNote } from '../../components/membership/MembershipReadOnlyNote';
 import {
   activeWorkoutReducer,
   celebrationFor,
@@ -404,6 +405,7 @@ export default function ActiveWorkoutScreen() {
         automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
       >
+        <MembershipReadOnlyNote what="Saving this workout is" testID="membership-read-only-note-active-workout" />
         {largeText ? strip : null}
         {workout.unmatchedNames.length > 0 ? (
           <Animated.View entering={FadeIn} exiting={FadeOut} style={[styles.banner, { backgroundColor: C.warningBg }]}>

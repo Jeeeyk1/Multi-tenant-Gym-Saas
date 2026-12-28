@@ -10,6 +10,7 @@ import { RoutineCard } from '../../../components/workout/RoutineCard';
 import { DeloadWeekCard } from '../../../components/workout/DeloadWeekCard';
 import { useIsLargeText } from '../../../hooks/large-text';
 import { StartWorkoutSheet } from '../../../components/workout/StartWorkoutSheet';
+import { MembershipReadOnlyNote } from '../../../components/membership/MembershipReadOnlyNote';
 import { useStartWorkout } from '../../../components/workout/useStartWorkout';
 import { useActiveWorkoutSummary } from '../../../context/ActiveWorkoutContext';
 import { useWorkout } from '../../../context/WorkoutContext';
@@ -96,6 +97,7 @@ export default function TrainScreen() {
     content: { paddingHorizontal: SPACING.md, paddingBottom: SPACING.xxl },
     centered: { flex: 1, backgroundColor: C.background, alignItems: 'center', justifyContent: 'center' },
     pageTitle: { color: C.text, marginBottom: SPACING.lg },
+    readOnlyNote: { marginBottom: SPACING.md },
     resumeCard: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -252,6 +254,8 @@ export default function TrainScreen() {
         <Text variant="h1" style={s.pageTitle} accessibilityRole="header">
           Train
         </Text>
+
+        <MembershipReadOnlyNote what="Logging workouts is" testID="membership-read-only-note-train" style={s.readOnlyNote} />
 
         {activeSession || activeWorkout.isActive ? (
           <PressableScale

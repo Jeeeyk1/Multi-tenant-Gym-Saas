@@ -14,6 +14,7 @@ import { haptic } from '../../lib/haptics';
 import type { RoutineMutationError } from '../../hooks/workouts';
 import { Text } from '../Text';
 import { Button, Icon, PressableScale, ScreenHeader, useToast } from '../ui';
+import { MembershipReadOnlyNote } from '../membership/MembershipReadOnlyNote';
 import { ExercisePicker } from './ExercisePicker';
 import { RoutineDragHandle, RoutineExerciseRow } from './RoutineExerciseRow';
 import { RoutineExerciseSettingsSheet } from './RoutineExerciseSettingsSheet';
@@ -240,6 +241,11 @@ export function RoutineBuilder({ routine, save, remove }: RoutineBuilderProps) {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          <MembershipReadOnlyNote
+            what="Saving changes to your workouts is"
+            testID="membership-read-only-note-routine-builder"
+            style={styles.readOnlyNote}
+          />
           <View style={styles.nameBlock}>
             <TextInput
               ref={nameRef}
@@ -377,6 +383,7 @@ function makeStyles(theme: GymTheme) {
     container: { flex: 1, backgroundColor: C.background },
     flex: { flex: 1 },
     content: { paddingHorizontal: SPACING.md, paddingBottom: SPACING.xl },
+    readOnlyNote: { marginBottom: SPACING.md },
     nameBlock: { gap: SPACING.xs, marginBottom: SPACING.lg },
     nameInput: {
       fontSize: 22,

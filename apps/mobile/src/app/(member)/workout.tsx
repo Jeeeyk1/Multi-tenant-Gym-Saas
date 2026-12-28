@@ -13,7 +13,9 @@ import { healthKitService } from '../../services/healthkit.service';
 import { SPACING, RADIUS, FONT, SHADOW_1, type ColorPalette } from '../../constants/theme';
 import { onAccent } from '../../theme/accent';
 import { WORKOUT_TYPES, DEFAULT_WORKOUT_ICON } from '../../constants/workout-types';
-import type { WorkoutType } from '../../types';
+import { MembershipReadOnlyNote } from '../../components/membership/MembershipReadOnlyNote';
+import { formatApiError, isRetryableError } from '../../lib/format-error';
+import type { LogWorkoutSessionInput, WorkoutType } from '../../types';
 
 /**
  * The elapsed time sits in a fixed 196 pt circle. At 44 pt it's already larger than body text at the biggest sizes,
@@ -31,6 +33,12 @@ function formatDuration(seconds: number): string {
 }
 
 type Stage = 'select' | 'active' | 'summary';
+
+interface SaveFailure {
+  input: LogWorkoutSessionInput;
+  message: string;
+  retryable: boolean;
+}
 
 interface SessionSummary {
   workoutType: string;
@@ -57,15 +65,23 @@ export default function WorkoutScreen() {
   const [summary, setSummary] = useState<SessionSummary | null>(null);
   const logSession = useLogWorkoutSession();
   const isSaving = logSession.isPending;
-  // Kept so a failed save can be retried from the summary instead of the session being lost.
-  const [unsaved, setUnsaved] = useState<Parameters<typeof logSession.mutateAsync>[0] | null>(null);
+  // The session is kept so a save that failed on the connection can be retried from the summary.
+  const [saveFailure, setSaveFailure] = useState<SaveFailure | null>(null);
 
-  async function saveSession(input: Parameters<typeof logSession.mutateAsync>[0]) {
+  async function saveSession(input: LogWorkoutSessionInput) {
     try {
       await logSession.mutateAsync(input);
-      setUnsaved(null);
-    } catch {
-      setUnsaved(input);
+      setSaveFailure(null);
+    } catch (err) {
+      const retryable = isRetryableError(err);
+      setSaveFailure({
+        input,
+        retryable,
+        // A refusal (e.g. an expired membership) says why; trying again won't help.
+        message: retryable
+          ? "Couldn't save your session. Check your connection and try again."
+          : formatApiError(err, "Couldn't save your session."),
+      });
     }
   }
 
@@ -141,6 +157,11 @@ export default function WorkoutScreen() {
         <ScreenHeader title="Start workout" onBack={() => router.back()} />
 
         <ScrollView contentContainerStyle={styles.selectContent} showsVerticalScrollIndicator={false}>
+          <MembershipReadOnlyNote
+            what="Logging workouts is"
+            testID="membership-read-only-note-timer-workout"
+            style={styles.readOnlyNote}
+          />
           <Text style={styles.selectHeading}>What are you training today?</Text>
           <Text style={styles.selectSub}>Choose a type to begin your session</Text>
 
@@ -244,28 +265,34 @@ export default function WorkoutScreen() {
       ? 'Reading health data…'
       : isSaving
       ? 'Saving your session…'
-      : unsaved
-      ? "Couldn't save your session. Check your connection and try again."
+      : saveFailure
+      ? saveFailure.message
       : 'Your session has been saved.';
+    const failure = isSaving ? null : saveFailure;
+    const failed = failure !== null;
 
     return (
       <View style={styles.container}>
         <ScrollView contentContainerStyle={[styles.summaryContent, { paddingTop: insets.top + SPACING.lg }]} showsVerticalScrollIndicator={false}>
           <View style={styles.doneHeader}>
-            <View style={[styles.doneCircle, { backgroundColor: theme.primary }]}>
-              <Icon name="checkmark" size={48} color={theme.onPrimary} />
+            <View style={[styles.doneCircle, { backgroundColor: failed ? C.warningBg : theme.primary }]}>
+              <Icon name={failed ? 'cloud-offline-outline' : 'checkmark'} size={48} color={failed ? C.warning : theme.onPrimary} />
             </View>
-            <Text style={styles.doneTitle}>Workout complete!</Text>
-            <Text style={styles.doneSub}>{statusText}</Text>
+            <Text style={styles.doneTitle} accessibilityRole="header">
+              {failed ? 'Not saved yet' : 'Workout complete!'}
+            </Text>
+            <Text style={styles.doneSub} accessibilityLiveRegion="polite">
+              {statusText}
+            </Text>
             {(isReadingHealth || isSaving) && (
               <ActivityIndicator color={theme.accentText} size="small" style={{ marginTop: 6 }} />
             )}
-            {unsaved && !isSaving ? (
+            {failure?.retryable ? (
               <Button
                 label="Try saving again"
                 icon="refresh"
                 size="compact"
-                onPress={() => saveSession(unsaved)}
+                onPress={() => saveSession(failure.input)}
                 style={{ marginTop: SPACING.md, alignSelf: 'center' }}
               />
             ) : null}
@@ -369,6 +396,7 @@ const makeStyles = (C: ColorPalette, onPrimary: string) => StyleSheet.create({
 
   // SELECT
   selectContent: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.xxl, paddingTop: SPACING.sm },
+  readOnlyNote: { marginBottom: SPACING.md },
   selectHeading: { fontSize: 24, color: C.text, ...FONT.bold, marginBottom: SPACING.xs },
   selectSub: { fontSize: 14, color: C.textSecondary, ...FONT.regular, marginBottom: SPACING.xl },
   typeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },

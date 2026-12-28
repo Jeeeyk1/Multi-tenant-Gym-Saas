@@ -3,6 +3,15 @@ import type { BillingRepository } from '../../infrastructure/persistence/billing
 import type { CacheService } from '../../../../common/cache/cache.service';
 import { ConflictError, NotFoundError } from '../../../../common/errors';
 import { SubscriptionStatus } from '../../../../common/enums';
+import type { AdminAuditService } from '../../../admin-audit/application/services/admin-audit.service';
+import type { AdminActor } from '../../../admin-audit/application/admin-actor';
+
+const audit = {
+  record: jest.fn().mockResolvedValue(undefined),
+  recordAfter: jest.fn().mockResolvedValue(undefined),
+  inTransaction: jest.fn((_actor: unknown, entry: unknown) => Object.assign(jest.fn().mockResolvedValue(undefined), { entry })),
+} as unknown as jest.Mocked<AdminAuditService>;
+const actor: AdminActor = { adminId: 'admin-1', ipSubject: '203.0.113.7' };
 
 const billing = {
   getLatestSubscriptionByGym: jest.fn(),
@@ -18,12 +27,12 @@ describe('ExtendTrialUseCase', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new ExtendTrialUseCase(billing, cache);
+    useCase = new ExtendTrialUseCase(billing, cache, audit);
   });
 
   it('throws when the gym has no subscription', async () => {
     billing.getLatestSubscriptionByGym.mockResolvedValue(null);
-    await expect(useCase.execute('gym-1', 7)).rejects.toThrow(NotFoundError);
+    await expect(useCase.execute('gym-1', 7, actor)).rejects.toThrow(NotFoundError);
   });
 
   it('refuses to extend an ACTIVE subscription', async () => {
@@ -33,7 +42,7 @@ describe('ExtendTrialUseCase', () => {
       currentPeriodEnd: new Date(Date.now() + 30 * DAY),
       organizationId: 'org-1',
     } as never);
-    await expect(useCase.execute('gym-1', 7)).rejects.toThrow(ConflictError);
+    await expect(useCase.execute('gym-1', 7, actor)).rejects.toThrow(ConflictError);
   });
 
   it('extends a running trial from its current end date and busts the cache', async () => {
@@ -46,11 +55,18 @@ describe('ExtendTrialUseCase', () => {
     } as never);
     billing.extendTrial.mockResolvedValue(['gym-1'] as never);
 
-    const { trialEndsAt } = await useCase.execute('gym-1', 7);
+    const { trialEndsAt } = await useCase.execute('gym-1', 7, actor);
 
     // 5 days remaining + 7 more ≈ 12 days out
     expect(trialEndsAt.getTime()).toBeGreaterThan(Date.now() + 11 * DAY);
-    expect(billing.extendTrial).toHaveBeenCalledWith('sub-1', 'org-1', trialEndsAt);
+    expect(billing.extendTrial).toHaveBeenCalledWith('sub-1', 'org-1', trialEndsAt, expect.any(Function));
+    expect(audit.inTransaction).toHaveBeenCalledWith(actor, {
+      action: 'TRIAL_EXTENDED',
+      targetType: 'SUBSCRIPTION',
+      targetId: 'sub-1',
+      before: expect.objectContaining({ status: SubscriptionStatus.TRIALING }),
+      after: expect.objectContaining({ status: SubscriptionStatus.TRIALING, periodEnd: trialEndsAt, gymId: 'gym-1', additionalDays: 7 }),
+    });
     expect(cache.del).toHaveBeenCalledWith('sub:status:gym-1');
   });
 
@@ -63,7 +79,7 @@ describe('ExtendTrialUseCase', () => {
     } as never);
     billing.extendTrial.mockResolvedValue(['gym-1'] as never);
 
-    const { trialEndsAt } = await useCase.execute('gym-1', 7);
+    const { trialEndsAt } = await useCase.execute('gym-1', 7, actor);
 
     // fresh 7-day window from now, not 7 days after a past date
     expect(trialEndsAt.getTime()).toBeGreaterThan(Date.now() + 6 * DAY);

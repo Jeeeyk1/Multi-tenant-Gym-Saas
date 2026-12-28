@@ -2,7 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { BillingRepository } from '../../infrastructure/persistence/billing.repository';
 import { CacheService } from '../../../../common/cache/cache.service';
 import { ConflictError, NotFoundError } from '../../../../common/errors';
-import { SubscriptionStatus } from '../../../../common/enums';
+import { AdminAuditAction, AdminAuditTargetType, SubscriptionStatus } from '../../../../common/enums';
+import { AdminAuditService } from '../../../admin-audit/application/services/admin-audit.service';
+import type { AdminActor } from '../../../admin-audit/application/admin-actor';
 import { addDays } from '../../domain/billing.constants';
 
 /**
@@ -16,9 +18,10 @@ export class ExtendTrialUseCase {
   constructor(
     private readonly billing: BillingRepository,
     private readonly cache: CacheService,
+    private readonly audit: AdminAuditService,
   ) {}
 
-  async execute(gymId: string, additionalDays: number): Promise<{ trialEndsAt: Date }> {
+  async execute(gymId: string, additionalDays: number, actor: AdminActor): Promise<{ trialEndsAt: Date }> {
     const sub = await this.billing.getLatestSubscriptionByGym(gymId);
     if (!sub) throw new NotFoundError('No subscription found for this gym', 'SUBSCRIPTION_NOT_FOUND');
 
@@ -36,7 +39,18 @@ export class ExtendTrialUseCase {
     const base = sub.currentPeriodEnd && sub.currentPeriodEnd > now ? sub.currentPeriodEnd : now;
     const trialEndsAt = addDays(base, additionalDays);
 
-    const gymIds = await this.billing.extendTrial(sub.id, sub.organizationId, trialEndsAt);
+    const gymIds = await this.billing.extendTrial(
+      sub.id,
+      sub.organizationId,
+      trialEndsAt,
+      this.audit.inTransaction(actor, {
+        action: AdminAuditAction.TRIAL_EXTENDED,
+        targetType: AdminAuditTargetType.SUBSCRIPTION,
+        targetId: sub.id,
+        before: { status: sub.status, periodEnd: sub.currentPeriodEnd ?? null },
+        after: { status: SubscriptionStatus.TRIALING, periodEnd: trialEndsAt, gymId, additionalDays },
+      }),
+    );
     await Promise.all(gymIds.map((id) => this.cache.del(`sub:status:${id}`)));
 
     return { trialEndsAt };

@@ -2020,6 +2020,32 @@ that pool off).
 Returns the plan with `assistantAiCapUsdMicros` and `memberAiCapUsdMicros`. `GET /admin/billing-plans` now includes
 both caps. `400 INVALID_ID` for a non-UUID id, `404 PLAN_NOT_FOUND` for an unknown plan. The change is logged old → new.
 
+#### GET /admin/audit-log
+System admin only. The admin audit trail, newest first: every change made through the admin API. Query:
+`page` (default 1), `limit` (1–100, default 50), optional `targetType` (`GYM`, `SUBSCRIPTION`, `SIGNUP_REQUEST`,
+`SAAS_PLAN`, `BILLING_PLAN`, `INVOICE`, `ORGANIZATION`) and `targetId` (UUID) for one record's history.
+```json
+{
+  "entries": [
+    {
+      "id": "<uuid>",
+      "adminId": "<uuid>",
+      "action": "GYM_STATUS_CHANGED",
+      "targetType": "GYM",
+      "targetId": "<gymId>",
+      "before": { "status": "ACTIVE" },
+      "after": { "status": "SUSPENDED" },
+      "ipSubject": "203.0.113.7",
+      "requestId": "<x-request-id>",
+      "createdAt": "2026-12-28T10:00:00.000Z"
+    }
+  ],
+  "total": 1, "page": 1, "limit": 50, "pages": 1
+}
+```
+`before`/`after` hold ids, statuses, dates and amounts only (no names, emails, notes or reasons). `ipSubject` is the
+IPv4 address or the IPv6 /64. Entries can't be edited or deleted: there is no route for it, and the table refuses it.
+
 #### Admin console errors
 Every `/admin/*` path id must be a UUID: anything else answers `400 INVALID_ID` before any lookup. Unknown ids answer
 `404` with a code: `GYM_NOT_FOUND` (gym detail, status, resend invite, and the `gymId` of a lead convert),

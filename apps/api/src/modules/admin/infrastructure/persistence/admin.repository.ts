@@ -3,6 +3,7 @@ import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
 import { literalLikeText } from '../../../../common/prisma/like-pattern';
 import type { Prisma } from '@prisma/client';
+import type { AuditInTransaction } from '../../../admin-audit/application/services/admin-audit.service';
 import { BillingCycle, ConversationType, GymStatus, InvoiceStatus, MemberStatus, StaffRole, SubscriptionStatus, UserTokenType } from '../../../../common/enums';
 import {
   addBillingPeriod,
@@ -184,19 +185,21 @@ export class AdminRepository {
     return { ...user, gymName: gym.name, gymCode: gym.code };
   }
 
-  async resendInviteForGymOwner(userId: string): Promise<string> {
+  /** `audit` runs inside the transaction, so the new link and its audit entry commit together. */
+  async resendInviteForGymOwner(userId: string, audit?: AuditInTransaction): Promise<string> {
     const token = issueOneTimeToken();
     const expiresAt = inviteExpiresAt();
 
-    await this.prisma.$transaction([
-      this.prisma.userToken.updateMany({
+    await this.prisma.$transaction(async (tx) => {
+      await tx.userToken.updateMany({
         where: { userId, type: UserTokenType.INVITE, isUsed: false },
         data: { isUsed: true },
-      }),
-      this.prisma.userToken.create({
+      });
+      await tx.userToken.create({
         data: { userId, tokenHash: token.hash, type: UserTokenType.INVITE, expiresAt },
-      }),
-    ]);
+      });
+      await audit?.(tx);
+    });
 
     return token.raw;
   }
@@ -247,7 +250,11 @@ export class AdminRepository {
     ]);
   }
 
-  async createGymClient(input: CreateGymClientInput): Promise<{ inviteToken: string; gymId: string; orgId: string }> {
+  /** `audit` runs inside the transaction with the new ids, so the gym and its audit entry commit together. */
+  async createGymClient(
+    input: CreateGymClientInput,
+    audit?: (tx: Prisma.TransactionClient, created: { gymId: string; orgId: string }) => Promise<void>,
+  ): Promise<{ inviteToken: string; gymId: string; orgId: string }> {
     const inviteToken = issueOneTimeToken();
     const checkinQrToken = randomBytes(24).toString('hex');
 
@@ -330,6 +337,7 @@ export class AdminRepository {
           },
         });
 
+        await audit?.(tx, { gymId: gym.id, orgId: org.id });
         return { inviteToken: inviteToken.raw, gymId: gym.id, orgId: org.id };
       }
 
@@ -367,6 +375,7 @@ export class AdminRepository {
         },
       });
 
+      await audit?.(tx, { gymId: gym.id, orgId: org.id });
       return { inviteToken: inviteToken.raw, gymId: gym.id, orgId: org.id };
     });
 
@@ -421,8 +430,21 @@ export class AdminRepository {
     });
   }
 
+  /** The plan's id and the fields the admin audit trail records (not its marketing text). */
   findPlan(id: string) {
-    return this.prisma.saasPlan.findUnique({ where: { id }, select: { id: true } });
+    return this.prisma.saasPlan.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        name: true,
+        priceMonthly: true,
+        priceYearly: true,
+        memberLimit: true,
+        isPopular: true,
+        isActive: true,
+        sortOrder: true,
+      },
+    });
   }
 
   listPlans() {

@@ -249,7 +249,20 @@ Adding a public route means adding it to this table in the same PR.
   or SQL in production responses.
 - Logs never contain passwords, tokens, `Authorization` headers or health data. Log ids, not content.
   Where an email must appear (a failed send), it is masked with `maskEmail` (`j***@e***.com`).
-- Admin and billing actions write to `audit_log`.
+- Every change made through the admin API writes an entry to `admin_audit_log` (migration 0079):
+  gym create and status, trial extend, owner invite resend, sign-up request status and convert, landing
+  plan create, update and delete, billing plan AI caps, invoice verify and reject, and organization
+  create. An entry holds the admin id (from the token), an `AdminAuditAction`, the target type and id,
+  `before` and `after` JSON, the client's IP subject (IPv4 or IPv6 /64) and the request id.
+  - `before`/`after` hold ids, statuses, dates and amounts only, never secrets, tokens, names, emails or
+    free-text notes and reasons.
+  - Write it with `AdminAuditService` from the use case: `record(actor, entry, tx)` or `inTransaction(...)`
+    inside the change's transaction where there is one (a failed entry rolls the change back), and
+    `recordAfter(...)` after a single-statement change (a failed entry is logged with the same fields).
+  - The table is append-only: a trigger refuses UPDATE, DELETE and TRUNCATE, and no route edits or
+    deletes entries. `GET /admin/audit-log?page&limit&targetType&targetId` lists them, newest first
+    (`SystemAdminGuard`).
+  - A new admin route that changes something adds an `AdminAuditAction` and writes an entry.
 
 ---
 

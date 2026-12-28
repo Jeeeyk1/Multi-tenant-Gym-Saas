@@ -1,7 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EmailService } from '../../../../common/email/email.service';
 import { ConflictError, NotFoundError } from '../../../../common/errors';
-import { BillingCycle } from '../../../../common/enums';
+import { AdminAuditAction, AdminAuditTargetType, BillingCycle } from '../../../../common/enums';
+import { AdminAuditService } from '../../../admin-audit/application/services/admin-audit.service';
+import type { AdminActor } from '../../../admin-audit/application/admin-actor';
 import { AdminRepository } from '../../infrastructure/persistence/admin.repository';
 
 export interface CreateGymClientInput {
@@ -33,9 +35,10 @@ export class CreateGymClientUseCase {
   constructor(
     private readonly repo: AdminRepository,
     private readonly email: EmailService,
+    private readonly audit: AdminAuditService,
   ) {}
 
-  async execute(input: CreateGymClientInput): Promise<{ gymId: string; orgId: string; emailSent: boolean }> {
+  async execute(input: CreateGymClientInput, actor: AdminActor): Promise<{ gymId: string; orgId: string; emailSent: boolean }> {
     const codeTaken = await this.repo.findGymByCode(input.gymCode);
     if (codeTaken) throw new ConflictError(`Gym code '${input.gymCode}' is already taken`, 'GYM_CODE_TAKEN');
 
@@ -54,6 +57,7 @@ export class CreateGymClientUseCase {
       slug = `${orgSlug}-${attempt}`;
     }
 
+    const billingCycle = input.billingCycle ?? BillingCycle.MONTHLY;
     const result = await this.repo.createGymClient({
       orgName: input.gymName,
       orgSlug: slug,
@@ -62,9 +66,26 @@ export class CreateGymClientUseCase {
       ownerEmail: input.ownerEmail,
       ownerFullName: input.ownerFullName,
       planId: input.planId,
-      billingCycle: input.billingCycle ?? BillingCycle.MONTHLY,
+      billingCycle,
       trialDays: input.trialDays,
-    });
+    }, (tx, created) =>
+      this.audit.record(
+        actor,
+        {
+          action: AdminAuditAction.GYM_CREATED,
+          targetType: AdminAuditTargetType.GYM,
+          targetId: created.gymId,
+          after: {
+            organizationId: created.orgId,
+            gymCode: input.gymCode.toUpperCase(),
+            planId: input.planId,
+            billingCycle,
+            trialDays: input.trialDays ?? null,
+          },
+        },
+        tx,
+      ),
+    );
 
     const emailSent = await this.email.sendOwnerInvite({
       to: input.ownerEmail,

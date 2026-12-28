@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import { AdminAuditAction, AdminAuditTargetType } from '../../../../common/enums';
 import { AdminRepository } from '../../infrastructure/persistence/admin.repository';
+import { AdminAuditService } from '../../../admin-audit/application/services/admin-audit.service';
+import type { AdminActor } from '../../../admin-audit/application/admin-actor';
+import { planAuditFields } from '../plan-audit-fields';
 
 export interface CreatePlanInput {
   name: string;
@@ -15,9 +19,19 @@ export interface CreatePlanInput {
 
 @Injectable()
 export class CreatePlanUseCase {
-  constructor(private readonly repo: AdminRepository) {}
+  constructor(
+    private readonly repo: AdminRepository,
+    private readonly audit: AdminAuditService,
+  ) {}
 
-  execute(input: CreatePlanInput) {
-    return this.repo.createPlan(input);
+  async execute(input: CreatePlanInput, actor: AdminActor) {
+    const plan = await this.repo.createPlan(input);
+    await this.audit.recordAfter(actor, {
+      action: AdminAuditAction.PLAN_CREATED,
+      targetType: AdminAuditTargetType.SAAS_PLAN,
+      targetId: plan.id,
+      after: planAuditFields(plan),
+    });
+    return plan;
   }
 }

@@ -3,7 +3,7 @@ import { MemberStatus } from '@gym-saas/contracts';
 import { StatusPill } from '@gym-saas/ui';
 import { cn, enumLabel } from '@/lib/utils';
 import { MEMBER_STATUS_TONE } from '@/lib/member-status';
-import { formatCalendarDate } from './calendar-date';
+import { formatCalendarDate, isPastExpiry } from './calendar-date';
 import type { MemberListItem } from '@/types/api';
 
 // Header and rows share one template so the columns line up.
@@ -12,13 +12,15 @@ const COLUMNS = 'md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem_7rem_6.5rem]';
 interface Props {
   /** One page of members, already searched and filtered by the API. */
   members: MemberListItem[];
+  /** Today (YYYY-MM-DD) in the gym's timezone, or null when it couldn't be loaded (then only the status counts). */
+  gymToday: string | null;
 }
 
 /**
  * From `md` up, a row per member under column headers. Narrower, each row is a two-line card: name and status,
  * then plan and expiry. The name's link covers the whole row.
  */
-export function MembersTable({ members }: Props) {
+export function MembersTable({ members, gymToday }: Props) {
   return (
     <>
       <div className={cn('hidden md:grid gap-4 px-5 py-3 border-b border-border', COLUMNS)}>
@@ -32,8 +34,10 @@ export function MembersTable({ members }: Props) {
       <ul className="divide-y divide-border">
         {members.map((m) => {
           const expiry = formatCalendarDate(m.expiryDate);
-          // By date, not status: a suspended member's past expiry still reads "Expired".
-          const expired = m.status === MemberStatus.EXPIRED || (!!m.expiryDate && new Date(m.expiryDate) < new Date());
+          // By date as well as status: a suspended member's past expiry still reads "Expired". Dates are compared
+          // in the gym's calendar, so a membership on its last day still reads "Expires".
+          const expired =
+            m.status === MemberStatus.EXPIRED || (!!m.expiryDate && !!gymToday && isPastExpiry(m.expiryDate, gymToday));
           return (
             <li
               key={m.id}

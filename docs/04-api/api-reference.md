@@ -28,7 +28,10 @@ https://<domain>/api             ← production
 Gym and org tokens carry `aud: "app"`; admin tokens are signed with a separate secret and carry `aud: "admin"`.
 Every token also carries `iss`. An admin token is refused on gym and org routes (401), and a gym or org token
 is refused on `/admin/*` (401). An admin token is also refused (401) as soon as that admin is removed or
-deactivated, or their password, email or authenticator changes; they sign in again.
+deactivated, or their password, email or authenticator changes; they sign in again. A gym token is refused on
+`/gyms/:gymId/...` routes with `401 SESSION_ENDED` as soon as the access it was issued for is gone: the staff
+member is deactivated or loses their last role, a member-only token's membership is removed, suspended or deleted,
+or the login is deactivated. The refresh fails too, so the app signs out.
 
 ### Sending the token
 
@@ -1957,6 +1960,12 @@ Credentials:
 (`insights.query`). Only the last 6 history turns are used.
 Errors: `403 FEATURE_NOT_AVAILABLE`, `429 AI_ALLOWANCE_EXCEEDED` (monthly pool, message gives the reset date),
 `429 AI_DAILY_LIMIT_REACHED` (Owner 40 / Staff 15 per day), `429 RATE_LIMITED`. Revenue tools need `reports.view`.
+The tools' dates (`today`, `yesterday`, `this_week` and `last_week` from Monday, `this_month`, `last_month`, trend
+periods) are the gym's calendar days (`gyms.timezone`), and times in `steps[].data` are the gym's wall clock
+(`{ "date", "time": "HH:MM", "timeZone" }`, never UTC); see `docs/02-domains/ai-usage.md`. The
+`get_member_checkin_status` step's data is
+`{ found, member, date, timeZone, checkedIn, count, lastCheckInOnDate, previousCheckIn }` (it replaced
+`lastCheckInAt`, a UTC timestamp).
 
 Returns `{ answer, toolsUsed, steps, pendingAction }`. `pendingAction` is null unless the assistant proposed an action
 (register, renew, suspend or reactivate a member). Proposed actions never run on their own:
@@ -2017,6 +2026,8 @@ Subscription plans (`POST`/`PATCH /admin/plans`): name 1–100 characters, descr
 up to 200, prices 0–10,000,000 with at most 2 decimals, member limit 1–1,000,000, sort order 0–1000.
 `POST /admin/invoices/:id/verify` records the signed-in admin as `verifiedBy`; nothing in the body sets it.
 `GET /admin/stats` `totalUsers` counts the same users as `GET /admin/users` (deleted accounts left out).
+`checkInsToday` counts each check-in against its own gym's day. `revenueThisMonth` (invoices paid this month, all
+organizations) uses the month in `PLATFORM_TIMEZONE` (default `Asia/Manila`), not the server's.
 
 ### Exercise media
 

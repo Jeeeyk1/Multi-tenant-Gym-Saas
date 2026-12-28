@@ -8,7 +8,7 @@ export class RenewalsRepository {
   findMemberForRenewal(memberId: string, gymId: string) {
     return this.prisma.gymMember.findFirst({
       where: { id: memberId, gymId },
-      select: { id: true, status: true, expiryDate: true, membershipPlanId: true },
+      select: { id: true, status: true, expiryDate: true, membershipPlanId: true, gym: { select: { timezone: true } } },
     });
   }
 

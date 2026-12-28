@@ -4,6 +4,8 @@ import { RenewalsRepository } from '../../infrastructure/persistence/renewals.re
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
 import { MemberStatus, Permission } from '../../../../common/enums';
+import { localDate } from '../../../../common/time/local-date';
+import { effectiveMemberStatus, expiryCalendarDate, planExpiryDate } from '../../../members/domain/membership-expiry';
 
 export interface RenewMembershipInput {
   planId?: string;
@@ -58,7 +60,7 @@ export class RenewMembershipUseCase {
     }
 
     const previousExpiry = member.expiryDate;
-    const newExpiry = computeNewExpiry(member.status, member.expiryDate, durationDays);
+    const newExpiry = computeNewExpiry(member, durationDays, member.gym.timezone);
 
     const renewal = await this.repo.processRenewal({
       memberId,
@@ -81,12 +83,17 @@ export class RenewMembershipUseCase {
 }
 
 /**
- * If the member is still ACTIVE (expiry in future), extend from the current expiry.
- * Otherwise (EXPIRED or SUSPENDED), reset from today.
+ * If the membership is still current (ACTIVE and not past its expiry date in the gym's timezone), extend from the
+ * current expiry. Otherwise (EXPIRED, SUSPENDED, or ACTIVE waiting for the nightly expiry job), start from today in
+ * the gym's timezone.
  */
-function computeNewExpiry(status: string, currentExpiry: Date, durationDays: number): Date {
-  const base = status === 'ACTIVE' && currentExpiry > new Date() ? currentExpiry : new Date();
-  const result = new Date(base);
-  result.setDate(result.getDate() + durationDays);
-  return result;
+export function computeNewExpiry(
+  member: { status: string; expiryDate: Date },
+  durationDays: number,
+  timeZone: string,
+  now: Date = new Date(),
+): Date {
+  const current = effectiveMemberStatus(member, timeZone, now) === MemberStatus.ACTIVE;
+  const base = current ? expiryCalendarDate(member.expiryDate) : localDate(now, timeZone);
+  return planExpiryDate(base, durationDays);
 }

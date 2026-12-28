@@ -7,10 +7,12 @@ import { EmptyState, PageContainer, Icon, PageHeader, Pagination, buttonClasses 
 import { getSessionUser } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { MembersTable } from '@/components/members/members-table';
+import { todayInZone } from '@/components/members/calendar-date';
 import { BulkInviteButton } from '@/components/members/bulk-invite-button';
 import { ListToolbar } from '@/components/tables/list-toolbar';
 import { pageFromParam, redirectPastLastPage } from '@/lib/pagination';
-import type { MembersPage } from '@/types/api';
+import type { GymDetail, MembersPage } from '@/types/api';
+import { SEARCH_MAX_LENGTH } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Members' };
 
@@ -34,13 +36,18 @@ export default async function MembersPage({ searchParams }: Props) {
   if (!user.permissions.includes('members.view')) redirect('/dashboard');
 
   const page = pageFromParam(params.page);
-  const search = params.search?.trim() ?? '';
+  // A longer search (e.g. a pasted URL) is cut to what the API accepts instead of failing the page.
+  const search = params.search?.trim().slice(0, SEARCH_MAX_LENGTH) ?? '';
   const status = STATUS_VALUES.includes(params.status ?? '') ? params.status! : '';
 
   const query = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
   if (search) query.set('search', search);
   if (status) query.set('status', status);
-  const result = await api.get<MembersPage>(`/gyms/${user.gymId}/members?${query}`).catch(() => null);
+  const [result, gym] = await Promise.all([
+    api.get<MembersPage>(`/gyms/${user.gymId}/members?${query}`).catch(() => null),
+    api.get<GymDetail>(`/gyms/${user.gymId}/detail`).catch(() => null),
+  ]);
+  const gymToday = gym ? todayInZone(gym.timezone) : null;
 
   const filtered = Boolean(search || status);
   const hrefFor = (p: number) => {
@@ -85,7 +92,7 @@ export default async function MembersPage({ searchParams }: Props) {
             message={filtered ? 'Try another search or status.' : 'Register your first member, or invite several at once.'}
           />
         ) : (
-          <MembersTable members={result.data} />
+          <MembersTable members={result.data} gymToday={gymToday} />
         )}
       </div>
 

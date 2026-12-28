@@ -1,4 +1,4 @@
-import { addDays, localDate, startOfLocalDayUtc } from './local-date';
+import { addDays, addMonths, firstOfMonth, localDate, localTime, startOfLocalDayUtc, weekdayOf } from './local-date';
 
 describe('localDate', () => {
   it('returns the date in the given timezone, not UTC', () => {
@@ -30,3 +30,40 @@ describe('addDays', () => {
   });
 });
 
+
+describe('firstOfMonth', () => {
+  it('returns the first day of the month', () => {
+    expect(firstOfMonth('2026-12-24')).toBe('2026-12-01');
+    expect(firstOfMonth('2027-01-01')).toBe('2027-01-01');
+  });
+});
+
+describe('addMonths', () => {
+  it('moves by calendar months across years', () => {
+    expect(addMonths('2026-12-24', -3)).toBe('2026-09-24');
+    expect(addMonths('2027-01-15', -1)).toBe('2026-12-15');
+    expect(addMonths('2026-11-30', 2)).toBe('2027-01-30');
+  });
+
+  it("uses the target month's last day when it has no such day", () => {
+    expect(addMonths('2026-03-31', -1)).toBe('2026-02-28');
+    expect(addMonths('2028-05-31', -3)).toBe('2028-02-29');
+  });
+});
+
+describe('localTime', () => {
+  it('returns the 24-hour wall-clock time in the given zone', () => {
+    // 16:10 UTC is 00:10 the next day in Manila; 19:00 UTC is 03:00.
+    expect(localTime(new Date('2026-12-23T16:10:00Z'), 'Asia/Manila')).toBe('00:10');
+    expect(localTime(new Date('2026-12-23T19:00:00Z'), 'Asia/Manila')).toBe('03:00');
+    expect(localTime(new Date('2026-12-23T16:10:00Z'), 'UTC')).toBe('16:10');
+  });
+});
+
+describe('weekdayOf', () => {
+  it('names the weekday of a calendar date', () => {
+    expect(weekdayOf('2026-12-24')).toBe('Thursday');
+    expect(weekdayOf('2026-12-21')).toBe('Monday');
+    expect(weekdayOf('2026-12-27')).toBe('Sunday');
+  });
+});

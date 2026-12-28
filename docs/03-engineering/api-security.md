@@ -58,10 +58,20 @@ and roles in `docs/01-architecture/auth-and-rbac.md`.
   member deleting their account revoke that person's refresh tokens for that gym
   (`SessionRevocationService`) and disconnect their chat sockets for that gym on every instance. The
   access token they hold lasts at most 15 more minutes.
-- **Chat sockets** are authenticated when they connect, so they get extra rules: at connect the person
-  must still have active staff access or a membership that signs in at the token's gym; the socket is
-  closed at the token's expiry (`error` `{ code: 'TOKEN_EXPIRED' }` first) and events after expiry are
-  refused (`SocketSessionGuard`). Sockets are also closed on sign-out, when refresh-token reuse revokes a
+- **Gym tokens are checked on every request.** The access a gym token was issued for must still
+  exist (`gymSessionEnded` in `common/auth/member-session.ts`): the user is active and not deleted; a
+  token with a staff role needs an active `gym_staff` row that still holds a role; a member-only token
+  needs a membership that signs in (not removed, `SUSPENDED` or `DELETED`). Otherwise `GymAccessGuard`
+  answers `401 SESSION_ENDED` on every `/gyms/:gymId/...` route, and `SocketSessionGuard` refuses chat
+  socket events with `{ error: 'SESSION_ENDED' }` and closes the socket. One lookup on a unique
+  `(gym_id, user_id)` index with the user joined, no cache. A token with a staff role is judged on its
+  staff access only: staff whose membership ends keep their staff access (their next refresh drops the
+  member role), and a deactivated trainer who is also a member is refused until they sign in again as a
+  member.
+- **Chat sockets** are authenticated when they connect, so they get extra rules: at connect, and again
+  once the socket is in its rooms, the gym must be active and the token's access must still exist (as
+  above); the socket is closed at the token's expiry (`error` `{ code: 'TOKEN_EXPIRED' }` first) and
+  events after expiry are refused (`SocketSessionGuard`). Sockets are also closed on sign-out, when refresh-token reuse revokes a
   user's sessions (all gyms), when any staff role is removed, and when a role's settings change.
 - Gym sign-in with the right password but only a suspended membership answers
   `403 MEMBERSHIP_SUSPENDED`; a wrong password never reveals the suspension.

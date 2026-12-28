@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { searchOutline } from 'ionicons/icons';
-import { Icon, SegmentedControl, Spinner } from '@gym-saas/ui';
+import { Icon, SegmentedControl, Spinner, useStalledTransitionRetry } from '@gym-saas/ui';
+import { SEARCH_MAX_LENGTH } from '@/lib/utils';
 
 interface ListToolbarProps {
   searchLabel: string;
@@ -28,11 +29,18 @@ export function ListToolbar({ searchLabel, statuses, filterParam = 'status', fil
   const pathname = usePathname();
   const params = useSearchParams();
   const [pending, startTransition] = useTransition();
-  const [search, setSearch] = useState(params.get('search') ?? '');
+  useStalledTransitionRetry(pending);
+  // Cut like the server page does, so a longer ?search= shows the text the results use.
+  const [search, setSearch] = useState((params.get('search') ?? '').trim().slice(0, SEARCH_MAX_LENGTH));
   const first = useRef(true);
+  // An unknown value (e.g. a hand-edited ?status= or ?days=) counts as the default "" option, as the server page does.
+  const rawFilter = params.get(filterParam) ?? '';
+  const filterValue = statuses?.some((s) => s.value === rawFilter) ? rawFilter : '';
 
   function apply(changes: Record<string, string>) {
     const next = new URLSearchParams(params.toString());
+    // Drop an unknown filter value instead of carrying it into the next URL.
+    if (statuses && !filterValue) next.delete(filterParam);
     for (const [key, value] of Object.entries(changes)) {
       if (value) next.set(key, value);
       else next.delete(key);
@@ -62,6 +70,7 @@ export function ListToolbar({ searchLabel, statuses, filterParam = 'status', fil
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          maxLength={SEARCH_MAX_LENGTH}
           placeholder={searchLabel}
           autoComplete="off"
           autoCorrect="off"
@@ -77,7 +86,7 @@ export function ListToolbar({ searchLabel, statuses, filterParam = 'status', fil
           className="max-w-full overflow-x-auto"
           label={filterLabel}
           options={statuses}
-          value={params.get(filterParam) ?? ''}
+          value={filterValue}
           onChange={(value) => apply({ [filterParam]: value })}
         />
       ) : null}

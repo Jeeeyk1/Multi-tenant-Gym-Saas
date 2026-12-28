@@ -96,6 +96,15 @@ UNIQUE(gym_id, user_id)
 | SUSPENDED | ✅ | ❌ | ❌ | Gym-scoped block, login unaffected |
 | DELETED | — | ❌ | ❌ | The member deleted their account. The row now belongs to a "Deleted member" placeholder, kept for the gym's records. Staff can read its history but not change it (`MEMBER_DELETED`) |
 
+**Membership dates are the gym's calendar days.**
+`expiry_date` is a date, and "today" is always the gym's local date (`gyms.timezone`), never the server's or the
+database's: production runs in UTC, and 00:00 to 08:00 in Manila is still the previous day there. A membership is
+valid through its expiry date and lapses at the gym's next midnight. From then on it counts as `EXPIRED` everywhere,
+even before the expiry job writes the status: check-in, chat, member AI and PR submissions refuse it, and
+`GET /members/me` and `GET /members/:memberId` report `EXPIRED`, so Home, Membership and Check in agree. A new plan
+(registering with a plan, or renewing a lapsed membership) starts from the gym's today. The rules live in
+`modules/members/domain/membership-expiry.ts` (`hasMembershipExpired`, `effectiveMemberStatus`).
+
 **Suspension is gym-scoped.**
 A member suspended at one gym can still log in and access other gyms they belong to.
 Suspension only blocks access within the gym where it was applied.
@@ -138,8 +147,9 @@ The account is anonymised rather than removed, so the gym's records still add up
 - **The login:** if the person has no other role (staff, owner or member at another gym), the login is anonymised too:
   no email, name, phone or password, and sessions, devices and all chat go. Otherwise only the member side goes; a
   staff login stays until the owner removes it.
-- An access token issued before the deletion lasts up to 15 minutes. It can't reach member data (the row is gone from
-  that login) and can't post in chat (`MEMBERSHIP_NOT_ACTIVE`).
+- An access token issued before the deletion is refused straight away on gym routes (`401 SESSION_ENDED`) when the
+  person is only a member here. A token with a staff role keeps its staff access; its next refresh drops the member
+  role.
 - Two deletions at once: the second gets `404` (the row is claimed first, inside the transaction).
 - Wrong password: `403 INVALID_PASSWORD` (not 401, so the apps don't treat it as an expired session). 5 attempts per
   15 minutes. Each deletion is logged with the gym, member and whether the login was deleted.
@@ -149,9 +159,9 @@ The account is anonymised rather than removed, so the gym's records still add up
 ## Automated status transitions
 
 ### ACTIVE → EXPIRED
-Triggered by: `MembershipExpiryJob` cron (runs daily at 01:00 UTC)
+Triggered by: `MembershipExpiryJob` cron (runs hourly at :05)
 
-Condition: `status = 'ACTIVE'` AND `expiry_date < today`
+Condition: `status = 'ACTIVE'` AND `expiry_date < today`, today being the gym's local date (`gyms.timezone`)
 
 ### EXPIRED → SUSPENDED
 Triggered by: `AutoSuspendJob` cron (runs daily at 02:00 UTC)

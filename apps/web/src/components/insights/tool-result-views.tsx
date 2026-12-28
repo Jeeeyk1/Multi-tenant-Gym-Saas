@@ -25,7 +25,9 @@ interface CheckinStatus {
   date?: string;
   checkedIn?: boolean;
   count?: number;
-  lastCheckInAt?: string | null;
+  /** Gym-local date and time (HH:MM), never UTC. */
+  lastCheckInOnDate?: { date: string; time: string; timeZone: string } | null;
+  previousCheckIn?: { date: string; time: string; timeZone: string } | null;
 }
 
 function asCheckinStatus(data: unknown): CheckinStatus | null {

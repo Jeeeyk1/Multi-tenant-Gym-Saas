@@ -4,6 +4,7 @@ import { LLM_PORT, type LlmPort } from '../ports/llm.port';
 import { ToolRegistry, type ToolCall, type ToolContext } from '../tools/tool-registry';
 import { ActionTools, isAssistantAction } from '../tools/action-tools';
 import { ToolInputError } from '../tools/tool-input';
+import { gymClockNote } from '../tools/gym-clock-note';
 import { PendingActionStore } from '../../infrastructure/persistence/pending-action.store';
 import { toPendingActionView, type PendingAction, type PendingActionView } from '../../domain/pending-action';
 import { AiAllowanceService } from '../../../ai-usage/application/ai-allowance.service';
@@ -12,6 +13,7 @@ import type { LlmContent, LlmMessage } from '../../domain/llm.types';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
+import { DEFAULT_TIME_ZONE, isValidTimeZone } from '../../../../common/time/time-zone';
 
 // Ceilings per question, to keep each answer's cost predictable.
 const MAX_STEPS = 4;
@@ -70,18 +72,28 @@ export class AnswerQueryUseCase {
     // Reserved up front under a lock, so parallel questions can't go past the daily limit.
     const reservation = await this.allowance.reserveAssistant(gymId, caller);
 
+    const timeZone = this.gymTimeZone(gymId, reservation.plan.timezone);
+
     // Only the last few turns go to the model: older ones add cost without helping the answer.
+    // The gym's date goes in its own block at the start of this question, after the tools, the system prompt and the
+    // history, so those stay byte-identical across questions and steps (prompt-cache safe).
     const messages: LlmMessage[] = [
       ...recentTurns(input.history ?? []).map((turn) => ({
         role: turn.role,
         content: [{ type: 'text', text: turn.content }] as LlmContent[],
       })),
-      { role: 'user', content: [{ type: 'text', text: input.message }] },
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: gymClockNote(new Date(), timeZone) },
+          { type: 'text', text: input.message },
+        ],
+      },
     ];
 
     const system = this.tools.systemPrompt();
     const schemas = [...this.tools.schemas(), ...this.actions.schemas()];
-    const ctx: ToolContext = { gymId, caller };
+    const ctx: ToolContext = { gymId, caller, timeZone };
     const toolsUsed: string[] = [];
     const steps: InsightsStep[] = [];
     const usage = { model: '', inputTokens: 0, outputTokens: 0 };
@@ -134,6 +146,16 @@ export class AnswerQueryUseCase {
       }
     }
     return { answer, toolsUsed, steps, pendingAction: pending && toPendingActionView(pending) };
+  }
+
+  /**
+   * The gym's timezone, read with its AI plan (`gyms.timezone`). A value Intl can't read shouldn't be stored (the API
+   * and migration 0078 refuse one); if one is, the default zone answers rather than every date tool failing.
+   */
+  private gymTimeZone(gymId: string, timeZone: string): string {
+    if (isValidTimeZone(timeZone)) return timeZone;
+    this.logger.warn(`gym timezone not readable gym=${gymId}; assistant dates use ${DEFAULT_TIME_ZONE}`);
+    return DEFAULT_TIME_ZONE;
   }
 
   /** Runs read tools; turns the first action into a pending action (one per answer). */

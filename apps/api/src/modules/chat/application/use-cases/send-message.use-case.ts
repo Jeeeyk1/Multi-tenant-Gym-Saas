@@ -8,7 +8,7 @@ import { NotFoundError } from '../../../../common/errors/not-found.error';
 import { assertNotArchived, openConversation } from '../conversation-access';
 import { ForbiddenError } from '../../../../common/errors/forbidden.error';
 import type { GymAuthUser } from '../../../../common/types/auth.types';
-import { ConversationType, MEMBER_ROLE } from '../../../../common/enums';
+import { ConversationType, MEMBER_ROLE, MemberStatus } from '../../../../common/enums';
 
 /** A member token with no staff role. */
 const isMemberOnly = (caller: GymAuthUser) => caller.roles.length > 0 && caller.roles.every((role) => role === MEMBER_ROLE);
@@ -37,11 +37,11 @@ export class SendMessageUseCase {
     const { conversation } = await openConversation(this.repo, gymId, conversationId, caller);
     assertNotArchived(conversation);
 
-    // If the caller has a gym_members record, their membership must be ACTIVE to chat.
+    // If the caller has a gym_members record, their membership must be ACTIVE (and not past its expiry date) to chat.
     // Staff have no gym_members record so this check is skipped for them. A token that says
     // "member" with no record left (the account was deleted) is refused, not treated as staff.
     const gymMember = await this.repo.findGymMemberStatus(gymId, caller.sub);
-    if (gymMember ? gymMember.status !== 'ACTIVE' : isMemberOnly(caller)) {
+    if (gymMember ? gymMember.status !== MemberStatus.ACTIVE : isMemberOnly(caller)) {
       throw new ForbiddenError('Membership is not active', 'MEMBERSHIP_NOT_ACTIVE');
     }
 

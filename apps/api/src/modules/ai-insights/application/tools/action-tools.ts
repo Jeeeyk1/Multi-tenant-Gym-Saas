@@ -5,7 +5,7 @@ import { MembershipPlansRepository } from '../../../membership-plans/infrastruct
 import { RegisterMemberUseCase, type RegisterMemberInput } from '../../../members/application/use-cases/register-member.use-case';
 import { SuspendMemberUseCase } from '../../../members/application/use-cases/suspend-member.use-case';
 import { ReactivateMemberUseCase } from '../../../members/application/use-cases/reactivate-member.use-case';
-import { hasMembershipExpired } from '../../../members/domain/membership-expiry';
+import { effectiveMemberStatus, hasMembershipExpired } from '../../../members/domain/membership-expiry';
 import {
   RenewMembershipUseCase,
   type RenewMembershipInput,
@@ -165,8 +165,11 @@ export class ActionTools {
 
       case AssistantAction.REACTIVATE_MEMBER: {
         const member = await this.member(raw.member_id, gymId);
-        if (member.status === MemberStatus.ACTIVE) throw new ToolInputError(`${member.name} is already active.`);
-        if (hasMembershipExpired(member.expiryDate)) {
+        // An ACTIVE row past its expiry date is expired already (the nightly job hasn't run): renew, not reactivate.
+        if (effectiveMemberStatus(member, member.timezone) === MemberStatus.ACTIVE) {
+          throw new ToolInputError(`${member.name} is already active.`);
+        }
+        if (hasMembershipExpired(member.expiryDate, member.timezone)) {
           throw new ToolInputError(`${member.name}'s membership has expired. Renew it instead (renew_membership); that makes them active again.`);
         }
         return {

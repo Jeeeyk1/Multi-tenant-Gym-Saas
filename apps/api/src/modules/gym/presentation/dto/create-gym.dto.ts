@@ -1,4 +1,5 @@
 import { IsString, IsNotEmpty, IsOptional } from 'class-validator';
+import { IsTimeZone } from '../../../../common/time/time-zone';
 
 export class CreateGymDto {
   @IsString()
@@ -6,7 +7,7 @@ export class CreateGymDto {
   name!: string;
 
   @IsOptional()
-  @IsString()
+  @IsTimeZone()
   timezone?: string;
 
   @IsOptional()

@@ -85,19 +85,25 @@ e.g. lock:cron:auto-checkout
 
 **Purpose:** Transition members from `ACTIVE` to `EXPIRED` when their `expiry_date` has passed.
 
-**Schedule:** Daily at `01:00` (server UTC)
+**Schedule:** Hourly at `:05`
 
 **Lock TTL:** 5 minutes
 
 **Logic:**
 1. Acquire lock
-2. Query `gym_members` where `status = 'ACTIVE'` AND `expiry_date < today`
-3. Process in batches of 100
-4. Update `status = 'EXPIRED'` for each batch
-5. Log total count
-6. Release lock
+2. Update, 100 rows per statement, `gym_members` joined to `gyms` where `status = 'ACTIVE'` AND
+   `expiry_date < (now AT TIME ZONE gyms.timezone)::date`, setting `status = 'EXPIRED'` and `updated_at`
+3. Repeat while a statement updated a full batch
+4. Log total count
+5. Release lock
 
-**Idempotency:** Safe. A record already `EXPIRED` will not match the query.
+"Today" is each gym's own date, never the server's or the database's. Running hourly flips each gym's memberships
+within about an hour of its local midnight, wherever the gym is. Until the job reaches a row, the API already treats
+an `ACTIVE` membership past its expiry date as expired (`effectiveMemberStatus` in
+`modules/members/domain/membership-expiry.ts`), so the delay only affects the stored status.
+
+**Idempotency:** Safe. A record already `EXPIRED` will not match the query, and a row a renewal changed in the
+meantime fails the repeated condition and is left alone.
 
 ---
 
@@ -113,7 +119,9 @@ e.g. lock:cron:auto-checkout
 1. Acquire lock
 2. Query `gym_members` joined with `gyms` where:
    - `status = 'EXPIRED'`
-   - `expiry_date < now() - (gym.auto_suspend_months months)`
+   - `expiry_date` on or before the gym's today (`gyms.timezone`) minus `gym.auto_suspend_months` calendar months
+     (a day the target month doesn't have becomes its last day: 31 Mar minus one month is 28 Feb). A gym whose zone
+     can't be read is skipped
 3. Process in batches of 100
 4. Update `status = 'SUSPENDED'`
 5. Log total count per gym
@@ -196,7 +204,9 @@ e.g. lock:cron:auto-checkout
 
 They send Expo pushes, which can't be undone, so they hold the lock for the full TTL (see "Distributed lock
 design"). `notification_logs` records each member notified per day, and the queries skip members already
-notified today.
+notified today. That day (`sent_date`) is the member's gym's date (`gyms.timezone`), not the server's midnight:
+the finders return it with each target and the job logs the send under it. The attendance reminder's "no check-in
+for 3 days" also counts from the gym's midnight. A gym whose zone can't be read gets no pushes.
 
 They're the only jobs that don't run in UTC: members get them in the morning, so the `@Cron` decorators pass
 `timeZone: MEMBER_PUSH_TIME_ZONE` (`Asia/Manila`, in `config/cron.config.ts`). Every gym is in the Philippines today.
@@ -225,7 +235,7 @@ Follow this checklist:
 
 | Job | Schedule | Expression |
 |---|---|---|
-| MembershipExpiryJob | Daily at 01:00 UTC | `0 1 * * *` |
+| MembershipExpiryJob | Hourly at :05 (compares each gym's local date) | `5 * * * *` |
 | AutoSuspendJob | Daily at 02:00 UTC | `0 2 * * *` |
 | AutoCheckoutJob | Every 15 minutes | `*/15 * * * *` |
 | AnnouncementPublisherJob | Every 5 minutes | `*/5 * * * *` |

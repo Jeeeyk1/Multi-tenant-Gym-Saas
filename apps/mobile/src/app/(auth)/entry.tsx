@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Animated, ScrollView } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Animated, ScrollView, AccessibilityInfo } from 'react-native';
 import { TextInput } from '../../components/TextInput';
 import { Text } from '../../components/Text';
 import { useRouter } from 'expo-router';
@@ -11,7 +11,10 @@ import { gymCodeErrorMessage } from '../../lib/auth-errors';
 import { useScrollFieldIntoView } from '../../hooks/use-scroll-field-into-view';
 import { ResolvedCodeType } from '../../constants/enums';
 import { useTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
 import { COLORS, SPACING, RADIUS, FONT, DEFAULT_ACCENT } from '../../constants/theme';
+
+const SESSION_ENDED_MESSAGE = 'Your session has ended. Sign in again.';
 
 export default function EntryScreen() {
   const router = useRouter();
@@ -28,6 +31,11 @@ export default function EntryScreen() {
   const logoOpacity = useRef(new Animated.Value(0)).current;
   const contentOpacity = useRef(new Animated.Value(0)).current;
   const contentY = useRef(new Animated.Value(20)).current;
+  const { sessionEnded } = useAuth();
+
+  useEffect(() => {
+    if (sessionEnded) AccessibilityInfo.announceForAccessibility(SESSION_ENDED_MESSAGE);
+  }, [sessionEnded]);
 
   useEffect(() => {
     Animated.parallel([
@@ -103,6 +111,11 @@ export default function EntryScreen() {
             { opacity: contentOpacity, transform: [{ translateY: contentY }] },
           ]}
         >
+          {sessionEnded && (
+            <View style={styles.notice} accessibilityLiveRegion="polite">
+              <Text style={styles.noticeText}>{SESSION_ENDED_MESSAGE}</Text>
+            </View>
+          )}
           <Text variant="h2" style={styles.heading} accessibilityRole="header">Join your gym</Text>
           <Text style={styles.subheading}>
             Enter your gym code. Ask your gym staff if you don't have it yet.
@@ -175,6 +188,19 @@ const styles = StyleSheet.create({
   },
   // Same spacing as the form, so grouping the field with Continue doesn't move anything.
   codeGroup: { gap: SPACING.md },
+  notice: {
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.control,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm + SPACING.xs,
+  },
+  noticeText: {
+    color: COLORS.text,
+    fontSize: 14,
+    ...FONT.medium,
+  },
   heading: {
     color: COLORS.text,
     marginBottom: 2,

@@ -22,13 +22,19 @@ export const authService = {
    */
   refresh: (): Promise<boolean> => silentRefresh(),
 
+  /**
+   * Revokes the refresh token on the API, then clears the stored session. Never throws: signing out finishes offline,
+   * after the session already ended (no token to send), or when the API refuses. The route needs only the refresh
+   * token, so it's sent unauthenticated and an expired access token can't start a refresh mid-sign-out.
+   */
   logout: async (): Promise<void> => {
-    const refreshToken = await getRefreshToken();
     try {
-      await api.post('/auth/logout', { refreshToken });
-    } finally {
-      await clearTokens();
+      const refreshToken = await getRefreshToken();
+      if (refreshToken) await api.post('/auth/logout', { refreshToken }, { authenticated: false });
+    } catch {
+      // Best effort: the token expires on its own.
     }
+    await clearTokens().catch(() => {});
   },
 
   activate: (token: string, password: string) =>

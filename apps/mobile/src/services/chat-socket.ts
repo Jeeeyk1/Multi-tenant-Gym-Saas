@@ -1,9 +1,12 @@
 import { io, type Socket } from 'socket.io-client';
 import { API_ORIGIN } from '../constants/env';
 import { endExpiredSession, getAccessToken, silentRefresh } from './api';
+import { AuthSessionErrorCode } from '../constants/enums';
 
-/** Error codes the chat server uses when the socket's access token is missing, invalid or expired. */
-const SESSION_ERROR_CODES = new Set(['TOKEN_EXPIRED', 'UNAUTHORIZED']);
+const TOKEN_EXPIRED = 'TOKEN_EXPIRED';
+
+/** Error codes the chat server uses when the socket's access token is missing, invalid, expired or its session ended. */
+const SESSION_ERROR_CODES = new Set<string>([TOKEN_EXPIRED, 'UNAUTHORIZED', AuthSessionErrorCode.SESSION_ENDED]);
 
 const FIRST_DELAY_MS = 500;
 const MAX_DELAY_MS = 30_000;
@@ -16,11 +19,17 @@ export function isSessionError(code: string | undefined): boolean {
   return code !== undefined && SESSION_ERROR_CODES.has(code);
 }
 
+/** The ack said the session ended; handleAckError signs the person out, so there's nothing to tell them in chat. */
+export function isSessionEnded(code: string | undefined): boolean {
+  return code === AuthSessionErrorCode.SESSION_ENDED;
+}
+
 export interface ChatConnection {
   socket: Socket;
   /**
    * Call with an ack's error code. When the server refused the event because the token expired, refreshes the
-   * token, reconnects and returns true; the caller should let the person try again.
+   * token, reconnects and returns true; the caller should let the person try again. When the session ended
+   * (suspended or removed), closes the socket, signs the person out and returns true.
    */
   handleAckError(code: string | undefined): boolean;
   /** Disconnects for good (screen unmount). */
@@ -63,6 +72,12 @@ export function connectChatSocket({ onGiveUp }: Options = {}): ChatConnection {
     socket.disconnect();
   };
 
+  // Suspended or removed: the refresh would be refused too, so sign out now, like an API call's SESSION_ENDED.
+  const endSession = () => {
+    stop();
+    void endExpiredSession();
+  };
+
   const reconnect = async () => {
     if (needsRefresh) {
       try {
@@ -98,7 +113,8 @@ export function connectChatSocket({ onGiveUp }: Options = {}): ChatConnection {
 
   // Emitted by the server just before it closes a socket it won't serve (bad or expired token, among others).
   socket.on('error', (payload: { code?: string } | undefined) => {
-    if (isSessionError(payload?.code)) needsRefresh = true;
+    if (isSessionEnded(payload?.code)) endSession();
+    else if (isSessionError(payload?.code)) needsRefresh = true;
   });
 
   socket.on('connect', () => {
@@ -117,7 +133,12 @@ export function connectChatSocket({ onGiveUp }: Options = {}): ChatConnection {
   return {
     socket,
     handleAckError(code) {
-      if (code !== 'TOKEN_EXPIRED' || closed) return false;
+      if (closed) return false;
+      if (isSessionEnded(code)) {
+        endSession();
+        return true;
+      }
+      if (code !== TOKEN_EXPIRED) return false;
       needsRefresh = true;
       // The server closes the socket too; disconnecting here makes sure the reconnect happens once.
       socket.disconnect();

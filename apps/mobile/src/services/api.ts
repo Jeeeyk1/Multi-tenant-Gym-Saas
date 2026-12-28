@@ -1,5 +1,5 @@
 import * as SecureStore from 'expo-secure-store';
-import { ClientErrorCode } from '../constants/enums';
+import { AuthSessionErrorCode, ClientErrorCode } from '../constants/enums';
 import { API_URL } from '../constants/env';
 
 const BASE_URL = API_URL;
@@ -63,15 +63,29 @@ async function withTimeout<T>(timeoutMs: number, call: (signal: AbortSignal) => 
   }
 }
 
-/** The API's error body as a thrown Error, with its code, status and request id. */
-async function apiError(response: Response, fallback: string): Promise<Error & ApiErrorFields> {
-  const body = await response.json().catch(() => ({}));
+interface ApiErrorBody {
+  message?: string;
+  code?: string;
+  requestId?: string;
+  details?: Record<string, unknown>;
+}
+
+async function readErrorBody(response: Response): Promise<ApiErrorBody> {
+  return response.json().catch(() => ({}));
+}
+
+function errorFromBody(body: ApiErrorBody, statusCode: number, fallback: string): Error & ApiErrorFields {
   const err = new Error(body.message ?? fallback) as Error & ApiErrorFields;
   err.code = body.code;
-  err.statusCode = response.status;
+  err.statusCode = statusCode;
   err.requestId = body.requestId;
   err.details = body.details;
   return err;
+}
+
+/** The API's error body as a thrown Error, with its code, status and request id. */
+async function apiError(response: Response, fallback: string): Promise<Error & ApiErrorFields> {
+  return errorFromBody(await readErrorBody(response), response.status, fallback);
 }
 
 const KEYS = {
@@ -134,10 +148,23 @@ export function setSubscriptionInactiveHandler(handler: () => void) {
   subscriptionInactiveHandler = handler;
 }
 
-/** The refresh token was refused: clear the session and let AuthContext send the person to sign-in. */
+/**
+ * The session is over (refresh refused, or the API said SESSION_ENDED): clear the tokens and let AuthContext send the
+ * person to sign-in. The handler runs even if the keychain fails, so the app never stays signed in without a session.
+ */
 export async function endExpiredSession(): Promise<void> {
-  await clearTokens();
-  unauthorizedHandler?.();
+  try {
+    await clearTokens();
+  } finally {
+    unauthorizedHandler?.();
+  }
+}
+
+function sessionEndedError(): Error & ApiErrorFields {
+  const err = new Error('Your session has ended. Sign in again.') as Error & ApiErrorFields;
+  err.code = AuthSessionErrorCode.SESSION_ENDED;
+  err.statusCode = UNAUTHORIZED;
+  return err;
 }
 
 const UNAUTHORIZED = 401;
@@ -196,10 +223,17 @@ async function request<T>(endpoint: string, init: RequestInit = {}, options: Int
   }
 
   // The body is read inside the deadline too; a 401 is handled after it, so the refresh gets its own.
-  const result = await withTimeout(timeoutMs, async (signal): Promise<{ unauthorized: true } | { data: T }> => {
+  type Outcome = { data: T } | { unauthorized: true } | { sessionEnded: true };
+  const result = await withTimeout(timeoutMs, async (signal): Promise<Outcome> => {
     const response = await fetch(`${BASE_URL}${endpoint}`, { ...init, headers, signal });
 
-    if (response.status === UNAUTHORIZED && authenticated && !isRetry) return { unauthorized: true };
+    if (response.status === UNAUTHORIZED && authenticated) {
+      const body = await readErrorBody(response);
+      // Suspended or removed: the API refuses the refresh too, so don't wait on one (it could time out offline).
+      if (body.code === AuthSessionErrorCode.SESSION_ENDED) return { sessionEnded: true };
+      if (!isRetry) return { unauthorized: true };
+      throw errorFromBody(body, response.status, 'Request failed');
+    }
 
     if (response.status === 402) {
       subscriptionInactiveHandler?.();
@@ -214,16 +248,14 @@ async function request<T>(endpoint: string, init: RequestInit = {}, options: Int
 
   if ('data' in result) return result.data;
 
-  // A refresh that couldn't reach the server throws here, keeping the tokens: the caller sees "couldn't reach".
-  const refreshed = await silentRefresh();
-  if (refreshed) {
-    return request<T>(endpoint, init, { ...options, isRetry: true });
+  if ('unauthorized' in result) {
+    // A refresh that couldn't reach the server throws here, keeping the tokens: the caller sees "couldn't reach".
+    const refreshed = await silentRefresh();
+    if (refreshed) return request<T>(endpoint, init, { ...options, isRetry: true });
   }
-  // The refresh token was rejected — signal AuthContext to sign the user out.
+  // SESSION_ENDED, or the refresh token was refused: AuthContext signs the person out.
   await endExpiredSession();
-  const err = new Error('Session expired. Please log in again.') as Error & { statusCode?: number };
-  err.statusCode = UNAUTHORIZED;
-  throw err;
+  throw sessionEndedError();
 }
 
 function jsonBody(body: unknown): string | undefined {

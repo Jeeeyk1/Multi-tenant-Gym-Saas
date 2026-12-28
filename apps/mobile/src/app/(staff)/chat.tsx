@@ -6,7 +6,7 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { AppLoader } from '../../components/AppLoader';
 import { chatService } from '../../services/chat.service';
-import { connectChatSocket, type ChatConnection } from '../../services/chat-socket';
+import { connectChatSocket, isSessionEnded, type ChatConnection } from '../../services/chat-socket';
 import { STAFF_COLORS as COLORS, SPACING, RADIUS, FONT } from '../../constants/theme';
 import { Icon, useToast } from '../../components/ui';
 import { formatApiError } from '../../lib/format-error';
@@ -184,7 +184,7 @@ function StaffChatScreen() {
         if (err) {
           toast.show("Your message wasn't sent: no answer from the server. Try again.", { tone: 'error' });
         } else if (connection.handleAckError(ack?.error)) {
-          toast.show('Reconnecting to chat. Send your message again in a moment.', { tone: 'info' });
+          if (!isSessionEnded(ack?.error)) toast.show('Reconnecting to chat. Send your message again in a moment.', { tone: 'info' });
         } else {
           const reason = typeof ack?.message === 'string' && ack.message ? ack.message : 'Try again.';
           toast.show(`Your message wasn't sent. ${reason}`, { tone: 'error' });

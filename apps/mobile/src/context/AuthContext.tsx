@@ -15,6 +15,7 @@ import { DARK_COLORS } from '../constants/theme';
 import type { AuthUser } from '../types';
 import { MEMBER_ROLE, Permission } from '../constants/enums';
 import { clearPreferredView } from '../lib/preferred-view';
+import { queryClient } from '../lib/query-client';
 
 interface GymInfo {
   gymId: string;
@@ -33,6 +34,8 @@ interface AuthContextValue {
   /** Shows or hides a tool; the API still checks every request. */
   can: (permission: Permission) => boolean;
   subscriptionLocked: boolean;
+  /** The last session ended on its own (suspended, removed or expired), not by signing out: sign-in says so. */
+  sessionEnded: boolean;
   setGymInfo: (info: GymInfo) => void;
   signIn: (gymCode: string, email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -97,30 +100,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   }
 
-  const signOut = useCallback(async () => {
+  const [sessionEnded, setSessionEnded] = useState(false);
+
+  /** Forgets the session on this device. The state goes first and storage is best effort, so sign-in always shows. */
+  const clearLocalSession = useCallback(async () => {
     sessionGymRef.current = null;
-    // Before logout clears the tokens: the request needs the session.
-    await unregisterPushToken();
-    await authService.logout();
-    await clearPreferredView();
     setUser(null);
     setGymInfo(null);
-    await themeRef.current.clearGymTheme();
     setSubscriptionLocked(false);
+    await Promise.allSettled([clearTokens(), clearPreferredView(), themeRef.current.clearGymTheme()]);
   }, []);
 
-  // Keep a stable ref so the api module can call signOut without capturing a stale closure.
-  const signOutRef = useRef(signOut);
-  signOutRef.current = signOut;
+  const signOut = useCallback(async () => {
+    setSessionEnded(false);
+    // Before logout clears the tokens: the request needs the session. Neither throws.
+    await unregisterPushToken();
+    await authService.logout();
+    await clearLocalSession();
+  }, [clearLocalSession]);
+
+  /** The API ended the session (refresh refused or SESSION_ENDED); there is nothing left to revoke. */
+  const endSession = useCallback(async () => {
+    setSessionEnded(true);
+    await clearLocalSession();
+  }, [clearLocalSession]);
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
-      signOutRef.current();
+      void endSession();
     });
     setSubscriptionInactiveHandler(() => {
       setSubscriptionLocked(true);
     });
-  }, []);
+  }, [endSession]);
 
   const hydrateFromToken = useCallback(async () => {
     const token = await getAccessToken();
@@ -146,8 +158,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       if (!refreshed) {
-        await clearTokens();
-        await clearPreferredView();
+        await endSession();
         setIsLoading(false);
         return;
       }
@@ -165,7 +176,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     setIsLoading(false);
-  }, [syncGymBranding]);
+  }, [syncGymBranding, endSession]);
 
   useEffect(() => {
     hydrateFromToken();
@@ -173,6 +184,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signIn = async (gymCode: string, email: string, password: string) => {
     const res = await authService.login(gymCode, email, password);
+    // Nothing cached from the last account (or one whose session ended) may show for this one.
+    queryClient.clear();
+    setSessionEnded(false);
     const payload = decodeJwt(res.accessToken);
     applyPayload(payload, res.user);
     setSubscriptionLocked(false);
@@ -197,6 +211,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAlsoMember,
         can,
         subscriptionLocked,
+        sessionEnded,
         setGymInfo,
         signIn,
         signOut,

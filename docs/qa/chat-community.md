@@ -8,7 +8,7 @@ messages, unread counts, the community rules, reporting and blocking, gym isolat
 How each check is tested: **flow** means a Maestro flow in `apps/mobile/.maestro/chat-community/`, **explore**
 means exploratory testing by `qa-chat-community`, and **phone** means a manual check on a real device.
 
-Rows marked "2026-12-24" are from `fix/mobile-rc-round@ae5524aa` (2026-12-24, final AX5 sweep pass on simulator B in `runs/2026-12-24-mobile-ax5-sweep-b.md`, not merged). Rows marked "88c03d0e" are from `fix/mobile-rc-round@88c03d0e` (2026-12-24, re-check of the last mobile fixes on simulator B in `runs/2026-12-24-mobile-recheck-b.md`, not merged). Rows marked "bef74f44" are from `fix/mobile-rc-round@bef74f44` (2026-12-24, second re-check of the last mobile fixes on simulator B in `runs/2026-12-24-mobile-recheck-b2.md`, not merged). Rows marked "663cd1b5" are from `fix/mobile-rc-round@663cd1b5` (2026-12-28, final mobile check B on simulator 001BA59B in `runs/2026-12-28-mobile-final-b.md`, not merged).
+Rows marked "73fda938" are from `fix/app-session-end@73fda938` (2026-12-28, flows 01 and 03 as regression in `runs/2026-12-28-session-end.md`, not merged). Rows marked "2026-12-24" are from `fix/mobile-rc-round@ae5524aa` (2026-12-24, final AX5 sweep pass on simulator B in `runs/2026-12-24-mobile-ax5-sweep-b.md`, not merged). Rows marked "88c03d0e" are from `fix/mobile-rc-round@88c03d0e` (2026-12-24, re-check of the last mobile fixes on simulator B in `runs/2026-12-24-mobile-recheck-b.md`, not merged). Rows marked "bef74f44" are from `fix/mobile-rc-round@bef74f44` (2026-12-24, second re-check of the last mobile fixes on simulator B in `runs/2026-12-24-mobile-recheck-b2.md`, not merged). Rows marked "663cd1b5" are from `fix/mobile-rc-round@663cd1b5` (2026-12-28, final mobile check B on simulator 001BA59B in `runs/2026-12-28-mobile-final-b.md`, not merged).
 
 Latest results are from `qa/port-94@b0102bc` (2026-12-12, `runs/2026-12-12-port-94-retest.md`) for the flow rows
 and the live-chat rows re-tested there, including flows 05 and 06 ported from PR #94; the UX round section is from `ux/round-1@4185c1b` (Run 2 in
@@ -22,7 +22,7 @@ NEW-1 from the first port-94 run was filed as BUG-0134 (the socket's `join` righ
 
 | Id | Check | How | Last result |
 |----|-------|-----|-------------|
-| CC-M01 | Send a message in General; it shows at once and after a relaunch | flow 01 | pass (663cd1b5, 2026-12-28) |
+| CC-M01 | Send a message in General; it shows at once and after a relaunch | flow 01 | pass (73fda938, 2026-12-28) |
 | CC-M02 | Empty or whitespace-only text can't be sent from the app | explore | pass (Send stays disabled) |
 | CC-M03 | The API refuses a whitespace-only message | explore | pass |
 | CC-M04 | A long message (several lines) sends and wraps | explore | pass |
@@ -68,10 +68,10 @@ NEW-1 from the first port-94 run was filed as BUG-0134 (the socket's `join` righ
 | CC-S01 | Community rules show before a member's first post; accepting sends the message | flow 01, explore | fail in General (BUG-0094: the sheet shows but the message isn't sent) |
 | CC-S02 | The rules and Channel options sheets aren't covered by the keyboard | explore | pass |
 | CC-S08 | The message actions sheet (long press) isn't covered by the keyboard | explore | fail (BUG-0095) |
-| CC-S03 | Report a message: reasons, confirmation, staff see it in the reports queue with the reporter | flow 03 | pass (bef74f44, 2026-12-24; passed on a re-run: the first run lacked the trainer sign-in in the runner, then hit the sign-in rate limit) |
+| CC-S03 | Report a message: reasons, confirmation, staff see it in the reports queue with the reporter | flow 03 | pass (73fda938, 2026-12-28) |
 | CC-S04 | Reporting your own message or blocking yourself is refused (API) | explore | pass (422 CANNOT_REPORT_OWN / CANNOT_BLOCK_SELF) |
-| CC-S05 | Block a user: their messages disappear at once, stay hidden live and after a relaunch | flow 03, explore | pass (bef74f44, 2026-12-24) |
-| CC-S06 | Blocked people lists them; Unblock brings their messages back | flow 03 | pass (bef74f44, 2026-12-24) |
+| CC-S05 | Block a user: their messages disappear at once, stay hidden live and after a relaunch | flow 03, explore | pass (73fda938, 2026-12-28) |
+| CC-S06 | Blocked people lists them; Unblock brings their messages back | flow 03 | pass (73fda938, 2026-12-28) |
 | CC-S07 | A member can't moderate: delete others' messages, read or resolve reports, archive, approve (API) | explore | pass (403 for each) |
 
 ## Isolation

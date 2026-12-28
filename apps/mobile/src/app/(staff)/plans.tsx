@@ -125,7 +125,8 @@ const styles = StyleSheet.create({
   cardTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   planName: { flexGrow: 1, flexShrink: 1, fontSize: 16, color: COLORS.text, ...FONT.semibold },
   price: { fontSize: 16, ...FONT.bold },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  // Wraps, so at the large text sizes the duration and Inactive drop under the type pill instead of running off the card.
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.sm },
   typePill: {
     backgroundColor: STAFF_SURFACE_RAISED,
     borderWidth: 1,

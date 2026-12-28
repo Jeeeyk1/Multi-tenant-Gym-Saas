@@ -3,6 +3,7 @@ import { View, FlatList, StyleSheet, RefreshControl, TouchableOpacity, ScrollVie
 import { TextInput } from '../../../components/TextInput';
 import { Text } from '../../../components/Text';
 import { AVATAR_INITIALS_MAX_FONT_SCALE } from '../../../theme/typography';
+import { useIsLargeText } from '../../../hooks/large-text';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { AppLoader } from '../../../components/AppLoader';
 import { StaffHeader } from '../../../components/StaffHeader';
@@ -61,6 +62,16 @@ function MemberRow({ item, showDetails, onPress }: { item: MemberListItem; showD
   const details = showDetails
     ? [`${item.membershipNumber}${item.membershipPlan ? ` · ${item.membershipPlan.name}` : ''}`, enumLabel(item.status), `Exp ${formatExpiry(item.expiryDate)}`]
     : [enumLabel(item.status)];
+  // At the accessibility sizes the pill and expiry go under the name, which otherwise gets no width at all.
+  const largeText = useIsLargeText();
+  const statusAndExpiry = (
+    <View style={largeText ? styles.rowStatusStacked : styles.rowRight}>
+      <View style={[styles.statusBadge, { backgroundColor: statusColor + '1F' }]}>
+        <Text style={[styles.statusText, { color: statusColor }]}>{enumLabel(item.status)}</Text>
+      </View>
+      {showDetails && <Text style={styles.expiryText}>Exp {formatExpiry(item.expiryDate)}</Text>}
+    </View>
+  );
   return (
     <TouchableOpacity
       style={styles.row}
@@ -77,18 +88,14 @@ function MemberRow({ item, showDetails, onPress }: { item: MemberListItem; showD
           {item.user.fullName}
         </Text>
         {showDetails && (
-          <Text style={styles.memberSub} numberOfLines={1}>
+          <Text style={styles.memberSub} numberOfLines={1} expandAtLargeText>
             {item.membershipNumber}
             {item.membershipPlan ? ` · ${item.membershipPlan.name}` : ''}
           </Text>
         )}
+        {largeText && statusAndExpiry}
       </View>
-      <View style={styles.rowRight}>
-        <View style={[styles.statusBadge, { backgroundColor: statusColor + '1F' }]}>
-          <Text style={[styles.statusText, { color: statusColor }]}>{enumLabel(item.status)}</Text>
-        </View>
-        {showDetails && <Text style={styles.expiryText}>Exp {formatExpiry(item.expiryDate)}</Text>}
-      </View>
+      {!largeText && statusAndExpiry}
       <Icon name="chevron-forward" size={16} color={COLORS.border} />
     </TouchableOpacity>
   );
@@ -339,6 +346,14 @@ const styles = StyleSheet.create({
   memberName: { fontSize: 14, color: COLORS.text, ...FONT.medium },
   memberSub: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
   rowRight: { alignItems: 'flex-end', gap: 4 },
+  rowStatusStacked: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: SPACING.sm,
+    rowGap: 4,
+    marginTop: SPACING.xs,
+  },
   statusBadge: { borderRadius: RADIUS.pill, paddingHorizontal: 8, paddingVertical: 3 },
   statusText: { fontSize: 10, ...FONT.semibold },
   expiryText: { fontSize: 11, color: COLORS.textMuted, ...FONT.regular },

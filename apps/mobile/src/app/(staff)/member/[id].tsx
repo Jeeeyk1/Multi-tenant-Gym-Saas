@@ -267,9 +267,11 @@ function RenewModal({ visible, onClose, onSubmit, currentPlanId, submitting }: R
 // ─── Renewal Row ─────────────────────────────────────────────────────────────
 
 function RenewalRow({ record }: { record: RenewalRecord }) {
+  // At the accessibility sizes who renewed and when go under the amount, which otherwise gets squeezed to a sliver.
+  const stacked = useIsLargeText();
   return (
-    <View style={styles.renewalRow}>
-      <View style={styles.renewalLeft}>
+    <View style={stacked ? styles.renewalRowStacked : styles.renewalRow}>
+      <View style={stacked ? styles.renewalColumn : styles.renewalLeft}>
         <Text style={styles.renewalAmount}>
           {formatMoney(record.amountPaid)}
           {record.paymentMethod ? ` · ${paymentMethodLabel(record.paymentMethod)}` : ''}
@@ -279,7 +281,7 @@ function RenewalRow({ record }: { record: RenewalRecord }) {
         </Text>
         {record.notes ? <Text style={styles.renewalNotes}>{record.notes}</Text> : null}
       </View>
-      <View style={styles.renewalRight}>
+      <View style={stacked ? styles.renewalColumn : styles.renewalRight}>
         <Text style={styles.renewalBy}>{record.renewedByUser.fullName}</Text>
         <Text style={styles.renewalAt}>{formatShortDate(record.renewedAt)}</Text>
       </View>
@@ -771,7 +773,9 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     gap: SPACING.sm,
   },
+  renewalRowStacked: { paddingVertical: 10, gap: SPACING.xs },
   renewalLeft: { flex: 1, gap: 3 },
+  renewalColumn: { gap: 3 },
   renewalAmount: { fontSize: 14, color: COLORS.text, ...FONT.medium },
   renewalDates: { fontSize: 12, color: COLORS.textMuted, ...FONT.regular },
   renewalNotes: { fontSize: 12, color: COLORS.textSecondary, ...FONT.regular, fontStyle: 'italic' },

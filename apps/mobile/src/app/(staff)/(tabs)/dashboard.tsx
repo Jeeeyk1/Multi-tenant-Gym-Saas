@@ -2,6 +2,7 @@ import React from 'react';
 import { View, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { useIsLargeText } from '../../../hooks/large-text';
 import { Text } from '../../../components/Text';
+import { AVATAR_INITIALS_MAX_FONT_SCALE } from '../../../theme/typography';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../../context/AuthContext';
 import { AppLoader } from '../../../components/AppLoader';
@@ -105,10 +106,26 @@ function ActiveRow({
   onCheckOut: (id: string) => void;
   checkingOut: boolean;
 }) {
+  // At the accessibility sizes Out goes under the text, so the membership number gets the row's width.
+  const largeText = useIsLargeText();
+  const outButton = (
+    <TouchableOpacity
+      style={[styles.checkOutBtn, largeText && styles.checkOutBtnStacked]}
+      onPress={() => onCheckOut(item.id)}
+      disabled={checkingOut}
+      activeOpacity={0.7}
+    >
+      {checkingOut ? (
+        <ActivityIndicator size="small" color={COLORS.textMuted} />
+      ) : (
+        <Text style={styles.checkOutBtnText}>Out</Text>
+      )}
+    </TouchableOpacity>
+  );
   return (
     <View style={styles.activeRow}>
       <View style={[styles.activeAvatar, { backgroundColor: COLORS.primary + '18' }]}>
-        <Text style={[styles.activeAvatarText, { color: COLORS.primary }]}>
+        <Text maxFontSizeMultiplier={AVATAR_INITIALS_MAX_FONT_SCALE} style={[styles.activeAvatarText, { color: COLORS.primary }]}>
           {getInitials(item.member.user.fullName)}
         </Text>
       </View>
@@ -119,19 +136,9 @@ function ActiveRow({
         <Text style={styles.activeSince}>
           {[item.member.membershipNumber, formatElapsed(item.checkedInAt)].filter(Boolean).join(' · ')}
         </Text>
+        {largeText && outButton}
       </View>
-      <TouchableOpacity
-        style={styles.checkOutBtn}
-        onPress={() => onCheckOut(item.id)}
-        disabled={checkingOut}
-        activeOpacity={0.7}
-      >
-        {checkingOut ? (
-          <ActivityIndicator size="small" color={COLORS.textMuted} />
-        ) : (
-          <Text style={styles.checkOutBtnText}>Out</Text>
-        )}
-      </TouchableOpacity>
+      {!largeText && outButton}
     </View>
   );
 }
@@ -488,7 +495,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   activeAvatarText: { fontSize: 13, color: COLORS.primary, ...FONT.semibold },
-  activeInfo: { flex: 1 },
+  activeInfo: { flex: 1, minWidth: 0 },
   activeName: { fontSize: 14, color: COLORS.text, ...FONT.medium },
   activeSince: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
   checkOutBtn: {
@@ -501,6 +508,7 @@ const styles = StyleSheet.create({
     minWidth: 48,
     alignItems: 'center',
   },
+  checkOutBtnStacked: { alignSelf: 'flex-start', marginTop: SPACING.sm },
   checkOutBtnText: { fontSize: 12, color: COLORS.textSecondary, ...FONT.medium },
 
   // Empty state

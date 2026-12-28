@@ -1,12 +1,14 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { AiConversationRequest, AiProviderPort, AiResponse } from './ai-provider.port';
+import type { AiClientOptions } from './ai-client-options';
 
 export class AnthropicProvider implements AiProviderPort {
   private readonly client: Anthropic;
   private readonly model: string;
 
-  constructor(apiKey: string, model = 'claude-sonnet-4-6', baseURL?: string) {
-    this.client = new Anthropic({ apiKey, ...(baseURL ? { baseURL } : {}) });
+  constructor(apiKey: string, baseURL: string, options: AiClientOptions, model = 'claude-sonnet-4-6') {
+    // Timeout and no SDK retries on every call (see aiClientOptions).
+    this.client = new Anthropic({ apiKey, baseURL, timeout: options.timeout, maxRetries: options.maxRetries });
     this.model = model;
   }
 
@@ -27,8 +29,8 @@ export class AnthropicProvider implements AiProviderPort {
         system: request.system,
         messages: request.messages,
       },
-      // No SDK retries: the caller shows a retry button, and a retried call would be billed twice.
-      request.timeoutMs ? { timeout: request.timeoutMs, maxRetries: 0 } : undefined,
+      // A shorter timeout for this call; the client never retries (the caller shows a retry button).
+      request.timeoutMs ? { timeout: request.timeoutMs } : undefined,
     );
     return this.toResponse(response);
   }

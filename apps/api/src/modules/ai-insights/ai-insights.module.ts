@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Anthropic from '@anthropic-ai/sdk';
+import { aiClientOptions } from '../../common/adapters/ai/ai-client-options';
 import { LLM_PORT } from './application/ports/llm.port';
 import { AnthropicLlmAdapter } from './infrastructure/llm/anthropic-llm.adapter';
 import { InsightsRepository } from './infrastructure/persistence/insights.repository';
@@ -37,7 +38,9 @@ import { AiUsageModule } from '../ai-usage/ai-usage.module';
       useFactory: (config: ConfigService) => {
         const apiKey = config.get<string>('ANTHROPIC_API_KEY', '');
         const model = config.get<string>('ANTHROPIC_INSIGHTS_MODEL', 'claude-haiku-4-5');
-        return new AnthropicLlmAdapter(new Anthropic({ apiKey }), model);
+        const baseURL = config.getOrThrow<string>('ANTHROPIC_BASE_URL');
+        // Timeout and no SDK retries, so every billed call is one the cost caps counted.
+        return new AnthropicLlmAdapter(new Anthropic({ apiKey, baseURL, ...aiClientOptions(config) }), model);
       },
     },
   ],

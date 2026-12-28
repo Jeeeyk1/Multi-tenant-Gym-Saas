@@ -1,5 +1,6 @@
 import OpenAI from 'openai';
 import type { AiConversationRequest, AiProviderPort, AiResponse } from './ai-provider.port';
+import type { AiClientOptions } from './ai-client-options';
 
 export type ReasoningEffort = 'low' | 'medium' | 'high';
 
@@ -8,8 +9,15 @@ export class GroqProvider implements AiProviderPort {
   private readonly model: string;
   private readonly reasoningEffort: ReasoningEffort;
 
-  constructor(apiKey: string, baseURL: string, model = 'openai/gpt-oss-120b', reasoningEffort: ReasoningEffort = 'low') {
-    this.client = new OpenAI({ apiKey, baseURL });
+  constructor(
+    apiKey: string,
+    baseURL: string,
+    options: AiClientOptions,
+    model = 'openai/gpt-oss-120b',
+    reasoningEffort: ReasoningEffort = 'low',
+  ) {
+    // Timeout and no SDK retries on every call (see aiClientOptions).
+    this.client = new OpenAI({ apiKey, baseURL, timeout: options.timeout, maxRetries: options.maxRetries });
     this.model = model;
     this.reasoningEffort = reasoningEffort;
   }
@@ -41,8 +49,8 @@ export class GroqProvider implements AiProviderPort {
         messages: [{ role: 'system', content: request.system }, ...request.messages],
         ...this.reasoningOptions(),
       },
-      // No SDK retries: the caller shows a retry button, and a retried call would be billed twice.
-      request.timeoutMs ? { timeout: request.timeoutMs, maxRetries: 0 } : undefined,
+      // A shorter timeout for this call; the client never retries (the caller shows a retry button).
+      request.timeoutMs ? { timeout: request.timeoutMs } : undefined,
     );
     return this.toResponse(response);
   }

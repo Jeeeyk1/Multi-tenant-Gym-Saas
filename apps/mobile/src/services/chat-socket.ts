@@ -1,7 +1,7 @@
 import { io, type Socket } from 'socket.io-client';
 import { API_ORIGIN } from '../constants/env';
-import { endExpiredSession, getAccessToken, silentRefresh } from './api';
-import { AuthSessionErrorCode } from '../constants/enums';
+import { endExpiredSession, getAccessToken, reportMembershipNotActive, silentRefresh } from './api';
+import { AuthSessionErrorCode, MembershipAccessErrorCode } from '../constants/enums';
 
 const TOKEN_EXPIRED = 'TOKEN_EXPIRED';
 
@@ -29,7 +29,8 @@ export interface ChatConnection {
   /**
    * Call with an ack's error code. When the server refused the event because the token expired, refreshes the
    * token, reconnects and returns true; the caller should let the person try again. When the session ended
-   * (suspended or removed), closes the socket, signs the person out and returns true.
+   * (suspended or removed), closes the socket, signs the person out and returns true. MEMBERSHIP_NOT_ACTIVE is
+   * reported like an API refusal (see reportMembershipNotActive) and returns false: the caller still says so.
    */
   handleAckError(code: string | undefined): boolean;
   /** Disconnects for good (screen unmount). */
@@ -134,6 +135,7 @@ export function connectChatSocket({ onGiveUp }: Options = {}): ChatConnection {
     socket,
     handleAckError(code) {
       if (closed) return false;
+      if (code === MembershipAccessErrorCode.MEMBERSHIP_NOT_ACTIVE) reportMembershipNotActive();
       if (isSessionEnded(code)) {
         endSession();
         return true;

@@ -68,6 +68,21 @@ describe('ListRenewalsDueUseCase', () => {
     });
   });
 
+  // BUG-0200: the expiry job hasn't written EXPIRED yet, but the membership ended yesterday in Manila.
+  it('reports an ACTIVE row whose expiry date has passed as EXPIRED', async () => {
+    mockRepo.listRenewalsDue.mockResolvedValue([
+      { ...row, id: 'lapsed', expiryDate: new Date('2026-12-21T00:00:00Z') },
+      { ...row, id: 'today', expiryDate: new Date('2026-12-22T00:00:00Z') },
+      { ...row, id: 'stored', status: 'EXPIRED', expiryDate: new Date('2026-12-01T00:00:00Z') },
+    ] as never);
+    const result = await useCase.execute('gym-1', {}, staff, NOW);
+    expect(result.data.map((m) => [m.id, m.status])).toEqual([
+      ['lapsed', 'EXPIRED'],
+      ['today', 'ACTIVE'],
+      ['stored', 'EXPIRED'],
+    ]);
+  });
+
   it('gives a null last visit to a member who never came', async () => {
     mockRepo.listRenewalsDue.mockResolvedValue([{ ...row, checkIns: [] }] as never);
     const result = await useCase.execute('gym-1', {}, staff, NOW);

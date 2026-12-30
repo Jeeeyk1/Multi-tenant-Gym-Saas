@@ -1,6 +1,10 @@
+import { useEffect } from 'react';
 import { Redirect, Stack, usePathname, type Href } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { memberKeys } from '../../hooks/members';
+import { setMembershipNotActiveHandler } from '../../services/api';
 
 /**
  * Member URLs that the staff app also has. A link or push to one (e.g. /chat) resolves to the member screen,
@@ -19,9 +23,20 @@ const STAFF_HOME: Href = '/(staff)/(tabs)/dashboard';
  * slide in, support swipe-back, and `router.back()` returns to where the member came from.
  */
 export default function MemberLayout() {
-  const { isAuthenticated, isLoading, isStaff, isAlsoMember } = useAuth();
+  const { user, isAuthenticated, isLoading, isStaff, isAlsoMember } = useAuth();
   const { theme } = useTheme();
   const pathname = usePathname();
+  const queryClient = useQueryClient();
+  const gymId = user?.gymId;
+
+  // `members/me` is cached for a minute; a write refused because the membership lapsed refetches it now, so the
+  // read-only note shows at once instead of on the next refetch.
+  useEffect(() => {
+    setMembershipNotActiveHandler(() => {
+      void queryClient.invalidateQueries({ queryKey: memberKeys.me(gymId), exact: true });
+    });
+    return () => setMembershipNotActiveHandler(null);
+  }, [queryClient, gymId]);
 
   if (!isLoading && !isAuthenticated) {
     return <Redirect href="/(auth)/entry" />;

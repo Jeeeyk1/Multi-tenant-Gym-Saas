@@ -75,12 +75,31 @@ export interface ProfileUpdateData {
 
 export interface MemberListFilters {
   search?: string;
+  /**
+   * The status a membership has now (`effectiveMemberStatus`), with `today`: ACTIVE leaves out ACTIVE rows past their
+   * expiry date and EXPIRED includes them, before the expiry job writes EXPIRED. Without `today`, the stored status.
+   */
   status?: MemberStatus;
+  /** The gym's local date (YYYY-MM-DD). */
+  today?: string;
   /** Also match membership number and email (callers with members.details). */
   matchDetails?: boolean;
   /** Expiry date window, YYYY-MM-DD inclusive. Lists soonest expiry first. */
   expiryFrom?: string;
   expiryTo?: string;
+}
+
+/**
+ * The list's status filter on the status each membership has now: an ACTIVE row whose expiry date is before the
+ * gym's `today` is expired already, only waiting for the expiry job (same rule as `effectiveMemberStatus`).
+ */
+function statusWhere(status: MemberStatus | undefined, today: string | undefined): Prisma.GymMemberWhereInput {
+  if (!status) return { status: { not: MemberStatus.DELETED } };
+  if (!today) return { status };
+  const lapsed = { status: MemberStatus.ACTIVE, expiryDate: { lt: new Date(today) } };
+  if (status === MemberStatus.ACTIVE) return { status, expiryDate: { gte: new Date(today) } };
+  if (status === MemberStatus.EXPIRED) return { OR: [{ status }, lapsed] };
+  return { status };
 }
 
 @Injectable()
@@ -268,7 +287,7 @@ export class MembersRepository {
 
   /** Shared where-clause for the staff member list and its count. */
   private memberListWhere(gymId: string, filters: MemberListFilters = {}): Prisma.GymMemberWhereInput {
-    const { status, matchDetails, expiryFrom, expiryTo } = filters;
+    const { status, today, matchDetails, expiryFrom, expiryTo } = filters;
     const search = filters.search ? literalLikeText(filters.search) : undefined;
     const or: Prisma.GymMemberWhereInput[] = search
       ? [
@@ -281,12 +300,10 @@ export class MembersRepository {
             : []),
         ]
       : [];
-    return {
-      gymId,
-      status: status ?? { not: MemberStatus.DELETED },
-      ...(or.length && { OR: or }),
-      ...(expiryFrom && expiryTo && { expiryDate: { gte: new Date(expiryFrom), lte: new Date(expiryTo) } }),
-    };
+    const and: Prisma.GymMemberWhereInput[] = [statusWhere(status, today)];
+    if (or.length) and.push({ OR: or });
+    if (expiryFrom && expiryTo) and.push({ expiryDate: { gte: new Date(expiryFrom), lte: new Date(expiryTo) } });
+    return { gymId, AND: and };
   }
 
   listMembers(gymId: string, skip: number, take: number, filters: MemberListFilters = {}) {

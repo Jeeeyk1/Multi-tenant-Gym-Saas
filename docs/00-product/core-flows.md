@@ -212,15 +212,36 @@ If invalid:
 When membership is EXPIRED (or still ACTIVE in the database but past its expiry date in the gym's timezone,
 before the nightly expiry job has run):
 
-Allowed:
-- login
-- view membership status
+**An expired membership is read-only.** The member keeps everything they logged and can see it, but adds or
+changes nothing until they renew.
 
-Blocked:
-- check-in
-- chat
-- AI usage
-- member-only features
+Allowed:
+- sign in, refresh the session, sign out
+- view membership status, renewal history and how to renew
+- view their own data: workout history, meals, the progress calendar, badges, leaderboard standings, chat history in
+  channels they're in (live too), announcements
+- profile, privacy, consent and settings changes; delete account; register a device for notifications
+- safety: report a message, block and unblock people
+- leave a channel (not General) or withdraw a join request
+- mark chat, announcements and new badges as read or seen
+- check out of a visit already under way
+
+Blocked (`403 MEMBERSHIP_NOT_ACTIVE`, the same refusal everywhere):
+- workouts: logging a session, creating, editing and deleting routines, deload weeks
+- nutrition: logging (Quick add too), editing and deleting meals; weigh-ins (body weight is member activity)
+- chat: sending, reacting, deleting their own messages, joining or asking to join a channel (REST and socket)
+- leaderboard PR submissions and their proof photos
+- equipping badges (others see equipped badges in chat and on the leaderboard)
+- AI: every member AI feature, the coach included (renaming and deleting coach conversations too)
+- check-in (refused with its own codes, `MEMBERSHIP_EXPIRED` / `MEMBER_NOT_ACTIVE`, §7)
+
+Staff, owners and trainers are not affected: someone who is both staff and a member keeps every staff ability (logging
+a weigh-in for a member, checking members in, moderating chat with `chat.manage`, recording PRs with
+`leaderboard.review`) when their own membership expires; only their member-side writes are refused.
+
+The API enforces it with `@RequireActiveMembership()` (`modules/members/application/active-membership.guard.ts`) on
+each member write route and chat socket event; `expired-membership.int-spec.ts` sweeps every gym write route so a new
+one can't be missed.
 
 ---
 

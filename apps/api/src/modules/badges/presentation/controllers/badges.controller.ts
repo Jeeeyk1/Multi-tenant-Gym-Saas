@@ -21,6 +21,7 @@ import { AwardCustomBadgeDto } from '../dto/award-custom-badge.dto';
 import { EquipBadgeDto } from '../dto/equip-badge.dto';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { UuidParamPipe } from '../../../../common/pipes/uuid-param.pipe';
+import { RequireActiveMembership } from '../../../members/application/require-active-membership.decorator';
 
 @Controller('gyms/:gymId')
 @UseGuards(JwtAuthGuard)
@@ -113,6 +114,7 @@ export class BadgesController {
    * badge in the same category (one per category).
    */
   @Patch('badges/my/:badgeId')
+  @RequireActiveMembership()
   @HttpCode(HttpStatus.NO_CONTENT)
   equipBadge(
     @Param('gymId') gymId: string,

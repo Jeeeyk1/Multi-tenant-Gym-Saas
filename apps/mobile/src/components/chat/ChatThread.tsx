@@ -14,9 +14,11 @@ import { EquippedBadgesSheet } from '../badges/EquippedBadgesSheet';
 import { Icon, ScreenHeader, useToast } from '../ui';
 import { MessageActionsSheet } from './MessageActionsSheet';
 import { CommunityRulesSheet } from './CommunityRulesSheet';
-import { ChannelErrorCode, ChatSafetyErrorCode, type ReportReason } from '../../constants/enums';
+import { MembershipReadOnlyNote } from '../membership/MembershipReadOnlyNote';
+import { ChannelErrorCode, ChatSafetyErrorCode, MembershipAccessErrorCode, type ReportReason } from '../../constants/enums';
 import { formatApiError } from '../../lib/format-error';
 import { chatSendErrorMessage } from '../../lib/chat-send-errors';
+import { MEMBERSHIP_READ_ONLY_MESSAGE } from '../../lib/membership-access';
 import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
@@ -480,6 +482,8 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
           toast.show('That message was already removed.', { tone: 'info' });
         } else if (ack.error === ChannelErrorCode.CHANNEL_ARCHIVED) {
           toast.show('This channel was archived.', { tone: 'info' });
+        } else if (ack.error === MembershipAccessErrorCode.MEMBERSHIP_NOT_ACTIVE) {
+          toast.show(MEMBERSHIP_READ_ONLY_MESSAGE, { tone: 'info' });
         } else {
           toast.show('Could not delete the message. Try again.', { tone: 'error' });
         }
@@ -601,6 +605,11 @@ export function ChatThread({ conversationId, title, onBack, headerRight }: ChatT
         keyboardShouldPersistTaps="handled"
         onEndReached={() => void loadOlder()}
         onEndReachedThreshold={0.3}
+        // In the inverted list the header sits just above the message box, and it scrolls away with the history, so
+        // at the large text sizes it doesn't take room from the messages for good.
+        ListHeaderComponent={
+          <MembershipReadOnlyNote what="Posting in chat is" still="You can still read the chat." testID="membership-read-only-note-chat" />
+        }
         ListFooterComponent={
           loadingOlder ? <ActivityIndicator style={styles.olderLoader} color={C.textMuted} accessibilityLabel="Loading older messages" /> : null
         }

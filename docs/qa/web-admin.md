@@ -5,7 +5,7 @@ main flow. How each check is tested: **pw** means a Playwright spec in `e2e/test
 "E2E smoke (web + admin)"); **explore** means a manual
 exploration run with Playwright scripts by the `qa-web-portal` agent. How to run them: [`docs/03-engineering/e2e-testing.md`](../03-engineering/e2e-testing.md).
 
-Latest results: WA-W131 to WA-W141 and WA-A57 to WA-A59 from `sec/scan-round@e98219f4` (Run 1 in `runs/2026-12-28-security-scan-fixes.md`). WA-W122 to WA-W130 and WA-A56 from `fix/membership-dates@a1cbca6` (Run 1 in `runs/2026-12-23-membership-dates.md`; the integration spec for WA-W128 at `@0e81371`). WA-W113 to WA-W121 and WA-A52 to WA-A55 from `sec/hardening-round@fb9e201` (Run 1) and `sec/hardening-round@a11c781` (Run 2; WA-W115, WA-W116, WA-W118 to WA-W121, WA-A55) in `runs/2026-12-23-security-round.md`. **pw** checks from `fix/web-portal-round@ad99905` (Run 1 in `runs/2026-12-22-web-portal.md`;
+Latest results: WA-W135 to WA-W145 and WA-A57 to WA-A59 from `sec/scan-round@e98219f4` (Run 1 in `runs/2026-12-28-security-scan-fixes.md`). WA-W129 and WA-W131 to WA-W134 from `fix/expired-member-access@7036a48e` (Run 1 in `runs/2026-12-23-web-portal.md`). WA-W122 to WA-W128, WA-W130 and WA-A56 from `fix/membership-dates@a1cbca6` (Run 1 in `runs/2026-12-23-membership-dates.md`; the integration spec for WA-W128 at `@0e81371`). WA-W113 to WA-W121 and WA-A52 to WA-A55 from `sec/hardening-round@fb9e201` (Run 1) and `sec/hardening-round@a11c781` (Run 2; WA-W115, WA-W116, WA-W118 to WA-W121, WA-A55) in `runs/2026-12-23-security-round.md`. **pw** checks from `fix/web-portal-round@ad99905` (Run 1 in `runs/2026-12-22-web-portal.md`;
 first run `runs/2026-12-10-web-admin.md`); the suite passed 13/13 on `integ/beta-round@667c4c4` before Run 3, so
 WA-W02 to WA-W04 pass with the label fix (BUG-0152). **explore** checks (exploration per role by the `qa-web-portal`
 agent): WA-W78, WA-W82, WA-W110 to WA-W112 and the regression rows WA-W24, WA-W30, WA-W31, WA-W39, WA-W44, WA-W74 and
@@ -149,19 +149,23 @@ WA-A51 from `integ/beta-round@d4a4188` (Run 2; first run `integ/beta-round@d4008
 | WA-W126 | Register with a plan: expiry is the gym's today + the plan's days (API and portal preview); a past expiry is refused (422 `INVALID_EXPIRY_DATE`) | explore | pass |
 | WA-W127 | The hourly expiry job (`5 * * * *`) flips an ACTIVE row past its gym's date to EXPIRED and leaves an expiry-today row ACTIVE | explore | pass (two live runs, 12:05 and 13:05 UTC) |
 | WA-W128 | Between 00:00 and 08:00 Manila with the API on `TZ=UTC`, yesterday's expiry is refused | explore | not tested live (run in the Manila evening); `membership-dates.int-spec.ts` passes with a fake clock (BUG-0197 fixed) |
-| WA-W129 | Members list and the Check in member dialog show EXPIRED for an ACTIVE row past its date | explore | fail (BUG-0200, documented deferral) |
+| WA-W129 | Members list and the Check in member dialog show EXPIRED for an ACTIVE row past its date | explore | pass (BUG-0200 re-tested on `fix/expired-member-access`) |
 | WA-W130 | Regression after the membership-dates fix: check in and out, members list and filters, Renewals Due and History, dashboard cards | explore | pass |
-| WA-W131 | Member food logs, AI usage, meal plan and workout suggestion refuse owner and staff tokens (403 `MEMBER_ACCESS_DENIED`); the member's own token gets 200 | explore | pass |
-| WA-W132 | Remove member (web hub): gone from the list, their chat message shows deleted, the check-in is kept, their old token 401, re-invite of the same email works, a second removal 409 `MEMBER_DELETED` | explore | pass (copy: BUG-0262, BUG-0263) |
-| WA-W133 | Suspend and reactivate from the web hub; suspending or reactivating a deleted member answers 409 `MEMBER_DELETED` | explore | pass |
-| WA-W134 | A malformed id in member, chat, badge and leaderboard API routes answers 400 `INVALID_ID`, never 500; web member page shows not found | explore | fail (BUG-0264: channels, chat reports and workout sessions answer 400 with no code) |
-| WA-W135 | Gym logo upload (Settings) and bulk-invite spreadsheet still work; logo restored afterwards | explore | fail (BUG-0261: files over 1 MB fail; small files pass) |
-| WA-W136 | Forgot-password: 4 requests in an hour for one email all 204, the 4th sends nothing (masked address in the log); an unknown email gets the same 204 | explore | pass |
-| WA-W137 | Sign-in throttle over IPv4: the 11th attempt in a minute gets 429 | explore | pass |
-| WA-W138 | `GET /gyms/:code` returns name, code, logo and colours only, 429 after 30 a minute; the web gym-code login shows the gym name | explore | pass |
-| WA-W139 | QR self check-in: no token 403 `MISSING_QR_TOKEN`, wrong token 403 `INVALID_QR_TOKEN`, the gym's token 201; app self and staff check-ins unchanged | explore | pass |
-| WA-W140 | Workout save ending in the future 422 `WORKOUT_IN_FUTURE`, started over 30 days ago 422 `WORKOUT_TOO_OLD`; a normal save 201 | explore | pass |
-| WA-W141 | Regression after the security scan fixes: owner and staff sign-in and sign-out, register, check in and out, renew, plans, announcements, staff invite, member hub | explore | pass |
+| WA-W131 | ACTIVE row past its date, gym's date ahead of the server's UTC date (API on `TZ=UTC`): `GET /members` status and filters, totals and pages; the portal list, Active and Expired filters, check-in dialog (refused), Renewals Due, member page, dashboard "already expired" | explore | pass (gym zone moved to UTC+14 to get the skew of 00:00 to 08:00 Manila) |
+| WA-W132 | Staff acting on members: check in and out, renew an active member, weigh-in (API) for an active and an expired member, profile edit | explore | pass |
+| WA-W133 | Renewing a stored-EXPIRED or an ACTIVE-but-past-expiry member in the portal makes them Active in the list, filters, member page, dialog, Renewals Due and History; check-in works | explore | pass |
+| WA-W134 | Members list at 390 px: a membership on its last day reads "Expires <date>" | explore | fail (BUG-0209) |
+| WA-W135 | Member food logs, AI usage, meal plan and workout suggestion refuse owner and staff tokens (403 `MEMBER_ACCESS_DENIED`); the member's own token gets 200 | explore | pass |
+| WA-W136 | Remove member (web hub): gone from the list, their chat message shows deleted, the check-in is kept, their old token 401, re-invite of the same email works, a second removal 409 `MEMBER_DELETED` | explore | pass (copy: BUG-0262, BUG-0263) |
+| WA-W137 | Suspend and reactivate from the web hub; suspending or reactivating a deleted member answers 409 `MEMBER_DELETED` | explore | pass |
+| WA-W138 | A malformed id in member, chat, badge and leaderboard API routes answers 400 `INVALID_ID`, never 500; web member page shows not found | explore | fail (BUG-0264: channels, chat reports and workout sessions answer 400 with no code) |
+| WA-W139 | Gym logo upload (Settings) and bulk-invite spreadsheet still work; logo restored afterwards | explore | fail (BUG-0261: files over 1 MB fail; small files pass) |
+| WA-W140 | Forgot-password: 4 requests in an hour for one email all 204, the 4th sends nothing (masked address in the log); an unknown email gets the same 204 | explore | pass |
+| WA-W141 | Sign-in throttle over IPv4: the 11th attempt in a minute gets 429 | explore | pass |
+| WA-W142 | `GET /gyms/:code` returns name, code, logo and colours only, 429 after 30 a minute; the web gym-code login shows the gym name | explore | pass |
+| WA-W143 | QR self check-in: no token 403 `MISSING_QR_TOKEN`, wrong token 403 `INVALID_QR_TOKEN`, the gym's token 201; app self and staff check-ins unchanged | explore | pass |
+| WA-W144 | Workout save ending in the future 422 `WORKOUT_IN_FUTURE`, started over 30 days ago 422 `WORKOUT_TOO_OLD`; a normal save 201 | explore | pass |
+| WA-W145 | Regression after the security scan fixes: owner and staff sign-in and sign-out, register, check in and out, renew, plans, announcements, staff invite, member hub | explore | pass |
 
 Staff invitation API rules (no existence leak, typed data only, single use, other gyms) are covered by
 `apps/api/test/integration/staff-invitations.int-spec.ts`. Run record: `runs/2026-12-11-staff-invitations.md`.

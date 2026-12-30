@@ -126,7 +126,7 @@ describe('SubmitPrUseCase — member self-submission', () => {
   it('refuses a member who is not active', async () => {
     mockRepo.findMemberByUserId.mockResolvedValue({ id: 'member-1', status: 'EXPIRED' } as never);
     const uc = new SubmitPrUseCase(mockRepo, mockCache, mockStorage);
-    await expect(uc.execute('gym-1', input, member)).rejects.toMatchObject({ code: 'MEMBER_NOT_ACTIVE' });
+    await expect(uc.execute('gym-1', input, member)).rejects.toMatchObject({ code: 'MEMBERSHIP_NOT_ACTIVE' });
     expect(mockRepo.createSubmission).not.toHaveBeenCalled();
   });
 });

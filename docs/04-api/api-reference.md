@@ -91,6 +91,10 @@ All errors follow this shape:
 
 A path id that is not a UUID answers `400 INVALID_ID`.
 
+An expired membership is read-only (core-flows §13): every member write (workouts, routines, meals, weigh-ins, chat
+posts, reactions and joins, PRs, badge equipping, member AI; REST and socket) answers
+`403 MEMBERSHIP_NOT_ACTIVE` while the caller's membership isn't ACTIVE.
+
 Some errors also carry `details`, structured data for the client to write its own copy from (only present when set).
 For example the member AI limit errors send `"details": { "resetsAt": "2026-12-31T16:00:00.000Z" }`, which the app
 formats as a local date.
@@ -753,7 +757,9 @@ List members (paginated).
 Query params:
 - `page` (default 1)
 - `limit` (default 20, max 100)
-- `status` — `ACTIVE` | `EXPIRED` | `SUSPENDED` (deleted members are never listed)
+- `status` — `ACTIVE` | `EXPIRED` | `SUSPENDED` (deleted members are never listed). The status a membership has now,
+  in the gym's timezone: a membership past its expiry date is `EXPIRED` here (in the rows and the filter) before the
+  nightly expiry job writes it.
 - `search` — case-insensitive. Matches the member's name. For callers with `members.details`, it also matches
   email and membership number. Trainers see names only, so they can only search by name.
 - `expiringWithinDays` (1–60) — only `ACTIVE` members whose expiry date falls in the next N days, today included,
@@ -840,7 +846,7 @@ Query params:
   - `NEXT_7_DAYS` — `ACTIVE`, ending today to 6 days from now (the same window and count as `members/expiring?days=7`);
   - `NEXT_14_DAYS` — `ACTIVE`, ending today to 13 days from now;
   - `EXPIRED` — `ACTIVE` or `EXPIRED`, whose expiry was 1 to 30 days ago (an `ACTIVE` one there is waiting for the
-    nightly expiry job).
+    nightly expiry job, and its row's `status` already says `EXPIRED`).
   - Suspended and deleted members are never listed. Any other value answers `400`.
 - `page` (max 10,000), `limit` (default 25, max 100).
 

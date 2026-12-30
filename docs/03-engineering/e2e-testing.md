@@ -78,6 +78,9 @@ and is not stored in the repository.
 | `qa-staff-mobile` | Staff screens in the mobile app, per role (owner, staff, trainer) | flows written |
 | `qa-web-portal` | Staff web portal and admin console, per role, with Playwright (exploration on top of the CI smoke suite) | agent written |
 
+`apps/mobile/.maestro/expired/` checks the read-only note on each member write screen for an expired member. It has no agent of
+its own; run it with the membership set up as its `config.yaml` describes.
+
 `ux-review` is not a QA agent: it walks the app on its own simulator and writes a design review to `docs/ux/reviews/`.
 Give QA and UX runs different simulators and pass `--udid` to every Maestro command.
 

@@ -1,5 +1,5 @@
 import * as SecureStore from 'expo-secure-store';
-import { AuthSessionErrorCode, ClientErrorCode } from '../constants/enums';
+import { AuthSessionErrorCode, ClientErrorCode, MembershipAccessErrorCode } from '../constants/enums';
 import { API_URL } from '../constants/env';
 
 const BASE_URL = API_URL;
@@ -151,6 +151,17 @@ export function setSubscriptionInactiveHandler(handler: () => void) {
   subscriptionInactiveHandler = handler;
 }
 
+// Registered by the member area so a write refused with MEMBERSHIP_NOT_ACTIVE refreshes the member's status at once.
+let membershipNotActiveHandler: (() => void) | null = null;
+export function setMembershipNotActiveHandler(handler: (() => void) | null) {
+  membershipNotActiveHandler = handler;
+}
+
+/** Called for every refusal with this code, over HTTP or the chat socket. */
+export function reportMembershipNotActive() {
+  membershipNotActiveHandler?.();
+}
+
 /** True when a token is stored, or the keychain can't be read (then the session is treated as live). */
 async function hasStoredSession(): Promise<boolean> {
   try {
@@ -254,7 +265,11 @@ async function request<T>(endpoint: string, init: RequestInit = {}, options: Int
       subscriptionInactiveHandler?.();
     }
 
-    if (!response.ok) throw await apiError(response, 'Request failed');
+    if (!response.ok) {
+      const body = await readErrorBody(response);
+      if (body.code === MembershipAccessErrorCode.MEMBERSHIP_NOT_ACTIVE) reportMembershipNotActive();
+      throw errorFromBody(body, response.status, 'Request failed');
+    }
 
     if (response.status === 204) return { data: undefined as T };
 

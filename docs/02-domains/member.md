@@ -92,7 +92,7 @@ UNIQUE(gym_id, user_id)
 | Status | Can login | Can check in | Can use features | Notes |
 |---|---|---|---|---|
 | ACTIVE | ✅ | ✅ | ✅ | Full access |
-| EXPIRED | ✅ | ❌ | ❌ | Login only, no gym features |
+| EXPIRED | ✅ | ❌ | Read-only | Sees their own data; logs, posts and changes nothing until they renew (core-flows §13) |
 | SUSPENDED | ✅ | ❌ | ❌ | Gym-scoped block, login unaffected |
 | DELETED | — | ❌ | ❌ | The member deleted their account. The row now belongs to a "Deleted member" placeholder, kept for the gym's records. Staff can read its history but not change it (`MEMBER_DELETED`) |
 
@@ -100,10 +100,26 @@ UNIQUE(gym_id, user_id)
 `expiry_date` is a date, and "today" is always the gym's local date (`gyms.timezone`), never the server's or the
 database's: production runs in UTC, and 00:00 to 08:00 in Manila is still the previous day there. A membership is
 valid through its expiry date and lapses at the gym's next midnight. From then on it counts as `EXPIRED` everywhere,
-even before the expiry job writes the status: check-in, chat, member AI and PR submissions refuse it, and
-`GET /members/me` and `GET /members/:memberId` report `EXPIRED`, so Home, Membership and Check in agree. A new plan
+even before the expiry job writes the status: check-in and every member write refuse it (below), and
+`GET /members/me`, `GET /members/:memberId`, the staff member list (rows and the `status` filter) and renewals due
+report `EXPIRED`, so Home, Membership, Check in and the web portal agree. A new plan
 (registering with a plan, or renewing a lapsed membership) starts from the gym's today. The rules live in
 `modules/members/domain/membership-expiry.ts` (`hasMembershipExpired`, `effectiveMemberStatus`).
+
+**An expired membership is read-only.**
+Expired members still see everything they logged, but member writes (workouts, routines, meals, weigh-ins, chat
+posts, reactions and joins, PRs, badge equipping, member AI) answer `403 MEMBERSHIP_NOT_ACTIVE`. Profile, privacy,
+devices, account deletion, safety tools, leaving a channel and read markers stay open. The list is in core-flows §13.
+`@RequireActiveMembership()` marks each such route or socket event; `ActiveMembershipGuard` checks the caller's own
+membership at the gym with `effectiveMemberStatus` (on `:memberId` routes, only when that record is the caller's, so
+staff acting on a member are unaffected). Staff whose own membership expired keep their staff abilities; routes where
+staff act as staff name the permission that exempts them (`chat.manage` to remove a message, `leaderboard.review`
+to record a PR).
+
+**The member list uses the status a membership has now.**
+`GET /gyms/:gymId/members` reports an ACTIVE row past its expiry date as `EXPIRED`, and filters in the query on the
+gym's today: `status=ACTIVE` leaves such rows out and `status=EXPIRED` includes them, so pages and totals match the
+rows. `GET members/renewals-due` reports the same status.
 
 **Suspension is gym-scoped.**
 A member suspended at one gym can still log in and access other gyms they belong to.

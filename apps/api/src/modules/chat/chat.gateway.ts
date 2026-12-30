@@ -37,6 +37,8 @@ import { JsonPayloadPipe } from './presentation/socket/json-payload.pipe';
 import { socketValidationPipe } from './presentation/socket/socket-validation.pipe';
 import { SocketAckExceptionFilter } from './presentation/socket/socket-ack-exception.filter';
 import { SubscriptionStatusGuard } from '../billing/application/subscription-status.guard';
+import { RequireActiveMembership } from '../members/application/require-active-membership.decorator';
+import { Permission } from '../../common/enums';
 
 // ─── Gateway ──────────────────────────────────────────────────────────────────
 
@@ -61,6 +63,9 @@ import { SubscriptionStatusGuard } from '../billing/application/subscription-sta
  * Payloads are validated with the REST DTOs (presentation/dto/chat-socket-events.dto.ts), so the same
  * limits apply (e.g. 4000 characters per message). Global guards don't run for socket events, so the
  * subscription lock is applied here: a gym whose subscription is locked gets SUBSCRIPTION_INACTIVE.
+ * Sending, reacting and deleting are member writes (@RequireActiveMembership, as on the REST routes): an expired
+ * membership gets MEMBERSHIP_NOT_ACTIVE. `join` (receiving a conversation live) and `conversation.read` stay open,
+ * because an expired membership still reads its chat history.
  *
  * Events (client → server):
  *   join               { conversationId }                  → join a room
@@ -208,6 +213,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
    * (including the sender — simplifies client-side state management).
    */
   @SubscribeMessage('message.send')
+  @RequireActiveMembership()
   async handleSendMessage(
     @ConnectedSocket() socket: Socket,
     @MessageBody() { conversationId, content, replyToId }: SendMessageEventDto,
@@ -239,6 +245,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
    * Clients should replace the message content with "This message was deleted".
    */
   @SubscribeMessage('message.delete')
+  @RequireActiveMembership({ staffPermission: Permission.CHAT_MANAGE })
   async handleDeleteMessage(
     @ConnectedSocket() socket: Socket,
     @MessageBody() { conversationId, messageId }: DeleteMessageEventDto,
@@ -265,6 +272,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
    * Sending the same emoji twice removes the reaction (toggle semantics).
    */
   @SubscribeMessage('message.react')
+  @RequireActiveMembership()
   async handleReaction(
     @ConnectedSocket() socket: Socket,
     @MessageBody() { conversationId, messageId, emoji }: ReactToMessageEventDto,

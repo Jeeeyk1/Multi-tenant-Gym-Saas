@@ -1,0 +1,14 @@
+# Expired membership is read-only (docs/00-product/core-flows.md §13): each screen where the member adds or changes
+# things shows the read-only note at the top, by its testID (membership-read-only-note-<screen>). The flows only look;
+# they save nothing, so the API's MEMBERSHIP_NOT_ACTIVE refusals aren't exercised here.
+# Data: EMAIL / PASSWORD / GYM_CODE sign in a member whose membership is expired (stored EXPIRED, or ACTIVE past its
+# expiry date), already onboarded so Home shows the Today and weight cards. Set the membership up before the run and
+# put it back afterwards. The API allows 10 sign-ins a minute per address; each flow signs in once (02 twice, once
+# for its General lookup).
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - 01-workouts
+    - 02-chat
+    - 03-nutrition-and-weight
+    - 04-badges

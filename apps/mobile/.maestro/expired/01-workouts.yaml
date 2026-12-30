@@ -1,0 +1,101 @@
+# Train, the routine builder, an empty workout and Submit PR each show the read-only note at the top. The empty
+# workout is discarded, so nothing is saved.
+# Data: an expired member (see config.yaml).
+appId: com.gymSaas.mobile
+name: 01-workouts
+tags: [expired]
+---
+- runFlow: ../subflows/sign-in.yaml
+- runFlow: ../subflows/dismiss-badge-popup.yaml
+# A tab tap can be swallowed while a system prompt or transition is closing, so try again. Train keeps its scroll
+# position, so scroll up to the note at the top.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Train"
+      - scrollUntilVisible:
+          element:
+            id: "membership-read-only-note-train"
+          direction: UP
+          timeout: 8000
+- assertVisible: "Your membership has expired\\. Logging workouts is paused.*"
+
+# Routine builder: "Create a workout" when there are no saved workouts, otherwise See all, then New workout.
+- scrollUntilVisible:
+    element: "My workouts"
+    direction: DOWN
+    centerElement: true
+- runFlow:
+    when:
+      visible: "Create a workout"
+    commands:
+      - tapOn: "Create a workout"
+- runFlow:
+    when:
+      visible: "See all"
+    commands:
+      - tapOn: "See all"
+      - tapOn: "New workout"
+- extendedWaitUntil:
+    visible:
+      id: "membership-read-only-note-routine-builder"
+    timeout: 10000
+- tapOn: "Back"
+# Nothing was typed, so there's nothing to discard; answer the prompt anyway if it shows.
+- runFlow:
+    when:
+      visible: "Discard changes\\?"
+    commands:
+      - tapOn: "Discard"
+- runFlow:
+    when:
+      visible: "My workouts"
+      notVisible: "Train"
+    commands:
+      - tapOn: "Back"
+
+# Active workout: an empty workout is local until Finish, so it can be started and discarded.
+- scrollUntilVisible:
+    element: "Start workout"
+    direction: UP
+- tapOn: "Start workout"
+- extendedWaitUntil:
+    visible: "Empty workout.*"
+    timeout: 5000
+- tapOn: "Empty workout.*"
+- runFlow: ../subflows/dismiss-system-prompts.yaml
+- extendedWaitUntil:
+    visible:
+      id: "membership-read-only-note-active-workout"
+    timeout: 15000
+- tapOn: "Workout options"
+- tapOn: "Discard workout"
+- runFlow:
+    when:
+      visible: "Discard this workout\\?"
+    commands:
+      - tapOn: "Discard"
+- extendedWaitUntil:
+    visible: "Start workout"
+    timeout: 15000
+
+# Submit PR: the note is at the top of the form. Cancel without submitting.
+- scrollUntilVisible:
+    element: "Leaderboard"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Leaderboard"
+- extendedWaitUntil:
+    visible: "Submit a PR"
+    timeout: 15000
+- tapOn: "Submit a PR"
+- extendedWaitUntil:
+    visible:
+      id: "membership-read-only-note-submit-pr"
+    timeout: 10000
+- assertVisible: "Your membership has expired\\. Submitting PRs is paused.*"
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible:
+      id: "membership-read-only-note-submit-pr"
+    timeout: 5000

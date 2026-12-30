@@ -1,0 +1,31 @@
+# Browse channels and the General thread show the read-only note. In the thread it sits just above the message box,
+# and the box can still be focused (reading and scrolling stay open). Nothing is sent.
+# Data: an expired member (see config.yaml). The flow opens General by the id the API lists for it.
+appId: com.gymSaas.mobile
+name: 02-chat
+tags: [expired]
+---
+- runScript:
+    file: ../chat-community/scripts/chat-qa.js
+    env:
+      ACTION: find-general
+- runFlow: ../subflows/sign-in.yaml
+- runFlow: ../subflows/open-chat.yaml
+- tapOn: "Browse channels"
+- extendedWaitUntil:
+    visible:
+      id: "membership-read-only-note-browse-channels"
+    timeout: 15000
+- assertVisible: "Your membership has expired\\. Joining channels is paused.*"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Browse channels"
+    timeout: 10000
+- tapOn:
+    id: "chat-channel-row-${output.generalId}"
+- extendedWaitUntil:
+    visible:
+      id: "membership-read-only-note-chat"
+    timeout: 15000
+- assertVisible: "Your membership has expired\\. Posting in chat is paused.*"
+- assertVisible: "Message General…"

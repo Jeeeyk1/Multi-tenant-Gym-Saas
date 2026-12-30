@@ -111,8 +111,8 @@ Per-message read receipts. Used for "seen by" indicators in small group and dire
 | Conversation membership required | Users must be in `conversation_members` to read or send. General enrols everyone; other channels need joining or an approved request |
 | Moderators read every channel | Staff with `chat.manage` are enrolled in any channel they open (`application/conversation-access.ts`) |
 | Archived channels | Hidden from members (404). Moderators can read and delete; nobody posts or reacts (`409 CHANNEL_ARCHIVED`) |
-| Active membership to send | Members with `EXPIRED` or `SUSPENDED` gym membership cannot send messages |
-| Staff bypass | Staff (no `gym_members` record) can always send |
+| Active membership to write | An expired (or suspended) membership is read-only: sending, reacting, deleting own messages and joining or asking to join a channel answer `403 MEMBERSHIP_NOT_ACTIVE`, over REST and the socket. Reading, live `join` of rooms they're in, `conversation.read`, reporting, blocking and leaving stay open (core-flows §13) |
+| Staff bypass | Staff (no `gym_members` record) can always send. Staff who are also members and whose membership expired can't post or react, but still remove messages with `chat.manage` |
 | Soft delete only | Messages are never hard-deleted — content is wiped, `is_deleted = true` |
 | Delete permission | Sender can delete own message; staff with `chat.manage` can delete any |
 

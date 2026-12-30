@@ -31,8 +31,8 @@ describe('Rate limits', () => {
       api(t.app, { ip }).post('/auth/gym/login', { gymCode: world.a.gymCode, email: world.a.member2.email, password });
     for (let i = 0; i < 10; i++) expect((await login('wrong-password', attacker)).status).toBe(401);
     // Start the minute's per-address route limit afresh: the per-account lockout is what's tested.
-    const redis = t.redis.getClient();
-    await redis.del(...(await redis.keys('throttle:auth:*')));
+    // Only this address's bucket (auth-throttle.guard.ts), so no other test's or run's counter is touched.
+    await t.redis.getClient().del(`throttle:auth:AuthController.gymLogin:${attacker}`);
 
     expect((await login(PASSWORD, attacker)).status).toBe(429);
     // The account owner, from another address, still signs in.

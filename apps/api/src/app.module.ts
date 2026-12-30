@@ -74,6 +74,8 @@ import { TokenAudience } from './common/enums';
         }),
         DATABASE_URL: Joi.string().required(),
         REDIS_URL: Joi.string().required(),
+        // Prefix for every Redis key (optional; for several apps sharing one Redis db, such as integration test runs).
+        REDIS_KEY_PREFIX: Joi.string().allow('').optional(),
         // Gym and organization tokens. At least 32 characters (openssl rand -base64 48).
         JWT_SECRET: Joi.string().min(32).required(),
         JWT_ACCESS_EXPIRES_IN: Joi.string().default('15m'),

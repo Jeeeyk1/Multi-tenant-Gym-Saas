@@ -29,13 +29,13 @@ item 1.
 
 Updated as items move. Run logs are in `docs/qa/runs/`.
 
-| Item | Status (2026-12-28) |
+| Item | Status (2026-12-30) |
 |------|---------------------|
 | 1. Bugs | No critical or high open. Open mediums: BUG-0198 and BUG-0223 (expired members, branch `fix/expired-member-access` in review) and BUG-0238 (staff Members list at AX5). Low: BUG-0200, BUG-0239. |
 | 2. QA coverage | Every area ran on the release candidate between 2026-12-22 and 2026-12-28: web portal, admin console, staff mobile, and all seven member areas, plus a full AX5 (largest text) sweep of the app. A last clean pass on develop is due once the open branches merge. |
 | 3. Automated tests | Green on develop: API unit and integration tests, e2e smoke, and the Maestro flows, now also runnable at AX5 for sign-in, check-in and workouts. CodeQL: 0 open alerts. |
 | 4. Real devices | Not started. Waiting on the Apple and Google developer accounts and the first builds. |
-| 5. Load and security | E7 not run. A security review ran on every PR. Fixed: admin session revocation, removed-member and deactivated-staff sessions, membership dates in the gym's timezone, and every web server action taking the gym from the session. The full code scan is still to run. |
+| 5. Load and security | E7 not run. A security review ran on every PR. Fixed: admin session revocation, removed-member and deactivated-staff sessions, membership dates in the gym's timezone, and every web server action taking the gym from the session. The full code scan ran 2026-12-28; its fixes merged in #134 (2026-12-30) after two QA runs. CodeQL: 0 open alerts. A few low-risk scan items stay open and are tracked privately. |
 | 6. Freeze | Not started. |
 
 ## Before the bar
@@ -44,7 +44,7 @@ Still to build or fix before the release candidate:
 - ~~the web portal product decisions~~ (done 2026-12-22: Renewals Due/History, ⌘K members, member hub, phone front desk);
 - ~~the remaining web UX findings~~ (done 2026-12-22);
 - ~~a local admin QA account and the first admin console QA run~~ (done 2026-12-22);
-- ~~the CodeQL backlog~~ (done 2026-12-23); the full security scan and the E7 load test;
+- ~~the CodeQL backlog~~ (done 2026-12-23); ~~the full security scan~~ (fixes merged 2026-12-30, #134); the E7 load test, once the test environment deploys;
 - ~~a QA run of every mobile area on the release candidate~~ (done 2026-12-23 to 2026-12-28); a last clean pass after the open branches merge;
-- design call to confirm: text stops growing at 34 pt, and tab bar labels stay at 11 pt (as iOS does);
+- ~~design call to confirm: text stops growing at 34 pt, and tab bar labels stay at 11 pt~~ (confirmed: keep both);
 - the brand name, which sets the bundle ID, domain and store listing. It must be final before the first upload.

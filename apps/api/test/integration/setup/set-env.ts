@@ -5,11 +5,13 @@ import { integrationTargets } from './test-env';
  * NODE_ENV is "test" (app.module.ts), so nothing here comes from a developer's real configuration.
  * Secrets are throwaway values; CI may pass its own.
  */
-const { databaseUrl, redisUrl } = integrationTargets();
+const { databaseUrl, redisUrl, redisKeyPrefix } = integrationTargets();
 
 process.env.NODE_ENV = 'test';
 process.env.DATABASE_URL = databaseUrl;
 process.env.REDIS_URL = redisUrl;
+// Runs share Redis db 15; each keeps its keys under its own prefix (test-env.ts).
+process.env.REDIS_KEY_PREFIX = redisKeyPrefix;
 process.env.API_PREFIX = 'api/v1';
 process.env.JWT_SECRET ??= 'a'.repeat(48);
 process.env.JWT_ADMIN_SECRET ??= 'b'.repeat(48);

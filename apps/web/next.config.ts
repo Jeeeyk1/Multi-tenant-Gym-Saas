@@ -23,6 +23,13 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  experimental: {
+    serverActions: {
+      // The default is 1 MB. Uploads go through server actions: the logo and the bulk-invite spreadsheet, both
+      // 5 MB at most (lib/upload-limits.ts), plus room for the multipart encoding. The API enforces its own limits.
+      bodySizeLimit: '6mb',
+    },
+  },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

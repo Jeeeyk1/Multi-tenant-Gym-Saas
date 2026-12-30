@@ -11,6 +11,7 @@ import {
   type BulkInviteResult,
   type BulkInviteRowStatus,
 } from '@/lib/actions/bulk-invite';
+import { BULK_INVITE_MAX_BYTES, fileTooLargeMessage } from '@/lib/upload-limits';
 
 type Step = 'upload' | 'preview' | 'done';
 
@@ -57,12 +58,22 @@ export function BulkInviteButton() {
     e.target.value = ''; // allow re-selecting the same file
     if (!file) return;
     setFileName(file.name);
+    if (file.size > BULK_INVITE_MAX_BYTES) {
+      setError(fileTooLargeMessage(file.size, BULK_INVITE_MAX_BYTES));
+      return;
+    }
     setError(null);
     setPending(true);
     const fd = new FormData();
     fd.append('file', file);
-    const res = await validateBulkInvite(fd);
-    setPending(false);
+    let res: Awaited<ReturnType<typeof validateBulkInvite>>;
+    try {
+      res = await validateBulkInvite(fd);
+    } catch {
+      res = { error: 'Could not read the file. Check your connection and try again.' };
+    } finally {
+      setPending(false);
+    }
     if (res.error || !res.preview) {
       setError(res.error ?? 'Could not read the file');
       return;

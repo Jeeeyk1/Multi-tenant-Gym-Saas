@@ -8,6 +8,7 @@ import { updateGymProfile, uploadGymLogo } from '@/lib/actions/settings';
 import { useToast } from '@/components/ui/toast-provider';
 import type { GymDetail } from '@/types/api';
 import { onAccent } from '@/lib/accent';
+import { LOGO_MAX_BYTES, fileTooLargeMessage } from '@/lib/upload-limits';
 import { SectionError, SettingsSection } from './settings-section';
 
 const THEME_PRESETS = [
@@ -108,7 +109,15 @@ export function BrandingForm({ gymDetail }: Props) {
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = ''; // allow re-selecting the same file
     if (!file) return;
+    if (file.size > LOGO_MAX_BYTES) {
+      const message = fileTooLargeMessage(file.size, LOGO_MAX_BYTES);
+      setError(message);
+      toast.error(message);
+      return;
+    }
+    setError(null);
     setPendingFile(file);
     setLogoPreview(URL.createObjectURL(file));
   };

@@ -4,6 +4,10 @@ import { cookies } from 'next/headers';
 import { SERVER_API_URL, proxyHeaders } from '@/lib/internal-api';
 import { revalidatePath } from 'next/cache';
 import { sessionGymId } from '@/lib/session-gym';
+import { BULK_INVITE_MAX_BYTES, fileTooLargeMessage } from '@/lib/upload-limits';
+
+/** What the API's upload endpoints answer when a file is over their limit. */
+const HTTP_PAYLOAD_TOO_LARGE = 413;
 
 export type BulkInviteRowStatus = 'ready' | 'duplicate_in_file' | 'already_registered' | 'invalid';
 
@@ -36,6 +40,7 @@ export async function validateBulkInvite(
 
   const file = formData.get('file');
   if (!(file instanceof File) || file.size === 0) return { error: 'Please choose a file' };
+  if (file.size > BULK_INVITE_MAX_BYTES) return { error: fileTooLargeMessage(file.size, BULK_INVITE_MAX_BYTES) };
 
   const fd = new FormData();
   fd.append('file', file);
@@ -46,6 +51,7 @@ export async function validateBulkInvite(
       headers: { ...(await proxyHeaders()), Authorization: `Bearer ${token}` },
       body: fd,
     });
+    if (res.status === HTTP_PAYLOAD_TOO_LARGE) return { error: fileTooLargeMessage(file.size, BULK_INVITE_MAX_BYTES) };
     const body = await res.json().catch(() => ({}));
     if (!res.ok) return { error: (body as { message?: string }).message ?? 'Could not read the file' };
     return { preview: body as BulkInvitePreview };

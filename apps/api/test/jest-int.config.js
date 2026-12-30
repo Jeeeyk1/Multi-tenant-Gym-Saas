@@ -11,6 +11,7 @@ module.exports = {
   moduleNameMapper: { '^expo-server-sdk$': '<rootDir>/test/integration/support/expo-server-sdk.stub.ts' },
   testEnvironment: 'node',
   globalSetup: '<rootDir>/test/integration/setup/global-setup.ts',
+  globalTeardown: '<rootDir>/test/integration/setup/global-teardown.ts',
   setupFiles: ['<rootDir>/test/integration/setup/set-env.ts'],
   // One app and one database: files run one after another.
   maxWorkers: 1,

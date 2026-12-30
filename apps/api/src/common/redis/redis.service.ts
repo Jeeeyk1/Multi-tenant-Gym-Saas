@@ -27,6 +27,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     const url = this.configService.getOrThrow<string>('redis.url');
 
     this.client = new Redis(url, {
+      // Applied by ioredis to every key argument (including Lua KEYS), not to KEYS/SCAN patterns.
+      keyPrefix: this.configService.get<string>('redis.keyPrefix') || undefined,
       // Retry connection up to 3 times before giving up on startup
       maxRetriesPerRequest: 3,
       lazyConnect: true,

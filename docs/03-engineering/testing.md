@@ -322,9 +322,11 @@ Files live in `apps/api/test/integration/` (`*.int-spec.ts`), with their own Jes
 
 **What a run does**
 
-1. `setup/global-setup.ts` drops and creates the integration database, applies every migration with
-   `db/scripts/apply-migrations.ts`, applies the production seeds with `db/scripts/apply-seeds.ts`
-   (roles, permissions, plans, exercises; no dev fixtures), and empties the suite's Redis db.
+1. `setup/global-setup.ts` gives the run an id (`<pid>_<random>`), creates the run's database, applies every
+   migration with `db/scripts/apply-migrations.ts` and the production seeds with `db/scripts/apply-seeds.ts`
+   (roles, permissions, plans, exercises; no dev fixtures). It also drops run databases left by runs that were
+   killed (their process is gone). Redis is not flushed: the app writes every key under the run's prefix
+   (`REDIS_KEY_PREFIX=inttest:<run id>:`), which no other run uses.
 2. Each spec file boots the app with `support/test-app.ts`: the same HTTP setup as production
    (`configureApp` in `src/configure-app.ts`), with email, storage, AI providers and push replaced by
    fakes (`support/fakes.ts`) and outbound HTTP refused. Scheduled jobs are stopped.
@@ -338,11 +340,18 @@ Files live in `apps/api/test/integration/` (`*.int-spec.ts`), with their own Jes
 
 | | Database | Redis |
 |---|---|---|
-| Local | `gym_saas_inttest` on the server in the root `.env` `DATABASE_URL` | db 15 on the root `.env` `REDIS_URL` |
-| CI (job "Integration tests") | `TEST_DATABASE_URL` (Postgres 16 service) | `TEST_REDIS_URL` (Redis 7 service) |
+| Local | `gym_saas_run_<run id>_inttest` on the server in the root `.env` `DATABASE_URL`, dropped when the run ends | db 15 on the root `.env` `REDIS_URL`, keys under `inttest:<run id>:` |
+| CI (job "Integration tests") | `TEST_DATABASE_URL` (Postgres 16 service) | `TEST_REDIS_URL` (Redis 7 service), keys under `inttest:<run id>:` |
+
+Runs can go at the same time (two terminals, several worktrees on one Postgres and Redis): each local run has its
+own database and every run its own Redis keys, so one run's setup never drops another's database or resets its
+counters. `setup/global-teardown.ts` deletes the run's keys (by its prefix only) and drops its database. Setting
+`TEST_DATABASE_URL` locally uses that database instead (dropped and created at the start, kept at the end); two runs
+with the same `TEST_DATABASE_URL` still collide.
 
 The database name must end with `_inttest` and Redis must be db 15; setup refuses anything else, so a
-run can never drop or flush another database. Under Jest (`NODE_ENV=test`) the app ignores `.env`
+run can never drop another database or touch another Redis db. Nothing flushes db 15. A test that clears a
+counter deletes its exact key (`rate-limits.int-spec.ts`), never a `KEYS` pattern: patterns are not prefixed. Under Jest (`NODE_ENV=test`) the app ignores `.env`
 files: `setup/set-env.ts` sets throwaway secrets and blanks every provider key.
 
 **Writing tests**

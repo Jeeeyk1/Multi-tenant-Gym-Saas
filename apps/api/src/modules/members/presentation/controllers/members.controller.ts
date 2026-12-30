@@ -16,6 +16,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { MemberSelfGuard } from '../../../../common/guards/member-self.guard';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
 import { RegisterMemberUseCase } from '../../application/use-cases/register-member.use-case';
@@ -24,8 +25,6 @@ import { GetMemberUseCase } from '../../application/use-cases/get-member.use-cas
 import { GetMyMemberUseCase } from '../../application/use-cases/get-my-member.use-case';
 import { GetMyProfileUseCase } from '../../application/use-cases/get-my-profile.use-case';
 import { UpsertMyProfileUseCase } from '../../application/use-cases/upsert-my-profile.use-case';
-import { GetMemberProfileUseCase } from '../../application/use-cases/get-member-profile.use-case';
-import { UpsertMemberProfileUseCase } from '../../application/use-cases/upsert-member-profile.use-case';
 import { LogWeightUseCase } from '../../application/use-cases/log-weight.use-case';
 import { ListWeightLogsUseCase } from '../../application/use-cases/list-weight-logs.use-case';
 import { SuspendMemberUseCase } from '../../application/use-cases/suspend-member.use-case';
@@ -72,8 +71,6 @@ export class MembersController {
     private readonly getMyMemberUseCase: GetMyMemberUseCase,
     private readonly getMyProfileUseCase: GetMyProfileUseCase,
     private readonly upsertMyProfileUseCase: UpsertMyProfileUseCase,
-    private readonly getMemberProfileUseCase: GetMemberProfileUseCase,
-    private readonly upsertMemberProfileUseCase: UpsertMemberProfileUseCase,
     private readonly logWeightUseCase: LogWeightUseCase,
     private readonly listWeightLogsUseCase: ListWeightLogsUseCase,
     private readonly suspendMemberUseCase: SuspendMemberUseCase,
@@ -373,37 +370,42 @@ export class MembersController {
 
   /**
    * GET /gyms/:gymId/members/:memberId/profile
-   * Get a member's fitness profile. Requires members.view permission.
+   * The member's own fitness profile. Member-only (MemberSelfGuard): staff get 403.
    */
   @Get(':memberId/profile')
+  @UseGuards(MemberSelfGuard)
   getMemberProfile(
     @Param('gymId') gymId: string,
-    @Param('memberId', UuidParamPipe) memberId: string,
+    @Param('memberId', UuidParamPipe) _memberId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.getMemberProfileUseCase.execute(gymId, memberId, user);
+    // MemberSelfGuard has checked that :memberId is the caller's membership here: the same as me/profile.
+    return this.getMyProfileUseCase.execute(gymId, user);
   }
 
   /**
    * PATCH /gyms/:gymId/members/:memberId/profile
-   * Update a member's fitness profile. Requires members.edit permission.
+   * Update the member's own fitness profile. Member-only (MemberSelfGuard).
    */
   @Patch(':memberId/profile')
+  @UseGuards(MemberSelfGuard)
   @HttpCode(HttpStatus.OK)
   upsertMemberProfile(
     @Param('gymId') gymId: string,
-    @Param('memberId', UuidParamPipe) memberId: string,
+    @Param('memberId', UuidParamPipe) _memberId: string,
     @Body() dto: UpsertMyProfileDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.upsertMemberProfileUseCase.execute(gymId, memberId, dto, user);
+    // MemberSelfGuard has checked that :memberId is the caller's membership here: the same as me/profile.
+    return this.upsertMyProfileUseCase.execute(gymId, dto, user);
   }
 
   /**
    * POST /gyms/:gymId/members/:memberId/weight-logs
-   * Log a weight entry for a member.
+   * The member logs their own weight. Member-only (MemberSelfGuard).
    */
   @Post(':memberId/weight-logs')
+  @UseGuards(MemberSelfGuard)
   @RequireActiveMembership()
   @HttpCode(HttpStatus.CREATED)
   logWeight(
@@ -417,9 +419,10 @@ export class MembersController {
 
   /**
    * GET /gyms/:gymId/members/:memberId/weight-logs
-   * List weight log history for a member. Requires members.view permission.
+   * The member's own weight history. Member-only (MemberSelfGuard).
    */
   @Get(':memberId/weight-logs')
+  @UseGuards(MemberSelfGuard)
   listWeightLogs(
     @Param('gymId') gymId: string,
     @Param('memberId', UuidParamPipe) memberId: string,

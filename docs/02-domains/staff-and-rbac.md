@@ -87,9 +87,10 @@ Three predefined system roles (`roles`, `is_system_role = true`), mirrored by `S
 | AI assistant (`insights.query`) | ✓ | ✓ (no revenue questions) | — |
 | Reports and revenue, staff management, gym settings, billing | ✓ | — | — |
 
-- **A member's own fitness data is theirs only.** No staff permission covers the member's food logs, meal and workout
-  plans, health-based fitness plan, AI coach, AI suggestions or AI usage: those routes use `MemberSelfGuard`, so
+- **A member's own fitness data is theirs only.** No staff permission covers the member's fitness profile, weight logs,
+  food logs, meal and workout plans, health-based fitness plan, AI coach, AI suggestions or AI usage: those routes use `MemberSelfGuard`, so
   staff and organisation tokens get `403`. `members.details` covers contact details, plan, prices and payments.
+  The web member hub and the staff app show contact, plan, payments and check-ins, not fitness data.
 - **Several people can be Owner.** That's the answer for a manager who needs everything.
 - **Roles combine.** Permissions are the union of a person's roles, so a staff member who also coaches can hold
   Staff + Trainer (Staff already covers the trainer's permissions).

@@ -49,6 +49,26 @@ describe('Member routes and input bounds', () => {
       expect(await t.prisma.memberFoodLog.count({ where: { id: world.a.foodLogId } })).toBe(1);
     });
 
+    it.each(['staff', 'owner', 'orgOwner'])("refuse a %s token on the member's fitness profile and weight logs", async (caller) => {
+      const http = api(t.app);
+      const calls = [
+        ['GET /profile', await http.get(memberPath('/profile'), tokens[caller])],
+        ['PATCH /profile', await http.patch(memberPath('/profile'), { age: 30 }, tokens[caller])],
+        ['GET /weight-logs', await http.get(memberPath('/weight-logs'), tokens[caller])],
+        ['POST /weight-logs', await http.post(memberPath('/weight-logs'), { weightKg: 70 }, tokens[caller])],
+      ] as const;
+      for (const [route, res] of calls) {
+        expect({ route, status: res.status, code: res.body.code }).toEqual({ route, status: 403, code: 'MEMBER_ACCESS_DENIED' });
+      }
+    });
+
+    it("serve the member's own fitness profile and weight logs", async () => {
+      const http = api(t.app);
+      expect((await http.get(memberPath('/weight-logs'), tokens.member)).status).toBe(200);
+      expect((await http.post(memberPath('/weight-logs'), { weightKg: 70 }, tokens.member)).status).toBe(201);
+      expect((await http.get(memberPath('/profile'), tokens.member)).status).toBe(200);
+    });
+
     it("refuse another member's token", async () => {
       const other = (await gymLogin(t.app, world.a.gymCode, world.a.member2.email)).accessToken;
       expect((await api(t.app).get(memberPath('/food-logs'), other)).status).toBe(403);
@@ -101,6 +121,19 @@ describe('Member routes and input bounds', () => {
       const res = await http.get(path, tokens.owner);
       expect({ path, status: res.status, code: res.body.code }).toEqual({ path, status: 400, code: 'INVALID_ID' });
     }
+    const g = `/gyms/${world.a.gymId}`;
+    const more: [string, () => Promise<{ status: number; body: { code?: string } }>][] = [
+      ['PATCH channel', () => http.patch(`${g}/channels/not-a-uuid`, { requiresApproval: true }, tokens.owner)],
+      ['approve join request', () => http.post(`${g}/channels/join-requests/not-a-uuid/approve`, {}, tokens.owner)],
+      ['dismiss report', () => http.post(`${g}/chat/reports/not-a-uuid/dismiss`, {}, tokens.owner)],
+      ['report message', () => http.post(`${g}/chat/messages/not-a-uuid/report`, { reason: 'SPAM' }, tokens.member)],
+      ['unblock', () => http.delete(`${g}/chat/blocks/not-a-uuid`, tokens.member)],
+      ['workout session', () => http.get(`${g}/workout-sessions/not-a-uuid`, tokens.member)],
+    ];
+    for (const [route, call] of more) {
+      const res = await call();
+      expect({ route, status: res.status, code: res.body.code }).toEqual({ route, status: 400, code: 'INVALID_ID' });
+    }
   });
 
   it('refuses a workout in the future or more than 30 days ago', async () => {
@@ -121,7 +154,7 @@ describe('Member routes and input bounds', () => {
 
   it('refuses fields longer than their column', async () => {
     const http = api(t.app);
-    const weight = await http.post(memberPath('/weight-logs'), { weightKg: 80, notes: 'x'.repeat(501) }, tokens.owner);
+    const weight = await http.post(memberPath('/weight-logs'), { weightKg: 80, notes: 'x'.repeat(501) }, tokens.member);
     expect(weight.status).toBe(400);
     const workout = await http.post(
       `/gyms/${world.a.gymId}/workout-sessions`,

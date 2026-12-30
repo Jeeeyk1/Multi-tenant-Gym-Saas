@@ -29,10 +29,10 @@ describe('Member allergies', () => {
     expect((await http.patch(`${gym()}/members/me/profile`, { allergies: ['KIWI'] }, tokens.member)).status).toBe(400);
     expect((await http.patch(`${gym()}/members/me/profile`, { allergyNote: 'k'.repeat(201) }, tokens.member)).status).toBe(400);
 
+    // The fitness profile is member-only.
     const staffView = await http.get(`${gym()}/members/${world.a.member1.memberId}/profile`, tokens.staff);
-    expect(staffView.status).toBe(200);
-    expect(staffView.body).not.toHaveProperty('allergies');
-    expect(staffView.body).not.toHaveProperty('allergyNote');
+    expect(staffView.status).toBe(403);
+    expect(JSON.stringify(staffView.body)).not.toContain('PEANUTS');
   });
 
   it('removes them when the member deletes their account', async () => {

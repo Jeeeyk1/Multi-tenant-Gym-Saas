@@ -936,8 +936,8 @@ The caller deletes their own member account. Body: `{ "password": "…" }`.
 Personal, health and progress data is deleted, and so is their chat in this gym (unless they are staff here).
 Renewals and check-ins stay, anonymised. A staff, owner or other-gym login stays (member side only). See
 `docs/02-domains/member.md`.
-Staff writes to a deleted member (`PATCH …/profile`, weight logs, badges, PRs on their behalf, renew, suspend,
-reactivate) return `409 MEMBER_DELETED`; reads still work.
+Staff writes to a deleted or removed member (badges, PRs on their behalf, renew, suspend, reactivate) return
+`409 MEMBER_DELETED`; reads still work.
 
 Response `200`: `{ "loginDeleted": true }` (`false` when the login stays because the person is also staff).
 Errors: `403 INVALID_PASSWORD`, `404 MEMBER_NOT_FOUND` (not a member here, or already deleted), `429 RATE_LIMITED`
@@ -947,9 +947,8 @@ Errors: `403 INVALID_PASSWORD`, `404 MEMBER_NOT_FOUND` (not a member here, or al
 
 #### PATCH /gyms/:gymId/members/me/profile
 Save the caller's fitness profile. Every field is optional so onboarding can save one step at a time.
-`PATCH /gyms/:gymId/members/:memberId/profile` is the staff version (`members.edit`); it ignores
-`sex`, `unitSystem`, `healthCaution`, `healthDataConsent`, `allergies` and `allergyNote`, and staff responses omit
-the health fields and the allergies. `GET /gyms/:gymId/members/me/profile` returns every field, including
+`GET`/`PATCH /gyms/:gymId/members/:memberId/profile` are the same for the member's own id; they are **member-only**
+(`MemberSelfGuard`), so staff and organisation tokens get `403 MEMBER_ACCESS_DENIED`. `GET /gyms/:gymId/members/me/profile` returns every field, including
 `allergies` (default `[]`) and `allergyNote` (default `null`).
 
 Request (all optional; weights in kg, height in cm — clients convert imperial input):
@@ -1060,7 +1059,8 @@ Updates the profile weight in the same transaction, then:
 Response `201`: `{ "weightKg", "loggedAt", "goalReached", "planUpdated", "plan" }`.
 
 #### GET /gyms/:gymId/members/:memberId/weight-logs
-Weight history, newest first. The member themself, or staff with `members.view`.
+Weight history, newest first. `POST` logs a weight (`{ "weightKg", "notes"? }`). Both are **member-only**
+(`MemberSelfGuard`): staff and organisation tokens get `403 MEMBER_ACCESS_DENIED`.
 
 #### GET /gyms/:gymId/members/:memberId/ai/usage
 Member AI used and left this calendar month (gym timezone).

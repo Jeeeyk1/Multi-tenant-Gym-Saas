@@ -151,8 +151,8 @@ also members get a member view, are in `docs/02-domains/staff-and-rbac.md`.
 
 Permissions are granular action keys, listed in the `Permission` enum
 (`apps/api/src/common/enums/permission.enum.ts`). `members.view` is the member list (name and status);
-`members.details` adds contact details, plan, prices and payments. A member's own fitness, nutrition and AI data is
-member-only (`MemberSelfGuard`): no permission gives staff access to it.
+`members.details` adds contact details, plan, prices and payments. A member's own fitness profile, weight logs,
+nutrition and AI data are member-only (`MemberSelfGuard`): no permission gives staff access to them.
 
 Rules:
 - a user can hold multiple roles simultaneously

@@ -18,6 +18,19 @@ export interface UpdatePlanInput {
   sortOrder?: number;
 }
 
+/** Prices come back as Prisma Decimals and features as arrays, so compare by value, not reference. */
+function sameValue(before: unknown, after: unknown): boolean {
+  if (typeof after === 'number') return before !== null && before !== undefined && Number(before) === after;
+  return JSON.stringify(before ?? null) === JSON.stringify(after ?? null);
+}
+
+/** The fields this edit actually changes: the console sends the whole form, not just what was edited. */
+function changedFields(before: Record<string, unknown>, input: UpdatePlanInput): string[] {
+  return (Object.keys(input) as (keyof UpdatePlanInput)[])
+    .filter((key) => input[key] !== undefined && !sameValue(before[key], input[key]))
+    .sort();
+}
+
 @Injectable()
 export class UpdatePlanUseCase {
   constructor(
@@ -36,7 +49,7 @@ export class UpdatePlanUseCase {
         targetType: AdminAuditTargetType.SAAS_PLAN,
         targetId: id,
         before: planAuditFields(before),
-        after: { ...planAuditFields(updated), changedFields: Object.keys(input).sort() },
+        after: { ...planAuditFields(updated), changedFields: changedFields(before as unknown as Record<string, unknown>, input) },
       })),
     );
   }

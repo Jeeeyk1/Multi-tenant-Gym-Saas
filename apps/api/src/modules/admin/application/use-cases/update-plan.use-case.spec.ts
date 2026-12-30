@@ -47,6 +47,19 @@ describe('UpdatePlanUseCase', () => {
     expect(JSON.stringify(record.mock.calls[0][1])).not.toMatch(/Starter|Growth/);
   });
 
+  it('lists only the fields whose values change, though the console sends the whole form (BUG-0269)', async () => {
+    const form = { name: 'Growth', priceMonthly: 1299, priceYearly: undefined, memberLimit: 100, isPopular: false, isActive: true, sortOrder: 1 };
+    await useCase.execute('plan-1', form, actor);
+    await runAuditHook(repo.updatePlan);
+    expect(record.mock.calls[0][1].after.changedFields).toEqual(['name', 'priceMonthly']);
+  });
+
+  it('treats an unchanged Decimal price as unchanged', async () => {
+    await useCase.execute('plan-1', { priceMonthly: 999 }, actor);
+    await runAuditHook(repo.updatePlan);
+    expect(record.mock.calls[0][1].after.changedFields).toEqual([]);
+  });
+
   it('answers 404 PLAN_NOT_FOUND for an unknown plan and writes nothing', async () => {
     repo.findPlan.mockResolvedValue(null);
 

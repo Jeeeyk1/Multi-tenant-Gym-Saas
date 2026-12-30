@@ -25,7 +25,7 @@ export class SuspendMemberUseCase {
     }
 
     if (member.status === MemberStatus.DELETED) {
-      throw new ConflictError('This member deleted their account', 'MEMBER_DELETED');
+      throw new ConflictError('This member was removed or deleted their account', 'MEMBER_DELETED');
     }
 
     if (member.status === MemberStatus.SUSPENDED) {

@@ -41,7 +41,7 @@ export class RemoveMemberUseCase {
     const member = await this.repo.findMemberForRemoval(memberId, gymId);
     if (!member) throw new NotFoundError('Member not found', 'MEMBER_NOT_FOUND');
     if (member.status === MemberStatus.DELETED) {
-      throw new ConflictError('This member deleted their account', 'MEMBER_DELETED');
+      throw new ConflictError('This member was removed or deleted their account', 'MEMBER_DELETED');
     }
 
     const anonymiseLogin = !member.keepsLogin;

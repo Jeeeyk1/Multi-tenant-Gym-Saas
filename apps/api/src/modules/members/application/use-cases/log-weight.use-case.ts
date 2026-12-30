@@ -17,7 +17,7 @@ export class LogWeightUseCase {
     if (!member) throw new NotFoundError('Member not found', 'MEMBER_NOT_FOUND');
     // A deleted account is kept only for the gym's records: nothing new is written onto it.
     if (member.status === MemberStatus.DELETED) {
-      throw new ConflictError('This member deleted their account', 'MEMBER_DELETED');
+      throw new ConflictError('This member was removed or deleted their account', 'MEMBER_DELETED');
     }
 
     // Member can log own weight; staff need members.edit

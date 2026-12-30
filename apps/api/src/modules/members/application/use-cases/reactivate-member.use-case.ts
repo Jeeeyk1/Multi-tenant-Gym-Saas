@@ -22,7 +22,7 @@ export class ReactivateMemberUseCase {
     }
 
     if (member.status === MemberStatus.DELETED) {
-      throw new ConflictError('This member deleted their account', 'MEMBER_DELETED');
+      throw new ConflictError('This member was removed or deleted their account', 'MEMBER_DELETED');
     }
 
     // Dates are the gym's calendar days. An ACTIVE row past its expiry date is expired already (the nightly job

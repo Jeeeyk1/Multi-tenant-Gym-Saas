@@ -68,6 +68,7 @@ describe('Admin audit trail and sign-out', () => {
 
     expect((await api(t.app).get('/admin/audit-log')).status).toBe(401);
     expect((await api(t.app).get('/admin/audit-log?targetType=NOPE', admin)).status).toBe(400);
+    expect((await api(t.app).get('/admin/audit-log?targetType=ORGANIZATION', admin)).status).toBe(200);
   });
 
   it('records landing plan create, update and delete', async () => {
@@ -80,6 +81,8 @@ describe('Admin audit trail and sign-out', () => {
     const rows = await t.prisma.adminAuditLog.findMany({ where: { targetId: id }, orderBy: { createdAt: 'asc' } });
     expect(rows.map((r) => r.action)).toEqual(['PLAN_CREATED', 'PLAN_UPDATED', 'PLAN_DELETED']);
     expect(rows[1]).toMatchObject({ before: expect.objectContaining({ priceMonthly: '999' }), after: expect.objectContaining({ priceMonthly: '1299', changedFields: ['priceMonthly'] }) });
+    // Ids, statuses, dates and amounts only: the plan's name is not stored.
+    expect(JSON.stringify(rows)).not.toContain('Audit Plan');
   });
 
   describe('when the audit entry cannot be written, the change rolls back', () => {

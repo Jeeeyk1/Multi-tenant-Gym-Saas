@@ -39,7 +39,7 @@ describe('DeletePlanUseCase', () => {
       action: 'PLAN_DELETED',
       targetType: 'SAAS_PLAN',
       targetId: 'plan-1',
-      before: expect.objectContaining({ name: 'Starter', priceMonthly: '999.00', isActive: true }),
+      before: expect.objectContaining({ priceMonthly: '999.00', isActive: true }),
     }, TX);
   });
 

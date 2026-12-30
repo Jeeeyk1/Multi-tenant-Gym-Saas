@@ -40,9 +40,11 @@ describe('UpdatePlanUseCase', () => {
       action: 'PLAN_UPDATED',
       targetType: 'SAAS_PLAN',
       targetId: 'plan-1',
-      before: expect.objectContaining({ name: 'Starter' }),
-      after: expect.objectContaining({ name: 'Growth', changedFields: ['name'] }),
+      before: expect.objectContaining({ priceMonthly: '999.00' }),
+      after: expect.objectContaining({ changedFields: ['name'] }),
     }, TX);
+    // Ids, statuses, dates and amounts only: no plan name in the entry.
+    expect(JSON.stringify(record.mock.calls[0][1])).not.toMatch(/Starter|Growth/);
   });
 
   it('answers 404 PLAN_NOT_FOUND for an unknown plan and writes nothing', async () => {

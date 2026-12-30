@@ -16,6 +16,7 @@ import {
   isWebUrl,
   tooLongMessage,
 } from '@/lib/form-validation';
+import { LOGO_MAX_BYTES, fileTooLargeMessage } from '@/lib/upload-limits';
 import type { GymDetail } from '@/types/api';
 
 /*
@@ -24,6 +25,8 @@ import type { GymDetail } from '@/types/api';
  * The gym is always the signed-in session's, never one passed in by the browser.
  */
 
+/** What the API's upload endpoints answer when a file is over their limit. */
+const HTTP_PAYLOAD_TOO_LARGE = 413;
 
 export async function uploadGymLogo(formData: FormData): Promise<{ url?: string; error?: string }> {
   const cookieStore = await cookies();
@@ -31,12 +34,17 @@ export async function uploadGymLogo(formData: FormData): Promise<{ url?: string;
   const gymId = await sessionGymId();
   if (!token || !gymId) return { error: SESSION_ENDED };
 
+  const file = formData.get('file');
+  if (!(file instanceof File) || file.size === 0) return { error: 'Choose an image to upload.' };
+  if (file.size > LOGO_MAX_BYTES) return { error: fileTooLargeMessage(file.size, LOGO_MAX_BYTES) };
+
   const res = await fetch(`${SERVER_API_URL}/gyms/${gymId}/profile/logo`, {
     method: 'POST',
     headers: { ...(await proxyHeaders()), Authorization: `Bearer ${token}` },
     body: formData,
   });
 
+  if (res.status === HTTP_PAYLOAD_TOO_LARGE) return { error: fileTooLargeMessage(file.size, LOGO_MAX_BYTES) };
   if (!res.ok) {
     const body = await res.json().catch(() => ({})) as { message?: string; code?: string; requestId?: string };
     return { error: formatApiError(body, 'Logo upload failed.') };

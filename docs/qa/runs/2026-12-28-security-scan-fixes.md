@@ -76,3 +76,63 @@
 - DEVGYM's logo URL is the original; the original file was uploaded back to its Cloudinary id.
 - `pnpm exec tsx db/qa/admin-qa.ts delete` removed the QA admin and `db/qa/.admin-qa.env`. The scratchpad file with
   the throwaway passwords was deleted.
+
+## Run 2: re-check of the scan fixes and the member-only fitness data
+
+- **Build:** `sec/scan-round@848eb1de` (not pushed). API on 9031 (`TZ=UTC`, restarted on this build), web portal on
+  9032, admin console on 9033, local shared database.
+- **Browser:** Chromium (Playwright), 1440 px; the gym-code login also at 390 px.
+- **Who:** `qa-web-portal` agent, 2026-12-30.
+- **Smoke suite and integration suite:** not run (the prompt said not to).
+
+### Setup
+
+- Fixture sign-ins came from `db/qa/with-fixture-env.sh`. The QA admin came from `db/qa/admin-qa.ts create`, with
+  codes from `db/qa/totp.ts`. No password, token, code or TOTP secret was printed, logged or written to the repo.
+- Three throwaway members (`qa+scan-<tag>-<random>@example.com`, "QA Scan rm/a/exp") were created directly in the
+  database with random passwords. The passwords were kept in a mode-600 file in the session scratchpad.
+- API checks used `fetch` scripts and web and admin checks used Playwright scripts, all in `.qa-output/web/`
+  (gitignored). Each check ran twice.
+- AI: no paid AI calls. The AI coach and food-log routes were only called with a malformed id.
+
+### Results
+
+| # | Check | Result |
+|---|-------|--------|
+| 1 | BUG-0262: the web Remove member dialog (owner), opened twice, says it removes the member and deletes their profile, health, progress and chat data, and keeps payments and check-ins without their name. Remove: redirect to Members with "Member removed." | pass |
+| 2 | BUG-0263: the removed member's page says "This member was removed or deleted their account" (the old copy is gone). Remove (owner), suspend and reactivate (staff) give 409 `MEMBER_DELETED` "This member was removed or deleted their account". The member's check-ins (1) and the gym's (79) didn't change through removal and the 409s | pass |
+| 3 | BUG-0264: `PATCH …/channels/not-a-uuid`, `POST …/channels/join-requests/not-a-uuid/approve`, `POST …/chat/reports/not-a-uuid/dismiss`, `POST …/chat/messages/not-a-uuid/report`, `DELETE …/chat/blocks/not-a-uuid` (owner); `GET …/workout-sessions/not-a-uuid`, `GET`/`DELETE …/ai/coach/conversations/not-a-uuid`, `PATCH`/`DELETE …/food-logs/not-a-uuid` (member, own id): all 400 `INVALID_ID` | pass |
+| 4 | BUG-0265: two create, edit and delete cycles of a QA plan in the admin console. The `PLAN_CREATED`/`PLAN_UPDATED`/`PLAN_DELETED` entries hold prices, limits, flags and sort order with no plan name (none in the last 20 entries). `?targetType=ORGANIZATION` gives 200 | pass; `changedFields` lists unchanged fields (BUG-0269) |
+| 5a | `GET`/`PATCH …/members/:id/profile` and `GET`/`POST …/weight-logs` with owner and staff tokens, on a QA member and on the fixture member: 403 `MEMBER_ACCESS_DENIED` on all 16 | pass |
+| 5b | The QA member's own token on their own id: profile `GET` 200, `PATCH` 200 (`heightCm` saved), weight logs `GET` 200, `POST` 201. Their token on another member's weight logs: 403. The QA weigh-ins were deleted; the fixture member's weight rows didn't change | pass |
+| 5c | Web member hub (owner and staff, two members): contact (email, phone), plan and expiry, renewal history with the amount, and recent visits all show | pass |
+| 6 | `APP_SELF_CHECKIN` with no QR token: 201 with method `APP_SELF_CHECKIN`. A second one while checked in gives 409 `ALREADY_CHECKED_IN`. Check-out 200, and no open check-in is left | pass |
+| 7a | Web: owner and staff sign-in and sign-out (`/dashboard` afterwards goes to `/`); staff sent to the dashboard from Staff, Billing and Settings; gym code at 1440 and 390 px | pass |
+| 7b | Web: register a member with a plan (owner and staff), the member hub, check in from the hub, check out from Check-ins, renew (+30 days, renewal shown); plan create, edit and deactivate; announcement create and archive; staff invite and cancel (`CANCELLED`) | pass |
+| 7c | Admin console: sign-in with MFA (two sign-ins), the gyms list shows Dev Gym, and the audit log via the API with the console's token | pass |
+| 7d | API: a QA member with expiry set to yesterday can still list channels and read history (200), but posting a message gives 403 `MEMBERSHIP_NOT_ACTIVE`, and nothing is saved | pass |
+
+### Bugs filed
+
+- **BUG-0269** (low, admin console): plan update audit entries list every field the console sends in
+  `changedFields` (features, isActive, isPopular, name, priceMonthly, sortOrder), not only the fields that changed.
+  `update-plan.use-case.ts` records `Object.keys(input)`.
+
+### Board updates
+
+- BUG-0262, BUG-0263, BUG-0264 and BUG-0265: `fixed`, `fixedIn: sec/scan-round@848eb1de`, with a re-test note.
+
+### Notes
+
+- The first web sign-in after the restart, and one 390 px sign-out, timed out in the script while Next.js dev
+  compiled the pages. Both passed on re-run, so these were script timing, not app bugs.
+- The staff weigh-in path is gone by design (fitness data is member-only), so a staff `POST …/weight-logs` gets 403.
+
+### Clean-up
+
+- Deleted in one transaction: 5 QA users and their memberships (the removed `rm` member and the expired `exp` one
+  included), 5 check-ins, 2 renewals, 1 chat message, their profile, privacy and session rows; 2 QA plans and
+  2 announcements in DEVGYM; 2 cancelled staff invitations. The admin console QA plans were deleted through the
+  console. No fixture account was changed.
+- `pnpm exec tsx db/qa/admin-qa.ts delete` removed the QA admin and `db/qa/.admin-qa.env`. The scratchpad password
+  file was deleted.

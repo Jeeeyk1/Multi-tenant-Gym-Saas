@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -23,6 +22,7 @@ import { ResendStaffInvitationUseCase } from '../../application/use-cases/resend
 import { InviteStaffDto } from '../dto/invite-staff.dto';
 import { AssignRoleDto } from '../dto/assign-role.dto';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
+import { UuidParamPipe } from '../../../../common/pipes/uuid-param.pipe';
 
 @Controller('gyms/:gymId/staff')
 @UseGuards(JwtAuthGuard)
@@ -65,7 +65,7 @@ export class StaffController {
   @HttpCode(HttpStatus.OK)
   resendInvitation(
     @Param('gymId') gymId: string,
-    @Param('invitationId', ParseUUIDPipe) invitationId: string,
+    @Param('invitationId', UuidParamPipe) invitationId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.resendInvitationUseCase.execute(gymId, invitationId, user);
@@ -79,7 +79,7 @@ export class StaffController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async cancelInvitation(
     @Param('gymId') gymId: string,
-    @Param('invitationId', ParseUUIDPipe) invitationId: string,
+    @Param('invitationId', UuidParamPipe) invitationId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     await this.cancelInvitationUseCase.execute(gymId, invitationId, user);

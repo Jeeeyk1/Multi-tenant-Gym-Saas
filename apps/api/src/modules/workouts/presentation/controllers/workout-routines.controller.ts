@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
 import { ListWorkoutRoutinesUseCase } from '../../application/use-cases/list-workout-routines.use-case';
@@ -7,6 +7,7 @@ import { DeleteWorkoutRoutineUseCase } from '../../application/use-cases/delete-
 import { SaveWorkoutRoutineDto } from '../dto/save-workout-routine.dto';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { RequireActiveMembership } from '../../../members/application/require-active-membership.decorator';
+import { UuidParamPipe } from '../../../../common/pipes/uuid-param.pipe';
 
 /** A member's saved workouts ("routines"), e.g. "Push Day". Always the caller's own. */
 @Controller('gyms/:gymId/workout-routines')
@@ -35,7 +36,7 @@ export class WorkoutRoutinesController {
   @RequireActiveMembership()
   update(
     @Param('gymId') gymId: string,
-    @Param('routineId', ParseUUIDPipe) routineId: string,
+    @Param('routineId', UuidParamPipe) routineId: string,
     @Body() dto: SaveWorkoutRoutineDto,
     @CurrentUser() caller: AuthenticatedUser,
   ) {
@@ -47,7 +48,7 @@ export class WorkoutRoutinesController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(
     @Param('gymId') gymId: string,
-    @Param('routineId', ParseUUIDPipe) routineId: string,
+    @Param('routineId', UuidParamPipe) routineId: string,
     @CurrentUser() caller: AuthenticatedUser,
   ): Promise<void> {
     await this.deleteRoutine.execute(gymId, routineId, caller);

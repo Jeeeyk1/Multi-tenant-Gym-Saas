@@ -7,7 +7,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -45,6 +44,7 @@ import { ListFoodLogsQueryDto } from '../dto/list-food-logs-query.dto';
 import { ExerciseMediaQueryDto } from '../dto/exercise-media-query.dto';
 import { singleFileLimits } from '../../../../common/uploads/upload-limits';
 import { RequireActiveMembership } from '../../../members/application/require-active-membership.decorator';
+import { UuidParamPipe } from '../../../../common/pipes/uuid-param.pipe';
 
 @Controller('gyms/:gymId/members/:memberId')
 @UseGuards(JwtAuthGuard, MemberSelfGuard)
@@ -203,7 +203,7 @@ export class AiController {
   updateFoodLog(
     @Param('gymId') gymId: string,
     @Param('memberId') memberId: string,
-    @Param('logId', ParseUUIDPipe) logId: string,
+    @Param('logId', UuidParamPipe) logId: string,
     @Body() dto: UpdateFoodLogDto,
     @CurrentUser() caller: AuthenticatedUser,
   ) {
@@ -217,7 +217,7 @@ export class AiController {
   async deleteFoodLog(
     @Param('gymId') gymId: string,
     @Param('memberId') memberId: string,
-    @Param('logId', ParseUUIDPipe) logId: string,
+    @Param('logId', UuidParamPipe) logId: string,
     @CurrentUser() caller: AuthenticatedUser,
   ): Promise<void> {
     await this.editFoodLogUseCase.remove(memberId, gymId, logId, caller.sub);

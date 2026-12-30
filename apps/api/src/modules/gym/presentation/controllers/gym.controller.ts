@@ -29,6 +29,11 @@ import { UpdateGymSchedulesDto } from '../dto/update-gym-schedules.dto';
 import type { AuthenticatedUser, OrgAuthUser } from '../../../../common/types/auth.types';
 import { assertGymAccess, assertPermission } from '../../../../common/auth/authorization';
 import { Permission } from '../../../../common/enums';
+import { singleFileLimits } from '../../../../common/uploads/upload-limits';
+import { AuthThrottle } from '../../../identity/presentation/guards/auth-throttle.guard';
+
+/** The login page looks the gym up on every visit, like POST /auth/resolve-code. */
+const GYM_LOOKUP_LIMIT = 30;
 
 @Controller('gyms')
 export class GymController {
@@ -54,9 +59,10 @@ export class GymController {
 
   /**
    * GET /gyms/:code
-   * Public. Returns basic gym info for a given gym code.
+   * Public, throttled per IP. The gym's name and branding for the branded login page; nothing else.
    */
   @Get(':code')
+  @AuthThrottle(GYM_LOOKUP_LIMIT)
   getByCode(@Param('code') code: string) {
     return this.getGymByCodeUseCase.execute(code);
   }
@@ -94,7 +100,7 @@ export class GymController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard)
   @UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: imageMimeFilter(LOGO_FORMATS) }),
+    FileInterceptor('file', { limits: singleFileLimits(5 * 1024 * 1024), fileFilter: imageMimeFilter(LOGO_FORMATS) }),
   )
   async uploadLogo(
     @Param('gymId') gymId: string,

@@ -101,7 +101,9 @@ existing check_in where checked_out_at IS NULL
 Check-in flow
 QR Self Scan (primary)
 Member scans gym QR
-System resolves gym via QR token
+System resolves gym via QR token: the request sends the scanned token as `qrCodeToken`, and it must equal the gym's
+`checkin_qr_token` (compared in constant time). No token: `403 MISSING_QR_TOKEN`; any other token, or a gym without
+one: `403 INVALID_QR_TOKEN`
 System finds member record
 Validation:
 
@@ -124,6 +126,13 @@ System validates:
 membership
 gym
 System creates check-in
+
+### Product decision: app self check-in is trusted (2026-12-30)
+`APP_SELF_CHECKIN` stays one tap, with no QR code and no location check. It is a trusted remote self check-in: the
+member's signed-in app is taken as enough, the same rules apply (active membership, one open check-in), and the
+record shows the method, so staff can tell it from a scan. Gyms that need proof of presence use `QR_SELF_SCAN`
+(the gym's code must match) or staff check-in. Revisit if gyms report abuse.
+
 ## Check-out flow
 
 ### Manual checkout

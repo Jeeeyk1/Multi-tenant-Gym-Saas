@@ -94,8 +94,8 @@ pnpm docker:down   # Stop all services
 pnpm docker:logs   # Tail service logs
 ```
 
-PostgreSQL is exposed on `localhost:9006`.
-Redis is exposed on `localhost:9007`.
+PostgreSQL is exposed on `localhost:9006` and Redis on `localhost:9007`, bound to `127.0.0.1` only, so other
+machines on the network can't reach them. The default credentials in `.env.example` are for this local setup only.
 
 `docker-compose.yml` is for local development only. Test and production run `docker-compose.prod.yml` (images built
 by `.github/workflows/deploy.yml`, no published ports, Cloudflare Tunnel); see

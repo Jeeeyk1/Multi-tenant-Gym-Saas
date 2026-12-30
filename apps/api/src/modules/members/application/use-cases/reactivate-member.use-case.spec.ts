@@ -6,7 +6,7 @@ import { localDate } from '../../../../common/time/local-date';
 const mockRepo = {
   findMemberById: jest.fn(),
   getGymTimezone: jest.fn(),
-  updateStatus: jest.fn(),
+  updateStatusIf: jest.fn(),
 } as unknown as jest.Mocked<MembersRepository>;
 
 const gymCaller: AuthenticatedUser = {
@@ -32,18 +32,18 @@ describe('ReactivateMemberUseCase', () => {
     useCase = new ReactivateMemberUseCase(mockRepo);
     mockRepo.findMemberById.mockResolvedValue(suspendedMember as any);
     mockRepo.getGymTimezone.mockResolvedValue('Asia/Manila');
-    mockRepo.updateStatus.mockResolvedValue({ id: 'member-1', status: 'ACTIVE' } as any);
+    mockRepo.updateStatusIf.mockResolvedValue({ id: 'member-1', status: 'ACTIVE' } as any);
   });
 
   it('reactivates a suspended member', async () => {
     await useCase.execute('gym-1', 'member-1', gymCaller);
-    expect(mockRepo.updateStatus).toHaveBeenCalledWith('member-1', 'ACTIVE');
+    expect(mockRepo.updateStatusIf).toHaveBeenCalledWith('member-1', 'gym-1', 'ACTIVE', ['SUSPENDED', 'EXPIRED']);
   });
 
   it('reactivates an EXPIRED member whose expiry date is still ahead (e.g. the date was corrected)', async () => {
     mockRepo.findMemberById.mockResolvedValue({ ...suspendedMember, status: 'EXPIRED' } as any);
     await useCase.execute('gym-1', 'member-1', gymCaller);
-    expect(mockRepo.updateStatus).toHaveBeenCalledWith('member-1', 'ACTIVE');
+    expect(mockRepo.updateStatusIf).toHaveBeenCalledWith('member-1', 'gym-1', 'ACTIVE', ['SUSPENDED', 'EXPIRED']);
   });
 
   it('reactivates a member whose membership runs out today', async () => {
@@ -51,19 +51,19 @@ describe('ReactivateMemberUseCase', () => {
     const today = new Date(`${localDate(new Date(), 'Asia/Manila')}T00:00:00Z`);
     mockRepo.findMemberById.mockResolvedValue({ ...suspendedMember, expiryDate: today } as any);
     await useCase.execute('gym-1', 'member-1', gymCaller);
-    expect(mockRepo.updateStatus).toHaveBeenCalledWith('member-1', 'ACTIVE');
+    expect(mockRepo.updateStatusIf).toHaveBeenCalledWith('member-1', 'gym-1', 'ACTIVE', ['SUSPENDED', 'EXPIRED']);
   });
 
   it('refuses an expired member whose expiry date has passed: a renewal brings them back', async () => {
     mockRepo.findMemberById.mockResolvedValue({ ...suspendedMember, status: 'EXPIRED', expiryDate: past } as any);
     await expect(useCase.execute('gym-1', 'member-1', gymCaller)).rejects.toMatchObject({ code: 'MEMBERSHIP_EXPIRED' });
-    expect(mockRepo.updateStatus).not.toHaveBeenCalled();
+    expect(mockRepo.updateStatusIf).not.toHaveBeenCalled();
   });
 
   it('refuses a suspended member whose expiry date has passed while suspended', async () => {
     mockRepo.findMemberById.mockResolvedValue({ ...suspendedMember, expiryDate: past } as any);
     await expect(useCase.execute('gym-1', 'member-1', gymCaller)).rejects.toMatchObject({ code: 'MEMBERSHIP_EXPIRED' });
-    expect(mockRepo.updateStatus).not.toHaveBeenCalled();
+    expect(mockRepo.updateStatusIf).not.toHaveBeenCalled();
   });
 
   describe('at a fixed clock, server in UTC, gym in Asia/Manila', () => {
@@ -73,14 +73,14 @@ describe('ReactivateMemberUseCase', () => {
       jest.useFakeTimers().setSystemTime(new Date('2026-12-22T19:00:00Z'));
       mockRepo.findMemberById.mockResolvedValue({ ...suspendedMember, expiryDate: new Date('2026-12-22') } as any);
       await expect(useCase.execute('gym-1', 'member-1', gymCaller)).rejects.toMatchObject({ code: 'MEMBERSHIP_EXPIRED' });
-      expect(mockRepo.updateStatus).not.toHaveBeenCalled();
+      expect(mockRepo.updateStatusIf).not.toHaveBeenCalled();
     });
 
     it('reactivates on the expiry day itself, at 23:00 Manila', async () => {
       jest.useFakeTimers().setSystemTime(new Date('2026-12-22T15:00:00Z'));
       mockRepo.findMemberById.mockResolvedValue({ ...suspendedMember, expiryDate: new Date('2026-12-22') } as any);
       await useCase.execute('gym-1', 'member-1', gymCaller);
-      expect(mockRepo.updateStatus).toHaveBeenCalledWith('member-1', 'ACTIVE');
+      expect(mockRepo.updateStatusIf).toHaveBeenCalledWith('member-1', 'gym-1', 'ACTIVE', ['SUSPENDED', 'EXPIRED']);
     });
 
     it('answers MEMBERSHIP_EXPIRED, not ALREADY_ACTIVE, for an ACTIVE row past its expiry date (job not run yet)', async () => {
@@ -120,6 +120,11 @@ describe('ReactivateMemberUseCase', () => {
   it('refuses a member who deleted their account', async () => {
     mockRepo.findMemberById.mockResolvedValue({ ...suspendedMember, status: 'DELETED' } as never);
     await expect(useCase.execute('gym-1', 'member-1', gymCaller)).rejects.toMatchObject({ code: 'MEMBER_DELETED' });
-    expect(mockRepo.updateStatus).not.toHaveBeenCalled();
+    expect(mockRepo.updateStatusIf).not.toHaveBeenCalled();
+  });
+
+  it('answers 409 when the status changed between the check and the update', async () => {
+    mockRepo.updateStatusIf.mockResolvedValue(null);
+    await expect(useCase.execute('gym-1', 'member-1', gymCaller)).rejects.toMatchObject({ code: 'MEMBER_STATUS_CHANGED' });
   });
 });

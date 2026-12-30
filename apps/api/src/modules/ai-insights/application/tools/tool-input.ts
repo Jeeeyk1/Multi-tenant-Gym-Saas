@@ -1,3 +1,5 @@
+import { plainToInstance, type ClassConstructor } from 'class-transformer';
+import { validateSync, type ValidationError as FieldError } from 'class-validator';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { ISO_DATE_PATTERN } from '../../../../common/time/local-date';
 
@@ -56,4 +58,18 @@ export function requireNumber(value: unknown, field: string): number {
     throw new ToolInputError(`"${field}" must be a number`);
   }
   return num;
+}
+
+const fieldMessages = (errors: FieldError[]): string[] =>
+  errors.flatMap((e) => [...Object.values(e.constraints ?? {}), ...fieldMessages(e.children ?? [])]);
+
+/**
+ * Checks an action's input with the same DTO, and the same options, as the REST route that does it (the global
+ * ValidationPipe: whitelist, forbidNonWhitelisted, transform), and returns the transformed values.
+ */
+export function validateWithDto<T extends object>(dto: ClassConstructor<T>, input: Record<string, unknown>): T {
+  const instance = plainToInstance(dto, input);
+  const errors = validateSync(instance, { whitelist: true, forbidNonWhitelisted: true });
+  if (errors.length > 0) throw new ToolInputError(fieldMessages(errors).join('; '));
+  return instance;
 }

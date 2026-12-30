@@ -18,9 +18,10 @@ import { ResendInviteUseCase } from './application/use-cases/resend-invite.use-c
 import { BillingModule } from '../billing/billing.module';
 import { LeadsModule } from '../leads/leads.module';
 import { IdentityModule } from '../identity/identity.module';
+import { AdminAuditModule } from '../admin-audit/admin-audit.module';
 
 @Module({
-  imports: [BillingModule, LeadsModule, IdentityModule],
+  imports: [BillingModule, LeadsModule, IdentityModule, AdminAuditModule],
   controllers: [AdminController],
   providers: [
     AdminRepository,

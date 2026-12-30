@@ -22,9 +22,13 @@ function cleanIp(value: string | null | undefined): string | undefined {
   return ip && IP_SHAPE.test(ip) ? ip : undefined;
 }
 
-/** The visitor's IP: Cloudflare's header, else the first X-Forwarded-For hop, else undefined. */
+/**
+ * The visitor's IP: Cloudflare's header (Cloudflare overwrites it), else undefined. Never the first
+ * X-Forwarded-For hop, which the visitor can set to anything. Without it the API counts the request
+ * by the address it sees.
+ */
 export function visitorIp(headers: HeaderReader): string | undefined {
-  return cleanIp(headers.get('cf-connecting-ip')) ?? cleanIp(headers.get('x-forwarded-for')?.split(',')[0]);
+  return cleanIp(headers.get('cf-connecting-ip'));
 }
 
 /**

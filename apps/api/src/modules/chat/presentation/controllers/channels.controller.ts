@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
 import { ForbiddenError } from '../../../../common/errors';
@@ -17,6 +17,7 @@ import { CreateChannelDto } from '../dto/create-channel.dto';
 import { UpdateChannelDto } from '../dto/update-channel.dto';
 import { ListJoinRequestsQueryDto } from '../dto/list-join-requests-query.dto';
 import { RequireActiveMembership } from '../../../members/application/require-active-membership.decorator';
+import { UuidParamPipe } from '../../../../common/pipes/uuid-param.pipe';
 
 /**
  * Community channels. Everyone is in General; members browse and join the rest (some need staff approval).
@@ -69,7 +70,7 @@ export class ChannelsController {
   @HttpCode(HttpStatus.OK)
   approve(
     @Param('gymId') gymId: string,
-    @Param('requestId', ParseUUIDPipe) requestId: string,
+    @Param('requestId', UuidParamPipe) requestId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.decideJoinRequest.execute(gymId, requestId, JoinRequestStatus.APPROVED, user);
@@ -80,7 +81,7 @@ export class ChannelsController {
   @HttpCode(HttpStatus.OK)
   decline(
     @Param('gymId') gymId: string,
-    @Param('requestId', ParseUUIDPipe) requestId: string,
+    @Param('requestId', UuidParamPipe) requestId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.decideJoinRequest.execute(gymId, requestId, JoinRequestStatus.DECLINED, user);
@@ -90,7 +91,7 @@ export class ChannelsController {
   @Patch(':channelId')
   update(
     @Param('gymId') gymId: string,
-    @Param('channelId', ParseUUIDPipe) channelId: string,
+    @Param('channelId', UuidParamPipe) channelId: string,
     @Body() dto: UpdateChannelDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
@@ -100,14 +101,14 @@ export class ChannelsController {
   /** POST /gyms/:gymId/channels/:channelId/archive (chat.channels.manage) */
   @Post(':channelId/archive')
   @HttpCode(HttpStatus.OK)
-  archive(@Param('gymId') gymId: string, @Param('channelId', ParseUUIDPipe) channelId: string, @CurrentUser() user: AuthenticatedUser) {
+  archive(@Param('gymId') gymId: string, @Param('channelId', UuidParamPipe) channelId: string, @CurrentUser() user: AuthenticatedUser) {
     return this.archiveChannel.execute(gymId, channelId, user);
   }
 
   /** POST /gyms/:gymId/channels/:channelId/restore (chat.channels.manage) */
   @Post(':channelId/restore')
   @HttpCode(HttpStatus.OK)
-  restore(@Param('gymId') gymId: string, @Param('channelId', ParseUUIDPipe) channelId: string, @CurrentUser() user: AuthenticatedUser) {
+  restore(@Param('gymId') gymId: string, @Param('channelId', UuidParamPipe) channelId: string, @CurrentUser() user: AuthenticatedUser) {
     return this.restoreChannel.execute(gymId, channelId, user);
   }
 
@@ -115,21 +116,21 @@ export class ChannelsController {
   @Post(':channelId/join')
   @RequireActiveMembership()
   @HttpCode(HttpStatus.OK)
-  join(@Param('gymId') gymId: string, @Param('channelId', ParseUUIDPipe) channelId: string, @CurrentUser() user: AuthenticatedUser) {
+  join(@Param('gymId') gymId: string, @Param('channelId', UuidParamPipe) channelId: string, @CurrentUser() user: AuthenticatedUser) {
     return this.joinChannel.execute(gymId, channelId, this.asGymUser(user));
   }
 
   /** DELETE /gyms/:gymId/channels/:channelId/join-request — withdraws the caller's pending request. */
   @Delete(':channelId/join-request')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async cancel(@Param('gymId') gymId: string, @Param('channelId', ParseUUIDPipe) channelId: string, @CurrentUser() user: AuthenticatedUser) {
+  async cancel(@Param('gymId') gymId: string, @Param('channelId', UuidParamPipe) channelId: string, @CurrentUser() user: AuthenticatedUser) {
     await this.cancelJoinRequest.execute(gymId, channelId, this.asGymUser(user));
   }
 
   /** POST /gyms/:gymId/channels/:channelId/leave — any channel except General. */
   @Post(':channelId/leave')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async leave(@Param('gymId') gymId: string, @Param('channelId', ParseUUIDPipe) channelId: string, @CurrentUser() user: AuthenticatedUser) {
+  async leave(@Param('gymId') gymId: string, @Param('channelId', UuidParamPipe) channelId: string, @CurrentUser() user: AuthenticatedUser) {
     await this.leaveChannel.execute(gymId, channelId, this.asGymUser(user));
   }
 

@@ -12,13 +12,14 @@ import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { RateLimiterService } from '../../../../common/rate-limiter/rate-limiter.service';
 import { ClientIpService } from '../../../../common/rate-limiter/client-ip.service';
+import { ipRateLimitSubject } from '../../../../common/rate-limiter/ip-subject';
 
 export const DEFAULT_AUTH_THROTTLE_LIMIT = 10; // attempts per window
 const WINDOW_SECONDS = 60;
 const AUTH_THROTTLE_LIMIT = 'auth-throttle:limit';
 
 /**
- * Per-IP fixed-window throttle for brute-force-sensitive auth routes (login,
+ * Per-IP fixed-window throttle (an IPv6 client counts by its /64) for brute-force-sensitive auth routes (login,
  * password reset). Backed by the shared Redis `RateLimiterService`, so the limit
  * is enforced across all PM2 workers — an in-memory throttler would count per
  * worker and let 2× through. Each route handler gets its own bucket, keyed by the
@@ -44,7 +45,7 @@ export class AuthThrottleGuard implements CanActivate {
         context.getClass(),
       ]) ?? DEFAULT_AUTH_THROTTLE_LIMIT;
 
-    const key = `throttle:auth:${routeKey(context)}:${this.clientIp.resolve(req)}`;
+    const key = `throttle:auth:${routeKey(context)}:${ipRateLimitSubject(this.clientIp.resolve(req))}`;
     const withinLimit = await this.rateLimiter.hit(key, limit, WINDOW_SECONDS);
     if (!withinLimit) {
       throw new HttpException(

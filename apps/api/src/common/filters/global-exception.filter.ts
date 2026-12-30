@@ -11,6 +11,7 @@ import type { Request, Response } from 'express';
 import { DomainError } from '../errors/domain.error';
 import { requestContext } from '../context/request-context';
 import { reportServerError } from '../observability/sentry';
+import { INVALID_ID_CODE } from '../pipes/uuid-param.pipe';
 
 /** Code for a write refused by a unique constraint that no use case turned into its own error. */
 export const DUPLICATE_RECORD_CODE = 'DUPLICATE_RECORD';
@@ -41,7 +42,8 @@ interface RequestUser {
  * 3. A unique constraint violation (Prisma P2002), e.g. two requests racing to create the same row
  *    → 409 DUPLICATE_RECORD (the database refused the second one; nothing is wrong with the server)
  * 4. A value too long or too large for its column (Prisma P2000, P2020) → 400 VALUE_TOO_LARGE
- * 5. Everything else
+ * 5. A value the column can't read, such as an id that isn't a UUID (Prisma P2023) → 400 INVALID_ID
+ * 6. Everything else
  *    → 500 Internal Server Error (detail hidden from client)
  *
  * Response shape:
@@ -94,6 +96,11 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       statusCode = HttpStatus.BAD_REQUEST;
       code = VALUE_TOO_LARGE_CODE;
       message = 'A value is too long or too large';
+    } else if (exception instanceof Prisma.PrismaClientKnownRequestError && exception.code === 'P2023') {
+      // Routes take ids with UuidParamPipe; this keeps an id that reaches the database unchecked a 400, not a 500.
+      statusCode = HttpStatus.BAD_REQUEST;
+      code = INVALID_ID_CODE;
+      message = 'The id in the address is not valid';
     } else {
       statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
       message = 'Internal server error';

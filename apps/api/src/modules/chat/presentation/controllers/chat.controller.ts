@@ -22,6 +22,7 @@ import { SendMessageDto } from '../dto/send-message.dto';
 import { ReactToMessageDto } from '../dto/react-to-message.dto';
 import { ListMessagesQueryDto } from '../dto/list-messages-query.dto';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
+import { UuidParamPipe } from '../../../../common/pipes/uuid-param.pipe';
 import { RequireActiveMembership } from '../../../members/application/require-active-membership.decorator';
 import { Permission } from '../../../../common/enums';
 
@@ -44,7 +45,7 @@ export class ChatController {
   @Get('messages')
   listMessages(
     @Param('gymId') gymId: string,
-    @Param('conversationId') conversationId: string,
+    @Param('conversationId', UuidParamPipe) conversationId: string,
     @Query() query: ListMessagesQueryDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
@@ -64,7 +65,7 @@ export class ChatController {
   @HttpCode(HttpStatus.CREATED)
   sendMessage(
     @Param('gymId') gymId: string,
-    @Param('conversationId') conversationId: string,
+    @Param('conversationId', UuidParamPipe) conversationId: string,
     @Body() dto: SendMessageDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
@@ -86,8 +87,8 @@ export class ChatController {
   @HttpCode(HttpStatus.OK)
   deleteMessage(
     @Param('gymId') gymId: string,
-    @Param('conversationId') conversationId: string,
-    @Param('msgId') msgId: string,
+    @Param('conversationId', UuidParamPipe) conversationId: string,
+    @Param('msgId', UuidParamPipe) msgId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     const gymUser = this.asGymUser(user);
@@ -103,8 +104,8 @@ export class ChatController {
   @HttpCode(HttpStatus.OK)
   reactToMessage(
     @Param('gymId') gymId: string,
-    @Param('conversationId') conversationId: string,
-    @Param('msgId') msgId: string,
+    @Param('conversationId', UuidParamPipe) conversationId: string,
+    @Param('msgId', UuidParamPipe) msgId: string,
     @Body() dto: ReactToMessageDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
@@ -120,7 +121,7 @@ export class ChatController {
   @HttpCode(HttpStatus.OK)
   markRead(
     @Param('gymId') gymId: string,
-    @Param('conversationId') conversationId: string,
+    @Param('conversationId', UuidParamPipe) conversationId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     const gymUser = this.asGymUser(user);

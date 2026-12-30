@@ -6,8 +6,10 @@ import { ListSignupRequestsUseCase } from './application/use-cases/list-signup-r
 import { GetSignupRequestUseCase } from './application/use-cases/get-signup-request.use-case';
 import { UpdateSignupRequestStatusUseCase } from './application/use-cases/update-signup-request-status.use-case';
 import { ConvertSignupRequestUseCase } from './application/use-cases/convert-signup-request.use-case';
+import { AdminAuditModule } from '../admin-audit/admin-audit.module';
 
 @Module({
+  imports: [AdminAuditModule],
   providers: [
     LeadsRepository,
     RateLimiterService,

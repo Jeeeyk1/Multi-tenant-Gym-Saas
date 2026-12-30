@@ -20,6 +20,7 @@ import { CreateMilestoneBadgeDto } from '../dto/create-milestone-badge.dto';
 import { AwardCustomBadgeDto } from '../dto/award-custom-badge.dto';
 import { EquipBadgeDto } from '../dto/equip-badge.dto';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
+import { UuidParamPipe } from '../../../../common/pipes/uuid-param.pipe';
 import { RequireActiveMembership } from '../../../members/application/require-active-membership.decorator';
 
 @Controller('gyms/:gymId')
@@ -44,7 +45,7 @@ export class BadgesController {
   @Get('members/:memberId/badges/collection')
   getCollection(
     @Param('gymId') gymId: string,
-    @Param('memberId') memberId: string,
+    @Param('memberId', UuidParamPipe) memberId: string,
     @CurrentUser() caller: AuthenticatedUser,
   ) {
     return this.getBadgeCollectionUseCase.execute(gymId, memberId, caller);
@@ -68,7 +69,7 @@ export class BadgesController {
   @HttpCode(HttpStatus.NO_CONTENT)
   saveLadder(
     @Param('gymId') gymId: string,
-    @Param('exerciseId') exerciseId: string,
+    @Param('exerciseId', UuidParamPipe) exerciseId: string,
     @Body() dto: SaveLadderDto,
     @CurrentUser() caller: AuthenticatedUser,
   ) {
@@ -117,7 +118,7 @@ export class BadgesController {
   @HttpCode(HttpStatus.NO_CONTENT)
   equipBadge(
     @Param('gymId') gymId: string,
-    @Param('badgeId') badgeId: string,
+    @Param('badgeId', UuidParamPipe) badgeId: string,
     @Body() dto: EquipBadgeDto,
     @CurrentUser() caller: AuthenticatedUser,
   ) {
@@ -127,7 +128,7 @@ export class BadgesController {
   @Get('members/:memberId/badges')
   getMemberBadges(
     @Param('gymId') gymId: string,
-    @Param('memberId') memberId: string,
+    @Param('memberId', UuidParamPipe) memberId: string,
     @CurrentUser() caller: AuthenticatedUser,
   ) {
     return this.listMemberBadgesUseCase.execute(gymId, memberId, caller);

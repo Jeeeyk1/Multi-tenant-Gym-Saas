@@ -363,8 +363,9 @@ describe('Expired membership is read-only', () => {
 
     it('keep their staff abilities', async () => {
       const http = api(t.app);
-      // Logging a weigh-in for a member, checking a member in, moderating chat (REST and socket).
-      expect((await http.post(`${g()}/members/${world.a.member2.memberId}/weight-logs`, { weightKg: 70 }, tokens.dualStaffA)).status).toBe(201);
+      // Checking a member in, moderating chat (REST and socket). A member's weight is theirs only, for any staff.
+      const weighIn = await http.post(`${g()}/members/${world.a.member2.memberId}/weight-logs`, { weightKg: 70 }, tokens.dualStaffA);
+      expect([weighIn.status, weighIn.body.code]).toEqual([403, 'MEMBER_ACCESS_DENIED']);
       expect((await http.post(`${g()}/checkins`, { method: 'MANUAL_STAFF', memberId: world.a.member2.memberId }, tokens.dualStaffA)).status).toBe(201);
       const byMember2 = await messageByMember2('a');
       expect((await http.delete(`${g()}/conversations/${world.a.generalConversationId}/messages/${byMember2}`, tokens.dualStaffA)).status).toBe(200);

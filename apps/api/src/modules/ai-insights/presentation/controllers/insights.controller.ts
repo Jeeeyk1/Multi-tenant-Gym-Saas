@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, UseGuards, UseInterceptors } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
 import { IdempotencyInterceptor } from '../../../../common/idempotency/idempotency.interceptor';
@@ -8,6 +8,7 @@ import { ConfirmActionUseCase } from '../../application/use-cases/confirm-action
 import { CancelActionUseCase } from '../../application/use-cases/cancel-action.use-case';
 import { InsightsQueryDto } from '../dto/insights-query.dto';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
+import { UuidParamPipe } from '../../../../common/pipes/uuid-param.pipe';
 
 @Controller('gyms/:gymId/insights')
 @UseGuards(JwtAuthGuard)
@@ -42,7 +43,7 @@ export class InsightsController {
   @UseInterceptors(IdempotencyInterceptor)
   confirmAction(
     @Param('gymId') gymId: string,
-    @Param('actionId', ParseUUIDPipe) actionId: string,
+    @Param('actionId', UuidParamPipe) actionId: string,
     @CurrentUser() caller: AuthenticatedUser,
   ) {
     return this.confirmActionUseCase.execute(gymId, actionId, caller);
@@ -53,7 +54,7 @@ export class InsightsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async cancelAction(
     @Param('gymId') gymId: string,
-    @Param('actionId', ParseUUIDPipe) actionId: string,
+    @Param('actionId', UuidParamPipe) actionId: string,
     @CurrentUser() caller: AuthenticatedUser,
   ) {
     await this.cancelActionUseCase.execute(gymId, actionId, caller);

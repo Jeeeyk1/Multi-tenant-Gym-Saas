@@ -100,7 +100,7 @@ export function MemberActions({ member, plans, checkedIn, allowed }: Props) {
       destructive: true,
       confirm: {
         title: 'Remove member?',
-        message: `This permanently deletes ${member.user.fullName}'s membership, check-in history and renewals. If this is their only gym, their account is deleted too and ${member.user.email} can be used again.`,
+        message: `This removes ${member.user.fullName} from your gym and deletes their profile, health, progress and chat data. Their payments and check-ins are kept without their name. If this is their only gym, their login is deleted too and ${member.user.email} can be used again.`,
         confirmLabel: 'Remove',
         variant: 'destructive',
       },

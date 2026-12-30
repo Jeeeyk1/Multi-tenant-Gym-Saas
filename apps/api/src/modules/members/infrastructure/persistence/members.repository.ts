@@ -37,6 +37,14 @@ export interface MemberForDeletion {
   isStaffHere: boolean;
 }
 
+export interface MemberForRemoval {
+  memberId: string;
+  userId: string;
+  status: string;
+  keepsLogin: boolean;
+  isStaffHere: boolean;
+}
+
 export interface AnonymiseOptions {
   gymId: string;
   anonymiseLogin: boolean;
@@ -333,20 +341,30 @@ export class MembersRepository {
       select: { id: true, status: true, user: { select: { passwordHash: true } } },
     });
     if (!member) return null;
+    const ties = await this.loginTies(gymId, userId, member.id);
+    return { memberId: member.id, status: member.status, passwordHash: member.user.passwordHash, ...ties };
+  }
+
+  /** The member staff are removing, with what else the person's login is used for. */
+  async findMemberForRemoval(memberId: string, gymId: string): Promise<MemberForRemoval | null> {
+    const member = await this.prisma.gymMember.findFirst({
+      where: { id: memberId, gymId },
+      select: { id: true, userId: true, status: true },
+    });
+    if (!member) return null;
+    const ties = await this.loginTies(gymId, member.userId, member.id);
+    return { memberId: member.id, userId: member.userId, status: member.status, ...ties };
+  }
+
+  private async loginTies(gymId: string, userId: string, memberId: string) {
     const [otherMemberships, staffRoles, staffHere, orgRoles] = await Promise.all([
-      this.prisma.gymMember.count({ where: { userId, id: { not: member.id }, status: { not: MemberStatus.DELETED } } }),
+      this.prisma.gymMember.count({ where: { userId, id: { not: memberId }, status: { not: MemberStatus.DELETED } } }),
       // Only active staff access keeps the login; a deactivated staff record doesn't.
       this.prisma.gymStaff.count({ where: { userId, isActive: true } }),
       this.prisma.gymStaff.count({ where: { userId, gymId } }),
       this.prisma.organizationMember.count({ where: { userId } }),
     ]);
-    return {
-      memberId: member.id,
-      status: member.status,
-      passwordHash: member.user.passwordHash,
-      keepsLogin: otherMemberships + staffRoles + orgRoles > 0,
-      isStaffHere: staffHere > 0,
-    };
+    return { keepsLogin: otherMemberships + staffRoles + orgRoles > 0, isStaffHere: staffHere > 0 };
   }
 
   /**
@@ -394,6 +412,7 @@ export class MembersRepository {
       await tx.workoutRoutine.deleteMany(byMember);
       await tx.memberPrSubmission.deleteMany(byMember);
       await tx.memberBadge.deleteMany(byMember);
+      await tx.memberDeloadWeek.deleteMany(byMember);
       // AI coach chats (messages cascade).
       await tx.aiCoachConversation.deleteMany(byMember);
       await tx.checkIn.updateMany({ where: { memberId, checkedOutAt: null }, data: { checkedOutAt: now } });
@@ -423,6 +442,7 @@ export class MembersRepository {
         await tx.messageRead.deleteMany({ where: { userId, message: inThisGym } });
         await tx.conversationMember.deleteMany({ where: { userId, ...inThisGym } });
         await tx.conversationJoinRequest.deleteMany({ where: { userId, gymId: opts.gymId } });
+        await tx.messageReport.updateMany({ where: { reporterUserId: userId, gymId: opts.gymId }, data: { note: null } });
       }
 
       if (opts.anonymiseLogin) {
@@ -437,6 +457,9 @@ export class MembersRepository {
         await tx.messageRead.deleteMany(byUser);
         await tx.announcementRead.deleteMany(byUser);
         await tx.message.updateMany({ where: { senderId: userId }, data: { content: null, metadata: {}, isDeleted: true } });
+        // The reports stay for the gyms' moderation history, without the reporter's own words.
+        await tx.messageReport.updateMany({ where: { reporterUserId: userId }, data: { note: null } });
+        await tx.userBlock.deleteMany({ where: { OR: [{ blockerUserId: userId }, { blockedUserId: userId }] } });
         await tx.user.update({
           where: { id: userId },
           data: {
@@ -460,48 +483,21 @@ export class MembersRepository {
     });
   }
 
-  updateStatus(memberId: string, status: string) {
-    return this.prisma.gymMember.update({
-      where: { id: memberId },
-      data: { status, updatedAt: new Date() },
+  /**
+   * Sets the status only while it is still one of `from`, checked in the same statement, so a request racing
+   * another status change (or an account deletion) can't overwrite it. Null when no row matched.
+   */
+  async updateStatusIf(memberId: string, gymId: string, status: MemberStatus, from: MemberStatus[]) {
+    const now = new Date();
+    const { count } = await this.prisma.gymMember.updateMany({
+      where: { id: memberId, gymId, status: { in: from } },
+      data: { status, updatedAt: now },
+    });
+    if (count === 0) return null;
+    return this.prisma.gymMember.findFirst({
+      where: { id: memberId, gymId },
       select: { id: true, status: true, updatedAt: true },
     });
-  }
-
-  /**
-   * Hard-delete a gym member and their associated data.
-   * Deletes check-ins and renewals first (both have onDelete: Restrict on GymMember).
-   * Then deletes the GymMember row (cascades to profile, weight logs, food logs, etc.).
-   * Finally deletes the User if they have no remaining gym memberships or staff records,
-   * which frees the email address for reuse.
-   */
-  async removeMember(memberId: string, gymId: string): Promise<{ userDeleted: boolean }> {
-    const member = await this.prisma.gymMember.findFirst({
-      where: { id: memberId, gymId },
-      select: { id: true, userId: true },
-    });
-    if (!member) return { userDeleted: false };
-
-    await this.prisma.$transaction(async (tx) => {
-      // Must delete Restrict-constrained children before the parent GymMember row.
-      await tx.checkIn.deleteMany({ where: { memberId: member.id } });
-      await tx.membershipRenewal.deleteMany({ where: { memberId: member.id } });
-      await tx.gymMember.delete({ where: { id: member.id } });
-    });
-
-    // Check remaining associations for the user outside the transaction so we
-    // can make a clean decision without holding locks longer than necessary.
-    const [remainingMemberships, remainingStaff] = await Promise.all([
-      this.prisma.gymMember.count({ where: { userId: member.userId } }),
-      this.prisma.gymStaff.count({ where: { userId: member.userId } }),
-    ]);
-
-    if (remainingMemberships === 0 && remainingStaff === 0) {
-      await this.prisma.user.delete({ where: { id: member.userId } });
-      return { userDeleted: true };
-    }
-
-    return { userDeleted: false };
   }
 
   /**

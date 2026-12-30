@@ -7,9 +7,10 @@ import { GetGymUseCase } from './application/use-cases/get-gym.use-case';
 import { UpdateGymProfileUseCase } from './application/use-cases/update-gym-profile.use-case';
 import { UpdateGymSchedulesUseCase } from './application/use-cases/update-gym-schedules.use-case';
 import { GymRepository } from './infrastructure/persistence/gym.repository';
+import { IdentityModule } from '../identity/identity.module';
 
 @Module({
-  imports: [StorageModule],
+  imports: [StorageModule, IdentityModule],
   controllers: [GymController],
   providers: [
     GymRepository,

@@ -8,6 +8,7 @@ export class CreateCustomBadgeDto {
 
   @IsString()
   @IsOptional()
+  @MaxLength(500)
   description?: string;
 
   @IsString()

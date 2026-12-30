@@ -1244,6 +1244,29 @@ model SystemAdminBackupCode {
   @@map("system_admin_backup_codes")
 }
 
+/// Append-only record of changes made through the admin API (migration 0079). A trigger refuses
+/// UPDATE, DELETE and TRUNCATE. before/after hold ids, statuses, dates and amounts only.
+model AdminAuditLog {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// The system admin who made the change. No relation: entries outlive the admin row.
+  adminId    String   @map("admin_id") @db.Uuid
+  /// AdminAuditAction enum.
+  action     String   @db.VarChar(40)
+  /// AdminAuditTargetType enum.
+  targetType String   @map("target_type") @db.VarChar(30)
+  targetId   String?  @map("target_id") @db.Uuid
+  before     Json?
+  after      Json?
+  /// IPv4 address or IPv6 /64, as the rate limits count it.
+  ipSubject  String?  @map("ip_subject") @db.VarChar(64)
+  requestId  String?  @map("request_id") @db.VarChar(200)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "idx_admin_audit_log_created_at")
+  @@index([targetType, targetId, createdAt(sort: Desc)], map: "idx_admin_audit_log_target")
+  @@map("admin_audit_log")
+}
+
 model SaasPlan {
   id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name         String

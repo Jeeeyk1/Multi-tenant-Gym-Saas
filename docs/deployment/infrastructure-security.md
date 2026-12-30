@@ -196,8 +196,9 @@ Every provider gets a separate project or key per environment, with the narrowes
   refresh token they hold.
 - Server-side calls from web and admin go to the API over the internal network (`API_URL`). With
   `INTERNAL_PROXY_SECRET` set (same value in the api, web and admin environments) they send
-  `X-FitOps-Internal: <secret>` and `X-FitOps-Client-IP: <visitor IP>` (from `cf-connecting-ip`, else the first
-  `X-Forwarded-For` hop), so the API's per-IP limits see the visitor, not the web server.
+  `X-FitOps-Internal: <secret>` and `X-FitOps-Client-IP: <visitor IP>` (from `cf-connecting-ip` only, never
+  `X-Forwarded-For`, which a visitor can set), so the API's per-IP limits see the visitor, not the web server.
+  Without `cf-connecting-ip` no visitor IP is sent and the API counts the address it sees.
 - The admin console's route handlers (`/api/admin/**`) accept writes only when `Origin` matches the console
   (`ADMIN_URL`, or the request's host when unset), require a JSON `Content-Type` for bodies, and only pass
   UUID-shaped ids on to the API.
@@ -247,12 +248,14 @@ Every provider gets a separate project or key per environment, with the narrowes
 | Uptime of `/health`, web, admin | UptimeRobot or Better Stack | Down for 2 checks |
 | API and mobile errors | Sentry, with PII scrubbing on | New issue or 5xx spike |
 | Auth abuse | API logs + Cloudflare analytics | Spikes in 401, 403 or 429 |
-| Admin activity | `audit_log` table (who, what, when, from where) | Admin login from a new country |
+| Admin changes | `admin_audit_log` table (who, what, before and after, when, IP subject, request id); `GET /admin/audit-log` | Unexpected changes or an unknown admin id |
+| Admin sign-ins | API logs (`AuthController` admin login, lockout warnings) | Admin login from a new country |
 | Server | Provider metrics | CPU > 80%, disk > 70% |
 
 - Logs never contain passwords, tokens, full card or ID numbers, or health data. Request ids are
   used to correlate (`common/middleware/request-id.middleware.ts`).
-- Retain logs 30 days, audit log 1 year.
+- Retain logs 30 days. `admin_audit_log` is append-only (a trigger refuses UPDATE, DELETE and TRUNCATE) and
+  nothing removes entries, so it is kept for at least the 1 year this plan asks for.
 
 ---
 
@@ -260,7 +263,7 @@ Every provider gets a separate project or key per environment, with the narrowes
 
 1. **Contain:** turn on Cloudflare Under Attack mode for the web hosts, or block the offending IPs or countries.
 2. **Revoke:** rotate the JWT secret (signs everyone out), rotate any exposed provider key, revoke refresh tokens in the database.
-3. **Investigate:** API logs by request id, Cloudflare logs, `audit_log`.
+3. **Investigate:** API logs by request id, Cloudflare logs, `admin_audit_log`.
 4. **Notify:** if personal data was exposed, the Philippine Data Privacy Act requires notifying the
    National Privacy Commission and affected people within 72 hours. Gym owners are notified the same day.
 5. **Write up** what happened and what changes, in `docs/progress/`.

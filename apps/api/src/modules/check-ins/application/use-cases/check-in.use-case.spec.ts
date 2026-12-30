@@ -35,6 +35,7 @@ const gym = {
   timezone: 'Asia/Manila',
   is247: true, // use 24/7 to avoid timezone complexity in tests
   autoCheckoutHours: 5,
+  checkinQrToken: 'gym-qr-token',
   schedules: [],
 };
 
@@ -172,5 +173,37 @@ describe('CheckInUseCase', () => {
     await expect(
       useCase.execute('gym-2', { method: 'APP_SELF_CHECKIN' }, memberCaller),
     ).rejects.toMatchObject({ code: 'GYM_ACCESS_DENIED' });
+  });
+
+  describe('QR_SELF_SCAN', () => {
+    it("checks the member in when the scanned code is this gym's check-in QR", async () => {
+      await useCase.execute('gym-1', { method: 'QR_SELF_SCAN', qrCodeToken: 'gym-qr-token' }, memberCaller);
+      expect(mockRepo.findMemberByUserId).toHaveBeenCalledWith('member-user-1', 'gym-1');
+      expect(mockRepo.createCheckin).toHaveBeenCalledWith(expect.objectContaining({ method: 'QR_SELF_SCAN', processedBy: null }));
+    });
+
+    it('refuses a self scan without a code', async () => {
+      await expect(useCase.execute('gym-1', { method: 'QR_SELF_SCAN' }, memberCaller)).rejects.toMatchObject({ code: 'MISSING_QR_TOKEN' });
+      expect(mockRepo.createCheckin).not.toHaveBeenCalled();
+    });
+
+    it("refuses a code that is not this gym's", async () => {
+      await expect(
+        useCase.execute('gym-1', { method: 'QR_SELF_SCAN', qrCodeToken: 'other-gym-token' }, memberCaller),
+      ).rejects.toMatchObject({ code: 'INVALID_QR_TOKEN' });
+      expect(mockRepo.createCheckin).not.toHaveBeenCalled();
+    });
+
+    it('refuses every code when the gym has no check-in QR', async () => {
+      mockRepo.findGymForCheckin.mockResolvedValue({ ...gym, checkinQrToken: null } as any);
+      await expect(
+        useCase.execute('gym-1', { method: 'QR_SELF_SCAN', qrCodeToken: 'gym-qr-token' }, memberCaller),
+      ).rejects.toMatchObject({ code: 'INVALID_QR_TOKEN' });
+    });
+
+    it('leaves APP_SELF_CHECKIN without a code', async () => {
+      await useCase.execute('gym-1', { method: 'APP_SELF_CHECKIN' }, memberCaller);
+      expect(mockRepo.createCheckin).toHaveBeenCalled();
+    });
   });
 });

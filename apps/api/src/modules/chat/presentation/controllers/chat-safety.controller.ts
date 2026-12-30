@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { ReportAction } from '../../../../common/enums';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
@@ -14,6 +14,7 @@ import { ReportMessageDto } from '../dto/report-message.dto';
 import { BlockUserDto } from '../dto/block-user.dto';
 import { AcceptCommunityRulesDto } from '../dto/accept-community-rules.dto';
 import { ListReportsQueryDto } from '../dto/list-reports-query.dto';
+import { UuidParamPipe } from '../../../../common/pipes/uuid-param.pipe';
 
 /** Community chat safety: report, block, community rules, and the staff moderation queue. */
 @Controller('gyms/:gymId/chat')
@@ -35,7 +36,7 @@ export class ChatSafetyController {
   @HttpCode(HttpStatus.OK)
   report(
     @Param('gymId') gymId: string,
-    @Param('messageId', ParseUUIDPipe) messageId: string,
+    @Param('messageId', UuidParamPipe) messageId: string,
     @Body() dto: ReportMessageDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
@@ -58,7 +59,7 @@ export class ChatSafetyController {
   /** DELETE /gyms/:gymId/chat/blocks/:userId */
   @Delete('blocks/:userId')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async unblock(@Param('gymId') gymId: string, @Param('userId') userId: string, @CurrentUser() user: AuthenticatedUser) {
+  async unblock(@Param('gymId') gymId: string, @Param('userId', UuidParamPipe) userId: string, @CurrentUser() user: AuthenticatedUser) {
     await this.unblockUser.execute(gymId, userId, user);
   }
 
@@ -84,14 +85,14 @@ export class ChatSafetyController {
   /** POST /gyms/:gymId/chat/reports/:messageId/dismiss — keep the message, close its reports. */
   @Post('reports/:messageId/dismiss')
   @HttpCode(HttpStatus.OK)
-  dismiss(@Param('gymId') gymId: string, @Param('messageId', ParseUUIDPipe) messageId: string, @CurrentUser() user: AuthenticatedUser) {
+  dismiss(@Param('gymId') gymId: string, @Param('messageId', UuidParamPipe) messageId: string, @CurrentUser() user: AuthenticatedUser) {
     return this.resolveReport.execute(gymId, messageId, ReportAction.DISMISS, user);
   }
 
   /** POST /gyms/:gymId/chat/reports/:messageId/remove — remove the message, close its reports. */
   @Post('reports/:messageId/remove')
   @HttpCode(HttpStatus.OK)
-  remove(@Param('gymId') gymId: string, @Param('messageId', ParseUUIDPipe) messageId: string, @CurrentUser() user: AuthenticatedUser) {
+  remove(@Param('gymId') gymId: string, @Param('messageId', UuidParamPipe) messageId: string, @CurrentUser() user: AuthenticatedUser) {
     return this.resolveReport.execute(gymId, messageId, ReportAction.REMOVE, user);
   }
 }

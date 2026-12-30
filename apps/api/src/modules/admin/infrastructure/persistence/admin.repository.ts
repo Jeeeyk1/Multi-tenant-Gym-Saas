@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
 import { literalLikeText } from '../../../../common/prisma/like-pattern';
-import type { Prisma } from '@prisma/client';
+import type { Prisma, SaasPlan as SaasPlanRow } from '@prisma/client';
+import type { AuditInTransaction } from '../../../admin-audit/application/services/admin-audit.service';
 import { BillingCycle, ConversationType, GymStatus, InvoiceStatus, MemberStatus, StaffRole, SubscriptionStatus, UserTokenType } from '../../../../common/enums';
 import {
   addBillingPeriod,
@@ -184,19 +185,21 @@ export class AdminRepository {
     return { ...user, gymName: gym.name, gymCode: gym.code };
   }
 
-  async resendInviteForGymOwner(userId: string): Promise<string> {
+  /** `audit` runs inside the transaction, so the new link and its audit entry commit together. */
+  async resendInviteForGymOwner(userId: string, audit?: AuditInTransaction): Promise<string> {
     const token = issueOneTimeToken();
     const expiresAt = inviteExpiresAt();
 
-    await this.prisma.$transaction([
-      this.prisma.userToken.updateMany({
+    await this.prisma.$transaction(async (tx) => {
+      await tx.userToken.updateMany({
         where: { userId, type: UserTokenType.INVITE, isUsed: false },
         data: { isUsed: true },
-      }),
-      this.prisma.userToken.create({
+      });
+      await tx.userToken.create({
         data: { userId, tokenHash: token.hash, type: UserTokenType.INVITE, expiresAt },
-      }),
-    ]);
+      });
+      await audit?.(tx);
+    });
 
     return token.raw;
   }
@@ -205,11 +208,16 @@ export class AdminRepository {
     return this.prisma.gym.findUnique({ where: { id: gymId }, select: { id: true, status: true } });
   }
 
-  updateGymStatus(gymId: string, status: string) {
-    return this.prisma.gym.update({
-      where: { id: gymId },
-      data: { status, updatedAt: new Date() },
-      select: { id: true, name: true, status: true },
+  /** `audit` runs in the same transaction, so the change and its audit entry commit together. */
+  updateGymStatus(gymId: string, status: string, audit?: AuditInTransaction) {
+    return this.prisma.$transaction(async (tx) => {
+      const gym = await tx.gym.update({
+        where: { id: gymId },
+        data: { status, updatedAt: new Date() },
+        select: { id: true, name: true, status: true },
+      });
+      await audit?.(tx);
+      return gym;
     });
   }
 
@@ -247,7 +255,11 @@ export class AdminRepository {
     ]);
   }
 
-  async createGymClient(input: CreateGymClientInput): Promise<{ inviteToken: string; gymId: string; orgId: string }> {
+  /** `audit` runs inside the transaction with the new ids, so the gym and its audit entry commit together. */
+  async createGymClient(
+    input: CreateGymClientInput,
+    audit?: (tx: Prisma.TransactionClient, created: { gymId: string; orgId: string }) => Promise<void>,
+  ): Promise<{ inviteToken: string; gymId: string; orgId: string }> {
     const inviteToken = issueOneTimeToken();
     const checkinQrToken = randomBytes(24).toString('hex');
 
@@ -330,6 +342,7 @@ export class AdminRepository {
           },
         });
 
+        await audit?.(tx, { gymId: gym.id, orgId: org.id });
         return { inviteToken: inviteToken.raw, gymId: gym.id, orgId: org.id };
       }
 
@@ -367,6 +380,7 @@ export class AdminRepository {
         },
       });
 
+      await audit?.(tx, { gymId: gym.id, orgId: org.id });
       return { inviteToken: inviteToken.raw, gymId: gym.id, orgId: org.id };
     });
 
@@ -413,16 +427,37 @@ export class AdminRepository {
     });
   }
 
-  updateBillingPlanAiCaps(planId: string, caps: { assistantAiCapUsdMicros: number; memberAiCapUsdMicros: number }) {
-    return this.prisma.plan.update({
-      where: { id: planId },
-      data: caps,
-      select: { id: true, name: true, tier: true, assistantAiCapUsdMicros: true, memberAiCapUsdMicros: true },
+  updateBillingPlanAiCaps(
+    planId: string,
+    caps: { assistantAiCapUsdMicros: number; memberAiCapUsdMicros: number },
+    audit?: AuditInTransaction<{ assistantAiCapUsdMicros: number; memberAiCapUsdMicros: number }>,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.plan.update({
+        where: { id: planId },
+        data: caps,
+        select: { id: true, name: true, tier: true, assistantAiCapUsdMicros: true, memberAiCapUsdMicros: true },
+      });
+      await audit?.(tx, updated);
+      return updated;
     });
   }
 
+  /** The plan's id and the fields the admin audit trail records (not its marketing text). */
   findPlan(id: string) {
-    return this.prisma.saasPlan.findUnique({ where: { id }, select: { id: true } });
+    return this.prisma.saasPlan.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        name: true,
+        priceMonthly: true,
+        priceYearly: true,
+        memberLimit: true,
+        isPopular: true,
+        isActive: true,
+        sortOrder: true,
+      },
+    });
   }
 
   listPlans() {
@@ -441,8 +476,12 @@ export class AdminRepository {
     isPopular?: boolean;
     isActive?: boolean;
     sortOrder?: number;
-  }) {
-    return this.prisma.saasPlan.create({ data });
+  }, audit?: AuditInTransaction<SaasPlanRow>) {
+    return this.prisma.$transaction(async (tx) => {
+      const plan = await tx.saasPlan.create({ data });
+      await audit?.(tx, plan);
+      return plan;
+    });
   }
 
   updatePlan(
@@ -458,14 +497,23 @@ export class AdminRepository {
       isActive: boolean;
       sortOrder: number;
     }>,
+    audit?: AuditInTransaction<SaasPlanRow>,
   ) {
-    return this.prisma.saasPlan.update({
-      where: { id },
-      data: { ...data, updatedAt: new Date() },
+    return this.prisma.$transaction(async (tx) => {
+      const plan = await tx.saasPlan.update({
+        where: { id },
+        data: { ...data, updatedAt: new Date() },
+      });
+      await audit?.(tx, plan);
+      return plan;
     });
   }
 
-  deletePlan(id: string) {
-    return this.prisma.saasPlan.delete({ where: { id } });
+  deletePlan(id: string, audit?: AuditInTransaction) {
+    return this.prisma.$transaction(async (tx) => {
+      const plan = await tx.saasPlan.delete({ where: { id } });
+      await audit?.(tx);
+      return plan;
+    });
   }
 }

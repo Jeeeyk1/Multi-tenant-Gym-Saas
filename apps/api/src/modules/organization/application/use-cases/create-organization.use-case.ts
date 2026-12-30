@@ -2,6 +2,9 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConflictError } from '../../../../common/errors';
 import { EmailService } from '../../../../common/email/email.service';
 import { OrganizationRepository } from '../../infrastructure/persistence/organization.repository';
+import { AdminAuditAction, AdminAuditTargetType } from '../../../../common/enums';
+import { AdminAuditService } from '../../../admin-audit/application/services/admin-audit.service';
+import type { AdminActor } from '../../../admin-audit/application/admin-actor';
 
 export interface CreateOrganizationInput {
   name: string;
@@ -23,9 +26,10 @@ export class CreateOrganizationUseCase {
   constructor(
     private readonly repo: OrganizationRepository,
     private readonly email: EmailService,
+    private readonly audit: AdminAuditService,
   ) {}
 
-  async execute(input: CreateOrganizationInput): Promise<CreateOrganizationResult> {
+  async execute(input: CreateOrganizationInput, actor: AdminActor): Promise<CreateOrganizationResult> {
     const slugTaken = await this.repo.findBySlug(input.slug);
     if (slugTaken) {
       throw new ConflictError(
@@ -42,7 +46,18 @@ export class CreateOrganizationUseCase {
       );
     }
 
-    const { organizationId, inviteToken } = await this.repo.createWithOwner(input);
+    const { organizationId, inviteToken } = await this.repo.createWithOwner(input, (tx, id) =>
+      this.audit.record(
+        actor,
+        {
+          action: AdminAuditAction.ORGANIZATION_CREATED,
+          targetType: AdminAuditTargetType.ORGANIZATION,
+          targetId: id,
+          after: { slug: input.slug.toLowerCase() },
+        },
+        tx,
+      ),
+    );
     const emailSent = await this.email.sendOrgOwnerInvite({
       to: input.ownerEmail.toLowerCase(),
       fullName: input.ownerFullName,

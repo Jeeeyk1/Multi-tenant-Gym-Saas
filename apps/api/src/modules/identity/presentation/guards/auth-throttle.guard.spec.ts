@@ -56,6 +56,18 @@ describe('AuthThrottleGuard', () => {
     expect(second).toBe(first);
   });
 
+  it('counts an IPv6 client by its /64, so a new address in the same network shares the bucket', async () => {
+    reflector.getAllAndOverride.mockReturnValue(undefined);
+    rateLimiter.hit.mockResolvedValue(true);
+
+    clientIp.resolve.mockReturnValueOnce('2001:db8:abcd:12::1').mockReturnValueOnce('2001:db8:abcd:12:ffff::2');
+    await guard.canActivate(context);
+    await guard.canActivate(context);
+    const [first, second] = rateLimiter.hit.mock.calls.map((call: unknown[]) => call[0]);
+    expect(first).toBe('throttle:auth:AuthController.refresh:2001:db8:abcd:12::/64');
+    expect(second).toBe(first);
+  });
+
   it('uses the per-route limit when one is set', async () => {
     reflector.getAllAndOverride.mockReturnValue(30);
     rateLimiter.hit.mockResolvedValue(true);

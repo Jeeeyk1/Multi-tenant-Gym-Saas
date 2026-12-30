@@ -190,12 +190,18 @@ Adding a public route means adding it to this table in the same PR.
   the first value of a client-supplied `X-Forwarded-For`.
 - **Internal callers.** The web and admin servers call the API server-side for visitors (sign-in,
   refresh). They send `X-FitOps-Client-IP: <visitor IP>` and `X-FitOps-Internal: <INTERNAL_PROXY_SECRET>`.
+  The visitor IP comes from `CF-Connecting-IP` only (`visitorIp` in `packages/utils`), never `X-Forwarded-For`.
   The API uses `X-FitOps-Client-IP` only when `X-FitOps-Internal` matches the secret (constant-time
   compare) and the value is a valid IP; otherwise the rules above apply. `INTERNAL_PROXY_SECRET` is
   optional (at least 32 characters); when unset both headers are ignored.
+- Per-IP limits count an IPv6 client by its /64 network (`ipRateLimitSubject`), because one customer usually
+  holds a whole /64: the auth throttle, the per-IP sign-in lockout, the sign-up form and the landing chat.
 - Auth routes (`@AuthThrottle()`): 10 attempts per minute per IP and route, plus the per-account
-  limits above. `/auth/refresh` and `/auth/resolve-code` allow 30 per minute, because real clients
-  call them on every app start. The bucket is keyed by the route handler (controller and method), not
+  limits above. `/auth/refresh`, `/auth/resolve-code` and `GET /gyms/:code` allow 30 per minute, because real
+  clients call them on every app start.
+- `POST /auth/forgot-password`: besides the route throttle, at most 3 reset emails per email address per hour
+  (counted on a hash of the normalised email, for every address whether or not it has an account). Over the
+  limit the route answers the same `204` and sends nothing, so it reveals nothing about the account. The bucket is keyed by the route handler (controller and method), not
   the request path, and Express matches paths exactly (`case sensitive routing` and `strict routing`
   in `configure-app.ts`), so another spelling of a path never gets a fresh bucket.
 - Expensive routes (AI, uploads, bulk import, insights): a limit per user (`caller.sub`), plus the
@@ -208,6 +214,12 @@ Adding a public route means adding it to this table in the same PR.
 - Public landing chat: per IP (an IPv6 /64 counts as one address, `ipRateLimitSubject`), plus a daily
   budget across all visitors (`LANDING_CHAT_DAILY_BUDGET`, default 2000 replies, then 429). Each reply's
   token use is logged with a short hash of the visitor, not the address.
+- Public sign-up form (`POST /public/signup-requests`): 5 an hour per IP, plus a daily cap across all
+  visitors (`SIGNUP_REQUEST_DAILY_CAP`, default 200, then 429 `SIGNUP_DAILY_CAP_REACHED`), because each
+  request emails the team.
+- AI calls: every provider client (text, vision, staff assistant) has a timeout (`AI_TIMEOUT_MS`, default
+  60 s; a feature may set a shorter one) and never retries on its own (`maxRetries: 0`). A retry would be
+  billed again without the cost caps counting it; the app offers the person a retry instead.
 - Routes that reveal whether an email has an account are limited per gym: registering a member
   (100 an hour), the spreadsheet preview (20 an hour) and the spreadsheet import (5 an hour). Preview and
   import only name people already in this gym; a row that fails for any other reason gets the same generic
@@ -255,7 +267,23 @@ Adding a public route means adding it to this table in the same PR.
   or SQL in production responses.
 - Logs never contain passwords, tokens, `Authorization` headers or health data. Log ids, not content.
   Where an email must appear (a failed send), it is masked with `maskEmail` (`j***@e***.com`).
-- Admin and billing actions write to `audit_log`.
+- Every change made through the admin API writes an entry to `admin_audit_log` (migration 0079):
+  gym create and status, trial extend, owner invite resend, sign-up request status and convert, landing
+  plan create, update and delete, billing plan AI caps, invoice verify and reject, and organization
+  create. An entry holds the admin id (from the token), an `AdminAuditAction`, the target type and id,
+  `before` and `after` JSON, the client's IP subject (IPv4 or IPv6 /64; null when the address isn't a valid IP)
+  and the request id.
+  - `before`/`after` hold ids, statuses, dates and amounts only, never secrets, tokens, names, emails or
+    free-text notes and reasons.
+  - Every entry is written in the same transaction as its change, so there is no admin change without its
+    entry: if the entry can't be written, the change rolls back. The use case passes
+    `AdminAuditService.inTransaction(actor, entry)` (the entry, or a function building it from the change's
+    result) to the repository method, which runs it in its transaction after the write, only when something
+    changed.
+  - The table is append-only: a trigger refuses UPDATE, DELETE and TRUNCATE, and no route edits or
+    deletes entries. `GET /admin/audit-log?page&limit&targetType&targetId` lists them, newest first
+    (`SystemAdminGuard`).
+  - A new admin route that changes something adds an `AdminAuditAction` and writes an entry.
 
 ---
 

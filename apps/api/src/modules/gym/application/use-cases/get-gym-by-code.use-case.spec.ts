@@ -3,7 +3,7 @@ import { NotFoundError } from '../../../../common/errors';
 import type { GymRepository } from '../../infrastructure/persistence/gym.repository';
 
 const mockRepo = {
-  findByCode: jest.fn(),
+  findBrandingByCode: jest.fn(),
 } as unknown as GymRepository;
 
 describe('GetGymByCodeUseCase', () => {
@@ -14,17 +14,36 @@ describe('GetGymByCodeUseCase', () => {
     useCase = new GetGymByCodeUseCase(mockRepo);
   });
 
-  it('returns gym info when code exists', async () => {
-    const gym = { id: 'gym-1', name: 'Iron Gym', code: 'RNGYM2K9PX1Q', status: 'ACTIVE' };
-    (mockRepo.findByCode as jest.Mock).mockResolvedValue(gym);
+  it('returns only the name and branding when the code exists', async () => {
+    (mockRepo.findBrandingByCode as jest.Mock).mockResolvedValue({
+      name: 'Iron Gym',
+      code: 'RNGYM2K9PX1Q',
+      profile: { logoUrl: 'https://cdn.example/logo.png', primaryColor: '#112233', secondaryColor: null },
+    });
 
-    const result = await useCase.execute('RNGYM2K9PX1Q');
+    await expect(useCase.execute('RNGYM2K9PX1Q')).resolves.toEqual({
+      name: 'Iron Gym',
+      code: 'RNGYM2K9PX1Q',
+      logoUrl: 'https://cdn.example/logo.png',
+      primaryColor: '#112233',
+      secondaryColor: null,
+    });
+  });
 
-    expect(result).toEqual(gym);
+  it('answers null branding for a gym without a profile', async () => {
+    (mockRepo.findBrandingByCode as jest.Mock).mockResolvedValue({ name: 'Iron Gym', code: 'IRON', profile: null });
+
+    await expect(useCase.execute('IRON')).resolves.toEqual({
+      name: 'Iron Gym',
+      code: 'IRON',
+      logoUrl: null,
+      primaryColor: null,
+      secondaryColor: null,
+    });
   });
 
   it('throws NotFoundError when code does not exist', async () => {
-    (mockRepo.findByCode as jest.Mock).mockResolvedValue(null);
+    (mockRepo.findBrandingByCode as jest.Mock).mockResolvedValue(null);
 
     await expect(useCase.execute('UNKNOWN123456')).rejects.toThrow(NotFoundError);
   });

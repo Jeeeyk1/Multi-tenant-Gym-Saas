@@ -15,6 +15,7 @@ export class SubmitPrDto {
   reps!: number;
 
   @IsString()
+  @MaxLength(2048)
   photoUrl!: string;
 
   @IsOptional()

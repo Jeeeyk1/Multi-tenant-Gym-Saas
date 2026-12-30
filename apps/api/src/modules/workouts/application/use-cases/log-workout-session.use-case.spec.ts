@@ -5,6 +5,7 @@ import type { BadgesService } from '../../../badges/badges.service';
 import type { LibraryExerciseLookup } from '../../../exercise-library/application/library-exercise-lookup';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import type { LibraryExerciseView } from '../../../exercise-library/application/library-exercise.view';
+import type { RateLimiterService } from '../../../../common/rate-limiter/rate-limiter.service';
 
 const memberCaller: AuthenticatedUser = {
   type: 'gym',
@@ -43,16 +44,20 @@ const mockRepo = {
 } as unknown as jest.Mocked<WorkoutsRepository>;
 const mockBadges = { checkAuto: jest.fn() } as unknown as jest.Mocked<BadgesService>;
 const mockLibrary = { byIds: jest.fn() } as unknown as jest.Mocked<LibraryExerciseLookup>;
+const mockRateLimiter = { hit: jest.fn() } as unknown as jest.Mocked<RateLimiterService>;
+
+const HOUR = 60 * 60 * 1000;
+const hoursAgo = (hours: number) => new Date(Date.now() - hours * HOUR).toISOString();
 
 const base: LogSessionInput = {
   workoutType: 'Strength',
-  startedAt: '2026-11-30T09:00:00Z',
-  endedAt: '2026-11-30T10:00:00Z',
+  startedAt: hoursAgo(2),
+  endedAt: hoursAgo(1),
   durationMinutes: 60,
 };
 
 describe('LogWorkoutSessionUseCase', () => {
-  const useCase = new LogWorkoutSessionUseCase(mockRepo, mockBadges, mockLibrary);
+  const useCase = new LogWorkoutSessionUseCase(mockRepo, mockBadges, mockLibrary, mockRateLimiter);
 
   beforeEach(() => {
     jest.resetAllMocks();
@@ -62,6 +67,34 @@ describe('LogWorkoutSessionUseCase', () => {
     mockLibrary.byIds.mockResolvedValue(libraryOf('raise', 'plank'));
     mockRepo.findLastSets.mockResolvedValue([]);
     mockRepo.findSessionResults.mockResolvedValue([]);
+    mockRateLimiter.hit.mockResolvedValue(true);
+  });
+
+  it('refuses a workout that ends in the future', async () => {
+    await expect(
+      useCase.execute('gym-1', { ...base, startedAt: hoursAgo(0.5), endedAt: hoursAgo(-1) }, memberCaller),
+    ).rejects.toMatchObject({ code: 'WORKOUT_IN_FUTURE' });
+    expect(mockRepo.logSession).not.toHaveBeenCalled();
+  });
+
+  it('refuses a workout from more than 30 days ago', async () => {
+    await expect(
+      useCase.execute('gym-1', { ...base, startedAt: hoursAgo(31 * 24), endedAt: hoursAgo(31 * 24 - 1) }, memberCaller),
+    ).rejects.toMatchObject({ code: 'WORKOUT_TOO_OLD' });
+    expect(mockRepo.logSession).not.toHaveBeenCalled();
+  });
+
+  it('refuses a save over the per-member limit, counted per member', async () => {
+    mockRateLimiter.hit.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    await expect(useCase.execute('gym-1', base, memberCaller)).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+    expect(mockRateLimiter.hit).toHaveBeenCalledWith('workouts:log:hour:member-1', expect.any(Number), 3600);
+    expect(mockRepo.logSession).not.toHaveBeenCalled();
+  });
+
+  it('does not count a retried save against the limit', async () => {
+    mockRepo.findSessionByClientId.mockResolvedValue({ id: 'session-1' } as never);
+    await useCase.execute('gym-1', { ...base, clientSessionId: 'c-1' }, memberCaller);
+    expect(mockRateLimiter.hit).not.toHaveBeenCalled();
   });
 
   it('saves a timer-only session without sets', async () => {
@@ -127,7 +160,7 @@ describe('LogWorkoutSessionUseCase', () => {
 
   it('rejects an end time before the start', async () => {
     await expect(
-      useCase.execute('gym-1', { ...base, endedAt: '2026-11-30T08:00:00Z' }, memberCaller),
+      useCase.execute('gym-1', { ...base, endedAt: hoursAgo(3) }, memberCaller),
     ).rejects.toMatchObject({ code: 'INVALID_DURATION' });
   });
 

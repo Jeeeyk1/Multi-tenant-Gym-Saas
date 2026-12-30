@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConflictError, NotFoundError } from '../../../../common/errors';
-import { InvoiceStatus } from '../../../../common/enums';
+import { AdminAuditAction, AdminAuditTargetType, InvoiceStatus } from '../../../../common/enums';
+import { AdminAuditService } from '../../../admin-audit/application/services/admin-audit.service';
+import type { AdminActor } from '../../../admin-audit/application/admin-actor';
 import { CacheService } from '../../../../common/cache/cache.service';
 import { BillingRepository, PAYABLE_INVOICE_STATUSES } from '../../infrastructure/persistence/billing.repository';
 
@@ -9,8 +11,9 @@ import { BillingRepository, PAYABLE_INVOICE_STATUSES } from '../../infrastructur
  * admin "verify payment" action; later by a payment-gateway webhook. Nothing downstream
  * depends on WHICH triggered it. Idempotent.
  *
- * `verifiedBy` is the system admin who confirmed the money (invoices.verified_by), taken from the admin's token,
- * never from a request body. A gateway webhook will call it without one.
+ * `actor` is the system admin who confirmed the money (invoices.verified_by), taken from the admin's token,
+ * never from a request body, and the payment is written to the admin audit trail in the same transaction.
+ * A gateway webhook will call it without one.
  */
 @Injectable()
 export class MarkInvoicePaidUseCase {
@@ -19,9 +22,11 @@ export class MarkInvoicePaidUseCase {
   constructor(
     private readonly repo: BillingRepository,
     private readonly cache: CacheService,
+    private readonly audit: AdminAuditService,
   ) {}
 
-  async execute(invoiceId: string, verifiedBy?: string) {
+  async execute(invoiceId: string, actor?: AdminActor) {
+    const verifiedBy = actor?.adminId;
     const invoice = await this.repo.findInvoiceById(invoiceId);
     if (!invoice) throw new NotFoundError('Invoice not found', 'INVOICE_NOT_FOUND');
     if (invoice.status === InvoiceStatus.PAID) {
@@ -31,7 +36,16 @@ export class MarkInvoicePaidUseCase {
       throw new ConflictError('Invoice can no longer be paid', 'INVOICE_NOT_PAYABLE');
     }
 
-    const marked = await this.repo.markInvoicePaid(invoiceId, invoice.subscriptionId, verifiedBy);
+    const audit = actor
+      ? this.audit.inTransaction(actor, {
+          action: AdminAuditAction.INVOICE_VERIFIED,
+          targetType: AdminAuditTargetType.INVOICE,
+          targetId: invoiceId,
+          before: { status: invoice.status },
+          after: { status: InvoiceStatus.PAID, organizationId: invoice.organizationId, subscriptionId: invoice.subscriptionId },
+        })
+      : undefined;
+    const marked = await this.repo.markInvoicePaid(invoiceId, invoice.subscriptionId, verifiedBy, audit);
     if (!marked) {
       // Another request paid it a moment ago (still idempotent), or it is VOID/REJECTED and can't be paid.
       const current = await this.repo.findInvoiceById(invoiceId);

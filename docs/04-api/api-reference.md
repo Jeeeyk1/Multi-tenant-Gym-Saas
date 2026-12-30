@@ -89,6 +89,8 @@ All errors follow this shape:
 
 `code` is the machine-readable error identifier — use it in frontend error handling, not `message`.
 
+A path id that is not a UUID answers `400 INVALID_ID`.
+
 An expired membership is read-only (core-flows §13): every member write (workouts, routines, meals, weigh-ins, chat
 posts, reactions and joins, PRs, badge equipping, member AI; REST and socket) answers
 `403 MEMBERSHIP_NOT_ACTIVE` while the caller's membership isn't ACTIVE.
@@ -385,25 +387,34 @@ A code is accepted once: the same code, or an older one, is refused after it was
 Errors: `401 MFA_CODE_INVALID`, `401 MFA_TOKEN_INVALID`, `409 MFA_SETUP_REQUIRED`, `422 MFA_CODE_REQUIRED`
 (send exactly one of `code` and `backupCode`), `429` while locked.
 
+##### POST /auth/admin/logout
+
+Signed-in system admins (admin token). No body. Response `204`.
+
+Ends the admin's session on the server: raises their `session_version`, so this token, and any other admin token
+issued at the same sign-in version (another browser), is refused (`401`) from the next request. The admin console
+calls it on sign-out before clearing its cookies. `401` without a valid admin token.
+
 ---
 
 ### Gyms
 
 #### GET /gyms/:code
-Resolve a gym by its short code (e.g. `DEVGYM`).
+Resolve a gym by its short code (e.g. `DEVGYM`) for the branded login page.
 
-**Public — no auth required.**
+**Public — no auth required.** Throttled per IP (30 a minute, `429` over it), like `POST /auth/resolve-code`.
 
-Response `200`:
+Response `200`: the name and branding only, never the gym's id, status, timezone or location.
 ```json
 {
-  "id": "<gymId>",
   "name": "Dev Gym",
   "code": "DEVGYM",
-  "timezone": "Asia/Manila",
-  "is247": true
+  "logoUrl": null,
+  "primaryColor": "#000000",
+  "secondaryColor": "#ffffff"
 }
 ```
+`404 GYM_NOT_FOUND` for an unknown code.
 
 ---
 
@@ -877,6 +888,8 @@ Response `200`:
 ```json
 { "id": "...", "status": "SUSPENDED" }
 ```
+Errors: `409 ALREADY_SUSPENDED`, `409 MEMBER_DELETED`, `409 MEMBER_STATUS_CHANGED` (the status changed while the
+request ran; reload and try again).
 
 ---
 
@@ -890,7 +903,19 @@ Response `200`:
 { "id": "...", "status": "ACTIVE" }
 ```
 Errors: `409 ALREADY_ACTIVE`, `409 MEMBERSHIP_EXPIRED` (the expiry date has passed; renew instead, which also
-makes the member active), `409 MEMBER_DELETED`.
+makes the member active), `409 MEMBER_DELETED`, `409 MEMBER_STATUS_CHANGED` (the status changed while the request
+ran).
+
+---
+
+#### DELETE /gyms/:gymId/members/:id
+Remove a member. **Requires `members.delete` permission.** Handled like a member deleting their own account
+(`POST …/members/me/delete-account`, below): personal, health, progress and chat data are deleted, renewals and
+check-ins stay without a name, and the login is anonymised when the person has no other role. Their sessions at this
+gym end straight away, and their photos are removed from storage after the response.
+
+Response `200`: `{ "userDeleted": true }` (`false` when the login stays). Errors: `404 MEMBER_NOT_FOUND`,
+`409 MEMBER_DELETED` (already deleted or removed).
 
 ---
 
@@ -911,8 +936,8 @@ The caller deletes their own member account. Body: `{ "password": "…" }`.
 Personal, health and progress data is deleted, and so is their chat in this gym (unless they are staff here).
 Renewals and check-ins stay, anonymised. A staff, owner or other-gym login stays (member side only). See
 `docs/02-domains/member.md`.
-Staff writes to a deleted member (`PATCH …/profile`, weight logs, badges, PRs on their behalf, renew, suspend,
-reactivate) return `409 MEMBER_DELETED`; reads still work.
+Staff writes to a deleted or removed member (badges, PRs on their behalf, renew, suspend, reactivate) return
+`409 MEMBER_DELETED`; reads still work.
 
 Response `200`: `{ "loginDeleted": true }` (`false` when the login stays because the person is also staff).
 Errors: `403 INVALID_PASSWORD`, `404 MEMBER_NOT_FOUND` (not a member here, or already deleted), `429 RATE_LIMITED`
@@ -922,9 +947,8 @@ Errors: `403 INVALID_PASSWORD`, `404 MEMBER_NOT_FOUND` (not a member here, or al
 
 #### PATCH /gyms/:gymId/members/me/profile
 Save the caller's fitness profile. Every field is optional so onboarding can save one step at a time.
-`PATCH /gyms/:gymId/members/:memberId/profile` is the staff version (`members.edit`); it ignores
-`sex`, `unitSystem`, `healthCaution`, `healthDataConsent`, `allergies` and `allergyNote`, and staff responses omit
-the health fields and the allergies. `GET /gyms/:gymId/members/me/profile` returns every field, including
+`GET`/`PATCH /gyms/:gymId/members/:memberId/profile` are the same for the member's own id; they are **member-only**
+(`MemberSelfGuard`), so staff and organisation tokens get `403 MEMBER_ACCESS_DENIED`. `GET /gyms/:gymId/members/me/profile` returns every field, including
 `allergies` (default `[]`) and `allergyNote` (default `null`).
 
 Request (all optional; weights in kg, height in cm — clients convert imperial input):
@@ -1035,10 +1059,14 @@ Updates the profile weight in the same transaction, then:
 Response `201`: `{ "weightKg", "loggedAt", "goalReached", "planUpdated", "plan" }`.
 
 #### GET /gyms/:gymId/members/:memberId/weight-logs
-Weight history, newest first. The member themself, or staff with `members.view`.
+Weight history, newest first. `POST` logs a weight (`{ "weightKg", "notes"? }`). Both are **member-only**
+(`MemberSelfGuard`): staff and organisation tokens get `403 MEMBER_ACCESS_DENIED`.
 
 #### GET /gyms/:gymId/members/:memberId/ai/usage
 Member AI used and left this calendar month (gym timezone).
+
+The member AI and nutrition routes (`…/ai/*`, `…/ai/coach/*` and `…/food-logs`) are **member-only**
+(`MemberSelfGuard`): staff and organisation tokens get `403 MEMBER_ACCESS_DENIED`.
 
 Response `200`:
 ```json
@@ -1125,7 +1153,7 @@ the 30 days before (`422 FOOD_LOG_DATE_OUT_OF_RANGE`, also for future dates).
 #### PATCH /gyms/:gymId/members/:memberId/food-logs/:logId · DELETE …/food-logs/:logId
 Edit (any of `description`, `calories`, `proteinG`, `carbsG`, `fatG`) or delete (`204`) a meal. Only meals eaten today
 or in the 30 days before can change (`422 FOOD_LOG_TOO_OLD`); the day a meal belongs to can't be changed.
-`404 FOOD_LOG_NOT_FOUND` for another member's meal or one already deleted. Same access rules as the other member
+`404 FOOD_LOG_NOT_FOUND` for another member's meal or one already deleted. Member-only, like the other member AI
 routes. `description` is trimmed and can't be blank; omit it to leave it unchanged. Meals are listed by `loggedAt`,
 then by entry order (meals added to the same earlier day share midday).
 
@@ -1157,7 +1185,9 @@ Request:
 
 `method` values: `MANUAL_STAFF` | `QR_STAFF_SCAN` | `QR_SELF_SCAN` | `APP_SELF_CHECKIN`
 
-For `QR_STAFF_SCAN` and `QR_SELF_SCAN`, send `qrCodeToken` instead of `memberId`.
+For `QR_STAFF_SCAN` and `QR_SELF_SCAN`, send `qrCodeToken` instead of `memberId`: the member's QR token for a staff
+scan, the gym's check-in QR token for a self scan. A self scan with no token answers `403 MISSING_QR_TOKEN`, and one
+with a token that is not this gym's `403 INVALID_QR_TOKEN`.
 
 Response `201`:
 ```json
@@ -1264,7 +1294,10 @@ Each set has `reps` (1–1000) **or** `durationSeconds` (1–36000), and optiona
 `clientSessionId` (optional UUID) makes the save safe to retry: the app picks it when the workout starts, and a
 second save with the same id returns the session already saved (no duplicate, badges not re-counted). `exerciseId` is an `exercise_library` id;
 `routineId` (optional) must be one of the caller's routines.
-Errors: `422 INVALID_SET`, `422 UNKNOWN_EXERCISE`, `404 ROUTINE_NOT_FOUND`, `403 INVALID_DURATION`.
+Errors: `422 INVALID_SET`, `422 UNKNOWN_EXERCISE`, `404 ROUTINE_NOT_FOUND`, `403 INVALID_DURATION`,
+`422 WORKOUT_IN_FUTURE` (ends more than a few minutes after now), `422 WORKOUT_TOO_OLD` (started more than 30 days
+ago), `429 RATE_LIMITED` (more than 10 workouts an hour or 30 a day; a retried save with the same `clientSessionId`
+doesn't count). `workoutType` is at most 50 characters, `notes` 2000, `caloriesBurned` 1–10000.
 Response `201`: the session (`id`, `workoutType`, times, `durationMinutes`, `routineId`, …) plus `progress`: one
 entry per exercise, `{ exerciseId, result, kind, previousValue, currentValue }`, comparing it with the member's
 previous session of that exercise (progressive overload):
@@ -2026,6 +2059,32 @@ that pool off).
 Returns the plan with `assistantAiCapUsdMicros` and `memberAiCapUsdMicros`. `GET /admin/billing-plans` now includes
 both caps. `400 INVALID_ID` for a non-UUID id, `404 PLAN_NOT_FOUND` for an unknown plan. The change is logged old → new.
 
+#### GET /admin/audit-log
+System admin only. The admin audit trail, newest first: every change made through the admin API. Query:
+`page` (default 1), `limit` (1–100, default 50), optional `targetType` (`GYM`, `SUBSCRIPTION`, `SIGNUP_REQUEST`,
+`SAAS_PLAN`, `BILLING_PLAN`, `INVOICE`, `ORGANIZATION`) and `targetId` (UUID) for one record's history.
+```json
+{
+  "entries": [
+    {
+      "id": "<uuid>",
+      "adminId": "<uuid>",
+      "action": "GYM_STATUS_CHANGED",
+      "targetType": "GYM",
+      "targetId": "<gymId>",
+      "before": { "status": "ACTIVE" },
+      "after": { "status": "SUSPENDED" },
+      "ipSubject": "203.0.113.7",
+      "requestId": "<x-request-id>",
+      "createdAt": "2026-12-28T10:00:00.000Z"
+    }
+  ],
+  "total": 1, "page": 1, "limit": 50, "pages": 1
+}
+```
+`before`/`after` hold ids, statuses, dates and amounts only (no names, emails, notes or reasons). `ipSubject` is the
+IPv4 address or the IPv6 /64. Entries can't be edited or deleted: there is no route for it, and the table refuses it.
+
 #### Admin console errors
 Every `/admin/*` path id must be a UUID: anything else answers `400 INVALID_ID` before any lookup. Unknown ids answer
 `404` with a code: `GYM_NOT_FOUND` (gym detail, status, resend invite, and the `gymId` of a lead convert),
@@ -2043,7 +2102,7 @@ organizations) uses the month in `PLATFORM_TIMEZONE` (default `Asia/Manila`), no
 
 #### GET /gyms/:gymId/members/:memberId/ai/exercise-media?name=…
 Muscle-map media for one exercise, looked up by name in the exercise library (case and surrounding spaces
-ignored). Members and staff.
+ignored). Member-only. `name` is required, at most 100 characters.
 ```json
 {
   "muscleGroup": "middle_back",

@@ -9,6 +9,7 @@ import {
   IsString,
   IsUUID,
   Max,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -49,6 +50,7 @@ export class LoggedExerciseDto {
 
 export class LogWorkoutSessionDto {
   @IsString()
+  @MaxLength(50)
   declare workoutType: string;
 
   @IsDateString()
@@ -65,6 +67,7 @@ export class LogWorkoutSessionDto {
   @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(10_000)
   caloriesBurned?: number;
 
   @IsOptional()
@@ -75,6 +78,7 @@ export class LogWorkoutSessionDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   notes?: string;
 
   @IsOptional()

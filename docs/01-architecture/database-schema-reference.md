@@ -158,6 +158,7 @@ Safe set: `ABCDEFGHJKMNPQRSTUVWXYZ23456789`
 | announcements | Announcements | Staff broadcasts to members. `publish_at` is when it went or goes live, set on publish (0074 backfilled it from `created_at`). |
 | announcement_reads | Announcements | Tracks who has read each announcement. |
 | ai_usage_log | AI | Token usage tracking per org. |
+| admin_audit_log | Admin | Append-only record of every admin API change (0079): admin id, `AdminAuditAction`, target type and id, `before`/`after` JSON (ids, statuses, dates, amounts only), IP subject, request id. A trigger refuses UPDATE, DELETE and TRUNCATE. |
 | ai_coach_conversations | AI | A member's AI coach chat (0071): title (first message, ≤ 60 chars), `last_message_at` for the list and the 90-day retention sweep. Member only; deleted with the account. |
 | ai_coach_messages | AI | Messages in a coach chat (0071): `role` `USER`/`ASSISTANT`, `content`. Cost is in `ai_usage_log` (`coach_chat`). |
 | notification_tokens | Notifications | Expo push token per device (`token` unique). `user_id` is whoever registered it last on that device; `gym_id` (0072) the gym it was registered at, and that gym's pushes go only there (null: registered before 0072, gets every gym's pushes). |

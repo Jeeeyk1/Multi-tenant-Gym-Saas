@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../common/prisma/prisma.service';
+import type { AuditInTransaction } from '../../../admin-audit/application/services/admin-audit.service';
 import { BillingCycle, InvoiceStatus, SubscriptionStatus } from '../../../../common/enums';
 import { addBillingPeriod, generateInvoiceNumber, RENEWAL_REMINDER_DAYS, GRACE_PERIOD_DAYS } from '../../domain/billing.constants';
 
@@ -73,13 +74,20 @@ export class BillingRepository {
     return count === 1 ? { id: invoiceId, status: InvoiceStatus.AWAITING_VERIFICATION } : null;
   }
 
-  /** Back to OPEN only while it is still awaiting verification (a verify may have won the race). Null otherwise. */
-  async rejectPayment(invoiceId: string, reason: string) {
-    const { count } = await this.prisma.invoice.updateMany({
-      where: { id: invoiceId, status: InvoiceStatus.AWAITING_VERIFICATION },
-      data: { status: InvoiceStatus.OPEN, rejectionReason: reason, paymentSubmittedAt: null },
+  /**
+   * Back to OPEN only while it is still awaiting verification (a verify may have won the race). Null otherwise.
+   * `audit` runs in the same transaction, only when the invoice changed.
+   */
+  async rejectPayment(invoiceId: string, reason: string, audit?: AuditInTransaction) {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.invoice.updateMany({
+        where: { id: invoiceId, status: InvoiceStatus.AWAITING_VERIFICATION },
+        data: { status: InvoiceStatus.OPEN, rejectionReason: reason, paymentSubmittedAt: null },
+      });
+      if (count !== 1) return null;
+      await audit?.(tx);
+      return { id: invoiceId, status: InvoiceStatus.OPEN };
     });
-    return count === 1 ? { id: invoiceId, status: InvoiceStatus.OPEN } : null;
   }
 
   /**
@@ -88,8 +96,9 @@ export class BillingRepository {
    * Runs in a transaction and busts the cached subscription status.
    * Only an OPEN or AWAITING_VERIFICATION invoice is paid, in one conditional update, so a VOID invoice never
    * reactivates a subscription and two verifies at once can't both extend the period. Null when nothing changed.
+   * `audit` runs inside the transaction only when the invoice was paid by this call.
    */
-  async markInvoicePaid(invoiceId: string, subscriptionId: string | null, verifiedBy?: string) {
+  async markInvoicePaid(invoiceId: string, subscriptionId: string | null, verifiedBy?: string, audit?: AuditInTransaction) {
     const now = new Date();
     const result = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.invoice.updateMany({
@@ -126,6 +135,7 @@ export class BillingRepository {
 
       const gyms = await tx.gym.findMany({ where: { organizationId: invoice.organizationId }, select: { id: true } });
       gymIds = gyms.map((g) => g.id);
+      await audit?.(tx);
       return { invoice, gymIds };
     });
 
@@ -260,17 +270,23 @@ export class BillingRepository {
 
   /** Extend (or reopen) a trial: set TRIALING + new end, and void any unpaid invoice
    *  from a lapsed trial so the owner is no longer being asked to pay. Returns the org's gym ids. */
-  async extendTrial(subscriptionId: string, organizationId: string, newPeriodEnd: Date): Promise<string[]> {
-    await this.prisma.$transaction([
-      this.prisma.invoice.updateMany({
+  async extendTrial(
+    subscriptionId: string,
+    organizationId: string,
+    newPeriodEnd: Date,
+    audit?: AuditInTransaction,
+  ): Promise<string[]> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.invoice.updateMany({
         where: { subscriptionId, status: { in: [InvoiceStatus.OPEN, InvoiceStatus.AWAITING_VERIFICATION] } },
         data: { status: InvoiceStatus.VOID },
-      }),
-      this.prisma.subscription.update({
+      });
+      await tx.subscription.update({
         where: { id: subscriptionId },
         data: { status: SubscriptionStatus.TRIALING, currentPeriodEnd: newPeriodEnd, updatedAt: new Date() },
-      }),
-    ]);
+      });
+      await audit?.(tx);
+    });
     const gyms = await this.prisma.gym.findMany({ where: { organizationId }, select: { id: true } });
     return gyms.map((g) => g.id);
   }

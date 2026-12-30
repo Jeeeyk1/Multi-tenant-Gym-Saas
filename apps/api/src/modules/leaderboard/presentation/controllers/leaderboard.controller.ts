@@ -32,6 +32,8 @@ import { UpdateLeaderboardConfigDto } from '../dto/update-leaderboard-config.dto
 import { SubmitPrDto } from '../dto/submit-pr.dto';
 import { RejectSubmissionDto } from '../dto/reject-submission.dto';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
+import { UuidParamPipe } from '../../../../common/pipes/uuid-param.pipe';
+import { singleFileLimits } from '../../../../common/uploads/upload-limits';
 import { RequireActiveMembership } from '../../../members/application/require-active-membership.decorator';
 import { Permission } from '../../../../common/enums';
 
@@ -97,7 +99,7 @@ export class LeaderboardController {
   @HttpCode(HttpStatus.CREATED)
   @UseInterceptors(
     FileInterceptor('photo', {
-      limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB
+      limits: singleFileLimits(10 * 1024 * 1024), // 10 MB
       fileFilter: imageMimeFilter(PHOTO_FORMATS),
     }),
   )
@@ -151,7 +153,7 @@ export class LeaderboardController {
   @HttpCode(HttpStatus.OK)
   approve(
     @Param('gymId') gymId: string,
-    @Param('submissionId') submissionId: string,
+    @Param('submissionId', UuidParamPipe) submissionId: string,
     @CurrentUser() caller: AuthenticatedUser,
   ) {
     return this.approveSubmissionUseCase.execute(submissionId, gymId, caller);
@@ -162,7 +164,7 @@ export class LeaderboardController {
   @HttpCode(HttpStatus.OK)
   reject(
     @Param('gymId') gymId: string,
-    @Param('submissionId') submissionId: string,
+    @Param('submissionId', UuidParamPipe) submissionId: string,
     @Body() dto: RejectSubmissionDto,
     @CurrentUser() caller: AuthenticatedUser,
   ) {
@@ -181,7 +183,7 @@ export class LeaderboardController {
   @Get('leaderboard/:exerciseId')
   getExerciseLeaderboard(
     @Param('gymId') gymId: string,
-    @Param('exerciseId') exerciseId: string,
+    @Param('exerciseId', UuidParamPipe) exerciseId: string,
   ) {
     return this.getLeaderboardUseCase.getExerciseLeaderboard(gymId, exerciseId);
   }

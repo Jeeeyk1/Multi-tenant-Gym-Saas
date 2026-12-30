@@ -1,5 +1,5 @@
 import { PageQueryDto } from '../../../../common/dto/pagination-query.dto';
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
 import { LogWorkoutSessionUseCase } from '../../application/use-cases/log-workout-session.use-case';
@@ -13,6 +13,7 @@ import { LastSetsQueryDto } from '../dto/last-sets-query.dto';
 import { CalendarMonthQueryDto } from '../../../../common/dto/calendar-month-query.dto';
 import type { AuthenticatedUser } from '../../../../common/types/auth.types';
 import { RequireActiveMembership } from '../../../members/application/require-active-membership.decorator';
+import { UuidParamPipe } from '../../../../common/pipes/uuid-param.pipe';
 
 @Controller('gyms/:gymId/workout-sessions')
 @UseGuards(JwtAuthGuard)
@@ -68,7 +69,7 @@ export class WorkoutsController {
   @Get(':sessionId')
   async detail(
     @Param('gymId') gymId: string,
-    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Param('sessionId', UuidParamPipe) sessionId: string,
     @CurrentUser() caller: AuthenticatedUser,
   ) {
     return this.getSession.execute(gymId, sessionId, caller);

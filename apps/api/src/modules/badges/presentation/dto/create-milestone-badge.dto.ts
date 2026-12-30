@@ -10,6 +10,7 @@ export class CreateMilestoneBadgeDto {
 
   @IsString()
   @IsOptional()
+  @MaxLength(500)
   description?: string;
 
   @IsNumber()

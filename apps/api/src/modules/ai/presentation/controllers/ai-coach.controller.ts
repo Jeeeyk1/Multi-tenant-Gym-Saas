@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, UseGuards, UseInterceptors } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { MemberSelfGuard } from '../../../../common/guards/member-self.guard';
 import { IdempotencyInterceptor } from '../../../../common/idempotency/idempotency.interceptor';
@@ -11,6 +11,7 @@ import {
 } from '../../application/use-cases/coach/coach-conversations.use-cases';
 import { CoachPageQueryDto, RenameCoachConversationDto, SendCoachMessageDto } from '../dto/coach-chat.dto';
 import { RequireActiveMembership } from '../../../members/application/require-active-membership.decorator';
+import { UuidParamPipe } from '../../../../common/pipes/uuid-param.pipe';
 
 /**
  * The member's AI coach chat. Self only: staff and org tokens can't read or write a member's chats
@@ -47,7 +48,7 @@ export class AiCoachController {
   get(
     @Param('gymId') gymId: string,
     @Param('memberId') memberId: string,
-    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+    @Param('conversationId', UuidParamPipe) conversationId: string,
     @Query() query: CoachPageQueryDto,
   ) {
     return this.getConversation.execute(memberId, gymId, conversationId, query);
@@ -58,7 +59,7 @@ export class AiCoachController {
   rename(
     @Param('gymId') gymId: string,
     @Param('memberId') memberId: string,
-    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+    @Param('conversationId', UuidParamPipe) conversationId: string,
     @Body() dto: RenameCoachConversationDto,
   ) {
     return this.renameConversation.execute(memberId, gymId, conversationId, dto.title);
@@ -70,7 +71,7 @@ export class AiCoachController {
   async remove(
     @Param('gymId') gymId: string,
     @Param('memberId') memberId: string,
-    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+    @Param('conversationId', UuidParamPipe) conversationId: string,
   ): Promise<void> {
     await this.deleteConversation.execute(memberId, gymId, conversationId);
   }

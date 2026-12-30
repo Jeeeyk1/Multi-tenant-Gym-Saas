@@ -1,6 +1,4 @@
 import { UpsertMyProfileUseCase } from './upsert-my-profile.use-case';
-import { UpsertMemberProfileUseCase } from './upsert-member-profile.use-case';
-import { GetMemberProfileUseCase } from './get-member-profile.use-case';
 import type { MembersRepository } from '../../infrastructure/persistence/members.repository';
 import type { GymAuthUser } from '../../../../common/types/auth.types';
 import { ActivityLevel, Allergen, DietType, FitnessGoal, Sex } from '../../../../common/enums';
@@ -115,42 +113,5 @@ describe('UpsertMyProfileUseCase', () => {
 
   it('rejects a caller from another gym', async () => {
     await expect(useCase.execute('gym-2', {}, caller())).rejects.toMatchObject({ code: 'GYM_ACCESS_DENIED' });
-  });
-});
-
-describe('staff access to member profiles', () => {
-  beforeEach(() => {
-    jest.resetAllMocks();
-    mockRepo.findMemberById.mockResolvedValue({ id: 'member-1' } as never);
-    mockRepo.upsertMyProfile.mockResolvedValue(profileRow as never);
-    mockRepo.findProfileByMemberId.mockResolvedValue(profileRow as never);
-  });
-
-  it('ignores health fields and sex when staff edit a profile, and hides health fields in the response', async () => {
-    const result = await new UpsertMemberProfileUseCase(mockRepo).execute(
-      'gym-1',
-      'member-1',
-      { age: 31, sex: Sex.MALE, healthCaution: false, healthDataConsent: true, allergies: [Allergen.EGGS], allergyNote: 'x' },
-      caller(['members.edit']),
-    );
-    const data = mockRepo.upsertMyProfile.mock.calls[0][1];
-    expect(data.age).toBe(31);
-    expect(data).not.toHaveProperty('healthCaution');
-    expect(data).not.toHaveProperty('healthDataConsentAt');
-    expect(data).not.toHaveProperty('sex');
-    expect(data).not.toHaveProperty('allergies');
-    expect(data).not.toHaveProperty('allergyNote');
-    expect(result).not.toHaveProperty('allergies');
-    expect(result).not.toHaveProperty('healthCaution');
-    expect(result).not.toHaveProperty('healthDataConsentAt');
-  });
-
-  it('hides health fields when staff read a profile', async () => {
-    const result = await new GetMemberProfileUseCase(mockRepo).execute(
-      'gym-1',
-      'member-1',
-      caller(['members.details']),
-    );
-    expect(result).toEqual({ memberId: 'member-1', age: 30 });
   });
 });

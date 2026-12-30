@@ -157,6 +157,8 @@ Notes on `api.env`:
   check (the Sentry variables are the exception and may be empty).
 - `AI_API_KEY` is needed to boot with `AI_PROVIDER=groq`.
 - `CORS_ORIGINS` lists `https://app.<test-domain>`, `https://admin.<test-domain>` and `https://<test-domain>`.
+- `CORS_ORIGINS`, `WEB_URL` and `LANDING_URL` are required: with `NODE_ENV=production` the API refuses to start
+  without them, instead of falling back to localhost.
 - `TRUST_CF_CONNECTING_IP=true` (the API is reachable only through the tunnel).
 
 Notes on `compose.env`:

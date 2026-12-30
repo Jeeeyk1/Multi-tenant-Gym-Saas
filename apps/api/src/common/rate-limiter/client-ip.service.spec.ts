@@ -42,6 +42,13 @@ describe('ClientIpService', () => {
     expect(service.resolve(req)).toBe('10.0.0.1');
   });
 
+  it("answers 'unknown' when the address is not an IP, whatever its length", () => {
+    const service = new ClientIpService(makeConfig(false));
+    expect(service.resolve(makeReq({}, 'x'.repeat(500)))).toBe('unknown');
+    expect(service.resolve({ headers: {}, socket: {} } as unknown as Request)).toBe('unknown');
+    expect(service.resolve(makeReq({}, '2001:db8::1'))).toBe('2001:db8::1');
+  });
+
   describe('internal callers (web and admin servers)', () => {
     const internal = (secret: string, ip: string) => ({ 'x-fitops-internal': secret, 'x-fitops-client-ip': ip });
 

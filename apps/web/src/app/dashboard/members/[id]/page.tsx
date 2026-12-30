@@ -133,7 +133,7 @@ export default async function MemberDetailPage({ params }: Props) {
         <div className="space-y-6">
           {member.status === MemberStatus.DELETED && (
             <p className="rounded-xl border border-border bg-surface px-5 py-4 text-sm text-muted-foreground">
-              This member deleted their account. Their payment and attendance history is kept.
+              This member was removed or deleted their account. Their payment and attendance history is kept.
             </p>
           )}
           <dl className="bg-surface border border-border rounded-xl px-5 py-1">
